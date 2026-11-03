@@ -1,0 +1,261 @@
+"""python run.py: SUMO desktop; --web: local 3D viewer; --headless: benchmark."""
+from __future__ import annotations
+
+import argparse
+import asyncio
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+import json
+import math
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+import threading
+import time
+import webbrowser
+
+from simulation import KINDS, PRESETS, ROOT, STEP, Simulation, validate_seed
+
+
+def desktop(sim):
+    import tkinter as tk
+    from tkinter import ttk
+
+    window = tk.Tk()
+    window.title("Bách–Kinh–Xây · Điều khiển SUMO")
+    window.geometry("560x760")
+    window.minsize(500, 700)
+    frame = ttk.Frame(window, padding=22)
+    frame.pack(fill="both", expand=True)
+    ttk.Label(frame, text="BÁCH–KINH–XÂY", font=("Segoe UI", 20, "bold")).pack(anchor="w")
+    ttk.Label(frame, text="Vùng thí điểm các trục chính · SUMO + TraCI").pack(anchor="w", pady=(0, 7))
+    ttk.Label(frame, text="Lưu lượng giả định · Chưa hiệu chỉnh thực địa", foreground="#996600").pack(anchor="w")
+    form = ttk.Frame(frame)
+    form.pack(fill="x", pady=18)
+    inputs = {}
+    for index, (kind, label) in enumerate(zip(KINDS, ("Xe máy / giờ", "Ô tô / giờ", "Người / giờ"))):
+        ttk.Label(form, text=label).grid(row=index, column=0, sticky="w", pady=5)
+        inputs[kind] = tk.StringVar(value=str(int(sim.demand[kind])))
+        ttk.Entry(form, textvariable=inputs[kind], width=18).grid(row=index, column=1, sticky="e")
+    seed_var = tk.StringVar(value=str(sim.seed))
+    ttk.Label(form, text="Seed (dùng khi đặt lại)").grid(row=3, column=0, sticky="w", pady=5)
+    ttk.Entry(form, textvariable=seed_var, width=18).grid(row=3, column=1, sticky="e")
+    form.columnconfigure(0, weight=1)
+    message = tk.StringVar(value=sim.message)
+    stats = tk.StringVar()
+    output = tk.StringVar()
+
+    def demand():
+        return {kind: float(inputs[kind].get()) for kind in KINDS}
+
+    def action(command):
+        try:
+            if command in ("start", "reset"):
+                seed = validate_seed(int(seed_var.get()))
+                sim.set_demand(demand())
+                if command == "reset":
+                    sim.reset(seed)
+                else:
+                    if not sim.connection:
+                        sim.seed = seed
+                    sim.start()
+            elif command == "pause":
+                sim.pause()
+            else:
+                sim.set_demand(demand())
+            message.set(sim.message)
+        except (ValueError, OverflowError) as error:
+            message.set(str(error))
+        except Exception as error:
+            sim.fail(error)
+            message.set(sim.message)
+        refresh()
+
+    def preset(name):
+        for kind, value in PRESETS[name].items():
+            inputs[kind].set(str(value))
+        action("set_demand")
+
+    presets = ttk.Frame(frame)
+    presets.pack(fill="x")
+    for name, label in (("low", "Thưa"), ("medium", "Trung bình"), ("high", "Đông")):
+        ttk.Button(presets, text=label, command=lambda name=name: preset(name)).pack(side="left", expand=True, fill="x", padx=2)
+    ttk.Button(frame, text="Áp dụng lưu lượng", command=lambda: action("set_demand")).pack(fill="x", pady=10)
+    buttons = ttk.Frame(frame)
+    buttons.pack(fill="x")
+    for command, label in (("start", "Chạy / Tiếp tục"), ("pause", "Tạm dừng"), ("reset", "Đặt lại")):
+        ttk.Button(buttons, text=label, command=lambda command=command: action(command)).pack(side="left", expand=True, fill="x", padx=2)
+    ttk.Separator(frame).pack(fill="x", pady=15)
+    ttk.Label(frame, textvariable=stats, font=("Segoe UI", 11), justify="left").pack(anchor="w")
+    ttk.Label(frame, textvariable=message, wraplength=480, foreground="#705300").pack(anchor="w", pady=12)
+    ttk.Label(frame, text="Mức nhập là tổng toàn mạng. Về 0 dừng lượt mới; xe chờ vào mạng vẫn tiếp tục.", wraplength=480).pack(anchor="w")
+    ttk.Label(frame, textvariable=output, wraplength=480, foreground="#555555").pack(anchor="w", pady=10)
+
+    def refresh():
+        state = sim.snapshot()
+        m = state["metrics"]
+        active = m["active"]
+        stats.set(f"Thời gian: {state['simTime']:.1f} s · {state['status']}\n"
+                  f"Đang chạy: {active['motorcycle']} xe máy · {active['car']} ô tô · {active['pedestrian']} người\n"
+                  f"Chờ vào mạng: {m['pending']} · Đã vào / 60 giây: {m['insertedLast60']}\n"
+                  f"Xe dừng: {m['halting']} · Tốc độ TB: {m['meanSpeed'] * 3.6:.1f} km/h\n"
+                  f"Đã phát: {m['issued']['motorcycle']} xe máy · {m['issued']['car']} ô tô · {m['issued']['pedestrian']} người")
+        if sim.run_dir:
+            output.set(f"Kết quả: {sim.run_dir}")
+
+    def tick():
+        started = time.perf_counter()
+        if sim.status == "running":
+            try:
+                sim.step()
+            except Exception as error:
+                sim.fail(error)
+                message.set(sim.message)
+        refresh()
+        window.after(max(1, int((STEP - (time.perf_counter() - started)) * 1000)), tick)
+
+    def shutdown():
+        sim.close()
+        window.destroy()
+
+    window.protocol("WM_DELETE_WINDOW", shutdown)
+    window.bind("<Return>", lambda event: action("set_demand"))
+    window.after(200, lambda: action("start"))
+    window.after(400, tick)
+    window.mainloop()
+
+
+def handle_command(sim, data):
+    if not isinstance(data, dict):
+        raise ValueError("Lệnh phải là một JSON object.")
+    command = data.get("command")
+    if command not in ("start", "pause", "resume", "reset", "set_demand"):
+        raise ValueError("Lệnh không được hỗ trợ.")
+    # Validate the entire command before applying any of it.
+    from simulation import validate_demand
+    demand = validate_demand(data["demand"]) if "demand" in data else None
+    seed = validate_seed(data["seed"]) if "seed" in data else sim.seed
+    if command == "set_demand" and demand is None:
+        raise ValueError("Thiếu demand.")
+    if command == "start" and sim.connection and seed != sim.seed:
+        raise ValueError("Đổi seed bằng nút Đặt lại.")
+    if command == "resume" and not sim.connection:
+        raise ValueError("Hãy bắt đầu mô phỏng trước.")
+    if demand is not None:
+        sim.set_demand(demand)
+    if command == "set_demand":
+        return
+    if command == "pause":
+        sim.pause()
+    elif command == "reset":
+        sim.reset(seed)
+    elif command == "resume":
+        sim.start()
+    else:
+        sim.seed = seed
+        sim.start()
+
+
+async def web_server(sim, *, open_browser=True):
+    from websockets.asyncio.server import serve, broadcast
+    from websockets.exceptions import ConnectionClosed
+
+    dist = ROOT / "web" / "dist"
+    if not (dist / "index.html").exists():
+        npm = shutil.which("npm.cmd" if sys.platform == "win32" else "npm")
+        if not npm:
+            raise RuntimeError("Cần Node.js để build web. Chạy npm --prefix web ci và npm --prefix web run build.")
+        if not (ROOT / "web" / "node_modules").exists():
+            subprocess.run([npm, "--prefix", str(ROOT / "web"), "ci"], check=True)
+        subprocess.run([npm, "--prefix", str(ROOT / "web"), "run", "build"], check=True)
+    # The network builder updates map geometry independently of the Vite bundle.
+    shutil.copy2(ROOT / "web" / "public" / "map.json", dist / "map.json")
+    handler = partial(SimpleHTTPRequestHandler, directory=str(dist))
+    http = ThreadingHTTPServer(("127.0.0.1", 5173), handler)
+    http_thread = threading.Thread(target=http.serve_forever, daemon=True)
+    http_thread.start()
+    clients = set()
+
+    def encoded_state():
+        return json.dumps(sim.snapshot(), ensure_ascii=False, allow_nan=False)
+
+    async def connection(websocket):
+        clients.add(websocket)
+        try:
+            await websocket.send(encoded_state())
+            async for message in websocket:
+                try:
+                    handle_command(sim, json.loads(message))
+                    broadcast(clients, encoded_state())
+                except (ValueError, TypeError, KeyError) as error:
+                    await websocket.send(json.dumps({"type": "error", "message": str(error)}, ensure_ascii=False))
+                except Exception as error:
+                    sim.fail(error)
+                    broadcast(clients, encoded_state())
+        except ConnectionClosed:
+            pass
+        finally:
+            clients.discard(websocket)
+
+    try:
+        async with serve(connection, "127.0.0.1", 8765,
+                         origins=[None, re.compile(r"http://(localhost|127\.0\.0\.1):5173")],
+                         max_size=4096):
+            print("Web 3D: http://127.0.0.1:5173  |  WebSocket: ws://127.0.0.1:8765", flush=True)
+            if open_browser:
+                webbrowser.open("http://127.0.0.1:5173")
+            while True:
+                started = time.perf_counter()
+                if sim.status == "running":
+                    try:
+                        sim.step()
+                    except Exception as error:
+                        sim.fail(error)
+                if clients:
+                    broadcast(clients, encoded_state())
+                await asyncio.sleep(max(0.001, STEP - (time.perf_counter() - started)))
+    finally:
+        sim.close()
+        http.shutdown()
+        http.server_close()
+
+
+def main():
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
+    parser = argparse.ArgumentParser(description="Bách–Kinh–Xây: SUMO desktop và web 3D cục bộ")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--web", action="store_true", help="Mở web 3D trên localhost:5173")
+    mode.add_argument("--headless", action="store_true", help="Chạy nhanh không giao diện để kiểm tra")
+    parser.add_argument("--no-browser", action="store_true", help="Không tự mở trình duyệt")
+    parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument("--preset", choices=PRESETS, default="medium")
+    parser.add_argument("--duration", type=float, default=1800, help="Số giây mô phỏng cho --headless")
+    args = parser.parse_args()
+    if not math.isfinite(args.duration) or args.duration <= 0:
+        parser.error("duration phải hữu hạn và lớn hơn 0")
+    if not (ROOT / "sumo" / "pilot.sumocfg").exists():
+        subprocess.run([sys.executable, str(ROOT / "scripts" / "build_network.py")], check=True)
+    sim = Simulation(gui=not (args.web or args.headless), seed=args.seed, demand=PRESETS[args.preset])
+    try:
+        if args.headless:
+            sim.start()
+            while sim.sim_time + 1e-8 < args.duration:
+                sim.step()
+            sim.close()
+            print((sim.run_dir / "summary.json").read_text(encoding="utf-8"))
+            print(f"Kết quả: {sim.run_dir}")
+        elif args.web:
+            asyncio.run(web_server(sim, open_browser=not args.no_browser))
+        else:
+            desktop(sim)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        sim.close()
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,4 @@
+# TraCI and sumolib are bundled with SUMO; set SUMO_HOME.
+pyproj>=3.6,<4
+shapely>=2,<3
+websockets>=16,<18

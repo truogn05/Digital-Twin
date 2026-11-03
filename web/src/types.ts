@@ -1,0 +1,25 @@
+export type Kind = 'motorcycle' | 'car' | 'pedestrian';
+export type Demand = Record<Kind, number>;
+export type XY = [number, number];
+export interface Entity {
+  id: string; type: Kind; x: number; y: number; angle: number;
+  length: number; width: number; speed: number;
+}
+export interface State {
+  type: 'state'; status: 'idle' | 'running' | 'paused' | 'error';
+  simTime: number; demand: Demand; seed: number; entities: Entity[];
+  metrics: {
+    active: Demand; pending: number; insertedLast60: number; halting: number;
+    meanSpeed: number; issued: Demand;
+  };
+  signals: { id: string; state: string }[]; message?: string;
+}
+export interface Footprint { id?: string; polygons: XY[][]; height?: number; estimated?: boolean }
+export interface MapData {
+  bounds: [number, number, number, number]; origin: XY;
+  roads: { id: string; name?: string; shape: XY[]; width: number; kind: 'road' | 'sidewalk' | 'crossing' }[];
+  junctions: { id: string; shape: XY[] }[];
+  buildings: Footprint[]; water: Footprint[]; land: Footprint[];
+  labels: { text: string; x: number; y: number }[];
+  signals: { id: string; x: number; y: number }[];
+}

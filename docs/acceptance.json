@@ -1,0 +1,109 @@
+{
+  "checkedAt": "2026-11-02T06:39:33.406514+00:00",
+  "mediumRun": {
+    "simTime": 1800.0,
+    "wallSeconds": 77.09117109999715,
+    "realtimeFactor": 23.348977247539395,
+    "metrics": {
+      "active": {
+        "motorcycle": 46,
+        "car": 12,
+        "pedestrian": 140
+      },
+      "pending": 0,
+      "insertedLast60": 25,
+      "halting": 21,
+      "meanSpeed": 6.117390413964661,
+      "issued": {
+        "motorcycle": 600,
+        "car": 150,
+        "pedestrian": 300
+      },
+      "insertedTotal": 750,
+      "arrivedTotal": 692,
+      "teleports": 0,
+      "collisions": 0
+    },
+    "status": "running",
+    "message": "Đang chạy"
+  },
+  "runDirectory": "runs\\20261102-133517-583466",
+  "routeValidation": {
+    "simulatedSeconds": 3600,
+    "wallSeconds": 3.94,
+    "completedVehicles": 48,
+    "completedPersons": 21,
+    "warnings": ""
+  },
+  "network": {
+    "osmWays": 56,
+    "routes": {
+      "motorcycle": 25,
+      "car": 23,
+      "pedestrian": 21
+    },
+    "geometry": {
+      "roads": 372,
+      "junctions": 68,
+      "buildings": 1655,
+      "water": 4,
+      "land": 88,
+      "signals": 12
+    },
+    "coverage": {
+      "hustCorridorWays": [
+        "1196399802",
+        "1196399803",
+        "856290137",
+        "856290139",
+        "856290140",
+        "856290141",
+        "856290142",
+        "856290143"
+      ],
+      "hustGateNodes": [
+        "11101880656",
+        "11180381340",
+        "11180381341",
+        "7966635637"
+      ],
+      "motorcycleAndFootBothDirections": true,
+      "carsExcluded": true,
+      "giaiPhongContinuousBothDirections": true,
+      "surfaceLinks": [
+        "1333362367",
+        "1333362368",
+        "1396499075",
+        "1547484719",
+        "156006453"
+      ],
+      "hustTrafficRules": "https://hust.edu.vn/vi/news/hoat-dong-chung/dai-hoc-bach-khoa-ha-noi-trien-khai-quy-dinh-giao-thong-moi-trong-khuon-vien-dai-hoc-655290.html"
+    }
+  },
+  "checks": {
+    "pythonUnitAndIntegrationTests": 11,
+    "pythonTestsPassed": true,
+    "webSpatialTests": 2,
+    "webBuildPassed": true,
+    "browserChecks": [
+      "white interface with plain controls",
+      "no marketing slogan or decorative branding",
+      "map loads 372 lane shapes and gate labels",
+      "start advances SUMO on the expanded network",
+      "seed edit retained after blur",
+      "empty collapsed seed does not block demand changes",
+      "empty seed rejected on start",
+      "desktop1365x900 layout verified",
+      "mobile390x844 has no horizontal overflow",
+      "overhead view confirms GiaiPhong continuity and HUST gate corridor",
+      "transparent map labels do not cover the restored road"
+    ]
+  },
+  "limits": [
+    "Synthetic traffic; no field calibration",
+    "Campus motorcycle/person trips assume authorized users; actual gate opening times not verified",
+    "Cars excluded from HUST divided road and TDN gate",
+    "Sidewalks and missing road dimensions use documented assumptions",
+    "Most building heights are estimated"
+  ]
+}

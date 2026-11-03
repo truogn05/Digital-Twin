@@ -1,0 +1,4 @@
+<?xml version='1.0' encoding='utf-8'?>
+<types>
+  <type id="highway.service" priority="1" numLanes="1" speed="5.56" allow="pedestrian bicycle delivery motorcycle" oneway="0" />
+</types>

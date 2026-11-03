@@ -1,0 +1,26 @@
+{
+  "source": "https://explore.overturemaps.org/",
+  "bboxString": "105.83583222131176,21.00224783507808,105.85003689924696,21.007817355160526",
+  "bbox": {
+    "west": 105.83583222131176,
+    "south": 21.00224783507808,
+    "east": 105.85003689924696,
+    "north": 21.007817355160526
+  },
+  "release": "2026-09-23.1",
+  "layers": [
+    "building",
+    "building_part",
+    "division",
+    "division_boundary",
+    "infrastructure",
+    "land",
+    "land_cover",
+    "land_use",
+    "place",
+    "segment",
+    "water"
+  ],
+  "generatedAt": "2026-10-08T09:16:41.903Z",
+  "viewUrl": "https://explore.overturemaps.org/?mode=explore#16.21/21.005077/105.844014"
+}

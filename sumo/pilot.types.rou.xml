@@ -1,0 +1,6 @@
+<?xml version='1.0' encoding='utf-8'?>
+<routes>
+  <vType id="car" vClass="passenger" color="0,160,255" length="4.5" width="1.8" maxSpeed="16.67" />
+  <vType id="motorcycle" vClass="motorcycle" color="255,185,35" length="2" width="0.8" latAlignment="arbitrary" minGapLat="0.2" maxSpeed="14" />
+  <vType id="pedestrian" vClass="pedestrian" color="70,210,160" maxSpeed="1.4" />
+</routes>
