@@ -19,6 +19,13 @@ import webbrowser
 from simulation import KINDS, PRESETS, ROOT, STEP, Simulation, validate_seed
 
 
+class PreviewHandler(SimpleHTTPRequestHandler):
+    def end_headers(self):
+        if self.path.split("?", 1)[0] in ("/", "/index.html", "/map.json"):
+            self.send_header("Cache-Control", "no-store")
+        super().end_headers()
+
+
 def desktop(sim):
     import tkinter as tk
     from tkinter import ttk
@@ -108,11 +115,16 @@ def desktop(sim):
     def tick():
         started = time.perf_counter()
         if sim.status == "running":
-            try:
-                sim.step()
-            except Exception as error:
-                sim.fail(error)
+            if sim.process and sim.process.poll() is not None:
+                sim.close()
+                sim.message = "Đã đóng cửa sổ SUMO."
                 message.set(sim.message)
+            else:
+                try:
+                    sim.step()
+                except Exception as error:
+                    sim.fail(error)
+                    message.set(sim.message)
         refresh()
         window.after(max(1, int((STEP - (time.perf_counter() - started)) * 1000)), tick)
 
@@ -158,12 +170,14 @@ def handle_command(sim, data):
         sim.start()
 
 
-async def web_server(sim, *, open_browser=True):
+async def web_server(sim, *, open_browser=True, http_port=5173, ws_port=8765):
     from websockets.asyncio.server import serve, broadcast
     from websockets.exceptions import ConnectionClosed
 
     dist = ROOT / "web" / "dist"
-    if not (dist / "index.html").exists():
+    index = dist / "index.html"
+    src_mtime = max((p.stat().st_mtime for p in (ROOT / "web" / "src").glob("*")), default=0)
+    if not index.exists() or index.stat().st_mtime < src_mtime:
         npm = shutil.which("npm.cmd" if sys.platform == "win32" else "npm")
         if not npm:
             raise RuntimeError("Cần Node.js để build web. Chạy npm --prefix web ci và npm --prefix web run build.")
@@ -172,11 +186,12 @@ async def web_server(sim, *, open_browser=True):
         subprocess.run([npm, "--prefix", str(ROOT / "web"), "run", "build"], check=True)
     # The network builder updates map geometry independently of the Vite bundle.
     shutil.copy2(ROOT / "web" / "public" / "map.json", dist / "map.json")
-    handler = partial(SimpleHTTPRequestHandler, directory=str(dist))
-    http = ThreadingHTTPServer(("127.0.0.1", 5173), handler)
+    handler = partial(PreviewHandler, directory=str(dist))
+    http = ThreadingHTTPServer(("127.0.0.1", http_port), handler)
     http_thread = threading.Thread(target=http.serve_forever, daemon=True)
     http_thread.start()
     clients = set()
+    lock = asyncio.Lock()
 
     def encoded_state():
         return json.dumps(sim.snapshot(), ensure_ascii=False, allow_nan=False)
@@ -187,32 +202,40 @@ async def web_server(sim, *, open_browser=True):
             await websocket.send(encoded_state())
             async for message in websocket:
                 try:
-                    handle_command(sim, json.loads(message))
-                    broadcast(clients, encoded_state())
+                    data = json.loads(message)
+                    async with lock:
+                        await asyncio.to_thread(handle_command, sim, data)
+                        payload = encoded_state()
+                    broadcast(clients, payload)
                 except (ValueError, TypeError, KeyError) as error:
                     await websocket.send(json.dumps({"type": "error", "message": str(error)}, ensure_ascii=False))
                 except Exception as error:
-                    sim.fail(error)
-                    broadcast(clients, encoded_state())
+                    async with lock:
+                        sim.fail(error)
+                        payload = encoded_state()
+                    broadcast(clients, payload)
         except ConnectionClosed:
             pass
         finally:
             clients.discard(websocket)
 
     try:
-        async with serve(connection, "127.0.0.1", 8765,
-                         origins=[None, re.compile(r"http://(localhost|127\.0\.0\.1):5173")],
+        async with serve(connection, "127.0.0.1", ws_port,
+                         origins=[None, re.compile(rf"https?://(localhost|127\.0\.0\.1):{http_port}")],
                          max_size=4096):
-            print("Web 3D: http://127.0.0.1:5173  |  WebSocket: ws://127.0.0.1:8765", flush=True)
+            url = f"http://127.0.0.1:{http_port}" + (f"?wsPort={ws_port}" if ws_port != 8765 else "")
+            print(f"Web 3D: {url}  |  WebSocket: ws://127.0.0.1:{ws_port}", flush=True)
             if open_browser:
-                webbrowser.open("http://127.0.0.1:5173")
+                webbrowser.open(url)
             while True:
                 started = time.perf_counter()
                 if sim.status == "running":
-                    try:
-                        sim.step()
-                    except Exception as error:
-                        sim.fail(error)
+                    async with lock:
+                        if sim.status == "running":
+                            try:
+                                await asyncio.to_thread(sim.step)
+                            except Exception as error:
+                                sim.fail(error)
                 if clients:
                     broadcast(clients, encoded_state())
                 await asyncio.sleep(max(0.001, STEP - (time.perf_counter() - started)))
@@ -230,6 +253,8 @@ def main():
     mode.add_argument("--web", action="store_true", help="Mở web 3D trên localhost:5173")
     mode.add_argument("--headless", action="store_true", help="Chạy nhanh không giao diện để kiểm tra")
     parser.add_argument("--no-browser", action="store_true", help="Không tự mở trình duyệt")
+    parser.add_argument("--http-port", type=int, default=5173, help="Cổng HTTP cho --web")
+    parser.add_argument("--ws-port", type=int, default=8765, help="Cổng WebSocket cho --web")
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--preset", choices=PRESETS, default="medium")
     parser.add_argument("--duration", type=float, default=1800, help="Số giây mô phỏng cho --headless")
@@ -248,7 +273,7 @@ def main():
             print((sim.run_dir / "summary.json").read_text(encoding="utf-8"))
             print(f"Kết quả: {sim.run_dir}")
         elif args.web:
-            asyncio.run(web_server(sim, open_browser=not args.no_browser))
+            asyncio.run(web_server(sim, open_browser=not args.no_browser, http_port=args.http_port, ws_port=args.ws_port))
         else:
             desktop(sim)
     except KeyboardInterrupt:

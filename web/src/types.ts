@@ -7,6 +7,7 @@ export interface Entity {
 }
 export interface State {
   type: 'state'; status: 'idle' | 'running' | 'paused' | 'error';
+  networkId: string; runId: string | null;
   simTime: number; demand: Demand; seed: number; entities: Entity[];
   metrics: {
     active: Demand; pending: number; insertedLast60: number; halting: number;
@@ -16,10 +17,13 @@ export interface State {
 }
 export interface Footprint { id?: string; polygons: XY[][]; height?: number; estimated?: boolean }
 export interface MapData {
+  networkId: string;
   bounds: [number, number, number, number]; origin: XY;
+  surfaces: { kind: 'road' | 'sidewalk' | 'crossing'; polygons: XY[][] }[];
   roads: { id: string; name?: string; shape: XY[]; width: number; kind: 'road' | 'sidewalk' | 'crossing' }[];
   junctions: { id: string; shape: XY[] }[];
   buildings: Footprint[]; water: Footprint[]; land: Footprint[];
   labels: { text: string; x: number; y: number }[];
   signals: { id: string; x: number; y: number }[];
+  barriers?: { id: string; x: number; y: number; type: string; angle: number }[];
 }

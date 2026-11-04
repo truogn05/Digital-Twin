@@ -73,6 +73,8 @@ class Simulation:
         self.message = "Sẵn sàng — lưu lượng là kịch bản giả định."
         self.run_dir = None
         self._files = []
+        network = ROOT / "sumo" / "pilot.net.xml"
+        self.network_id = hashlib.sha256(network.read_bytes()).hexdigest() if network.exists() else ""
         self._reset_counters()
 
     def _reset_counters(self):
@@ -94,13 +96,28 @@ class Simulation:
     def start(self):
         if self.connection:
             self.status = "running"
+            self.message = "Đang chạy"
             return
         config = ROOT / "sumo" / "pilot.sumocfg"
         if not config.exists():
             raise RuntimeError("Chưa có mạng thí điểm. Chạy python scripts/build_network.py trước.")
         self._reset_counters()
-        routes = json.loads((ROOT / "sumo" / "pilot.routes.json").read_text(encoding="utf-8"))
+        self.output_root.mkdir(parents=True, exist_ok=True)
+        for old_dir in sorted((d for d in self.output_root.glob("20*-*") if d.is_dir()), key=lambda d: d.name)[:-20]:
+            shutil.rmtree(old_dir, ignore_errors=True)
+        self.run_dir = self.output_root / datetime.now().strftime("%Y%m%d-%H%M%S-%f")
+        self.run_dir.mkdir()
+        for name in ("pilot.sumocfg", "pilot.net.xml", "pilot.types.rou.xml", "pilot.routes.json", "pilot.manifest.json"):
+            shutil.copy2(ROOT / "sumo" / name, self.run_dir / name)
+        network_id = hashlib.sha256((self.run_dir / "pilot.net.xml").read_bytes()).hexdigest()
+        route_bytes = (self.run_dir / "pilot.routes.json").read_bytes()
+        build = json.loads((self.run_dir / "pilot.manifest.json").read_text(encoding="utf-8"))
+        if build.get("networkId") != network_id or build.get("routesSha256") != hashlib.sha256(route_bytes).hexdigest():
+            raise RuntimeError("Mạng và route không cùng phiên bản. Dừng phiên, dựng lại mạng rồi khởi động lại máy chủ.")
+        self.network_id = network_id
+        routes = json.loads(route_bytes)
         self.route_pools = {}
+        self.origin_choices = {}
         for kind in KINDS:
             origins = defaultdict(list)
             for route in sorted(routes[kind], key=lambda r: r["id"]):
@@ -110,13 +127,10 @@ class Simulation:
             if not origins:
                 raise ValueError(f"Không có route cho {kind}.")
             self.route_pools[kind] = dict(sorted(origins.items()))
-        self.output_root.mkdir(parents=True, exist_ok=True)
-        self.run_dir = self.output_root / datetime.now().strftime("%Y%m%d-%H%M%S-%f")
-        self.run_dir.mkdir()
-        for name in ("pilot.sumocfg", "pilot.net.xml", "pilot.types.rou.xml", "pilot.routes.json", "pilot.manifest.json"):
-            source = ROOT / "sumo" / name
-            if source.exists():
-                shutil.copy2(source, self.run_dir / name)
+            self.origin_choices[kind] = [
+                edge for edge, pool in self.route_pools[kind].items()
+                for _ in range(1 if pool[0].get("campusOnly") else len(pool))
+            ]
         self._log = (self.run_dir / "sumo.log").open("w", encoding="utf-8")
         self._demand_log = (self.run_dir / "demand.jsonl").open("w", encoding="utf-8")
         self._departures_log = (self.run_dir / "departures.jsonl").open("w", encoding="utf-8")
@@ -151,7 +165,7 @@ class Simulation:
             version = self.connection.getVersion()
             manifest = {"seed": self.seed, "initialDemand": self.demand, "stepLength": STEP,
                         "sumoVersion": version, "syntheticDemand": True,
-                        "networkSha256": hashlib.sha256((self.run_dir / "pilot.net.xml").read_bytes()).hexdigest()}
+                        "networkSha256": self.network_id}
             self._write_json(self.run_dir / "manifest.json", manifest)
             self._record_demand()
             self._started_wall = time.perf_counter()
@@ -195,14 +209,14 @@ class Simulation:
             for _ in range(count):
                 rng = self.rngs[kind]
                 pools = self.route_pools[kind]
-                origin = rng.choice(list(pools))
+                origin = rng.choice(self.origin_choices[kind])
                 route = rng.choice(pools[origin])
                 object_id = f"{kind}_{self.issued[kind]:07d}"
                 if kind == "pedestrian":
                     c.person.add(object_id, route["edges"][0], route.get("startPos", 0), typeID=kind)
                     c.person.appendWalkingStage(object_id, route["edges"], route.get("endPos", -1))
                 else:
-                    c.vehicle.add(object_id, route["id"], typeID=kind, departLane="best", departSpeed="max")
+                    c.vehicle.add(object_id, route["id"], typeID=kind, departLane="best", departSpeed="desired")
                 self.issued[kind] += 1
                 self._departures_log.write(json.dumps({"simTime": round(self.sim_time, 6), "id": object_id,
                                                        "route": route["id"]}) + "\n")
@@ -260,6 +274,7 @@ class Simulation:
                    "arrivedTotal": self.arrived_total, "teleports": self.teleports,
                    "collisions": self.collisions}
         return {"type": "state", "status": self.status, "simTime": self.sim_time,
+                "networkId": self.network_id, "runId": self.run_dir.name if self.connection else None,
                 "demand": self.demand.copy(), "seed": self.seed, "entities": self.entities,
                 "metrics": metrics, "signals": self.signals, "message": self.message}
 
@@ -267,8 +282,13 @@ class Simulation:
         if self.connection:
             try:
                 self.connection.close(wait=False)
-            except (OSError, traci.exceptions.TraCIException):
+            except (OSError, traci.exceptions.TraCIException, traci.exceptions.FatalTraCIError):
                 pass
+            finally:
+                # TraCI can fail sending CMD_CLOSE before closing its socket after SUMO exits.
+                if self.connection._socket is not None:
+                    self.connection._socket.close()
+                    self.connection._socket = None
             self.connection = None
         if self.process:
             try:

@@ -1,0 +1,39 @@
+<?xml version='1.0' encoding='utf-8'?>
+<edges>
+  <edge id="-1460717681#0">
+    <lane index="0" allow="pedestrian" />
+    <lane index="1" allow="army authority bicycle custom1 custom2 emergency hov moped motorcycle vip" />
+  </edge>
+  <edge id="-1460717681#1">
+    <lane index="0" allow="pedestrian" />
+    <lane index="1" allow="army authority bicycle custom1 custom2 emergency hov moped motorcycle vip" />
+  </edge>
+  <edge id="-37731470#0" disallow="all">
+    <lane index="0" disallow="all" />
+    <lane index="1" disallow="all" />
+  </edge>
+  <edge id="-37731470#2" disallow="all">
+    <lane index="0" disallow="all" />
+    <lane index="1" disallow="all" />
+  </edge>
+  <edge id="-472431975">
+    <lane index="0" allow="pedestrian" />
+    <lane index="1" allow="bicycle moped motorcycle" />
+  </edge>
+  <edge id="1460717681#0">
+    <lane index="0" allow="pedestrian" />
+    <lane index="1" allow="army authority bicycle custom1 custom2 emergency hov moped motorcycle vip" />
+  </edge>
+  <edge id="1460717681#1">
+    <lane index="0" allow="pedestrian" />
+    <lane index="1" allow="army authority bicycle custom1 custom2 emergency hov moped motorcycle vip" />
+  </edge>
+  <edge id="37731470#0" disallow="all">
+    <lane index="0" disallow="all" />
+    <lane index="1" disallow="all" />
+  </edge>
+  <edge id="37731470#2" disallow="all">
+    <lane index="0" disallow="all" />
+    <lane index="1" disallow="all" />
+  </edge>
+</edges>

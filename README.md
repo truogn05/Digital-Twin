@@ -41,8 +41,13 @@ npm --prefix web ci
 - Đại Cồ Việt: đoạn nối hai trục trên và đường dẫn biên.
 - Giải Phóng: dọc phía tây khu Bách khoa, từ phía nam Lê Thanh Nghị đến Đại Cồ Việt, gồm các nhánh nối mặt đất có trong OSM.
 - Đường đôi nội bộ Bách khoa: từ cổng Trần Đại Nghĩa đến cổng Parabol trên Giải Phóng, giữ đúng các nhánh và điểm nối trong OSM.
+- Các đường nối chính: Ngõ 30, Ngõ 40 Tạ Quang Bửu, Ngõ 106 Lê Thanh Nghị, Nguyễn Hiền/Ngõ 27 và các trục nội bộ chính Bách khoa.
 
-Mạng bao gồm các trục trên, đường dẫn biên và tuyến nối hai cổng Bách khoa. Không mô phỏng toàn bộ ba trường hoặc Ngõ Tự Do. Hầm Kim Liên, đường sắt và ngõ ngoài phạm vi không tham gia mạng chủ động. Phạm vi, số đường và số route hiện tại nằm trong `sumo/pilot.manifest.json`.
+Mạng bao gồm các trục trên, đường dẫn biên và các đường nối chính. Không mô phỏng toàn bộ ba trường hoặc Ngõ Tự Do. Hầm Kim Liên, đường sắt và ngõ ngoài phạm vi không tham gia mạng chủ động. Phạm vi, ID OSM, quyền lưu thông, giả định và số route hiện tại nằm trong `sumo/pilot.manifest.json`.
+
+Đoạn không tên đối diện cổng Trần Đại Nghĩa sang Tạ Quang Bửu ([OSM 37731470](https://www.openstreetmap.org/way/37731470)) hiển thị đủ mặt đường và hai cổng chắn, nhưng đóng luồng xuyên cổng cho cả xe và người vì chưa xác minh quyền tiếp cận. Ngõ 30 giữ chiều ô tô Tạ Quang Bửu → Trần Đại Nghĩa và xe máy hai chiều. Đoạn Nguyễn Hiền có `motorcar=destination` không được dùng làm lối tắt cho ô tô. Các đường nội bộ mới không tự trở thành đầu vào sinh giao thông công cộng.
+
+Chưa tạo chuyến ô tô đến địa chỉ nội bộ Nguyễn Hiền hoặc chuyến vào bãi xe cuối trục nội bộ `36730545`. Các nhánh cụt do giới hạn phạm vi vẫn giữ hình học và quyền nguồn, nhưng không được chọn trong route xuyên mạng; không thêm quay đầu hoặc lối nối giả.
 
 Đường nội bộ là khu vực có kiểm soát ra vào. Theo [quy định của HUST áp dụng từ 1/4/2025](https://hust.edu.vn/vi/news/hoat-dong-chung/dai-hoc-bach-khoa-ha-noi-trien-khai-quy-dinh-giao-thong-moi-trong-khuon-vien-dai-hoc-655290.html), ô tô không qua đường đôi và không vào/ra cổng Trần Đại Nghĩa; mạng mô phỏng chặn ô tô trên hành lang này. Xe máy/người đi bộ trong kịch bản nội bộ được giả định đã có quyền vào trường, không đại diện việc mở cổng tự do cho giao thông công cộng.
 
@@ -53,7 +58,7 @@ npm --prefix web run build
 python run.py --web
 ```
 
-Sau khi khởi động lại, tải lại các tab đang mở bằng `Ctrl+F5` để lấy đúng cả giao diện và bản đồ mới. WebSocket tự kết nối lại không tự tải lại hình học bản đồ; không dựng mạng mới trong khi phiên SUMO cũ vẫn đang chạy.
+Sau khi khởi động lại, tải lại các tab đang mở bằng `Ctrl+F5` để lấy đúng cả giao diện và bản đồ mới. Bản đồ và trạng thái SUMO có cùng `networkId`; khi lệch phiên bản, giao diện khóa điều khiển chạy và yêu cầu tải lại. Backend cũng kiểm tra hash của mạng và route trước khi mở SUMO. Không dựng mạng mới trong khi phiên SUMO cũ vẫn đang chạy.
 
 Builder dùng OSM → netconvert, xuất `sumo/pilot.*` và `web/public/map.json`, giữ nguyên dữ liệu nguồn và các file SUMO cũ. Có thể kiểm tra mạng trong Netedit:
 
@@ -63,7 +68,7 @@ netedit --sumo-net-file sumo/pilot.net.xml
 
 Nếu sửa mạng thủ công trong Netedit, phải đưa thay đổi vào builder trước khi dựng lại; builder tái tạo toàn bộ artifact `pilot.*`. Các file chuyến xe cũ đang lỗi/rỗng không được cấu hình mới nạp vào.
 
-`pilot.manifest.json` lưu vùng lọc, giả định, số đối tượng và kết quả chạy từng route. Builder kiểm tra các route trong 3.600 giây mô phỏng, gồm route đi bộ qua đường. Dữ liệu web gồm làn đường, polygon nút, khối nhà, nước và lớp đất/khuôn viên; số lượng được ghi theo từng lần dựng mạng.
+`pilot.manifest.json` lưu vùng lọc, nguồn dữ liệu, giả định, số đối tượng và kết quả chạy từng route. Builder kiểm tra các route trong 3.600 giây mô phỏng, gồm route đi bộ qua đường. Dữ liệu web gồm mặt đường/vỉa hè liên tục, crossing, tim làn đường, khối nhà, nước và lớp đất/khuôn viên; số lượng được ghi theo từng lần dựng mạng.
 
 **Giả định bản đầu:** ưu tiên tag OSM; thiếu thì dùng 40 km/h, hai làn tổng cho đường hai chiều, làn rộng 3,2 m, vỉa hè rộng 2 m. Vỉa hè được dựng thành lane liên tục thay cho toàn bộ đường đi bộ OSM riêng biệt. Chu kỳ đèn do SUMO sinh, không phải số đo. Đường đôi giữ từng chiều riêng. Bật sublane 0,4 m, bước thời gian 0,2 s và pedestrian striping. Không bật tự teleport để che bế tắc.
 
@@ -80,6 +85,8 @@ Ba mức nhập là **tổng lượt khởi hành toàn mạng mỗi giờ**, kh
 - Áp dụng mức mới từ bước mô phỏng tiếp theo. Mỗi mức nhận số hữu hạn từ 0 đến 20.000/giờ.
 - Về 0 dừng lượt mới; xe đang chạy và xe đã chờ chèn vẫn tiếp tục. Đặt lại để bắt đầu phiên sạch.
 - Tạm dừng giữ thời gian và không tích lũy nhu cầu theo thời gian máy.
+- Bấm **Bắt đầu** hiện trạng thái chờ ngay; chỉ báo đang chạy sau phản hồi từ SUMO. Thời gian, số đối tượng đang hoạt động và số lượt đã phát nằm ngay dưới cụm điều khiển. Khởi động không phản hồi trong 15 giây sẽ có thông báo lỗi.
+- Camera chuyển một lần tới phương tiện thật đầu tiên; nếu chỉ phát người đi bộ thì tới người đầu tiên. Thao tác camera thủ công hủy lần chuyển tự động. Bấm **Tìm phương tiện** để quay lại một đối tượng đang hoạt động. Không có đối tượng mới khi cả ba mức bằng 0.
 - Chọn đều giữa các đầu vào có route hợp lệ, rồi chọn route theo RNG có seed. Cùng seed và cùng lịch đổi mức tại cùng thời gian mô phỏng sẽ lặp lại kết quả.
 - “Xe chờ vào mạng” là xe đã yêu cầu nhưng chưa chèn được. “Xe thực vào · 60 giây qua” chỉ đếm xe thực sự xuất phát, không đếm người đi bộ và không đồng nghĩa nhu cầu nhập.
 - “Xe đang dừng” dùng tốc độ < 0,1 m/s; tốc độ trung bình chỉ tính phương tiện đang hoạt động, đơn vị hiển thị km/h.
@@ -90,30 +97,36 @@ Mỗi phiên tạo thư mục riêng trong `runs/`, chứa network/config/routes
 
 `simulation.py` sở hữu tiến trình SUMO và các thao tác `start`, `pause`, `reset`, `set_demand`, `step`, `snapshot`, `close`. `run.py` nối lõi này với Tkinter hoặc WebSocket. Chỉ một vòng điều khiển gọi TraCI trong mỗi phiên.
 
-Web dùng Three.js + TypeScript + Vite. Mặt đường và nút lấy trực tiếp từ mạng SUMO; nhà/nước/khuôn viên được chiếu sang cùng hệ SUMO bằng sumolib. Footprint OSM bổ sung phần ngoài vùng Overture. Chiều cao lấy `height`, sau đó `num_floors × 3 m`, cuối cùng mặc định 9 m; trường `estimated` và `heightSource` giữ nguồn gốc.
+Web dùng Three.js + TypeScript + Vite. Mặt đường được buffer theo toàn bộ tim làn và hợp nhất với nút/kết nối nội bộ của SUMO bằng Shapely; vỉa hè ghép với walkingarea, crossing thành lớp riêng. Polygon giữ các lỗ/dải phân cách, thay cho cách vẽ từng hình chữ nhật gây khe tam giác ở chỗ cong. `map.json` giữ cả `surfaces` và tim làn `roads` để đối chiếu. Nhà/nước/khuôn viên được chiếu sang cùng hệ SUMO bằng sumolib. Footprint OSM bổ sung phần ngoài vùng Overture. Chiều cao lấy `height`, sau đó `num_floors × 3 m`, cuối cùng mặc định 9 m; trường `estimated` và `heightSource` giữ nguồn gốc.
 
 Đổi SUMO XY sang Three.js bằng `X=x-originX`, `Y=height`, `Z=-(y-originY)`. Xe được lùi nửa chiều dài từ tâm cản trước, yaw theo góc SUMO. Web nhận trạng thái 5 lần/giây và nội suy giữa hai trạng thái; ngắt kết nối thì đóng băng hình ảnh, không tự tạo chuyển động.
 
-Lệnh WebSocket là JSON với `command` bằng `start`, `pause`, `resume`, `reset` hoặc `set_demand`; `demand` gồm `motorcycle`, `car`, `pedestrian`, `seed` là số nguyên không âm. Trạng thái trả về chứa `status`, `simTime`, `entities`, `metrics`, `signals`. Không có xác thực hoặc triển khai công khai trong bản chạy cục bộ này.
+Lệnh WebSocket là JSON với `command` bằng `start`, `pause`, `resume`, `reset` hoặc `set_demand`; `demand` gồm `motorcycle`, `car`, `pedestrian`, `seed` là số nguyên không âm. Trạng thái trả về chứa `status`, `simTime`, `entities`, `metrics`, `signals`, `networkId` và `runId`. Không có xác thực hoặc triển khai công khai trong bản chạy cục bộ này.
 
 ## Kiểm thử
 
 ```powershell
-# Kiểm tra số học demand và validation, không cần chạy SUMO
+# Kiểm tra mạng, polygon mặt đường và số học demand, không cần chạy SUMO
 python -m unittest discover -s tests -v
 
 # Tích hợp thật: đổi mức, pause/reset/seed, quá tải, đóng tiến trình
 $env:SUMO_INTEGRATION = '1'
 python -m unittest discover -s tests -v
 
-# Kiểm tra vị trí, bốn hướng, nội suy và build TypeScript
+# Kiểm tra vị trí, startup, nội suy và build TypeScript
 npm --prefix web test
 npm --prefix web run build
+
+# Khi máy chủ web thử nghiệm đang chạy: kiểm tra HTTP → WebSocket → SUMO
+# Lệnh này đặt lại phiên hai lần và kết thúc ở trạng thái tạm dừng
+python tests/check_web.py
 
 # Bài chạy 30 phút mô phỏng và báo hệ số thời gian thực
 python run.py --headless --duration 1800 --preset medium
 ```
 
 TraCI dùng TCP cục bộ; trong sandbox chặn loopback cần cho phép lệnh kiểm thử kết nối cục bộ. Không cần mở dịch vụ ra mạng ngoài hoặc thay đổi tường lửa.
+
+Kết quả nghiệm thu gần nhất nằm trong [`docs/acceptance.json`](docs/acceptance.json): 25 kiểm thử Python, 7 kiểm thử web và bài kiểm tra HTTP/WebSocket/SUMO. Bài chạy trung bình 30 phút đạt khoảng 26× thời gian thực, không va chạm/teleport; có một cảnh báo phanh khẩn cấp được giữ trong báo cáo. Ảnh kiểm tra: [đường nối](docs/roads-updated.png), [xe máy đầu tiên](docs/start-focused.png), [chỉ người đi bộ](docs/pedestrian-focused.png).
 
 Nguồn tham khảo: [HUST về khu Bách–Kinh–Xây](https://library.hust.edu.vn/vi/node/832), [SUMO OSM import](https://sumo.dlr.de/docs/Networks/Import/OpenStreetMap.html), [SUMO pedestrians](https://sumo.dlr.de/docs/Simulation/Pedestrians.html), [SUMO sublane](https://sumo.dlr.de/docs/Simulation/SublaneModel.html), [Overture Buildings](https://docs.overturemaps.org/guides/buildings/). Bản đồ ghi nguồn © OpenStreetMap contributors · Overture Maps Foundation.

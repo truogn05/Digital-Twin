@@ -1,5 +1,6 @@
 import './style.css';
 import { TrafficScene } from './scene.ts';
+import { networksMatch, Startup } from './startup.ts';
 import type { Demand, Kind, MapData, State } from './types.ts';
 
 document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
@@ -12,6 +13,9 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
       <h2>Điều khiển mô phỏng</h2>
       <div class="session-row"><span><i id="session-dot"></i><strong id="session-status">Chưa bắt đầu</strong></span><span id="sim-time">00:00</span></div>
       <div class="play-controls"><button id="start" class="primary">Bắt đầu</button><button id="pause" disabled>Tạm dừng</button><button id="reset" disabled>Đặt lại</button></div>
+      <p id="control-feedback" class="control-feedback" role="status" aria-live="polite">Đang tải bản đồ và kết nối máy chủ.</p>
+      <div class="running-summary"><span>Trong mạng: <strong id="active-total">0</strong></span><span>Lượt đã phát: <strong id="issued-total">0</strong></span></div>
+      <button id="find-entity" class="find-button" disabled>Tìm phương tiện</button>
       <div class="divider"></div>
       <form id="demand-form">
         <h2>Lưu lượng</h2>
@@ -23,7 +27,7 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
         <button type="submit" id="apply" class="apply-button">Áp dụng lưu lượng</button>
         <p class="field-help">Mức mới áp dụng cho lượt khởi hành tiếp theo. Nhập 0 để ngừng phát sinh mới.</p>
       </form>
-      <details class="settings"><summary>Tùy chọn tái lập</summary><label class="seed-field" for="seed">Seed <input id="seed" type="number" min="0" max="2147483647" step="1" value="42" required /></label><p class="field-help">Đổi trước khi bắt đầu phiên mới. Cùng seed và thao tác điều khiển cho kết quả lặp lại.</p></details>
+      <details class="settings"><summary>Tùy chọn tái lập</summary><label class="seed-field" for="seed">Seed <input id="seed" type="number" min="0" max="2147483647" step="1" value="42" required /></label><p class="field-help">Đổi trước khi bắt đầu hoặc đặt lại phiên. Cùng seed và thao tác điều khiển cho kết quả lặp lại.</p></details>
       <div class="divider"></div>
       <h2>Đang hoạt động</h2>
       <div class="active-metrics"><div><span><i class="legend-dot motorcycle"></i>Xe máy</span><strong id="active-motorcycle">0</strong></div><div><span><i class="legend-dot car"></i>Ô tô</span><strong id="active-car">0</strong></div><div><span><i class="legend-dot pedestrian"></i>Đi bộ</span><strong id="active-pedestrian">0</strong></div></div>
@@ -49,10 +53,14 @@ const presets: Record<string, Demand> = {
 };
 const kinds: Kind[] = ['motorcycle', 'car', 'pedestrian'];
 const format = new Intl.NumberFormat('vi-VN');
+const startup = new Startup();
 let scene: TrafficScene | undefined;
 let socket: WebSocket | undefined;
 let status: State['status'] = 'idle';
 let latest: State | undefined;
+let mapNetworkId: string | undefined;
+let mapError = '';
+let mismatchMessage = '';
 let connected = false;
 let demandDirty = false;
 let seedDirty = false;
@@ -60,46 +68,94 @@ let messageTimer = 0;
 let reconnectTimer = 0;
 let closing = false;
 
-function showMessage(message: string, error = false, persistent = false) {
+function showMessage(message: string) {
   clearTimeout(messageTimer);
   el('message').textContent = message;
-  el('message').classList.toggle('error', error);
   el('message').hidden = false;
-  if (!persistent) messageTimer = window.setTimeout(() => { el('message').hidden = true; }, 5000);
+  messageTimer = window.setTimeout(() => { el('message').hidden = true; }, 5000);
 }
 
-function refreshButtons() {
-  el<HTMLButtonElement>('start').disabled = !connected || status === 'running' || status === 'paused';
-  el<HTMLButtonElement>('pause').disabled = !connected || !['running', 'paused'].includes(status);
-  el<HTMLButtonElement>('reset').disabled = !connected || status === 'idle';
-  el<HTMLButtonElement>('apply').disabled = !connected;
+function showError(message: string) {
+  startup.fail(message);
+  refreshControls();
+}
+
+function currentEntity() {
+  return latest?.entities.find((entity) => entity.type !== 'pedestrian') || latest?.entities[0];
+}
+
+function refreshControls() {
+  const busy = Boolean(startup.pending);
+  const compatible = latest && networksMatch(mapNetworkId, latest.networkId) && !mismatchMessage;
+  const blocked = !connected || !compatible || Boolean(mapError) || busy;
+  el<HTMLButtonElement>('start').disabled = blocked || status === 'running' || status === 'paused';
+  el<HTMLButtonElement>('pause').disabled = !connected || busy || !['running', 'paused'].includes(status) || (status === 'paused' && !compatible);
+  el<HTMLButtonElement>('reset').disabled = blocked || status === 'idle';
+  el<HTMLButtonElement>('apply').disabled = blocked;
+  el<HTMLButtonElement>('find-entity').disabled = !compatible || !currentEntity() || busy;
+  el<HTMLButtonElement>('start').textContent = startup.pending?.command === 'start' ? 'Đang khởi động…' : 'Bắt đầu';
+  el<HTMLButtonElement>('reset').textContent = startup.pending?.command === 'reset' ? 'Đang đặt lại…' : 'Đặt lại';
   el<HTMLButtonElement>('pause').textContent = status === 'paused' ? 'Tiếp tục' : 'Tạm dừng';
-  el<HTMLInputElement>('seed').disabled = status === 'running' || status === 'paused';
+  el<HTMLInputElement>('seed').disabled = busy;
+  el('session-status').textContent = busy ? 'Đang khởi động SUMO' : { idle: 'Chưa bắt đầu', running: 'Đang mô phỏng', paused: 'Đã tạm dừng', error: 'Mô phỏng dừng do lỗi' }[status];
+  el('session-dot').className = busy ? 'starting' : status;
+
+  const error = mapError || mismatchMessage || startup.error;
+  let feedback = error;
+  if (!feedback) {
+    if (!connected) feedback = 'Chưa kết nối máy chủ Python. Hãy chạy python run.py --web.';
+    else if (!mapNetworkId) feedback = 'Đang tải bản đồ…';
+    else if (!latest) feedback = 'Đang chờ trạng thái từ máy chủ…';
+    else if (busy) feedback = startup.pending?.command === 'reset' ? 'Đang đặt lại mô phỏng. Vui lòng chờ phản hồi từ SUMO.' : 'Đang khởi động SUMO. Vui lòng chờ phản hồi.';
+    else if (status === 'running') {
+      const issued = kinds.reduce((sum, kind) => sum + latest!.metrics.issued[kind], 0);
+      const active = latest.entities.length;
+      const rates = kinds.map((kind) => latest!.demand[kind]).filter((rate) => rate > 0);
+      if (!rates.length) feedback = 'Đang chạy với lưu lượng 0. Nhập lưu lượng rồi bấm Áp dụng để tạo lượt mới.';
+      else if (!issued) feedback = `Đang chạy. Chờ lượt đầu tiên, khoảng ${Math.ceil(3600 / Math.max(...rates))} giây mô phỏng.`;
+      else if (!active && latest.metrics.pending) feedback = `${format.format(latest.metrics.pending)} xe đang chờ đủ chỗ để vào mạng.`;
+      else feedback = 'Mô phỏng đang chạy. Bấm Tìm phương tiện để xem ở gần.';
+    } else if (status === 'paused') feedback = 'Đã tạm dừng. Bấm Tiếp tục để chạy tiếp.';
+    else if (status === 'idle') feedback = 'Sẵn sàng. Bấm Bắt đầu để chạy mô phỏng.';
+    else feedback = latest.message || 'SUMO dừng do lỗi.';
+  }
+  el('control-feedback').textContent = feedback;
+  el('control-feedback').classList.toggle('error', Boolean(error));
+  el('control-feedback').setAttribute('role', error ? 'alert' : 'status');
 }
 
 function readDemand(): Demand | null {
   const demand = Object.fromEntries(kinds.map((kind) => [kind, Number(el<HTMLInputElement>(kind).value)])) as Demand;
   if (kinds.some((kind) => !el<HTMLInputElement>(kind).value.trim() || !Number.isFinite(demand[kind]) || demand[kind] < 0 || demand[kind] > 20000)) {
-    showMessage('Nhập lưu lượng từ 0 đến 20.000 cho từng nhóm.', true); return null;
+    showError('Nhập lưu lượng từ 0 đến 20.000 cho từng nhóm.'); return null;
   }
   return demand;
 }
 
 function send(command: string, extra: object = {}): boolean {
-  if (socket?.readyState !== WebSocket.OPEN) { showMessage('Chưa kết nối máy chủ SUMO. Hãy chạy chế độ web của chương trình Python.', true); return false; }
+  if (socket?.readyState !== WebSocket.OPEN) { showError('Chưa kết nối máy chủ Python. Hãy chạy python run.py --web.'); return false; }
+  if (command !== 'pause' && (mismatchMessage || mapError || !latest || !networksMatch(mapNetworkId, latest.networkId))) {
+    refreshControls(); return false;
+  }
   socket.send(JSON.stringify({ command, ...extra }));
   return true;
 }
 
+function requestStartup(command: 'start' | 'reset', extra: object = {}) {
+  if (!startup.begin(command, performance.now(), latest?.runId || null)) return;
+  refreshControls();
+  if (!send(command, extra)) startup.fail(startup.error || 'Không thể gửi yêu cầu khởi động. Kiểm tra bản đồ và kết nối máy chủ.');
+  refreshControls();
+}
+
 function renderState(state: State) {
-  const newMessage = state.message && (state.message !== latest?.message || state.status !== latest?.status);
   status = state.status;
   latest = state;
   const seconds = Math.floor(state.simTime);
   el('sim-time').textContent = `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
-  el('session-status').textContent = { idle: 'Chưa bắt đầu', running: 'Đang mô phỏng', paused: 'Đã tạm dừng', error: 'Mô phỏng dừng do lỗi' }[status];
-  el('session-dot').className = status;
   kinds.forEach((kind) => { el(`active-${kind}`).textContent = format.format(state.metrics.active[kind]); });
+  el('active-total').textContent = format.format(kinds.reduce((sum, kind) => sum + state.metrics.active[kind], 0));
+  el('issued-total').textContent = format.format(kinds.reduce((sum, kind) => sum + state.metrics.issued[kind], 0));
   el('pending').textContent = format.format(state.metrics.pending);
   el('inserted').textContent = format.format(state.metrics.insertedLast60);
   el('halting').textContent = format.format(state.metrics.halting);
@@ -108,34 +164,43 @@ function renderState(state: State) {
   const seedInput = el<HTMLInputElement>('seed');
   if (seedDirty && seedInput.value.trim() && Number(seedInput.value) === state.seed) seedDirty = false;
   if (!seedDirty && document.activeElement !== seedInput) seedInput.value = String(state.seed);
-  scene?.update(state);
-  refreshButtons();
-  if (newMessage) showMessage(state.message!, status === 'error', status === 'error');
+
+  if (mapNetworkId && !networksMatch(mapNetworkId, state.networkId)) {
+    mismatchMessage = 'Bản đồ và mô phỏng đang dùng hai phiên bản mạng khác nhau. Tải lại trang và khởi động lại máy chủ trước khi chạy tiếp.';
+    scene?.clearTraffic();
+    startup.fail(mismatchMessage);
+  } else if (mapNetworkId && !mismatchMessage) {
+    scene?.update(state);
+    const focus = startup.observe(state);
+    if (focus) scene?.focus(focus);
+  }
+  refreshControls();
 }
 
 function connect() {
-  const hostname = window.location.hostname === 'localhost' ? '127.0.0.1' : window.location.hostname;
-  socket = new WebSocket(`ws://${hostname}:8765`);
+  const params = new URLSearchParams(window.location.search);
+  const protocol = window.location.protocol === 'https:' ? 'wss' : 'ws';
+  const hostname = (window.location.hostname === 'localhost' ? '127.0.0.1' : window.location.hostname) || '127.0.0.1';
+  socket = new WebSocket(params.get('ws') || `${protocol}://${hostname}:${params.get('wsPort') || '8765'}`);
   socket.onopen = () => {
     connected = true; scene?.setConnected(true);
-    el('connection').innerHTML = '<i></i> SUMO đã kết nối';
+    el('connection').innerHTML = '<i></i> Máy chủ đã kết nối';
     el('connection').classList.add('online');
-    el('message').hidden = true;
-    refreshButtons();
+    refreshControls();
   };
   socket.onmessage = (event) => {
     try {
       const data = JSON.parse(event.data);
-      if (data.type === 'error') showMessage(data.message, true);
+      if (data.type === 'error') showError(data.message);
       else if (data.type === 'state') renderState(data as State);
-    } catch { showMessage('Không đọc được trạng thái mô phỏng từ máy chủ.', true); }
+    } catch { showError('Không đọc được trạng thái mô phỏng từ máy chủ. Hãy tải lại trang.'); }
   };
   socket.onclose = () => {
     connected = false; scene?.setConnected(false);
-    el('connection').innerHTML = '<i></i> Chưa kết nối SUMO';
+    el('connection').innerHTML = '<i></i> Chưa kết nối máy chủ';
     el('connection').classList.remove('online');
-    refreshButtons();
-    showMessage('Chưa kết nối máy chủ Python tại cổng 8765. Bản đồ vẫn xem được; chuyển động dừng cho đến khi kết nối lại.', false, true);
+    if (startup.pending) startup.fail('Mất kết nối trong khi khởi động SUMO. Kiểm tra cửa sổ Python rồi thử lại.');
+    refreshControls();
     if (!closing) reconnectTimer = window.setTimeout(connect, 2500);
   };
   socket.onerror = () => { socket?.close(); };
@@ -155,22 +220,34 @@ el('seed').addEventListener('input', () => { seedDirty = true; });
 el('demand-form').addEventListener('submit', (event) => {
   event.preventDefault();
   const demand = readDemand();
-  if (!demand) return;
+  if (!demand || startup.pending) return;
   if (send('set_demand', { demand })) {
     demandDirty = false;
+    startup.error = '';
+    refreshControls();
     showMessage('Đã gửi lưu lượng. Mức mới có hiệu lực từ bước mô phỏng tiếp theo.');
   }
 });
-el('start').addEventListener('click', () => {
-  const demand = readDemand(), seed = Number(el<HTMLInputElement>('seed').value);
-  if (!demand) return;
-  if (!el<HTMLInputElement>('seed').value.trim() || !Number.isInteger(seed) || seed < 0 || seed > 2147483647) { showMessage('Seed phải là số nguyên từ 0 đến 2147483647.', true); return; }
-  demandDirty = false; send('start', { seed, demand });
+function readStartParams() {
+  const demand = readDemand(), rawSeed = el<HTMLInputElement>('seed').value.trim(), seed = Number(rawSeed);
+  if (!demand || startup.pending) return null;
+  if (!rawSeed || !Number.isInteger(seed) || seed < 0 || seed > 2147483647) { showError('Seed phải là số nguyên từ 0 đến 2147483647.'); return null; }
+  demandDirty = false;
+  return { seed, demand };
+}
+el('start').addEventListener('click', () => { const params = readStartParams(); if (params) requestStartup('start', params); });
+el('pause').addEventListener('click', () => {
+  if (send(status === 'paused' ? 'resume' : 'pause')) { startup.error = ''; refreshControls(); }
 });
-el('pause').addEventListener('click', () => send(status === 'paused' ? 'resume' : 'pause'));
-el('reset').addEventListener('click', () => { demandDirty = false; send('reset'); });
-el('home').addEventListener('click', () => scene?.home());
-el('top-view').addEventListener('click', () => scene?.home(true));
+el('reset').addEventListener('click', () => { const params = readStartParams(); if (params) requestStartup('reset', params); });
+el('find-entity').addEventListener('click', () => {
+  const entity = currentEntity();
+  if (!entity || mismatchMessage) return;
+  startup.cancelFocus();
+  scene?.focus(entity);
+});
+el('home').addEventListener('click', () => { startup.cancelFocus(); scene?.home(); });
+el('top-view').addEventListener('click', () => { startup.cancelFocus(); scene?.home(true); });
 el('buildings').addEventListener('change', () => scene?.setBuildings(el<HTMLInputElement>('buildings').checked));
 el('labels').addEventListener('change', () => scene?.setLabels(el<HTMLInputElement>('labels').checked));
 
@@ -179,23 +256,30 @@ async function initMap() {
     scene = new TrafficScene(el('map'), (radians) => {
       const arrow = document.querySelector<HTMLElement>('.compass > div');
       if (arrow) arrow.style.transform = `rotate(${radians}rad)`;
-    });
-    const response = await fetch('/map.json');
+    }, () => startup.cancelFocus());
+    const response = await fetch('/map.json', { cache: 'no-store' });
     if (!response.ok) throw new Error('Thiếu dữ liệu map.json; hãy chạy bước tạo mạng đường.');
     const data: MapData = await response.json();
-    if (!Array.isArray(data.origin) || !Array.isArray(data.roads)) throw new Error('Dữ liệu bản đồ không hợp lệ.');
+    if (!Array.isArray(data.origin) || !Array.isArray(data.roads) || !Array.isArray(data.surfaces) || !data.surfaces.length || !data.networkId) {
+      throw new Error('Bản đồ thiếu dữ liệu mặt đường hoặc phiên bản mạng. Chạy lại bước tạo mạng và tải lại trang.');
+    }
     scene.load(data);
+    mapNetworkId = data.networkId;
     scene.setConnected(connected);
-    if (latest) scene.update(latest);
+    if (latest) renderState(latest);
     el('map-loading').hidden = true;
     el('map-summary').textContent = `${format.format(data.buildings.length)} công trình · ${format.format(data.roads.length)} đoạn làn`;
+    refreshControls();
   } catch (error) {
-    el('map-loading').textContent = error instanceof Error ? error.message : 'Không khởi tạo được WebGL. Hãy bật tăng tốc phần cứng của trình duyệt.';
+    mapError = error instanceof Error ? error.message : 'Không khởi tạo được WebGL. Hãy bật tăng tốc phần cứng của trình duyệt.';
+    el('map-loading').textContent = mapError;
     el('map-loading').classList.add('failed');
+    refreshControls();
   }
 }
 
-window.addEventListener('beforeunload', () => { closing = true; clearTimeout(reconnectTimer); socket?.close(); scene?.dispose(); });
-refreshButtons();
+const timeoutCheck = window.setInterval(() => { if (startup.expire(performance.now())) refreshControls(); }, 200);
+window.addEventListener('beforeunload', () => { closing = true; clearTimeout(reconnectTimer); clearInterval(timeoutCheck); socket?.close(); scene?.dispose(); });
+refreshControls();
 void initMap();
 connect();

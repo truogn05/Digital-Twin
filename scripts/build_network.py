@@ -2,7 +2,9 @@
 from __future__ import annotations
 
 import copy
+import hashlib
 import json
+import math
 import os
 from pathlib import Path
 import shutil
@@ -11,13 +13,16 @@ import sys
 import tempfile
 import time
 import xml.etree.ElementTree as ET
+from datetime import datetime, timedelta, timezone
 
 ROOT = Path(__file__).resolve().parents[1]
 if os.environ.get("SUMO_HOME"):
     sys.path.append(str(Path(os.environ["SUMO_HOME"]) / "tools"))
 import sumolib
-from shapely.geometry import LineString, Polygon, box, shape
-from shapely.ops import transform
+from sumolib.net.lane import SUMO_VEHICLE_CLASSES_DEPRECATED
+from shapely import set_precision
+from shapely.geometry import GeometryCollection, LineString, Polygon, box, shape
+from shapely.ops import transform, unary_union
 
 # Geographic clips retain real centerlines and about 250 m of approach at the boundary.
 CLIPS = {
@@ -29,6 +34,10 @@ CLIPS = {
 }
 HUST_CORRIDOR = {"856290137", "856290139", "856290140", "856290141", "856290142", "856290143", "1196399802", "1196399803"}
 SURFACE_LINKS = {"1396499075", "1333362367", "1333362368", "156006453", "1547484719"}
+CONNECTORS = {"37731470", "472431975", "36730546", "38107924", "1460717681", "28924715", "28924719"}
+CAMPUS_SPINES = {"905363915", "1217463137", "1217463138", "1217463139", "36730545"}
+CLOSED_GATE_WAY = "37731470"
+CLOSED_GATES = {"6657913066", "6657842569"}
 HUST_GATES = {"11180381340", "11180381341", "7966635637", "11101880656"}
 HUST_RULES = "https://hust.edu.vn/vi/news/hoat-dong-chung/dai-hoc-bach-khoa-ha-noi-trien-khai-quy-dinh-giao-thong-moi-trong-khuon-vien-dai-hoc-655290.html"
 
@@ -46,19 +55,22 @@ def xml_write(path, root):
 def filtered_osm():
     source = ET.parse(ROOT / "map/map.osm").getroot()
     nodes = {n.attrib["id"]: n for n in source.findall("node")}
-    coord_ids = {(round(float(n.attrib["lon"]), 10), round(float(n.attrib["lat"]), 10)): key for key, n in nodes.items()}
+    clipped_node_ids = {}
     result = ET.Element("osm", version="0.6", generator="digitalTwin pilot builder")
-    used, ways, assumptions = set(), [], []
+    used, ways, assumptions, provenance = set(), [], [], []
     next_id = -1
     for way in source.findall("way"):
         tags = {t.attrib["k"]: t.attrib["v"] for t in way.findall("tag")}
         name = tags.get("name")
-        campus = way.attrib["id"] in HUST_CORRIDOR
+        campus = way.attrib["id"] in HUST_CORRIDOR | CAMPUS_SPINES
         link = way.attrib["id"] in SURFACE_LINKS
-        if not (campus or link or (name in CLIPS and tags.get("highway") in {"primary", "secondary", "tertiary"})):
+        connector = way.attrib["id"] in CONNECTORS
+        if not (campus or link or connector or (name in CLIPS and tags.get("highway") in {"primary", "secondary", "tertiary"})):
             continue
-        coords = [(float(nodes[n.attrib["ref"]].attrib["lon"]), float(nodes[n.attrib["ref"]].attrib["lat"])) for n in way.findall("nd")]
-        clipped = LineString(coords) if campus or link else LineString(coords).intersection(box(*CLIPS[name]))
+        original_refs = [nd.attrib["ref"] for nd in way.findall("nd")]
+        coords = [(float(nodes[ref].attrib["lon"]), float(nodes[ref].attrib["lat"])) for ref in original_refs]
+        original_coord_refs = {(round(lon, 10), round(lat, 10)): ref for (lon, lat), ref in zip(coords, original_refs)}
+        clipped = LineString(coords) if campus or link or connector else LineString(coords).intersection(box(*CLIPS[name]))
         pieces = [clipped] if clipped.geom_type == "LineString" else list(getattr(clipped, "geoms", []))
         for index, line in enumerate(pieces):
             if line.is_empty or line.geom_type != "LineString" or line.length < 0.00001:
@@ -67,14 +79,15 @@ def filtered_osm():
             if index:
                 next_id -= 1
             out = ET.Element("way", id=wid, version="1")
-            for lon, lat in line.coords:
+            for point_index, (lon, lat) in enumerate(line.coords):
                 key = (round(lon, 10), round(lat, 10))
-                if key not in coord_ids:
+                nid = original_refs[point_index] if campus or link or connector else original_coord_refs.get(key)
+                if nid is None and (wid, key) not in clipped_node_ids:
                     nid = str(next_id)
                     next_id -= 1
-                    coord_ids[key] = nid
+                    clipped_node_ids[(wid, key)] = nid
                     nodes[nid] = ET.Element("node", id=nid, lon=f"{lon:.10f}", lat=f"{lat:.10f}", version="1")
-                nid = coord_ids[key]
+                nid = nid or clipped_node_ids[(wid, key)]
                 used.add(nid)
                 ET.SubElement(out, "nd", ref=nid)
             adjusted = dict(tags)
@@ -84,7 +97,14 @@ def filtered_osm():
                 adjusted["motorcar"] = "no"
                 adjusted["motorcycle"] = "yes"
                 adjusted["foot"] = "yes"
-                assumptions.append({"way": wid, "property": "campus-access", "value": "motorcycle/foot for authorized campus users; motorcar=no", "reason": HUST_RULES})
+                assumptions.append({"way": wid, "property": "campus-access", "value": "motorcycle/foot for authorized campus users; motorcar=no", "reason": HUST_RULES if wid in HUST_CORRIDOR else "pilot campus spine has no public car origin/destination"})
+            if wid == "472431975":
+                # Generate both real directions, then restrict the reverse lane to OSM's two-wheeler exceptions.
+                adjusted["oneway"] = "no"
+                assumptions.append({"way": wid, "property": "oneway", "value": "two directions generated; reverse restricted by class", "reason": "source oneway:motorcycle/moped/bicycle=no"})
+            if wid == CLOSED_GATE_WAY:
+                adjusted["name"] = "Đường nối cổng Trần Đại Nghĩa – Tạ Quang Bửu"
+                assumptions.append({"way": wid, "property": "gate-state", "value": "closed for routing; full geometry retained", "reason": "two barriers without verified opening hours or access rights"})
             for key, value in (("lanes", "1" if campus and tags.get("oneway") == "yes" else "2"), ("maxspeed", "20" if campus else "40")):
                 if key not in adjusted:
                     adjusted[key] = value
@@ -95,6 +115,7 @@ def filtered_osm():
             for key, value in adjusted.items():
                 ET.SubElement(out, "tag", k=key, v=value)
             ways.append(out)
+            provenance.append({"id": way.attrib["id"], "version": way.attrib.get("version"), "editedAt": way.attrib.get("timestamp"), "tags": tags, "derivedId": wid})
     for nid in sorted(used, key=int):
         node = copy.deepcopy(nodes[nid])
         if nid in HUST_GATES:
@@ -103,12 +124,25 @@ def filtered_osm():
         result.append(node)
     result.extend(ways)
     way_ids = {w.attrib["id"] for w in ways}
+    selected_usage = {}
+    for way in ways:
+        for nd in way.findall("nd"):
+            selected_usage.setdefault(nd.attrib["ref"], set()).add(way.attrib["id"])
+    for entry in provenance:
+        if entry["id"] not in CONNECTORS | CAMPUS_SPINES:
+            continue
+        original = next(w for w in source.findall("way") if w.attrib["id"] == entry["id"])
+        refs = [nd.attrib["ref"] for nd in original.findall("nd")]
+        barriers = [ref for ref in refs if any(t.attrib["k"] == "barrier" for t in nodes[ref].findall("tag"))]
+        entry["requiredNodes"] = list(dict.fromkeys([refs[0], refs[-1]] + [ref for ref in refs if len(selected_usage.get(ref, ())) > 1] + barriers))
+        entry["barrierNodes"] = barriers
+        entry["retainedReason"] = ("Visible TDN gate–TQB connector; gates closed until access is verified" if entry["id"] == CLOSED_GATE_WAY else "Ngo 30 connects TQB–TDN; preserve car direction and two-wheeler exception" if entry["id"] == "472431975" else "HUST internal spine connected to the restored gate corridor" if entry["id"] in CAMPUS_SPINES else f"Immediate neighborhood connector: {entry['tags'].get('name', entry['id'])}")
     for rel in source.findall("relation"):
         tags = {t.attrib["k"]: t.attrib["v"] for t in rel.findall("tag")}
         if tags.get("type") == "restriction" and all(m.attrib["ref"] in (used if m.attrib["type"] == "node" else way_ids) for m in rel.findall("member")):
             result.append(copy.deepcopy(rel))
     xml_write(ROOT / "sumo/pilot.osm.xml", result)
-    return assumptions, len(ways)
+    return assumptions, len(ways), provenance
 
 
 def convert():
@@ -117,7 +151,7 @@ def convert():
     ET.SubElement(types, "type", id="highway.service", priority="1", numLanes="1", speed="5.56", allow="pedestrian bicycle delivery motorcycle", oneway="0")
     xml_write(ROOT / "sumo/pilot.typ.xml", types)
     default_types = Path(os.environ.get("SUMO_HOME", Path(binary).resolve().parents[1])) / "data/typemap/osmNetconvert.typ.xml"
-    command = [binary, "--osm-files", "pilot.osm.xml", "--output-file", "pilot.net.xml",
+    command = [binary, "--osm-files", "pilot.osm.xml", "--output-file", "pilot.import.net.xml",
                "--type-files", f"{default_types},pilot.typ.xml",
                "--junctions.join", "true", "--tls.guess-signals", "true",
                "--tls.join", "false", "--tls.default-type", "static", "--osm.sidewalks", "true",
@@ -128,7 +162,39 @@ def convert():
     (ROOT / "sumo/pilot.build.log").write_text(proc.stdout + proc.stderr, encoding="utf-8")
     if proc.returncode:
         raise RuntimeError(proc.stderr)
+    imported = sumolib.net.readNet(str(ROOT / "sumo/pilot.import.net.xml"), withInternal=True)
+    patch = ET.Element("edges")
+    for edge in imported.getEdges():
+        sid = source_id(edge)
+        if sid == CLOSED_GATE_WAY:
+            out = ET.SubElement(patch, "edge", id=edge.getID(), disallow="all")
+            for lane in edge.getLanes():
+                ET.SubElement(out, "lane", index=str(lane.getIndex()), disallow="all")
+        elif sid == "1460717681" or (sid == "472431975" and edge.getID().startswith("-")):
+            out = ET.SubElement(patch, "edge", id=edge.getID())
+            for lane in edge.getLanes():
+                permissions = lane.getPermissions() - SUMO_VEHICLE_CLASSES_DEPRECATED - {"passenger", "private", "taxi", "bus", "coach", "truck", "trailer", "delivery", "evehicle"}
+                if sid == "472431975":
+                    permissions &= {"pedestrian", "bicycle", "motorcycle", "moped"}
+                ET.SubElement(out, "lane", index=str(lane.getIndex()), allow=" ".join(sorted(permissions)))
+    xml_write(ROOT / "sumo/pilot.access.edg.xml", patch)
+    connection_patch = ET.Element("connections")
+    for connection in ET.parse(ROOT / "sumo/pilot.import.net.xml").getroot().findall("connection"):
+        attrs = connection.attrib
+        if attrs.get("allow") == "bicycle" and "-472431975" in {attrs.get("from"), attrs.get("to")}:
+            ET.SubElement(connection_patch, "connection", **{key: attrs[key] for key in ("from", "to", "fromLane", "toLane")}, allow="bicycle motorcycle moped")
+    xml_write(ROOT / "sumo/pilot.access.con.xml", connection_patch)
+    patched = [binary, "--sumo-net-file", "pilot.import.net.xml", "--edge-files", "pilot.access.edg.xml", "--connection-files", "pilot.access.con.xml", "--output-file", "pilot.net.xml", "--offset.disable-normalization", "true", "--output.street-names", "true", "--output.original-names", "true"]
+    proc = subprocess.run(patched, cwd=ROOT / "sumo", text=True, encoding="utf-8", capture_output=True)
+    with (ROOT / "sumo/pilot.build.log").open("a", encoding="utf-8") as log:
+        log.write(proc.stdout + proc.stderr)
+    if proc.returncode:
+        raise RuntimeError(proc.stderr)
     return command
+
+
+def source_id(edge):
+    return edge.getID().lstrip("-").split("#")[0]
 
 
 def write_config():
@@ -158,8 +224,8 @@ def route_pools(net):
             neighbors = {e.getFromNode() for e in node.getIncoming() if e.getFunction() == ""} | {e.getToNode() for e in node.getOutgoing() if e.getFunction() == ""}
             neighbors.discard(node)
             return len(neighbors) == 1
-        starts = [e for e in edges if boundary(e.getFromNode())]
-        ends = [e for e in edges if boundary(e.getToNode())]
+        starts = [e for e in edges if e.getName() in CLIPS and boundary(e.getFromNode())]
+        ends = [e for e in edges if e.getName() in CLIPS and boundary(e.getToNode())]
         routes = []
         for start in starts:
             for end in ends:
@@ -173,10 +239,10 @@ def route_pools(net):
             for start_id, end_id, required in (("856290137", "856290141", {"856290139", "856290143", "1196399803"}), ("856290141", "856290140", {"856290142", "856290139"})):
                 candidates = []
                 for start in edges:
-                    if start.getID().lstrip("-").split("#")[0] != start_id or start.getLength() < 10 or start.getID().startswith("-") != (start_id == "856290141"):
+                    if start.getID().lstrip("-").split("#")[0] != start_id or start.getLength() < 4 or start.getID().startswith("-") != (start_id == "856290141"):
                         continue
                     for end in edges:
-                        if end.getID().lstrip("-").split("#")[0] != end_id or end.getLength() < 10 or end.getID().startswith("-"):
+                        if end.getID().lstrip("-").split("#")[0] != end_id or end.getLength() < 4 or end.getID().startswith("-"):
                             continue
                         path, distance = net.getShortestPath(start, end, vClass=vclass)
                         if path and required <= {e.getID().lstrip("-").split("#")[0] for e in path}:
@@ -184,7 +250,7 @@ def route_pools(net):
                 assert candidates, f"No {category} campus trip {start_id}→{end_id}"
                 _, path = max(candidates, key=lambda item: item[0])
                 assert all(e.getID().lstrip("-").split("#")[0] in HUST_CORRIDOR for e in path if e.getFunction() == ""), "Campus trip leaves the corridor"
-                routes.append({"id": f"{category}_{len(routes)}", "edges": [e.getID() for e in path if e.getFunction() == ""], "crossings": [e.getID() for e in path if e.getFunction() == "crossing"], "startPos": 5, "endPos": max(1, path[-1].getLength() - 5), "campusOnly": True})
+                routes.append({"id": f"{category}_{len(routes)}", "edges": [e.getID() for e in path if e.getFunction() == ""], "crossings": [e.getID() for e in path if e.getFunction() == "crossing"], "startPos": min(5, path[0].getLength()/2), "endPos": max(1, path[-1].getLength() - 5), "campusOnly": True})
         if not routes:
             raise RuntimeError(f"No connected {category} routes; starts={len(starts)}, ends={len(ends)}")
         pools[category] = routes
@@ -217,7 +283,17 @@ def check_coverage(net):
     assert {"601455488", "601455489", "702919609", "962177672"} <= source_ways, "Missing north end of Giai Phong"
     assert connected("37370973", "704626470", "passenger", {"838425491"}), "Giai Phong northbound does not reach Dai Co Viet"
     assert connected("962177672", "708964307", "passenger", {"711379743", "37370971"}), "Giai Phong southbound is cut off"
-    return {"hustCorridorWays": sorted(HUST_CORRIDOR), "hustGateNodes": sorted(HUST_GATES), "motorcycleAndFootBothDirections": True, "carsExcluded": True, "giaiPhongContinuousBothDirections": True, "surfaceLinks": sorted(SURFACE_LINKS), "hustTrafficRules": HUST_RULES}
+    assert CONNECTORS | CAMPUS_SPINES <= source_ways, "Missing selected real connector geometry"
+    for edge in normal:
+        sid = source_id(edge)
+        if sid == CLOSED_GATE_WAY:
+            assert not any(edge.allows(vclass) for vclass in ("passenger", "motorcycle", "pedestrian")), "Unknown gates must stay closed"
+        if sid == "1460717681":
+            assert not edge.allows("passenger"), "Destination-only Nguyen Hien must not be a car shortcut"
+        if sid == "472431975":
+            assert edge.allows("motorcycle"), "Ngo 30 must allow motorcycles both directions"
+            assert edge.allows("passenger") != edge.getID().startswith("-"), "Ngo 30 car direction was lost"
+    return {"hustCorridorWays": sorted(HUST_CORRIDOR), "hustGateNodes": sorted(HUST_GATES), "motorcycleAndFootBothDirections": True, "carsExcluded": True, "giaiPhongContinuousBothDirections": True, "surfaceLinks": sorted(SURFACE_LINKS), "selectedConnectors": sorted(CONNECTORS), "campusSpines": sorted(CAMPUS_SPINES), "unknownGatesClosed": sorted(CLOSED_GATES), "hustTrafficRules": HUST_RULES}
 
 
 def validate_routes():
@@ -251,20 +327,58 @@ def validate_routes():
         return {"simulatedSeconds": 3600, "wallSeconds": round(time.monotonic()-started, 2), "completedVehicles": len(trips.findall("tripinfo")), "completedPersons": len(trips.findall("personinfo")), "warnings": proc.stderr.strip()}
 
 
+def buffer_lane(points, width):
+    if len(points) < 2:
+        return GeometryCollection()
+    return LineString(points).buffer(width/2, cap_style="flat", join_style="round")
+
+
+def lane_kind(lane, original_sidewalks):
+    if lane.getEdge().getFunction() == "crossing":
+        return "crossing"
+    return "sidewalk" if lane.getID() in original_sidewalks or lane.getPermissions() == {"pedestrian"} else "road"
+
+
+def surface_geometries(net, original_sidewalks):
+    parts = {"road": [], "sidewalk": [], "crossing": []}
+    junctions = []
+    for edge in net.getEdges(withInternal=True):
+        for lane in edge.getLanes():
+            points = lane.getShape()
+            if edge.getFunction() == "walkingarea":
+                if len(points) >= 3:
+                    parts["sidewalk"].append(Polygon(points).buffer(0))
+            elif edge.getFunction() == "internal":
+                if lane.allows("passenger") or lane.allows("motorcycle"):
+                    parts["road"].append(buffer_lane(points, lane.getWidth()))
+            else:
+                parts[lane_kind(lane, original_sidewalks)].append(buffer_lane(points, lane.getWidth()))
+    for node in net.getNodes():
+        if node.getType() != "internal" and len(node.getShape()) >= 3:
+            junctions.append(Polygon(node.getShape()).buffer(0))
+    sidewalks = unary_union(parts["sidewalk"])
+    # Walking areas retain pedestrian islands within junctions; lane buffers retain all physical carriageways.
+    parts["road"].append(unary_union(junctions).difference(sidewalks))
+    return {"road": unary_union(parts["road"]), "sidewalk": sidewalks, "crossing": unary_union(parts["crossing"])}
+
+
 def export_map(net):
     xmin, ymin, xmax, ymax = net.getBoundary()
     context = box(xmin - 120, ymin - 120, xmax + 120, ymax + 120)
     data = {"bounds": list(context.bounds), "origin": [(xmin+xmax)/2, (ymin+ymax)/2],
-            "roads": [], "junctions": [], "buildings": [], "water": [], "land": [], "labels": [], "signals": [],
+            "networkId": hashlib.sha256((ROOT / "sumo/pilot.net.xml").read_bytes()).hexdigest(),
+            "roads": [], "surfaces": [], "barriers": [], "junctions": [], "buildings": [], "water": [], "land": [], "labels": [], "signals": [],
             "attribution": "© OpenStreetMap contributors · Overture Maps Foundation", "title": "Vùng thí điểm các trục chính Bách–Kinh–Xây"}
-    def rounded(points):
-        return [[round(float(x), 2), round(float(y), 2)] for x, y, *z in points]
+    def rounded(points, precision=2):
+        return [[round(float(x), precision), round(float(y), precision)] for x, y, *z in points]
+    imported = sumolib.net.readNet(str(ROOT / "sumo/pilot.import.net.xml"), withInternal=True)
+    original_sidewalks = {lane.getID() for edge in imported.getEdges(withInternal=True) for lane in edge.getLanes() if lane.getPermissions() == {"pedestrian"} and edge.getFunction() != "crossing"}
     for edge in net.getEdges(withInternal=True):
         function = edge.getFunction()
         if function in {"internal", "walkingarea"}:
             continue
         for lane in edge.getLanes():
-            kind = "crossing" if function == "crossing" else ("sidewalk" if lane.allows("pedestrian") and not lane.allows("passenger") else "road")
+            kind = lane_kind(lane, original_sidewalks)
             data["roads"].append({"id": lane.getID(), "name": edge.getName(), "shape": rounded(lane.getShape()), "width": lane.getWidth(), "kind": kind})
     for node in net.getNodes():
         if node.getType() == "internal":
@@ -276,11 +390,14 @@ def export_map(net):
             x, y = node.getCoord()
             tls_ids = sorted({c.getTLSID() for edge in node.getIncoming() for cc in edge.getOutgoing().values() for c in cc if c.getTLSID()})
             data["signals"].append({"id": tls_ids[0] if tls_ids else node.getID(), "nodeId": node.getID(), "x": x, "y": y})
-    def polygons(geometry):
+    def polygons(geometry, minimum_area=1, precision=2):
         if geometry.is_empty:
             return []
         pieces = [geometry] if geometry.geom_type == "Polygon" else list(getattr(geometry, "geoms", []))
-        return [[rounded(p.exterior.coords)] + [rounded(r.coords) for r in p.interiors] for p in pieces if p.geom_type == "Polygon" and p.area > 1]
+        return [[rounded(p.exterior.coords, precision)] + [rounded(r.coords, precision) for r in p.interiors] for p in pieces if p.geom_type == "Polygon" and p.area > minimum_area]
+    for kind, geometry in surface_geometries(net, original_sidewalks).items():
+        for rings in polygons(set_precision(geometry, .000001), minimum_area=1e-9, precision=6):
+            data["surfaces"].append({"kind": kind, "polygons": rings})
     coverage = []
     for layer, target in (("building", "buildings"), ("water", "water"), ("land_use", "land")):
         path = next((ROOT / "map").glob(f"*-{layer}-*.geojson"))
@@ -305,10 +422,20 @@ def export_map(net):
                     obj.update(height=float(height) if height else float(floors)*3 if floors else 9, estimated=not bool(height), heightSource="height" if height else "num_floors" if floors else "default9m")
                 data[target].append(obj)
     # OSM footprints fill the north/south margins outside the existing Overture download.
-    from shapely.ops import unary_union
     covered = unary_union(coverage)
     source = ET.parse(ROOT / "map/map.osm").getroot()
     nodes = {n.attrib["id"]: (float(n.attrib["lon"]), float(n.attrib["lat"])) for n in source.findall("node")}
+    gated_way = next(way for way in source.findall("way") if way.attrib["id"] == CLOSED_GATE_WAY)
+    gated_refs = [nd.attrib["ref"] for nd in gated_way.findall("nd")]
+    for index, node_id in enumerate(gated_refs):
+        if node_id not in CLOSED_GATES:
+            continue
+        x, y = net.convertLonLat2XY(*nodes[node_id])
+        before = net.convertLonLat2XY(*nodes[gated_refs[max(0, index-1)]])
+        after = net.convertLonLat2XY(*nodes[gated_refs[min(len(gated_refs)-1, index+1)]])
+        node = next(n for n in source.findall("node") if n.attrib["id"] == node_id)
+        barrier_type = next(t.attrib["v"] for t in node.findall("tag") if t.attrib["k"] == "barrier")
+        data["barriers"].append({"id": node_id, "x": x, "y": y, "type": barrier_type, "angle": math.degrees(math.atan2(after[0]-before[0], after[1]-before[1])) % 360})
     for way in source.findall("way"):
         tags = {t.attrib["k"]: t.attrib["v"] for t in way.findall("tag")}
         if "building" not in tags:
@@ -332,12 +459,12 @@ def export_map(net):
         x, y = net.convertLonLat2XY(*nodes[node_id])
         data["labels"].append({"text": text, "x": x, "y": y})
     save_json(ROOT / "web/public/map.json", data)
-    return {key: len(data[key]) for key in ("roads", "junctions", "buildings", "water", "land", "signals")}
+    return {key: len(data[key]) for key in ("roads", "surfaces", "barriers", "junctions", "buildings", "water", "land", "signals")}
 
 
 def main():
     (ROOT / "sumo").mkdir(exist_ok=True)
-    assumptions, way_count = filtered_osm()
+    assumptions, way_count, provenance = filtered_osm()
     command = convert()
     write_config()
     net = sumolib.net.readNet(str(ROOT / "sumo/pilot.net.xml"), withInternal=True, withPrograms=True)
@@ -345,9 +472,16 @@ def main():
     route_counts = route_pools(net)
     geometry_counts = export_map(net)
     validation = validate_routes()
+    network_id = hashlib.sha256((ROOT / "sumo/pilot.net.xml").read_bytes()).hexdigest()
+    for entry in provenance:
+        entry["url"] = f"https://www.openstreetmap.org/way/{entry['id']}"
+        if entry["id"] in CONNECTORS | CAMPUS_SPINES:
+            entry["auditCheckedAt"] = "2026-11-02"
     report = {"source": "map/map.osm", "scope": CLIPS, "osmWays": way_count, "netBounds": net.getBoundary(), "netOffset": net.getLocationOffset(), "routes": route_counts, "geometry": geometry_counts, "command": command,
+              "networkId": network_id, "routesSha256": hashlib.sha256((ROOT / "sumo/pilot.routes.json").read_bytes()).hexdigest(),
+              "sourceSha256": hashlib.sha256((ROOT / "map/map.osm").read_bytes()).hexdigest(), "builtAt": datetime.now(timezone(timedelta(hours=7))).isoformat(), "sourceWays": provenance,
               "assumptions": assumptions, "validation": validation, "coverage": coverage,
-              "limits": ["Synthetic demand; not calibrated Hanoi traffic", "Sidewalks are contiguous demo lanes replacing separate OSM footways", "Missing lane widths=3.2m, sidewalks=2m, lanes=2, speed=40km/h", "Signals retain OSM locations but static programs are generated, not surveyed", "Building heights are estimated unless explicitly provided"]}
+              "limits": ["Synthetic demand; not calibrated Hanoi traffic", "Only the 12 requested connector/spine OSM versions were checked online on 2026-11-02; other source ways retain local snapshot provenance", "Sidewalks are contiguous demo lanes replacing separate OSM footways; exact generated walkingarea polygons are included", "Missing lane widths=3.2m, sidewalks=2m, lanes=2, speed=40km/h (campus default20km/h)", "37731470 geometry is visible but all routing is closed pending verified gate rights; destination-only Nguyen Hien has no public car transit", "Nguyen Hien 28924715 retains car access but has no car OD at its destination-only boundary with1460717681; car route pools do not enter it", "Campus spine36730545 ends at parking_aisle1106598502 outside the selected pilot; no motorcycle OD or invented turnaround is added there", "Signals retain OSM locations but static programs are generated, not surveyed", "Building heights are estimated unless explicitly provided"]}
     save_json(ROOT / "sumo/pilot.manifest.json", report)
     print(json.dumps({"routes":route_counts,"geometry":geometry_counts,"osmWays":way_count},ensure_ascii=False))
 

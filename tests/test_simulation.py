@@ -1,15 +1,42 @@
 import json
+import hashlib
 import math
 import os
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 
-from simulation import KINDS, PRESETS, Simulation, advance_demand, validate_demand, validate_seed
+from simulation import KINDS, PRESETS, ROOT, Simulation, advance_demand, validate_demand, validate_seed
 from run import handle_command
 
 
 class DemandTests(unittest.TestCase):
+    def test_idle_snapshot_identifies_network_but_has_no_run(self):
+        state = Simulation().snapshot()
+        self.assertEqual(state["networkId"], hashlib.sha256((ROOT / "sumo/pilot.net.xml").read_bytes()).hexdigest())
+        self.assertIsNone(state["runId"])
+
+    def test_mixed_network_or_routes_rejected_before_launch(self):
+        for broken in ("networkId", "routesSha256"):
+            with self.subTest(broken=broken), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                (root / "sumo").mkdir()
+                network = b"<net/>"
+                routes = b"{}"
+                for name, data in (("pilot.net.xml", network), ("pilot.routes.json", routes),
+                                   ("pilot.sumocfg", b"<configuration/>"), ("pilot.types.rou.xml", b"<routes/>")):
+                    (root / "sumo" / name).write_bytes(data)
+                manifest = {"networkId": hashlib.sha256(network).hexdigest(), "routesSha256": hashlib.sha256(routes).hexdigest()}
+                manifest[broken] = "invalid"
+                (root / "sumo/pilot.manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+                with patch("simulation.ROOT", root):
+                    sim = Simulation()
+                    with self.assertRaisesRegex(RuntimeError, "phiên bản"):
+                        sim.start()
+                    self.assertIsNone(sim.connection)
+                    self.assertIsNone(sim.process)
+
     def test_fractional_rates_do_not_drift(self):
         rates = dict(zip(KINDS, (1234.5, 27, 0.1)))
         credits = dict.fromkeys(KINDS, 0.0)
@@ -60,6 +87,9 @@ class SumoIntegrationTests(unittest.TestCase):
             sim = Simulation(output_root=directory)
             try:
                 sim.start()
+                first_id = sim.snapshot()["runId"]
+                self.assertEqual(first_id, sim.run_dir.name)
+                self.assertEqual(sim.snapshot()["networkId"], hashlib.sha256((sim.run_dir / "pilot.net.xml").read_bytes()).hexdigest())
                 for _ in range(300):
                     sim.step()
                 self.assertEqual(sim.issued, {"motorcycle": 20, "car": 5, "pedestrian": 10})
@@ -70,6 +100,7 @@ class SumoIntegrationTests(unittest.TestCase):
                 self.assertEqual(sim.sim_time, paused)
                 sim.set_demand(PRESETS["high"])
                 sim.start()
+                self.assertEqual(sim.message, "Đang chạy")
                 for _ in range(300):
                     sim.step()
                 self.assertEqual(sim.issued, {"motorcycle": 60, "car": 15, "pedestrian": 30})
@@ -88,6 +119,7 @@ class SumoIntegrationTests(unittest.TestCase):
                 self.assertTrue((first_run / "pilot.manifest.json").exists())
                 sim.set_demand(PRESETS["medium"])
                 sim.reset()
+                self.assertNotEqual(sim.snapshot()["runId"], first_id)
                 for _ in range(300):
                     sim.step()
                 sim.set_demand(PRESETS["high"])
@@ -124,6 +156,7 @@ class SumoIntegrationTests(unittest.TestCase):
             sim = Simulation(output_root=directory)
             try:
                 sim.start()
+                traci_socket = sim.connection._socket
                 sim.process.terminate()
                 sim.process.wait(timeout=5)
                 with self.assertRaises(Exception):
@@ -132,6 +165,7 @@ class SumoIntegrationTests(unittest.TestCase):
                 self.assertEqual(sim.status, "error")
                 self.assertIsNone(sim.connection)
                 self.assertIsNone(sim.process)
+                self.assertEqual(traci_socket.fileno(), -1)
             finally:
                 sim.close()
 

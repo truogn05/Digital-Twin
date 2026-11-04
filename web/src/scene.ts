@@ -14,24 +14,6 @@ function polygon(rings: XY[][], origin: XY): THREE.Shape | null {
   return shape;
 }
 
-function ribbon(points: XY[], width: number, origin: XY, height: number): THREE.BufferGeometry | null {
-  if (points.length < 2) return null;
-  const positions: number[] = [];
-  for (let i = 1; i < points.length; i++) {
-    const a = points[i - 1], b = points[i];
-    const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
-    if (!length) continue;
-    const dx = -(b[1] - a[1]) / length * width / 2;
-    const dy = (b[0] - a[0]) / length * width / 2;
-    const v = (p: XY, sign: number) => [p[0] + sign * dx - origin[0], height, -(p[1] + sign * dy - origin[1])];
-    positions.push(...v(a, -1), ...v(b, -1), ...v(b, 1), ...v(a, -1), ...v(b, 1), ...v(a, 1));
-  }
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-  geometry.computeVertexNormals();
-  return geometry;
-}
-
 export class TrafficScene {
   private scene = new THREE.Scene();
   private camera = new THREE.PerspectiveCamera(42, 1, 1, 12000);
@@ -51,8 +33,9 @@ export class TrafficScene {
   private object = new THREE.Object3D();
   private frozen?: Entity[];
   private animation = 0;
+  private resizeObserver: ResizeObserver;
 
-  constructor(private element: HTMLElement, private onHeading?: (radians: number) => void) {
+  constructor(private element: HTMLElement, private onHeading?: (radians: number) => void, private onInteraction?: () => void) {
     this.scene.background = new THREE.Color(0xf2f4f6);
     this.scene.fog = new THREE.FogExp2(0xf2f4f6, 0.00017);
     this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
@@ -63,6 +46,7 @@ export class TrafficScene {
     this.element.appendChild(this.renderer.domElement);
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
     this.controls.enableDamping = true;
+    this.controls.addEventListener('start', () => this.onInteraction?.());
     this.controls.maxPolarAngle = Math.PI * 0.48;
     this.controls.minDistance = 35;
     this.controls.maxDistance = 3200;
@@ -70,7 +54,8 @@ export class TrafficScene {
     const sunlight = new THREE.DirectionalLight(0xffffff, 2.1);
     sunlight.position.set(-300, 650, 250);
     this.scene.add(sunlight, this.buildingGroup, this.labelGroup);
-    new ResizeObserver(() => this.resize()).observe(this.element);
+    this.resizeObserver = new ResizeObserver(() => this.resize());
+    this.resizeObserver.observe(this.element);
     this.resize();
     const render = () => {
       this.animation = requestAnimationFrame(render);
@@ -106,28 +91,46 @@ export class TrafficScene {
     ground.position.y = -.15;
     this.scene.add(ground);
 
-    const flat = (rings: XY[][], color: number, height: number) => {
-      const shape = polygon(rings, origin);
-      if (!shape) return;
-      const mesh = new THREE.Mesh(new THREE.ShapeGeometry(shape), new THREE.MeshStandardMaterial({ color, side: THREE.DoubleSide, roughness: 1 }));
-      mesh.rotation.x = -Math.PI / 2;
-      mesh.position.y = height;
-      this.scene.add(mesh);
+    const flatLayer = (features: MapData['land'] | undefined, color: number, height: number) => {
+      const geometries = (features || []).flatMap((f) => {
+        const shape = polygon(f.polygons, origin);
+        if (!shape) return [];
+        const geometry = new THREE.ShapeGeometry(shape);
+        geometry.rotateX(-Math.PI / 2);
+        geometry.translate(0, height, 0);
+        return [geometry];
+      });
+      if (!geometries.length) return;
+      const merged = mergeGeometries(geometries, false);
+      if (merged) this.scene.add(new THREE.Mesh(merged, new THREE.MeshStandardMaterial({ color, side: THREE.DoubleSide, roughness: 1 })));
+      geometries.forEach((geometry) => geometry.dispose());
     };
-    data.land?.forEach((feature) => flat(feature.polygons, 0xdfe9dc, -.03));
-    data.water?.forEach((feature) => flat(feature.polygons, 0x93bdcf, .01));
-    data.junctions.forEach((junction) => flat([junction.shape], 0x697079, .07));
-
-    const groups: Record<string, THREE.BufferGeometry[]> = { road: [], sidewalk: [], crossing: [] };
-    data.roads.forEach((road) => {
-      const kind = road.kind || 'road';
-      const geometry = ribbon(road.shape, road.width || 3.2, origin, kind === 'road' ? .08 : kind === 'sidewalk' ? .14 : .17);
-      if (geometry) groups[kind].push(geometry);
-    });
-    for (const [kind, geometries] of Object.entries(groups)) {
+    flatLayer(data.land, 0xdfe9dc, -.03);
+    flatLayer(data.water, 0x93bdcf, .01);
+    const surfaceStyle = {
+      road: { color: 0x697079, height: .08, offset: 0 },
+      sidewalk: { color: 0xb7bec7, height: .14, offset: -1 },
+      crossing: { color: 0xf8f8f8, height: .17, offset: -2 },
+    };
+    for (const kind of ['road', 'sidewalk', 'crossing'] as const) {
+      const style = surfaceStyle[kind];
+      const geometries = data.surfaces.filter((surface) => surface.kind === kind).flatMap((surface) => {
+        const shape = polygon(surface.polygons, origin);
+        if (!shape) return [];
+        const geometry = new THREE.ShapeGeometry(shape);
+        geometry.rotateX(-Math.PI / 2);
+        geometry.translate(0, style.height, 0);
+        return [geometry];
+      });
       if (!geometries.length) continue;
       const merged = mergeGeometries(geometries, false);
-      if (merged) this.scene.add(new THREE.Mesh(merged, new THREE.MeshStandardMaterial({ color: kind === 'road' ? 0x697079 : kind === 'crossing' ? 0xf8f8f8 : 0xb7bec7, side: THREE.DoubleSide, roughness: 1 })));
+      if (merged) {
+        const material = new THREE.MeshStandardMaterial({ color: style.color, side: THREE.DoubleSide,
+          roughness: 1, polygonOffset: style.offset !== 0, polygonOffsetFactor: style.offset, polygonOffsetUnits: style.offset });
+        const mesh = new THREE.Mesh(merged, material);
+        mesh.renderOrder = -style.offset;
+        this.scene.add(mesh);
+      }
       geometries.forEach((geometry) => geometry.dispose());
     }
 
@@ -161,12 +164,41 @@ export class TrafficScene {
       this.labelGroup.add(sprite);
     });
     data.signals?.forEach((signal) => {
-      const marker = new THREE.Mesh(new THREE.SphereGeometry(2, 8, 6), new THREE.MeshBasicMaterial({ color: 0x737d88 }));
-      marker.position.set(signal.x - origin[0], 6, -(signal.y - origin[1]));
+      const marker = new THREE.Mesh(new THREE.SphereGeometry(.3, 8, 6), new THREE.MeshBasicMaterial({ color: 0x737d88 }));
+      marker.position.set(signal.x - origin[0], 3, -(signal.y - origin[1]));
       const markers = this.signals.get(signal.id) || [];
       markers.push(marker); this.signals.set(signal.id, markers); this.scene.add(marker);
     });
+    data.barriers?.forEach((barrier) => {
+      const gate = new THREE.Group();
+      const material = new THREE.MeshStandardMaterial({ color: 0x9d514b, roughness: .9 });
+      for (const side of [-1, 1]) {
+        const post = new THREE.Mesh(new THREE.CylinderGeometry(.06, .06, 1.3, 6), material);
+        post.position.set(side * 1.6, .65, 0);
+        gate.add(post);
+      }
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(3.2, .12, .1), material);
+      bar.position.y = 1.1;
+      gate.add(bar);
+      gate.position.set(barrier.x - origin[0], .2, -(barrier.y - origin[1]));
+      gate.rotation.y = -barrier.angle * Math.PI / 180;
+      this.scene.add(gate);
+    });
     this.home();
+  }
+
+  focus(entity: Entity) {
+    if (!this.map) return;
+    const [x, z] = bodyPosition(entity, this.map.origin);
+    this.controls.target.set(x, 1, z);
+    this.camera.position.set(x + 22, 36, z + 28);
+    this.controls.update();
+  }
+
+  clearTraffic() {
+    this.current = [];
+    this.previous.clear();
+    this.frozen = undefined;
   }
 
   setBuildings(visible: boolean) { this.buildingGroup.visible = visible; }
@@ -231,5 +263,16 @@ export class TrafficScene {
     }
   }
 
-  dispose() { cancelAnimationFrame(this.animation); this.controls.dispose(); this.renderer.dispose(); }
+  dispose() {
+    cancelAnimationFrame(this.animation);
+    this.resizeObserver.disconnect();
+    this.scene.traverse((obj) => {
+      const mesh = obj as THREE.Mesh | THREE.Sprite;
+      if ('geometry' in mesh && mesh.geometry) mesh.geometry.dispose();
+      const mat = mesh.material as (THREE.Material & { map?: THREE.Texture }) | undefined;
+      if (mat) { mat.map?.dispose(); mat.dispose(); }
+    });
+    this.controls.dispose();
+    this.renderer.dispose();
+  }
 }

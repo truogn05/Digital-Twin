@@ -1,9 +1,10 @@
 """Geographic regressions for the roads reported missing from the pilot."""
 import json
+import hashlib
 import unittest
 import xml.etree.ElementTree as ET
 
-from scripts.build_network import ROOT, HUST_CORRIDOR, HUST_GATES, check_coverage, sumolib
+from scripts.build_network import ROOT, HUST_CORRIDOR, HUST_GATES, CONNECTORS, CAMPUS_SPINES, CLOSED_GATE_WAY, CLIPS, source_id, check_coverage, sumolib
 
 
 class NetworkCoverageTests(unittest.TestCase):
@@ -39,6 +40,75 @@ class NetworkCoverageTests(unittest.TestCase):
         self.assertTrue(HUST_CORRIDOR <= road_ids)
         labels = {label["text"] for label in self.map["labels"]}
         self.assertTrue({"Cổng Parabol", "Cổng Trần Đại Nghĩa", "Đường đôi Bách khoa"} <= labels)
+
+    def test_connectors_and_campus_spines_remain_present(self):
+        source_ids = {way.attrib["id"] for way in self.source.findall("way")}
+        self.assertTrue(CONNECTORS | CAMPUS_SPINES <= source_ids)
+        map_ids = {r["id"].rsplit("_", 1)[0].lstrip("-").split("#")[0] for r in self.map["roads"]}
+        self.assertTrue(CONNECTORS | CAMPUS_SPINES <= map_ids)
+
+    def test_original_node_ids_are_preserved_without_coordinate_snapping(self):
+        original = {way.attrib["id"]: way for way in ET.parse(ROOT / "map/map.osm").getroot().findall("way")}
+        filtered = {way.attrib["id"]: way for way in self.source.findall("way")}
+        for way_id in CONNECTORS | CAMPUS_SPINES:
+            self.assertEqual([nd.attrib["ref"] for nd in original[way_id].findall("nd")], [nd.attrib["ref"] for nd in filtered[way_id].findall("nd")], way_id)
+
+    def test_open_connectors_are_reachable_to_and_from_public_main_roads(self):
+        normal = [edge for edge in self.net.getEdges() if edge.getFunction() == ""]
+        main = [edge for edge in normal if edge.getName() in CLIPS]
+        selected = (CONNECTORS | CAMPUS_SPINES) - {CLOSED_GATE_WAY}
+        for edge in normal:
+            if source_id(edge) not in selected:
+                continue
+            for vclass in ("passenger", "motorcycle", "pedestrian"):
+                if not edge.allows(vclass):
+                    continue
+                if (source_id(edge), vclass) in {("28924715", "passenger"), ("36730545", "motorcycle")}:
+                    # These terminate at destination/parking boundaries, with no new internal OD or guessed turnaround.
+                    continue
+                self.assertTrue(any(road.allows(vclass) and self.net.getShortestPath(road, edge, vClass=vclass)[0] for road in main), f"{edge.getID()} unreachable from main roads: {vclass}")
+                self.assertTrue(any(road.allows(vclass) and self.net.getShortestPath(edge, road, vClass=vclass)[0] for road in main), f"{edge.getID()} cannot return to main roads: {vclass}")
+
+    def test_ngo_30_motorcycle_exception_and_car_direction(self):
+        ngo_30 = [e for e in self.net.getEdges() if source_id(e) == "472431975"]
+        self.assertTrue(any(e.getID().startswith("-") for e in ngo_30))
+        self.assertTrue(any(not e.getID().startswith("-") for e in ngo_30))
+        for edge in ngo_30:
+            self.assertTrue(edge.allows("motorcycle"))
+            self.assertEqual(edge.allows("passenger"), not edge.getID().startswith("-"))
+
+    def test_unknown_gates_and_destination_access_block_transit(self):
+        for edge in self.net.getEdges():
+            if source_id(edge) == CLOSED_GATE_WAY:
+                for vclass in ("passenger", "motorcycle", "pedestrian"):
+                    self.assertFalse(edge.allows(vclass))
+            if source_id(edge) == "1460717681":
+                self.assertFalse(edge.allows("passenger"))
+        for category, routes in self.pools.items():
+            for route in routes:
+                self.assertFalse(any(source_id(self.net.getEdge(edge)) == CLOSED_GATE_WAY for edge in route["edges"]))
+                if not route.get("campusOnly"):
+                    self.assertIn(self.net.getEdge(route["edges"][0]).getName(), CLIPS)
+                    self.assertIn(self.net.getEdge(route["edges"][-1]).getName(), CLIPS)
+                if category == "car":
+                    self.assertFalse(any(source_id(self.net.getEdge(edge)) == "28924715" for edge in route["edges"]))
+                if category == "motorcycle":
+                    self.assertFalse(any(source_id(self.net.getEdge(edge)) == "36730545" for edge in route["edges"]))
+
+    def test_assets_match_final_network_and_original_source_provenance(self):
+        manifest = json.loads((ROOT / "sumo/pilot.manifest.json").read_text(encoding="utf-8"))
+        network_id = hashlib.sha256((ROOT / "sumo/pilot.net.xml").read_bytes()).hexdigest()
+        self.assertEqual(self.map["networkId"], network_id)
+        self.assertEqual(manifest["networkId"], network_id)
+        self.assertEqual(manifest["routesSha256"], hashlib.sha256((ROOT / "sumo/pilot.routes.json").read_bytes()).hexdigest())
+        records = {entry["id"]: entry for entry in manifest["sourceWays"]}
+        self.assertEqual(records[CLOSED_GATE_WAY]["version"], "23")
+        self.assertEqual(records[CLOSED_GATE_WAY]["auditCheckedAt"], "2026-11-02")
+        self.assertEqual(records["472431975"]["tags"]["oneway:motorcycle"], "no")
+        self.assertIn("283127795", records[CLOSED_GATE_WAY]["requiredNodes"])
+        self.assertIn("442572167", records[CLOSED_GATE_WAY]["requiredNodes"])
+        self.assertIn("closed", records[CLOSED_GATE_WAY]["retainedReason"])
+        self.assertEqual(len(self.map["barriers"]), 2)
 
 
 if __name__ == "__main__":
