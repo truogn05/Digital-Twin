@@ -24,12 +24,12 @@ from traci import constants as tc
 
 KINDS = ("motorcycle", "car", "pedestrian")
 PRESETS = {
-    "low": dict(zip(KINDS, (600, 150, 300))),
-    "medium": dict(zip(KINDS, (1200, 300, 600))),
-    "high": dict(zip(KINDS, (2400, 600, 1200))),
+    "low": dict(zip(KINDS, (1200, 300, 600))),
+    "medium": dict(zip(KINDS, (2400, 600, 1200))),
+    "high": dict(zip(KINDS, (24000, 6000, 12000))),
 }
 STEP = 0.2
-MAX_RATE = 20_000
+MAX_RATE = 100_000
 
 
 def validate_demand(demand):
@@ -123,13 +123,14 @@ class Simulation:
             for route in sorted(routes[kind], key=lambda r: r["id"]):
                 if not route["edges"]:
                     raise ValueError(f"Route rỗng: {route['id']}")
-                origins[route["edges"][0]].append(route)
+                for _ in range(max(1, int(route.get("weight", 1)))):
+                    origins[route["edges"][0]].append(route)
             if not origins:
                 raise ValueError(f"Không có route cho {kind}.")
             self.route_pools[kind] = dict(sorted(origins.items()))
             self.origin_choices[kind] = [
                 edge for edge, pool in self.route_pools[kind].items()
-                for _ in range(1 if pool[0].get("campusOnly") else len(pool))
+                for _ in range(len(pool))
             ]
         self._log = (self.run_dir / "sumo.log").open("w", encoding="utf-8")
         self._demand_log = (self.run_dir / "demand.jsonl").open("w", encoding="utf-8")
@@ -157,9 +158,8 @@ class Simulation:
                                              waitBetweenRetries=0.1, proc=self.process)
             self.connection._socket.settimeout(10)
             for kind in ("motorcycle", "car"):
-                for pool in self.route_pools[kind].values():
-                    for route in pool:
-                        self.connection.route.add(route["id"], route["edges"])
+                for route in sorted(routes[kind], key=lambda r: r["id"]):
+                    self.connection.route.add(route["id"], route["edges"])
             self.dimensions = {kind: (self.connection.vehicletype.getLength(kind),
                                       self.connection.vehicletype.getWidth(kind)) for kind in KINDS}
             version = self.connection.getVersion()
@@ -213,10 +213,13 @@ class Simulation:
                 route = rng.choice(pools[origin])
                 object_id = f"{kind}_{self.issued[kind]:07d}"
                 if kind == "pedestrian":
-                    c.person.add(object_id, route["edges"][0], route.get("startPos", 0), typeID=kind)
+                    start_pos = route.get("startPos", 0)
+                    max_pos = route.get("maxStartPos", start_pos)
+                    pos = rng.uniform(start_pos, max_pos) if max_pos > start_pos else start_pos
+                    c.person.add(object_id, route["edges"][0], pos, typeID=kind)
                     c.person.appendWalkingStage(object_id, route["edges"], route.get("endPos", -1))
                 else:
-                    c.vehicle.add(object_id, route["id"], typeID=kind, departLane="best", departSpeed="desired")
+                    c.vehicle.add(object_id, route["id"], typeID=kind, departLane="best", departPos="free", departSpeed="max")
                 self.issued[kind] += 1
                 self._departures_log.write(json.dumps({"simTime": round(self.sim_time, 6), "id": object_id,
                                                        "route": route["id"]}) + "\n")

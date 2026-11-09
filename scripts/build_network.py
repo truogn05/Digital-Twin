@@ -224,6 +224,42 @@ def route_pools(net):
             neighbors = {e.getFromNode() for e in node.getIncoming() if e.getFunction() == ""} | {e.getToNode() for e in node.getOutgoing() if e.getFunction() == ""}
             neighbors.discard(node)
             return len(neighbors) == 1
+        def way_edges(wid):
+            group = [e for e in edges if e.getID().split("#")[0] == wid]
+            assert group, f"No {category} edge for {wid}"
+            return sorted(group, key=lambda e: int(e.getID().split("#")[1]) if "#" in e.getID() else 0, reverse=wid.startswith("-"))
+        def add_via(waypoints, **flags):
+            groups = [way_edges(w) for w in waypoints]
+            start_candidates = [s for s in groups[0] if s.getLength() >= 4] or groups[0]
+            end_candidates = [t for t in reversed(groups[-1]) if t.getLength() >= 4] or list(reversed(groups[-1]))
+            start_edge = next((s for s in start_candidates if any(net.getShortestPath(s, t, vClass=vclass)[0] for t in end_candidates)), None)
+            if not start_edge:
+                return False
+            full = [start_edge]
+            for group in groups[1:-1]:
+                options = []
+                for e in group:
+                    seg, cost = net.getShortestPath(full[-1], e, vClass=vclass)
+                    if seg and any(net.getShortestPath(e, t, vClass=vclass)[0] for t in end_candidates):
+                        options.append((cost, seg))
+                if not options:
+                    return False
+                _, seg = min(options, key=lambda item: item[0])
+                full.extend(seg[1:])
+            end_edge = next((t for t in end_candidates if net.getShortestPath(full[-1], t, vClass=vclass)[0]), None)
+            if not end_edge:
+                return False
+            seg, _ = net.getShortestPath(full[-1], end_edge, vClass=vclass)
+            full.extend(seg[1:])
+            norm = [e for e in full if e.getFunction() == ""]
+            if len(norm) != len(set(norm)):
+                return False
+            signed_ways = {e.getID().split("#")[0] for e in norm}
+            if any(w.lstrip("-") in signed_ways and f"-{w.lstrip('-')}" in signed_ways for w in signed_ways):
+                return False
+            start_pos = min(5.0, norm[0].getLength() / 2)
+            routes.append({"id": f"{category}_{len(routes)}", "edges": [e.getID() for e in norm], "crossings": [e.getID() for e in full if e.getFunction() == "crossing"], "startPos": round(start_pos, 3), "maxStartPos": round(max(start_pos, norm[0].getLength() - 2.0), 3), "endPos": round(max(1.0, norm[-1].getLength() - 5.0), 3), **flags})
+            return True
         starts = [e for e in edges if e.getName() in CLIPS and boundary(e.getFromNode())]
         ends = [e for e in edges if e.getName() in CLIPS and boundary(e.getToNode())]
         routes = []
@@ -233,8 +269,38 @@ def route_pools(net):
                     continue
                 path, cost = net.getShortestPath(start, end, vClass=vclass, withInternal=False)
                 if path and sum(e.getLength() for e in path) >= 150:
-                    routes.append({"id": f"{category}_{len(routes)}", "edges": [e.getID() for e in path if e.getFunction() == ""], "crossings": [e.getID() for e in path if e.getFunction() == "crossing"], "startPos": 5, "endPos": max(1, end.getLength() - 5)})
+                    norm = [e for e in path if e.getFunction() == ""]
+                    routes.append({"id": f"{category}_{len(routes)}", "edges": [e.getID() for e in norm], "crossings": [e.getID() for e in path if e.getFunction() == "crossing"], "startPos": 5, "maxStartPos": round(max(5.0, norm[0].getLength() - 2.0), 3), "endPos": max(1, end.getLength() - 5)})
+        # Hotspot routes through Cổng Trần Đại Nghĩa (Phố Trần Đại Nghĩa both directions + connectors)
+        for waypoints in (
+            ("946030627", "-37731777", "-1231582014", "-1226367640", "-953227384", "163843399", "704626468", "709685353"),
+            ("28924692", "838419183", "946030639", "-37731777", "-1231582014", "-1226367640", "-953227384", "163843399", "704626468", "709685353"),
+            ("875229047", "708964308", "37370973", "946030659", "704606545", "-708533143", "-37731777", "-1231582014", "-1226367640", "-953227384", "163843399", "704626468", "709685353"),
+            ("838419179", "163843398", "953227384", "1226367640", "1231582014", "37731777", "-946030627"),
+            ("838419179", "163843398", "953227384", "1226367640", "1231582014", "37731777", "-946030639", "953227387", "702906185"),
+            ("163843398", "953227384", "1226367640", "1231582014", "37731777", "-946030627"),
+            ("163843398", "953227384", "1226367640", "1231582014", "37731777", "-946030639", "953227387", "702906185"),
+            ("-838419184", "-472431976", "472431975", "1231582014", "37731777", "-946030627"),
+        ):
+            add_via(waypoints, gateHotspot=True, weight=5)
+        # Connector coverage: Ngõ 106 Lê Thanh Nghị (38107924), Ngõ 40 Tạ Quang Bửu (36730546), Ngõ 27 Tạ Quang Bửu (28924719)
+        for waypoints in (
+            ("946030627", "-946030639", "38107924", "36730546", "-472431976", "709685353"),
+            ("838419179", "163843398", "1231582014", "37731777", "-946030639", "38107924", "36730546", "472431976", "838419184"),
+            ("163843398", "1231582014", "37731777", "-946030639", "38107924", "36730546", "472431976", "838419184"),
+            ("-838419184", "-472431976", "-36730546", "-38107924", "946030639", "-37731777", "-1231582014", "163843399", "704626468", "709685353"),
+            ("28924692", "702906185", "-28924719", "838419184"),
+        ):
+            add_via(waypoints, weight=2)
         if category != "car":
+            # Phố Nguyễn Hiền (1460717681 + 28924715) and reverse Ngõ 30 Tạ Quang Bửu (-472431975)
+            for waypoints in (
+                ("28924692", "838419183", "1460717681", "28924715", "838419184"),
+                ("946030627", "-946030639", "1460717681", "28924715", "28924719", "702906185"),
+                ("-838419184", "-28924715", "-1460717681", "946030639", "-37731777", "-1231582014", "-472431975", "-472431976", "709685353"),
+                ("163843398", "953227384", "1226367640", "-472431975", "472431976", "838419184"),
+            ):
+                add_via(waypoints, weight=2)
             # These trips represent campus customers; public boundary trips alone rarely choose the campus sidewalks.
             for start_id, end_id, required in (("856290137", "856290141", {"856290139", "856290143", "1196399803"}), ("856290141", "856290140", {"856290142", "856290139"})):
                 candidates = []
@@ -250,7 +316,42 @@ def route_pools(net):
                 assert candidates, f"No {category} campus trip {start_id}→{end_id}"
                 _, path = max(candidates, key=lambda item: item[0])
                 assert all(e.getID().lstrip("-").split("#")[0] in HUST_CORRIDOR for e in path if e.getFunction() == ""), "Campus trip leaves the corridor"
-                routes.append({"id": f"{category}_{len(routes)}", "edges": [e.getID() for e in path if e.getFunction() == ""], "crossings": [e.getID() for e in path if e.getFunction() == "crossing"], "startPos": min(5, path[0].getLength()/2), "endPos": max(1, path[-1].getLength() - 5), "campusOnly": True})
+                norm = [e for e in path if e.getFunction() == ""]
+                start_pos = min(5.0, norm[0].getLength() / 2)
+                routes.append({"id": f"{category}_{len(routes)}", "edges": [e.getID() for e in norm], "crossings": [e.getID() for e in path if e.getFunction() == "crossing"], "startPos": start_pos, "maxStartPos": round(max(start_pos, norm[0].getLength() - 2.0), 3), "endPos": max(1, norm[-1].getLength() - 5), "campusOnly": True, "gateHotspot": True, "weight": 6})
+            # Campus internal branches (3 red dots) spawning & queueing at Cổng Trần Đại Nghĩa
+            for waypoints in (
+                # Branch 1 (North/East internal road: 905363915, 1217463138, 1217463139, 1217463137)
+                ("-1217463137", "856290140", "37731777", "-946030627"),
+                ("1217463138", "-1217463137", "856290140", "37731777", "-946030639", "953227387", "702906185"),
+                ("1217463138", "-1217463137", "856290140", "-1231582014", "-472431975", "472431976", "702906185"),
+                ("-905363915", "1217463138", "-1217463137", "856290140", "37731777", "-946030627"),
+                ("856290137", "1217463137", "1217463139", "905363915", "856290141"),
+                ("1231582014", "856290137", "1217463137", "1217463139", "905363915"),
+                # Branch 2 (Main divided avenue before Cổng Trần Đại Nghĩa: 856290140, -856290139, 856290142)
+                ("856290140", "37731777", "-946030627"),
+                ("856290140", "37731777", "-946030639", "38107924", "36730546", "-472431976", "709685353"),
+                ("856290140", "-1231582014", "-472431975", "-472431976", "709685353"),
+                ("-856290139", "856290140", "37731777", "-946030639", "953227387", "702906185"),
+                ("856290142", "-856290139", "856290140", "37731777", "-946030627"),
+                ("856290142", "-856290139", "856290140", "-1231582014", "-1226367640", "-953227384", "163843399", "704626468", "709685353"),
+                ("-856290141", "856290142", "-856290139", "856290140", "37731777", "-946030627"),
+                ("1231582014", "856290137", "856290139", "856290143", "1196399803", "856290141"),
+                ("946030627", "-37731777", "856290137", "856290139", "856290143", "1196399803", "856290141"),
+                # Branch 3 (South internal road: 36730545)
+                ("36730545", "856290140", "37731777", "-946030627"),
+                ("36730545", "856290140", "37731777", "-946030639", "38107924", "36730546", "472431976", "838419184"),
+                ("36730545", "856290140", "-1231582014", "-472431975", "472431976", "838419184"),
+                ("36730545", "1217463137", "1217463139", "905363915"),
+                ("856290137", "-36730545"),
+                ("1231582014", "856290137", "-36730545"),
+                ("-1460717681", "946030639", "-946030627"),
+                ("28924715", "838419184"),
+            ):
+                add_via(waypoints, campusOnly=True, gateHotspot=True, weight=6)
+            covered_ways = {e.lstrip("-").split("#")[0] for r in routes for e in r["edges"]}
+            missing = ((CONNECTORS - {CLOSED_GATE_WAY}) | CAMPUS_SPINES | (HUST_CORRIDOR - {"1196399802"})) - covered_ways
+            assert not missing, f"Missing {category} coverage: {sorted(missing)}"
         if not routes:
             raise RuntimeError(f"No connected {category} routes; starts={len(starts)}, ends={len(ends)}")
         pools[category] = routes
@@ -321,8 +422,10 @@ def validate_routes():
         trips = ET.parse(temp / "tripinfo.xml").getroot()
         assert len(trips.findall("tripinfo")) == len(pools["car"]) + len(pools["motorcycle"])
         assert len(trips.findall("personinfo")) == len(pools["pedestrian"])
-        assert all(float(t.attrib["arrival"]) >= 0 for t in trips.findall("tripinfo")), "Unfinished vehicle test routes"
-        assert all(float(w.attrib["arrival"]) >= 0 for p in trips.findall("personinfo") for w in p), "Unfinished pedestrian test routes"
+        unfinished_veh = [t.attrib["id"] for t in trips.findall("tripinfo") if float(t.attrib["arrival"]) < 0]
+        unfinished_ped = [p.attrib["id"] for p in trips.findall("personinfo") for w in p if float(w.attrib["arrival"]) < 0]
+        assert not unfinished_veh, f"Unfinished vehicle test routes: {unfinished_veh}"
+        assert not unfinished_ped, f"Unfinished pedestrian test routes: {unfinished_ped}"
         assert any(r["crossings"] for r in pools["pedestrian"]), "Missing pedestrian crossing test routes"
         return {"simulatedSeconds": 3600, "wallSeconds": round(time.monotonic()-started, 2), "completedVehicles": len(trips.findall("tripinfo")), "completedPersons": len(trips.findall("personinfo")), "warnings": proc.stderr.strip()}
 

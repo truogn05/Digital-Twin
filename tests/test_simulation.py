@@ -58,7 +58,7 @@ class DemandTests(unittest.TestCase):
             self.assertEqual(total["car"] - before["car"], rate // 360)
 
     def test_validation_at_control_boundary(self):
-        for value in (-1, math.inf, math.nan, True, "600", 20001, 10**400):
+        for value in (-1, math.inf, math.nan, True, "600", 100001, 10**400):
             with self.subTest(value=value), self.assertRaises(ValueError):
                 validate_demand({**PRESETS["low"], "car": value})
         with self.assertRaises(ValueError):
@@ -92,7 +92,7 @@ class SumoIntegrationTests(unittest.TestCase):
                 self.assertEqual(sim.snapshot()["networkId"], hashlib.sha256((sim.run_dir / "pilot.net.xml").read_bytes()).hexdigest())
                 for _ in range(300):
                     sim.step()
-                self.assertEqual(sim.issued, {"motorcycle": 20, "car": 5, "pedestrian": 10})
+                self.assertEqual(sim.issued, {"motorcycle": 40, "car": 10, "pedestrian": 20})
                 paused = sim.sim_time
                 sim.pause()
                 for _ in range(5):
@@ -103,7 +103,7 @@ class SumoIntegrationTests(unittest.TestCase):
                 self.assertEqual(sim.message, "Đang chạy")
                 for _ in range(300):
                     sim.step()
-                self.assertEqual(sim.issued, {"motorcycle": 60, "car": 15, "pedestrian": 30})
+                self.assertEqual(sim.issued, {"motorcycle": 440, "car": 110, "pedestrian": 220})
                 sim.set_demand(dict.fromkeys(KINDS, 0))
                 issued = sim.issued.copy()
                 for _ in range(50):

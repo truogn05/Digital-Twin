@@ -9,8 +9,16 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
     <span class="connection" id="connection" role="status"><i></i> Đang kết nối</span>
   </header>
   <main class="workspace">
-    <aside class="sidebar" aria-label="Điều khiển mô phỏng">
-      <h2>Điều khiển mô phỏng</h2>
+    <aside class="sidebar" id="sidebar" aria-label="Điều khiển mô phỏng">
+      <div class="sidebar-header">
+        <h2>Điều khiển mô phỏng</h2>
+        <button type="button" id="sidebar-close" class="sidebar-close-btn" title="Thu gọn thanh điều khiển" aria-label="Thu gọn thanh điều khiển">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
       <div class="session-row"><span><i id="session-dot"></i><strong id="session-status">Chưa bắt đầu</strong></span><span id="sim-time">00:00</span></div>
       <div class="play-controls"><button id="start" class="primary">Bắt đầu</button><button id="pause" disabled>Tạm dừng</button><button id="reset" disabled>Đặt lại</button></div>
       <p id="control-feedback" class="control-feedback" role="status" aria-live="polite">Đang tải bản đồ và kết nối máy chủ.</p>
@@ -21,9 +29,9 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
         <h2>Lưu lượng</h2>
         <p class="section-help">Tổng số lượt khởi hành toàn mạng mỗi giờ.</p>
         <div class="presets" aria-label="Kịch bản lưu lượng"><button type="button" data-preset="low">Thưa</button><button type="button" data-preset="normal" class="selected">Trung bình</button><button type="button" data-preset="high">Đông</button></div>
-        <label class="demand-field"><span><i class="legend-dot motorcycle"></i>Xe máy <small>xe/giờ</small></span><input id="motorcycle" name="motorcycle" type="number" min="0" max="20000" step="1" value="1200" required inputmode="numeric" /></label>
-        <label class="demand-field"><span><i class="legend-dot car"></i>Ô tô <small>xe/giờ</small></span><input id="car" name="car" type="number" min="0" max="20000" step="1" value="300" required inputmode="numeric" /></label>
-        <label class="demand-field"><span><i class="legend-dot pedestrian"></i>Người đi bộ <small>người/giờ</small></span><input id="pedestrian" name="pedestrian" type="number" min="0" max="20000" step="1" value="600" required inputmode="numeric" /></label>
+        <label class="demand-field"><span><i class="legend-dot motorcycle"></i>Xe máy <small>xe/giờ</small></span><input id="motorcycle" name="motorcycle" type="number" min="0" max="100000" step="1" value="2400" required inputmode="numeric" /></label>
+        <label class="demand-field"><span><i class="legend-dot car"></i>Ô tô <small>xe/giờ</small></span><input id="car" name="car" type="number" min="0" max="100000" step="1" value="600" required inputmode="numeric" /></label>
+        <label class="demand-field"><span><i class="legend-dot pedestrian"></i>Người đi bộ <small>người/giờ</small></span><input id="pedestrian" name="pedestrian" type="number" min="0" max="100000" step="1" value="1200" required inputmode="numeric" /></label>
         <button type="submit" id="apply" class="apply-button">Áp dụng lưu lượng</button>
         <p class="field-help">Mức mới áp dụng cho lượt khởi hành tiếp theo. Nhập 0 để ngừng phát sinh mới.</p>
       </form>
@@ -35,6 +43,11 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
       <p class="notice">Lưu lượng giả định, chưa hiệu chỉnh theo thực địa.</p>
     </aside>
     <section class="map-panel" aria-label="Bản đồ mô phỏng 3D">
+      <button type="button" id="sidebar-open" class="sidebar-open-btn" title="Mở thanh điều khiển" aria-label="Mở thanh điều khiển" hidden>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="9 18 15 12 9 6"></polyline>
+        </svg>
+      </button>
       <div id="map"></div>
       <div id="map-loading" class="map-loading" role="status"><span class="spinner"></span> Đang tải bản đồ…</div>
       <div class="map-tools"><button id="home" title="Trở về góc nhìn ban đầu">Góc nhìn mặc định</button><button id="top-view" title="Nhìn từ trên xuống">Nhìn từ trên</button><label><input id="buildings" type="checkbox" checked /> Khối nhà</label><label><input id="labels" type="checkbox" checked /> Địa danh</label></div>
@@ -47,9 +60,9 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
 
 const el = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const presets: Record<string, Demand> = {
-  low: { motorcycle: 600, car: 150, pedestrian: 300 },
-  normal: { motorcycle: 1200, car: 300, pedestrian: 600 },
-  high: { motorcycle: 2400, car: 600, pedestrian: 1200 },
+  low: { motorcycle: 1200, car: 300, pedestrian: 600 },
+  normal: { motorcycle: 2400, car: 600, pedestrian: 1200 },
+  high: { motorcycle: 24000, car: 6000, pedestrian: 12000 },
 };
 const kinds: Kind[] = ['motorcycle', 'car', 'pedestrian'];
 const format = new Intl.NumberFormat('vi-VN');
@@ -126,8 +139,8 @@ function refreshControls() {
 
 function readDemand(): Demand | null {
   const demand = Object.fromEntries(kinds.map((kind) => [kind, Number(el<HTMLInputElement>(kind).value)])) as Demand;
-  if (kinds.some((kind) => !el<HTMLInputElement>(kind).value.trim() || !Number.isFinite(demand[kind]) || demand[kind] < 0 || demand[kind] > 20000)) {
-    showError('Nhập lưu lượng từ 0 đến 20.000 cho từng nhóm.'); return null;
+  if (kinds.some((kind) => !el<HTMLInputElement>(kind).value.trim() || !Number.isFinite(demand[kind]) || demand[kind] < 0 || demand[kind] > 100000)) {
+    showError('Nhập lưu lượng từ 0 đến 100.000 cho từng nhóm.'); return null;
   }
   return demand;
 }
@@ -250,6 +263,39 @@ el('home').addEventListener('click', () => { startup.cancelFocus(); scene?.home(
 el('top-view').addEventListener('click', () => { startup.cancelFocus(); scene?.home(true); });
 el('buildings').addEventListener('change', () => scene?.setBuildings(el<HTMLInputElement>('buildings').checked));
 el('labels').addEventListener('change', () => scene?.setLabels(el<HTMLInputElement>('labels').checked));
+
+const sidebar = el('sidebar');
+const workspace = document.querySelector<HTMLElement>('.workspace');
+const sidebarCloseBtn = el<HTMLButtonElement>('sidebar-close');
+const sidebarOpenBtn = el<HTMLButtonElement>('sidebar-open');
+
+function setSidebarCollapsed(collapsed: boolean) {
+  if (!sidebar || !workspace || !sidebarOpenBtn) return;
+  if (collapsed) {
+    workspace.classList.add('sidebar-collapsed');
+    sidebar.classList.add('collapsed');
+    sidebar.setAttribute('aria-hidden', 'true');
+    sidebarOpenBtn.hidden = false;
+    sidebarOpenBtn.focus();
+  } else {
+    workspace.classList.remove('sidebar-collapsed');
+    sidebar.classList.remove('collapsed');
+    sidebar.removeAttribute('aria-hidden');
+    sidebarOpenBtn.hidden = true;
+    sidebarCloseBtn?.focus();
+  }
+  window.setTimeout(() => {
+    window.dispatchEvent(new Event('resize'));
+  }, 300);
+}
+
+sidebarCloseBtn?.addEventListener('click', () => setSidebarCollapsed(true));
+sidebarOpenBtn?.addEventListener('click', () => setSidebarCollapsed(false));
+sidebar?.addEventListener('transitionend', (event) => {
+  if (event.propertyName === 'margin-left') {
+    window.dispatchEvent(new Event('resize'));
+  }
+});
 
 async function initMap() {
   try {

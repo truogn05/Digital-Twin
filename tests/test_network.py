@@ -30,10 +30,12 @@ class NetworkCoverageTests(unittest.TestCase):
     def test_authorized_campus_trips_exist_both_directions(self):
         for category in ("motorcycle", "pedestrian"):
             campus = [r for r in self.pools[category] if r.get("campusOnly")]
-            self.assertEqual(len(campus), 2)
+            self.assertGreaterEqual(len(campus), 10)
             for route in campus:
                 self.assertTrue(all(self.net.getEdge(edge).allows(category) for edge in route["edges"]))
-        self.assertFalse(any(any(edge.lstrip("-").split("#")[0] in HUST_CORRIDOR for edge in route["edges"]) for route in self.pools["car"]))
+            used_ways = {source_id(self.net.getEdge(edge)) for route in campus for edge in route["edges"]}
+            self.assertTrue(CAMPUS_SPINES <= used_ways)
+        self.assertFalse(any(any(edge.lstrip("-").split("#")[0] in HUST_CORRIDOR | CAMPUS_SPINES for edge in route["edges"]) for route in self.pools["car"]))
 
     def test_map_contains_corridor_and_named_gates(self):
         road_ids = {r["id"].split("_")[0].lstrip("-").split("#")[0] for r in self.map["roads"] if r["kind"] == "road"}
@@ -92,8 +94,9 @@ class NetworkCoverageTests(unittest.TestCase):
                     self.assertIn(self.net.getEdge(route["edges"][-1]).getName(), CLIPS)
                 if category == "car":
                     self.assertFalse(any(source_id(self.net.getEdge(edge)) == "28924715" for edge in route["edges"]))
-                if category == "motorcycle":
-                    self.assertFalse(any(source_id(self.net.getEdge(edge)) == "36730545" for edge in route["edges"]))
+            if category != "car":
+                covered = {source_id(self.net.getEdge(edge)) for route in routes for edge in route["edges"]}
+                self.assertTrue((CONNECTORS - {CLOSED_GATE_WAY}) | CAMPUS_SPINES <= covered)
 
     def test_assets_match_final_network_and_original_source_provenance(self):
         manifest = json.loads((ROOT / "sumo/pilot.manifest.json").read_text(encoding="utf-8"))
