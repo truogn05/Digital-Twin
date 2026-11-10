@@ -35,10 +35,10 @@ CLIPS = {
 HUST_CORRIDOR = {"856290137", "856290139", "856290140", "856290141", "856290142", "856290143", "1196399802", "1196399803"}
 SURFACE_LINKS = {"1396499075", "1333362367", "1333362368", "156006453", "1547484719"}
 CONNECTORS = {"37731470", "472431975", "36730546", "38107924", "1460717681", "28924715", "28924719"}
-CAMPUS_SPINES = {"905363915", "1217463137", "1217463138", "1217463139", "36730545"}
+CAMPUS_SPINES = {"905363915", "1217463137", "1217463138", "1217463139", "36730545", "179997645", "856290146"}
 CLOSED_GATE_WAY = "37731470"
 CLOSED_GATES = {"6657913066", "6657842569"}
-HUST_GATES = {"11180381340", "11180381341", "7966635637", "11101880656"}
+HUST_GATES = {"11180381340", "11180381341", "7966635637", "11101880656", "7984241342", "7984241345"}
 HUST_RULES = "https://hust.edu.vn/vi/news/hoat-dong-chung/dai-hoc-bach-khoa-ha-noi-trien-khai-quy-dinh-giao-thong-moi-trong-khuon-vien-dai-hoc-655290.html"
 
 
@@ -347,6 +347,11 @@ def route_pools(net):
                 ("1231582014", "856290137", "-36730545"),
                 ("-1460717681", "946030639", "-946030627"),
                 ("28924715", "838419184"),
+                # Branch 4 (Dai Co Viet gate connections: 179997645 & 856290146)
+                ("905363915", "179997645", "704626470", "704626468", "709685353"),
+                ("905363915", "-856290146", "704626470", "704626468", "709685353"),
+                ("838425491", "704626470", "-179997645", "905363915"),
+                ("838425491", "704626470", "856290146", "905363915"),
             ):
                 add_via(waypoints, campusOnly=True, gateHotspot=True, weight=6)
             covered_ways = {e.lstrip("-").split("#")[0] for r in routes for e in r["edges"]}
@@ -380,6 +385,8 @@ def check_coverage(net):
     for vclass in ("motorcycle", "pedestrian"):
         assert connected("856290137", "856290141", vclass, {"856290139", "856290143", "1196399803"}), f"Missing TDN→Parabol {vclass} connection"
         assert connected("856290141", "856290140", vclass, {"856290142", "856290139"}), f"Missing Parabol→TDN {vclass} connection"
+        assert connected("905363915", "704626468", vclass, {"179997645", "704626470"}), f"Missing C7-C9 gate exit to Dai Co Viet for {vclass}"
+        assert connected("905363915", "704626468", vclass, {"856290146", "704626470"}), f"Missing Cong 1 gate exit to Dai Co Viet for {vclass}"
     source_ways = {w.attrib["id"] for w in ET.parse(ROOT / "sumo/pilot.osm.xml").getroot().findall("way")}
     assert {"601455488", "601455489", "702919609", "962177672"} <= source_ways, "Missing north end of Giai Phong"
     assert connected("37370973", "704626470", "passenger", {"838425491"}), "Giai Phong northbound does not reach Dai Co Viet"
@@ -558,7 +565,13 @@ def export_map(net):
     for text, lon, lat in [("Đại học Bách khoa Hà Nội",105.8431,21.0055), ("Đại học Xây dựng Hà Nội",105.8436,21.0028), ("Trần Đại Nghĩa",105.84565,21.0058), ("Tạ Quang Bửu",105.8473,21.006), ("Lê Thanh Nghị",105.8442,21.00181), ("Đại Cồ Việt",105.8459,21.00805), ("Giải Phóng",105.8414,21.0033)]:
         x, y = net.convertLonLat2XY(lon,lat)
         data["labels"].append({"text":text,"x":x,"y":y})
-    for text, node_id in (("Cổng Parabol", "7966635637"), ("Cổng Trần Đại Nghĩa", "11180381340"), ("Đường đôi Bách khoa", "7984241339")):
+    for text, node_id in (
+        ("Cổng Parabol", "7966635637"),
+        ("Cổng Trần Đại Nghĩa", "11180381340"),
+        ("Cổng số 1 Đại Cồ Việt", "7984241345"),
+        ("Cổng C7–C9 Đại Cồ Việt", "7984241342"),
+        ("Đường đôi Bách khoa", "7984241339"),
+    ):
         x, y = net.convertLonLat2XY(*nodes[node_id])
         data["labels"].append({"text": text, "x": x, "y": y})
     save_json(ROOT / "web/public/map.json", data)

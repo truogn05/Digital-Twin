@@ -388,8 +388,18 @@
     <tag k="direction" v="both" />
     <tag k="traffic_calming" v="rumble_strip" />
   </node>
+  <node id="7984241342" visible="true" version="3" changeset="141046610" timestamp="2023-09-10T04:38:13Z" user="ItsLouisAnderson" uid="11691953" lat="21.0074319" lon="105.8426485">
+    <tag k="barrier" v="gate" />
+    <tag k="motorcycle" v="yes" />
+    <tag k="foot" v="yes" />
+  </node>
   <node id="7984241343" visible="true" version="3" changeset="183100729" timestamp="2026-05-24T10:27:32Z" user="Hung159" uid="22065819" lat="21.0076038" lon="105.8435545" />
   <node id="7984241344" visible="true" version="3" changeset="141046610" timestamp="2023-09-10T04:38:13Z" user="ItsLouisAnderson" uid="11691953" lat="21.0072331" lon="105.8435635" />
+  <node id="7984241345" visible="true" version="3" changeset="141046610" timestamp="2023-09-10T04:38:13Z" user="ItsLouisAnderson" uid="11691953" lat="21.0074713" lon="105.8435702">
+    <tag k="barrier" v="gate" />
+    <tag k="motorcycle" v="yes" />
+    <tag k="foot" v="yes" />
+  </node>
   <node id="8016235139" visible="true" version="5" changeset="153773168" timestamp="2024-07-10T08:33:50Z" user="ItsLouisAnderson" uid="11691953" lat="21.0022667" lon="105.8488983">
     <tag k="crossing" v="marked" />
     <tag k="crossing:markings" v="yes" />
@@ -407,6 +417,16 @@
     <tag k="highway" v="traffic_signals" />
     <tag k="traffic_signals" v="traffic_lights" />
     <tag k="traffic_signals:direction" v="forward" />
+  </node>
+  <node id="8137323544" visible="true" version="3" changeset="141046610" timestamp="2023-09-10T04:38:13Z" user="ItsLouisAnderson" uid="11691953" lat="21.0074730" lon="105.8426470">
+    <tag k="crossing" v="unmarked" />
+    <tag k="crossing:markings" v="no" />
+    <tag k="highway" v="crossing" />
+  </node>
+  <node id="8137323548" visible="true" version="2" changeset="169234458" timestamp="2025-07-21T10:01:11Z" user="Tewuzij" uid="16194143" lat="21.0075300" lon="105.8435620">
+    <tag k="crossing" v="unmarked" />
+    <tag k="crossing:markings" v="no" />
+    <tag k="highway" v="crossing" />
   </node>
   <node id="8137323550" visible="true" version="3" changeset="169234458" timestamp="2025-07-21T10:01:11Z" user="Tewuzij" uid="16194143" lat="21.0075286" lon="105.8438946">
     <tag k="crossing" v="marked" />
@@ -605,6 +625,8 @@
     <tag k="motorcycle" v="yes" />
     <tag k="foot" v="yes" />
   </node>
+  <node id="11180381352" visible="true" version="1" changeset="141046610" timestamp="2023-09-10T04:38:13Z" user="ItsLouisAnderson" uid="11691953" lat="21.0073086" lon="105.8426518" />
+  <node id="11180381354" visible="true" version="2" changeset="149274034" timestamp="2024-03-28T15:05:28Z" user="FanaticAir75626" uid="11141338" lat="21.0073094" lon="105.8435659" />
   <node id="11180381356" visible="true" version="2" changeset="141121047" timestamp="2023-09-11T15:56:39Z" user="ItsLouisAnderson" uid="11691953" lat="21.0071790" lon="105.8424769" />
   <node id="11180381357" visible="true" version="2" changeset="141121047" timestamp="2023-09-11T15:56:39Z" user="ItsLouisAnderson" uid="11691953" lat="21.0072171" lon="105.8426080" />
   <node id="11180381358" visible="true" version="1" changeset="141046610" timestamp="2023-09-10T04:38:13Z" user="ItsLouisAnderson" uid="11691953" lat="21.0072109" lon="105.8438251" />
@@ -1004,6 +1026,22 @@
     <tag k="oneway" v="yes" />
     <tag k="surface" v="asphalt" />
     <tag k="sidewalk" v="right" />
+  </way>
+  <way id="179997645" version="1">
+    <nd ref="1904409159" />
+    <nd ref="11180381352" />
+    <nd ref="7984241342" />
+    <nd ref="8137323544" />
+    <nd ref="443770467" />
+    <tag k="highway" v="service" />
+    <tag k="surface" v="asphalt" />
+    <tag k="name" v="Đường nội bộ Bách khoa" />
+    <tag k="motorcar" v="no" />
+    <tag k="motorcycle" v="yes" />
+    <tag k="foot" v="yes" />
+    <tag k="lanes" v="2" />
+    <tag k="maxspeed" v="20" />
+    <tag k="sidewalk" v="both" />
   </way>
   <way id="472431975" version="1">
     <nd ref="426927892" />
@@ -1659,6 +1697,22 @@
     <tag k="lanes" v="1" />
     <tag k="maxspeed" v="20" />
     <tag k="sidewalk" v="right" />
+  </way>
+  <way id="856290146" version="1">
+    <nd ref="7984241343" />
+    <nd ref="8137323548" />
+    <nd ref="7984241345" />
+    <nd ref="11180381354" />
+    <nd ref="7984241344" />
+    <tag k="highway" v="service" />
+    <tag k="surface" v="asphalt" />
+    <tag k="name" v="Đường nội bộ Bách khoa" />
+    <tag k="motorcar" v="no" />
+    <tag k="motorcycle" v="yes" />
+    <tag k="foot" v="yes" />
+    <tag k="lanes" v="2" />
+    <tag k="maxspeed" v="20" />
+    <tag k="sidewalk" v="both" />
   </way>
   <way id="875229047" version="1">
     <nd ref="1884807231" />

@@ -41,7 +41,7 @@ class NetworkCoverageTests(unittest.TestCase):
         road_ids = {r["id"].split("_")[0].lstrip("-").split("#")[0] for r in self.map["roads"] if r["kind"] == "road"}
         self.assertTrue(HUST_CORRIDOR <= road_ids)
         labels = {label["text"] for label in self.map["labels"]}
-        self.assertTrue({"Cổng Parabol", "Cổng Trần Đại Nghĩa", "Đường đôi Bách khoa"} <= labels)
+        self.assertTrue({"Cổng Parabol", "Cổng Trần Đại Nghĩa", "Cổng số 1 Đại Cồ Việt", "Cổng C7–C9 Đại Cồ Việt", "Đường đôi Bách khoa"} <= labels)
 
     def test_connectors_and_campus_spines_remain_present(self):
         source_ids = {way.attrib["id"] for way in self.source.findall("way")}
