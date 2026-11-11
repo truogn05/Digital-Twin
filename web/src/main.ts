@@ -51,8 +51,18 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
       <div id="map"></div>
       <div id="map-loading" class="map-loading" role="status"><span class="spinner"></span> Đang tải bản đồ…</div>
       <div class="map-tools"><button id="home" title="Trở về góc nhìn ban đầu">Góc nhìn mặc định</button><button id="top-view" title="Nhìn từ trên xuống">Nhìn từ trên</button><label><input id="buildings" type="checkbox" checked /> Khối nhà</label><label><input id="labels" type="checkbox" checked /> Địa danh</label></div>
+      <div id="building-card" class="building-card" role="region" aria-label="Thông tin tòa nhà đang chọn" hidden>
+        <div class="building-card-header">
+          <div>
+            <span id="building-badge" class="building-badge">ĐHBK Hà Nội</span>
+            <h3 id="building-title">Tòa nhà</h3>
+          </div>
+          <button type="button" id="building-close" class="building-close-btn" title="Bỏ chọn tòa nhà" aria-label="Bỏ chọn tòa nhà">✕</button>
+        </div>
+        <div id="building-meta" class="building-meta"></div>
+      </div>
       <div class="compass" aria-label="Hướng bắc"><span>Bắc</span><div>↑</div></div>
-      <div class="map-footer"><span>Kéo để xoay · Cuộn để thu phóng · Chuột phải để dịch chuyển</span><span id="map-summary"></span><span>© OpenStreetMap contributors · Overture Maps Foundation</span></div>
+      <div class="map-footer"><span>Kéo để xoay · Cuộn để thu phóng · Bấm vào tòa nhà để xem khung 3D</span><span id="map-summary"></span><span>© OpenStreetMap contributors · Overture Maps Foundation</span></div>
       <div id="message" class="message" role="status" aria-live="polite" hidden></div>
     </section>
   </main>
@@ -297,12 +307,62 @@ sidebar?.addEventListener('transitionend', (event) => {
   }
 });
 
+const ARCHETYPE_LABELS: Record<string, string> = {
+  hust_library: 'Thư viện trung tâm · Vách kính & lam chắn nắng',
+  hust_lecture_hall: 'Giảng đường · Hành lang ngoài, lan can & phòng học',
+  hust_modern_complex: 'Tổ hợp giảng đường & nghiên cứu đa tầng',
+  hust_c1_admin: 'Khối hành chính & hội trường trung tâm',
+  hust_dorm: 'Khu ký túc xá sinh viên',
+  hust_sports: 'Nhà thi đấu & thể thao',
+  hust_pavilion: 'Công trình dịch vụ / phụ trợ nội khu',
+};
+
+el('building-close')?.addEventListener('click', () => scene?.selectBuilding(null));
+window.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') scene?.selectBuilding(null);
+});
+
 async function initMap() {
   try {
-    scene = new TrafficScene(el('map'), (radians) => {
-      const arrow = document.querySelector<HTMLElement>('.compass > div');
-      if (arrow) arrow.style.transform = `rotate(${radians}rad)`;
-    }, () => startup.cancelFocus());
+    scene = new TrafficScene(
+      el('map'),
+      (radians) => {
+        const arrow = document.querySelector<HTMLElement>('.compass > div');
+        if (arrow) arrow.style.transform = `rotate(${radians}rad)`;
+      },
+      () => startup.cancelFocus(),
+      (building) => {
+        const card = el('building-card');
+        if (!card) return;
+        if (!building) {
+          card.hidden = true;
+          return;
+        }
+        const isHust = Boolean(building.isHust);
+        const height = building.height || 9;
+        const levels = building.levels || Math.max(1, Math.round(height / (isHust ? 3.6 : 3)));
+        const rawName = building.name?.trim();
+        const title = rawName
+          ? /^(D|C|B)\d/i.test(rawName)
+            ? `Tòa ${rawName}`
+            : rawName
+          : isHust
+            ? 'Công trình nội khu ĐHBK'
+            : 'Công trình đô thị';
+        el('building-title').textContent = title;
+        const badge = el('building-badge');
+        badge.textContent = isHust ? 'Khuôn viên ĐHBK Hà Nội' : 'Khu vực lân cận';
+        badge.classList.toggle('is-hust', isHust);
+        const desc = isHust && building.archetype ? ARCHETYPE_LABELS[building.archetype] || '' : '';
+        el('building-meta').innerHTML = `
+          <span><strong>Số tầng:</strong> ${levels} tầng</span>
+          <span><strong>Chiều cao:</strong> ${height.toFixed(1)} m</span>
+          ${building.parts?.length ? `<span><strong>Phân khối 3D:</strong> ${building.parts.length} khối</span>` : ''}
+          ${desc ? `<span class="building-arch">${desc}</span>` : ''}
+        `;
+        card.hidden = false;
+      },
+    );
     const response = await fetch('/map.json', { cache: 'no-store' });
     if (!response.ok) throw new Error('Thiếu dữ liệu map.json; hãy chạy bước tạo mạng đường.');
     const data: MapData = await response.json();

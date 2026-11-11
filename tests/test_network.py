@@ -113,6 +113,19 @@ class NetworkCoverageTests(unittest.TestCase):
         self.assertIn("closed", records[CLOSED_GATE_WAY]["retainedReason"])
         self.assertEqual(len(self.map["barriers"]), 2)
 
+    def test_hust_buildings_include_names_levels_archetypes_and_parts(self):
+        by_name = {b.get("name"): b for b in self.map["buildings"] if b.get("name")}
+        for name in ("D3", "D5", "D3-5", "D7", "Thư viện Tạ Quang Bửu", "C1", "C7", "Nhà B1"):
+            self.assertIn(name, by_name)
+            self.assertTrue(by_name[name].get("isHust"))
+            self.assertGreaterEqual(by_name[name].get("levels", 0), 4)
+        self.assertEqual(by_name["D3"]["archetype"], "hust_lecture_hall")
+        self.assertEqual(by_name["D5"]["archetype"], "hust_lecture_hall")
+        self.assertEqual(by_name["Thư viện Tạ Quang Bửu"]["archetype"], "hust_library")
+        self.assertEqual(by_name["Thư viện Tạ Quang Bửu"]["levels"], 10)
+        self.assertGreaterEqual(len(by_name["C7"].get("parts", [])), 5)
+        self.assertGreaterEqual(len(by_name["Nhà B1"].get("parts", [])), 5)
+
 
 if __name__ == "__main__":
     unittest.main()

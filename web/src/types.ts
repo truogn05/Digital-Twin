@@ -15,7 +15,23 @@ export interface State {
   };
   signals: { id: string; state: string }[]; message?: string;
 }
-export interface Footprint { id?: string; polygons: XY[][]; height?: number; estimated?: boolean }
+export interface BuildingPart {
+  id: string;
+  polygons: XY[][];
+  levels: number;
+  height: number;
+}
+export interface Footprint {
+  id?: string;
+  polygons: XY[][];
+  height?: number;
+  estimated?: boolean;
+  name?: string;
+  levels?: number;
+  isHust?: boolean;
+  archetype?: string;
+  parts?: BuildingPart[];
+}
 export interface MapData {
   networkId: string;
   bounds: [number, number, number, number]; origin: XY;

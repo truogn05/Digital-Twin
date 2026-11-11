@@ -1,18 +1,16 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import type { Entity, Kind, MapData, State, XY } from './types.ts';
+import type { Entity, Footprint, Kind, MapData, State, XY } from './types.ts';
 import { bodyPosition, interpolateEntity } from './spatial.ts';
+import {
+  buildBuildingsLayer,
+  createBuildingSelectionFrame,
+  polygonShape as polygon,
+  type BuildingsLayerResult,
+} from './buildings.ts';
 
 const COLORS = { motorcycle: 0xc48513, car: 0x277fb4, pedestrian: 0x39834d };
-
-function polygon(rings: XY[][], origin: XY): THREE.Shape | null {
-  if (!rings.length || rings[0].length < 3) return null;
-  const points = (ring: XY[]) => ring.map(([x, y]) => new THREE.Vector2(x - origin[0], y - origin[1]));
-  const shape = new THREE.Shape(points(rings[0]));
-  rings.slice(1).filter((ring) => ring.length >= 3).forEach((ring) => shape.holes.push(new THREE.Path(points(ring))));
-  return shape;
-}
 
 export class TrafficScene {
   private scene = new THREE.Scene();
@@ -21,7 +19,11 @@ export class TrafficScene {
   private controls: OrbitControls;
   private map?: MapData;
   private buildingGroup = new THREE.Group();
+  private selectionGroup = new THREE.Group();
   private labelGroup = new THREE.Group();
+  private buildingsLayer?: BuildingsLayerResult;
+  private raycaster = new THREE.Raycaster();
+  private pointerDownPos = { x: 0, y: 0, time: 0 };
   private signals = new Map<string, THREE.Mesh[]>();
   private batches = new Map<Kind, THREE.InstancedMesh>();
   private current: Entity[] = [];
@@ -35,25 +37,43 @@ export class TrafficScene {
   private animation = 0;
   private resizeObserver: ResizeObserver;
 
-  constructor(private element: HTMLElement, private onHeading?: (radians: number) => void, private onInteraction?: () => void) {
+  constructor(
+    private element: HTMLElement,
+    private onHeading?: (radians: number) => void,
+    private onInteraction?: () => void,
+    private onSelectBuilding?: (building: Footprint | null) => void,
+  ) {
     this.scene.background = new THREE.Color(0xf2f4f6);
     this.scene.fog = new THREE.FogExp2(0xf2f4f6, 0.00017);
     this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
-    this.renderer.domElement.setAttribute('aria-label', 'Bản đồ 3D mạng đường Bách–Kinh–Xây. Kéo để xoay, cuộn để phóng to.');
+    this.renderer.domElement.setAttribute('aria-label', 'Bản đồ 3D mạng đường Bách–Kinh–Xây. Kéo để xoay, cuộn để phóng to, bấm vào tòa nhà để xem khung 3D.');
     this.renderer.domElement.setAttribute('role', 'img');
     this.element.appendChild(this.renderer.domElement);
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
     this.controls.enableDamping = true;
     this.controls.addEventListener('start', () => this.onInteraction?.());
     this.controls.maxPolarAngle = Math.PI * 0.48;
-    this.controls.minDistance = 35;
+    this.controls.minDistance = 20;
     this.controls.maxDistance = 3200;
     this.scene.add(new THREE.HemisphereLight(0xffffff, 0x9ba3ab, 1.8));
     const sunlight = new THREE.DirectionalLight(0xffffff, 2.1);
     sunlight.position.set(-300, 650, 250);
-    this.scene.add(sunlight, this.buildingGroup, this.labelGroup);
+    this.scene.add(sunlight, this.buildingGroup, this.selectionGroup, this.labelGroup);
+    this.renderer.domElement.addEventListener('pointerdown', (e) => {
+      if (e.button === 0) {
+        this.pointerDownPos = { x: e.clientX, y: e.clientY, time: performance.now() };
+      }
+    });
+    this.renderer.domElement.addEventListener('pointerup', (e) => {
+      if (e.button !== 0) return;
+      const dist = Math.hypot(e.clientX - this.pointerDownPos.x, e.clientY - this.pointerDownPos.y);
+      const elapsed = performance.now() - this.pointerDownPos.time;
+      if (dist <= 5 && elapsed <= 400) {
+        this.handleCanvasClick(e.clientX, e.clientY);
+      }
+    });
     this.resizeObserver = new ResizeObserver(() => this.resize());
     this.resizeObserver.observe(this.element);
     this.resize();
@@ -65,6 +85,40 @@ export class TrafficScene {
       this.renderer.render(this.scene, this.camera);
     };
     render();
+  }
+
+  private handleCanvasClick(clientX: number, clientY: number) {
+    if (!this.buildingsLayer) return;
+    const rect = this.renderer.domElement.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const ndc = new THREE.Vector2(
+      ((clientX - rect.left) / rect.width) * 2 - 1,
+      -((clientY - rect.top) / rect.height) * 2 + 1,
+    );
+    this.raycaster.setFromCamera(ndc, this.camera);
+    const hit = this.buildingsLayer.pickBuilding(this.raycaster);
+    this.selectBuilding(hit ? hit.building : null);
+  }
+
+  selectBuilding(building: Footprint | null) {
+    while (this.selectionGroup.children.length) {
+      const child = this.selectionGroup.children.pop()!;
+      child.traverse((obj) => {
+        const mesh = obj as THREE.Mesh | THREE.LineSegments;
+        if ('geometry' in mesh && mesh.geometry) mesh.geometry.dispose();
+        if ('material' in mesh && mesh.material) {
+          const mat = mesh.material as THREE.Material;
+          mat.dispose();
+        }
+      });
+    }
+    if (building && this.map) {
+      const cage = this.buildingsLayer
+        ? this.buildingsLayer.createSelectionFrame(building)
+        : createBuildingSelectionFrame(building, this.map.origin);
+      this.selectionGroup.add(cage);
+    }
+    this.onSelectBuilding?.(building);
   }
 
   private resize() {
@@ -134,20 +188,9 @@ export class TrafficScene {
       geometries.forEach((geometry) => geometry.dispose());
     }
 
-    const buildingGeometries: THREE.BufferGeometry[] = [];
-    data.buildings.forEach((building) => {
-      const shape = polygon(building.polygons, origin);
-      if (!shape) return;
-      const geometry = new THREE.ExtrudeGeometry(shape, { depth: building.height || 9, bevelEnabled: false, curveSegments: 1 });
-      geometry.rotateX(-Math.PI / 2);
-      geometry.translate(0, .18, 0);
-      buildingGeometries.push(geometry);
-    });
-    if (buildingGeometries.length) {
-      const merged = mergeGeometries(buildingGeometries, false);
-      if (merged) this.buildingGroup.add(new THREE.Mesh(merged, new THREE.MeshStandardMaterial({ color: 0xc7cdd4, roughness: .9 })));
-      buildingGeometries.forEach((geometry) => geometry.dispose());
-    }
+    this.buildingsLayer = buildBuildingsLayer(data.buildings, origin);
+    this.buildingGroup.add(this.buildingsLayer.visualGroup);
+    this.labelGroup.add(this.buildingsLayer.badgeGroup);
     data.labels?.forEach((label) => {
       const canvas = document.createElement('canvas');
       canvas.width = 768; canvas.height = 112;
@@ -201,7 +244,12 @@ export class TrafficScene {
     this.frozen = undefined;
   }
 
-  setBuildings(visible: boolean) { this.buildingGroup.visible = visible; }
+  setBuildings(visible: boolean) {
+    this.buildingGroup.visible = visible;
+    this.selectionGroup.visible = visible;
+    if (this.buildingsLayer) this.buildingsLayer.badgeGroup.visible = visible;
+    if (!visible) this.selectBuilding(null);
+  }
   setLabels(visible: boolean) { this.labelGroup.visible = visible; }
 
   update(state: State) {
@@ -266,6 +314,7 @@ export class TrafficScene {
   dispose() {
     cancelAnimationFrame(this.animation);
     this.resizeObserver.disconnect();
+    this.buildingsLayer?.dispose();
     this.scene.traverse((obj) => {
       const mesh = obj as THREE.Mesh | THREE.Sprite;
       if ('geometry' in mesh && mesh.geometry) mesh.geometry.dispose();

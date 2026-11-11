@@ -508,7 +508,93 @@ def export_map(net):
     for kind, geometry in surface_geometries(net, original_sidewalks).items():
         for rings in polygons(set_precision(geometry, .000001), minimum_area=1e-9, precision=6):
             data["surfaces"].append({"kind": kind, "polygons": rings})
+    source = ET.parse(ROOT / "map/map.osm").getroot()
+    nodes = {n.attrib["id"]: (float(n.attrib["lon"]), float(n.attrib["lat"])) for n in source.findall("node")}
+    hust_ways = {"1189683385", "1189683386", "1189683387", "1189683388", "1189683389", "1189683390", "1189683391", "1189683392", "1189683393", "1189683394", "210721031", "1237202846"}
+    hust_polys = []
+    osm_buildings = []
+    osm_parts = []
+    osm_waters = []
+    for way in source.findall("way"):
+        tags = {t.attrib["k"]: t.attrib["v"] for t in way.findall("tag")}
+        pts = [nodes[n.attrib["ref"]] for n in way.findall("nd") if n.attrib["ref"] in nodes]
+        if len(pts) < 4:
+            continue
+        poly = transform(net.convertLonLat2XY, Polygon(pts)).buffer(0)
+        if poly.is_empty:
+            continue
+        if way.attrib["id"] in hust_ways:
+            hust_polys.append(poly)
+        if "building" in tags:
+            osm_buildings.append((way.attrib["id"], poly, tags))
+        if "building:part" in tags:
+            try:
+                p_levels = int(float(tags.get("building:levels", "3")))
+            except ValueError:
+                p_levels = 3
+            osm_parts.append((way.attrib["id"], poly, p_levels))
+        if tags.get("natural") == "water":
+            osm_waters.append((way.attrib["id"], poly, tags))
+    hust_campus = unary_union(hust_polys)
+    known_hust_levels = {"C1": 4, "C7": 9, "Nhà B1": 10, "C6": 4, "C15": 4, "C3b": 3, "C4b": 3, "Ký túc xá B3": 4, "Ký túc xá B6": 4, "Ký túc xá B5b": 4, "Ký túc xá B10": 5, "B13": 4, "B13b": 4, "Nhà thi đấu Bách Khoa": 4}
+    def classify_hust_archetype(name, levels):
+        if name == "Thư viện Tạ Quang Bửu":
+            return "hust_library"
+        if name in {"C1", "C2"}:
+            return "hust_c1_admin"
+        if name in {"C7", "Nhà B1", "D8", "HiTech", "Trung tâm Việt Đức", "ITIMS"}:
+            return "hust_modern_complex"
+        if name in {"Nhà thi đấu Bách Khoa", "Nhà TC", "Hội trường B6"}:
+            return "hust_sports"
+        if name and ("Ký túc xá" in name or name in {"B9", "B10", "B13", "B13b"}):
+            return "hust_dorm"
+        if name in {"D3", "D5", "D3-5", "D7", "D4", "D6", "D9", "D2A", "D2B", "C3", "C3b", "C4", "C4b", "C5", "C6", "C9", "C10", "C10b", "C15"}:
+            return "hust_lecture_hall"
+        return "hust_lecture_hall" if levels >= 3 else "hust_pavilion"
+    def enrich_building(obj, poly, ov_props=None, osm_tags=None):
+        ov_props = ov_props or {}
+        if osm_tags is None:
+            best_tags, best_ratio = {}, 0.0
+            for _, o_poly, o_tags in osm_buildings:
+                if poly.intersects(o_poly):
+                    ratio = poly.intersection(o_poly).area / max(1e-6, min(poly.area, o_poly.area))
+                    if ratio > best_ratio:
+                        best_ratio, best_tags = ratio, o_tags
+            osm_tags = best_tags if best_ratio > 0.35 else {}
+        ov_names = ov_props.get("names")
+        ov_name = ov_names.get("primary") if isinstance(ov_names, dict) else None
+        name = osm_tags.get("name") or ov_name
+        is_hust = bool(not hust_campus.is_empty and (poly.centroid.within(hust_campus) or (poly.intersects(hust_campus) and poly.intersection(hust_campus).area > poly.area * 0.4)))
+        b_parts = []
+        for pid, p_poly, p_levels in osm_parts:
+            if poly.intersects(p_poly) and poly.intersection(p_poly).area > p_poly.area * 0.5:
+                for p_rings in polygons(p_poly.intersection(context)):
+                    b_parts.append({"id": f"part-{pid}", "polygons": p_rings, "levels": p_levels, "height": round(p_levels * (3.6 if is_hust else 3.0), 2)})
+        levels = None
+        if "building:levels" in osm_tags:
+            try:
+                levels = int(float(osm_tags["building:levels"]))
+            except ValueError:
+                levels = None
+        if levels is None and ov_props.get("num_floors"):
+            levels = int(ov_props["num_floors"])
+        if levels is None and name in known_hust_levels:
+            levels = known_hust_levels[name]
+        if levels is None and b_parts:
+            levels = max(p["levels"] for p in b_parts)
+        if is_hust:
+            levels = levels or 3
+            floor_h = 3.6
+            height = max([round(levels * floor_h, 2)] + [p["height"] for p in b_parts])
+            obj.update(height=height, levels=levels, isHust=True, archetype=classify_hust_archetype(name, levels))
+        elif levels:
+            obj["levels"] = levels
+        if name:
+            obj["name"] = name
+        if b_parts:
+            obj["parts"] = b_parts
     coverage = []
+    water_coverage = []
     for layer, target in (("building", "buildings"), ("water", "water"), ("land_use", "land")):
         path = next((ROOT / "map").glob(f"*-{layer}-*.geojson"))
         features = json.loads(path.read_text(encoding="utf-8"))["features"]
@@ -524,17 +610,26 @@ def export_map(net):
                 if not geometry.is_valid:
                     geometry = geometry.buffer(0)
                 coverage.append(geometry)
+            elif layer == "water":
+                if not geometry.is_valid:
+                    geometry = geometry.buffer(0)
+                water_coverage.append(geometry)
             for part, rings in enumerate(polygons(geometry)):
                 obj = {"id": str(feat.get("id", f"{layer}-{index}")) + f"-{part}", "polygons": rings}
                 if layer == "building":
                     height = props.get("height")
                     floors = props.get("num_floors")
                     obj.update(height=float(height) if height else float(floors)*3 if floors else 9, estimated=not bool(height), heightSource="height" if height else "num_floors" if floors else "default9m")
+                    enrich_building(obj, Polygon(rings[0], rings[1:]).buffer(0), ov_props=props)
                 data[target].append(obj)
     # OSM footprints fill the north/south margins outside the existing Overture download.
     covered = unary_union(coverage)
-    source = ET.parse(ROOT / "map/map.osm").getroot()
-    nodes = {n.attrib["id"]: (float(n.attrib["lon"]), float(n.attrib["lat"])) for n in source.findall("node")}
+    covered_water = unary_union(water_coverage) if water_coverage else Polygon()
+    for wid, w_poly, w_tags in osm_waters:
+        if not w_poly.intersects(context) or (not covered_water.is_empty and w_poly.intersection(covered_water).area > w_poly.area * 0.2):
+            continue
+        for part, rings in enumerate(polygons(w_poly.intersection(context))):
+            data["water"].append({"id": f"osm-water-{wid}-{part}", "polygons": rings})
     gated_way = next(way for way in source.findall("way") if way.attrib["id"] == CLOSED_GATE_WAY)
     gated_refs = [nd.attrib["ref"] for nd in gated_way.findall("nd")]
     for index, node_id in enumerate(gated_refs):
@@ -546,14 +641,7 @@ def export_map(net):
         node = next(n for n in source.findall("node") if n.attrib["id"] == node_id)
         barrier_type = next(t.attrib["v"] for t in node.findall("tag") if t.attrib["k"] == "barrier")
         data["barriers"].append({"id": node_id, "x": x, "y": y, "type": barrier_type, "angle": math.degrees(math.atan2(after[0]-before[0], after[1]-before[1])) % 360})
-    for way in source.findall("way"):
-        tags = {t.attrib["k"]: t.attrib["v"] for t in way.findall("tag")}
-        if "building" not in tags:
-            continue
-        pts = [nodes[n.attrib["ref"]] for n in way.findall("nd")]
-        if len(pts) < 4:
-            continue
-        geometry = transform(net.convertLonLat2XY, Polygon(pts)).buffer(0)
+    for wid, geometry, tags in osm_buildings:
         if not geometry.intersects(context) or geometry.intersection(covered).area > geometry.area*0.2:
             continue
         for part, rings in enumerate(polygons(geometry.intersection(context))):
@@ -561,7 +649,9 @@ def export_map(net):
                 height = float(tags["height"].removesuffix(" m")) if "height" in tags else float(tags.get("building:levels", "3"))*3
             except ValueError:
                 height = 9
-            data["buildings"].append({"id": f"osm-{way.attrib['id']}-{part}", "polygons": rings, "height": height, "estimated": "height" not in tags, "heightSource": "osm"})
+            obj = {"id": f"osm-{wid}-{part}", "polygons": rings, "height": height, "estimated": "height" not in tags, "heightSource": "osm"}
+            enrich_building(obj, Polygon(rings[0], rings[1:]).buffer(0), osm_tags=tags)
+            data["buildings"].append(obj)
     for text, lon, lat in [("Đại học Bách khoa Hà Nội",105.8431,21.0055), ("Đại học Xây dựng Hà Nội",105.8436,21.0028), ("Trần Đại Nghĩa",105.84565,21.0058), ("Tạ Quang Bửu",105.8473,21.006), ("Lê Thanh Nghị",105.8442,21.00181), ("Đại Cồ Việt",105.8459,21.00805), ("Giải Phóng",105.8414,21.0033)]:
         x, y = net.convertLonLat2XY(lon,lat)
         data["labels"].append({"text":text,"x":x,"y":y})

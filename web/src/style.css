@@ -150,6 +150,50 @@ input[type=number] { width: 88px; padding: 7px 8px; min-height: 36px; text-align
 .map-tools label { display: flex; align-items: center; gap: 5px; padding: 8px; font-size: 13px; background: #ffffffec; border-radius: 3px; }
 .map-tools input { accent-color: var(--accent); margin: 0; width: 14px; height: 14px; }
 .compass { position: absolute; right: 22px; bottom: 92px; text-align: center; color: #515e6b; font-size: 12px; pointer-events: none; }
+.building-card {
+  position: absolute;
+  top: 62px;
+  right: 16px;
+  width: 280px;
+  max-width: calc(100% - 32px);
+  padding: 12px 14px;
+  background: rgba(255, 255, 255, 0.96);
+  border: 1px solid #bae6fd;
+  border-left: 4px solid #0284c7;
+  border-radius: 6px;
+  box-shadow: 0 6px 20px rgba(15, 23, 42, 0.12);
+  color: var(--ink);
+  z-index: 15;
+}
+.building-card[hidden] { display: none; }
+.building-card-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+.building-badge {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 6px;
+  border-radius: 3px;
+  background: #f1f5f9;
+  color: #475569;
+  margin-bottom: 4px;
+}
+.building-badge.is-hust { background: #e0f2fe; color: #0369a1; }
+.building-card h3 { margin: 0; font-size: 15px; font-weight: 700; color: #0f172a; line-height: 1.3; }
+.building-close-btn {
+  min-height: 26px;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #64748b;
+  font-size: 13px;
+  line-height: 1;
+  border-radius: 4px;
+}
+.building-close-btn:hover { background: #f1f5f9; color: #0f172a; }
+.building-meta { margin-top: 8px; display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; color: #334155; }
+.building-arch { margin-top: 2px; padding-top: 6px; border-top: 1px dashed #e2e8f0; color: #0369a1; font-weight: 500; }
 .compass > div { font-size: 30px; line-height: 34px; }
 .map-footer { position: absolute; left: 16px; right: 16px; bottom: 12px; display: flex; flex-direction: column; align-items: flex-start; gap: 3px; color: #5a6570; font-size: 11px; pointer-events: none; }
 .map-footer > span { background: #ffffffdf; padding: 2px 5px; }
