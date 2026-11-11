@@ -160,7 +160,25 @@ export class TrafficScene {
       geometries.forEach((geometry) => geometry.dispose());
     };
     flatLayer(data.land, 0xdfe9dc, -.03);
-    flatLayer(data.water, 0x93bdcf, .01);
+    const zoneStyles: Record<string, { color: number; height: number }> = {
+      lawn: { color: 0xc5e0bf, height: -0.01 },
+      pitch: { color: 0x9fd196, height: 0.015 },
+      parking: { color: 0xd1d7de, height: 0.025 },
+      plaza: { color: 0xd7dde4, height: 0.035 },
+    };
+    for (const [zkind, zstyle] of Object.entries(zoneStyles)) {
+      const items = (data.campusZones || []).filter((z) => z.kind === zkind);
+      flatLayer(items, zstyle.color, zstyle.height);
+    }
+    const pathStyles: Record<string, { color: number; height: number }> = {
+      footway: { color: 0xc7cfd7, height: 0.045 },
+      service_road: { color: 0x7d858f, height: 0.06 },
+    };
+    for (const [pkind, pstyle] of Object.entries(pathStyles)) {
+      const items = (data.campusPaths || []).filter((p) => p.kind === pkind);
+      flatLayer(items, pstyle.color, pstyle.height);
+    }
+    flatLayer(data.water, 0x7eb6cc, .02);
     const surfaceStyle = {
       road: { color: 0x697079, height: .08, offset: 0 },
       sidewalk: { color: 0xb7bec7, height: .14, offset: -1 },
@@ -227,6 +245,62 @@ export class TrafficScene {
       gate.rotation.y = -barrier.angle * Math.PI / 180;
       this.scene.add(gate);
     });
+    if (data.trees?.length) {
+      const count = data.trees.length;
+      const trunkMesh = new THREE.InstancedMesh(
+        new THREE.CylinderGeometry(0.18, 0.24, 1, 5),
+        new THREE.MeshStandardMaterial({ color: 0x785940, roughness: 0.9 }),
+        count,
+      );
+      const crownMesh = new THREE.InstancedMesh(
+        new THREE.IcosahedronGeometry(1, 1),
+        new THREE.MeshStandardMaterial({ color: 0x629b5e, roughness: 0.82 }),
+        count,
+      );
+      const dummy = new THREE.Object3D();
+      data.trees.forEach(([tx, ty], idx) => {
+        const wx = tx - origin[0];
+        const wz = -(ty - origin[1]);
+        const scale = 0.85 + ((idx * 37) % 10) * 0.045;
+        const trunkH = 2.2 * scale;
+        const crownR = 2.1 * scale;
+        dummy.position.set(wx, trunkH * 0.5 + 0.1, wz);
+        dummy.scale.set(1, trunkH, 1);
+        dummy.updateMatrix();
+        trunkMesh.setMatrixAt(idx, dummy.matrix);
+
+        dummy.position.set(wx, trunkH + crownR * 0.72, wz);
+        dummy.scale.set(crownR, crownR * 0.9, crownR);
+        dummy.updateMatrix();
+        crownMesh.setMatrixAt(idx, dummy.matrix);
+      });
+      trunkMesh.instanceMatrix.needsUpdate = true;
+      crownMesh.instanceMatrix.needsUpdate = true;
+      this.buildingGroup.add(trunkMesh, crownMesh);
+    }
+    if (data.parabol) {
+      const parabolGroup = new THREE.Group();
+      const archMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.4, metalness: 0.08 });
+      const span = data.parabol.span || 21.5;
+      const halfSpan = span * 0.5;
+      const peakH = 12.8;
+      const pts: THREE.Vector3[] = [];
+      const steps = 24;
+      for (let i = 0; i <= steps; i++) {
+        const t = (i / steps) * 2 - 1; // -1 .. 1
+        const z = t * halfSpan;
+        const y = peakH * (1 - t * t);
+        pts.push(new THREE.Vector3(0, y, z));
+      }
+      const curve = new THREE.CatmullRomCurve3(pts);
+      const mainArch = new THREE.Mesh(new THREE.TubeGeometry(curve, 28, 0.55, 8, false), archMat);
+      const secondArch = new THREE.Mesh(new THREE.TubeGeometry(curve, 28, 0.38, 8, false), archMat);
+      secondArch.position.x = 1.6;
+      secondArch.scale.set(1, 0.88, 0.95);
+      parabolGroup.add(mainArch, secondArch);
+      parabolGroup.position.set(data.parabol.x - origin[0], 0.18, -(data.parabol.y - origin[1]));
+      this.buildingGroup.add(parabolGroup);
+    }
     this.home();
   }
 

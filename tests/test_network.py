@@ -125,6 +125,10 @@ class NetworkCoverageTests(unittest.TestCase):
         self.assertEqual(by_name["Thư viện Tạ Quang Bửu"]["levels"], 10)
         self.assertGreaterEqual(len(by_name["C7"].get("parts", [])), 5)
         self.assertGreaterEqual(len(by_name["Nhà B1"].get("parts", [])), 5)
+        self.assertGreaterEqual(len(self.map.get("campusZones", [])), 30)
+        self.assertGreaterEqual(len(self.map.get("campusPaths", [])), 15)
+        self.assertGreaterEqual(len(self.map.get("trees", [])), 400)
+        self.assertIn("parabol", self.map)
 
 
 if __name__ == "__main__":

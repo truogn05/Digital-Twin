@@ -42,4 +42,8 @@ export interface MapData {
   labels: { text: string; x: number; y: number }[];
   signals: { id: string; x: number; y: number }[];
   barriers?: { id: string; x: number; y: number; type: string; angle: number }[];
+  campusZones?: { kind: 'lawn' | 'pitch' | 'parking' | 'plaza'; polygons: XY[][] }[];
+  campusPaths?: { kind: 'service_road' | 'footway'; polygons: XY[][] }[];
+  trees?: XY[];
+  parabol?: { x: number; y: number; span: number; angle: number };
 }

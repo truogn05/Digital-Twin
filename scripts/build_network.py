@@ -21,7 +21,7 @@ if os.environ.get("SUMO_HOME"):
 import sumolib
 from sumolib.net.lane import SUMO_VEHICLE_CLASSES_DEPRECATED
 from shapely import set_precision
-from shapely.geometry import GeometryCollection, LineString, Polygon, box, shape
+from shapely.geometry import GeometryCollection, LineString, Point, Polygon, box, shape
 from shapely.ops import transform, unary_union
 
 # Geographic clips retain real centerlines and about 250 m of approach at the boundary.
@@ -505,9 +505,11 @@ def export_map(net):
             return []
         pieces = [geometry] if geometry.geom_type == "Polygon" else list(getattr(geometry, "geoms", []))
         return [[rounded(p.exterior.coords, precision)] + [rounded(r.coords, precision) for r in p.interiors] for p in pieces if p.geom_type == "Polygon" and p.area > minimum_area]
-    for kind, geometry in surface_geometries(net, original_sidewalks).items():
+    surf_map = surface_geometries(net, original_sidewalks)
+    for kind, geometry in surf_map.items():
         for rings in polygons(set_precision(geometry, .000001), minimum_area=1e-9, precision=6):
             data["surfaces"].append({"kind": kind, "polygons": rings})
+    sumo_surfaces = unary_union(list(surf_map.values()))
     source = ET.parse(ROOT / "map/map.osm").getroot()
     nodes = {n.attrib["id"]: (float(n.attrib["lon"]), float(n.attrib["lat"])) for n in source.findall("node")}
     hust_ways = {"1189683385", "1189683386", "1189683387", "1189683388", "1189683389", "1189683390", "1189683391", "1189683392", "1189683393", "1189683394", "210721031", "1237202846"}
@@ -515,26 +517,46 @@ def export_map(net):
     osm_buildings = []
     osm_parts = []
     osm_waters = []
+    osm_zones = {"lawn": [], "pitch": [], "parking": [], "plaza": []}
+    osm_highways = []
     for way in source.findall("way"):
         tags = {t.attrib["k"]: t.attrib["v"] for t in way.findall("tag")}
         pts = [nodes[n.attrib["ref"]] for n in way.findall("nd") if n.attrib["ref"] in nodes]
+        if len(pts) < 2:
+            continue
+        wid = way.attrib["id"]
+        if "highway" in tags and wid not in (HUST_CORRIDOR | CAMPUS_SPINES | CONNECTORS | SURFACE_LINKS) and tags.get("name") not in CLIPS:
+            if len(pts) >= 4 and pts[0] == pts[-1] and tags.get("area") == "yes":
+                poly = transform(net.convertLonLat2XY, Polygon(pts)).buffer(0)
+                if not poly.is_empty:
+                    osm_zones["plaza"].append(poly)
+            else:
+                line = transform(net.convertLonLat2XY, LineString(pts))
+                if not line.is_empty:
+                    osm_highways.append((wid, line, tags))
         if len(pts) < 4:
             continue
         poly = transform(net.convertLonLat2XY, Polygon(pts)).buffer(0)
         if poly.is_empty:
             continue
-        if way.attrib["id"] in hust_ways:
+        if wid in hust_ways:
             hust_polys.append(poly)
         if "building" in tags:
-            osm_buildings.append((way.attrib["id"], poly, tags))
+            osm_buildings.append((wid, poly, tags))
         if "building:part" in tags:
             try:
                 p_levels = int(float(tags.get("building:levels", "3")))
             except ValueError:
                 p_levels = 3
-            osm_parts.append((way.attrib["id"], poly, p_levels))
-        if tags.get("natural") == "water":
-            osm_waters.append((way.attrib["id"], poly, tags))
+            osm_parts.append((wid, poly, p_levels))
+        if tags.get("natural") == "water" or tags.get("leisure") == "swimming_pool":
+            osm_waters.append((wid, poly, tags))
+        elif tags.get("leisure") in {"pitch", "track", "fitness_station"}:
+            osm_zones["pitch"].append(poly)
+        elif tags.get("amenity") in {"parking", "motorcycle_parking", "bicycle_parking"}:
+            osm_zones["parking"].append(poly)
+        elif (tags.get("landuse") in {"grass", "forest", "meadow"} or tags.get("leisure") in {"garden", "park"}) and wid not in hust_ways:
+            osm_zones["lawn"].append(poly)
     hust_campus = unary_union(hust_polys)
     known_hust_levels = {"C1": 4, "C7": 9, "Nhà B1": 10, "C6": 4, "C15": 4, "C3b": 3, "C4b": 3, "Ký túc xá B3": 4, "Ký túc xá B6": 4, "Ký túc xá B5b": 4, "Ký túc xá B10": 5, "B13": 4, "B13b": 4, "Nhà thi đấu Bách Khoa": 4}
     def classify_hust_archetype(name, levels):
@@ -652,6 +674,52 @@ def export_map(net):
             obj = {"id": f"osm-{wid}-{part}", "polygons": rings, "height": height, "estimated": "height" not in tags, "heightSource": "osm"}
             enrich_building(obj, Polygon(rings[0], rings[1:]).buffer(0), osm_tags=tags)
             data["buildings"].append(obj)
+            coverage.append(geometry)
+    all_buildings_union = unary_union(coverage)
+    data["campusZones"] = []
+    for zkind, zpolys in osm_zones.items():
+        if not zpolys:
+            continue
+        merged_z = unary_union(zpolys).intersection(context).difference(all_buildings_union).difference(sumo_surfaces)
+        for rings in polygons(merged_z, minimum_area=2.0):
+            data["campusZones"].append({"kind": zkind, "polygons": rings})
+    campus_scope = hust_campus.buffer(25)
+    service_parts, footway_parts = [], []
+    for wid, line, tags in osm_highways:
+        if not line.intersects(campus_scope):
+            continue
+        clipped_line = line.intersection(context)
+        if clipped_line.is_empty:
+            continue
+        hw = tags.get("highway", "")
+        lines = [clipped_line] if clipped_line.geom_type == "LineString" else [g for g in getattr(clipped_line, "geoms", []) if g.geom_type == "LineString"]
+        for seg in lines:
+            if len(seg.coords) < 2:
+                continue
+            if hw in {"service", "unclassified", "residential", "living_street"}:
+                w = 3.6 if tags.get("service") in {"alley", "driveway", "parking_aisle"} else 4.6
+                service_parts.append(buffer_lane(list(seg.coords), w))
+            elif hw == "pedestrian":
+                footway_parts.append(buffer_lane(list(seg.coords), 4.0))
+            elif hw in {"footway", "path", "steps", "cycleway"}:
+                footway_parts.append(buffer_lane(list(seg.coords), 2.0))
+    data["campusPaths"] = []
+    service_union = unary_union(service_parts).intersection(context).difference(all_buildings_union).difference(sumo_surfaces) if service_parts else Polygon()
+    footway_union = unary_union(footway_parts).intersection(context).difference(all_buildings_union).difference(sumo_surfaces).difference(service_union) if footway_parts else Polygon()
+    for pkind, pgeom in (("service_road", service_union), ("footway", footway_union)):
+        for rings in polygons(pgeom, minimum_area=1.5):
+            data["campusPaths"].append({"kind": pkind, "polygons": rings})
+    blocked_for_trees = unary_union([all_buildings_union.buffer(1.8), sumo_surfaces.buffer(1.2), service_union.buffer(1.0)])
+    tree_pts = []
+    for n in source.findall("node"):
+        if any(t.attrib["k"] == "natural" and t.attrib["v"] == "tree" for t in n.findall("tag")):
+            tx, ty = net.convertLonLat2XY(float(n.attrib["lon"]), float(n.attrib["lat"]))
+            pt = Point(tx, ty)
+            if context.contains(pt) and not blocked_for_trees.contains(pt):
+                tree_pts.append([round(tx, 2), round(ty, 2)])
+    data["trees"] = tree_pts
+    px, py = net.convertLonLat2XY(105.841615, 21.005055)
+    data["parabol"] = {"x": round(px, 2), "y": round(py, 2), "span": 21.5, "angle": 0}
     for text, lon, lat in [("Đại học Bách khoa Hà Nội",105.8431,21.0055), ("Đại học Xây dựng Hà Nội",105.8436,21.0028), ("Trần Đại Nghĩa",105.84565,21.0058), ("Tạ Quang Bửu",105.8473,21.006), ("Lê Thanh Nghị",105.8442,21.00181), ("Đại Cồ Việt",105.8459,21.00805), ("Giải Phóng",105.8414,21.0033)]:
         x, y = net.convertLonLat2XY(lon,lat)
         data["labels"].append({"text":text,"x":x,"y":y})
