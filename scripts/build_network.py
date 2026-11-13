@@ -104,7 +104,8 @@ def filtered_osm():
                 assumptions.append({"way": wid, "property": "oneway", "value": "two directions generated; reverse restricted by class", "reason": "source oneway:motorcycle/moped/bicycle=no"})
             if wid == CLOSED_GATE_WAY:
                 adjusted["name"] = "Đường nối cổng Trần Đại Nghĩa – Tạ Quang Bửu"
-                assumptions.append({"way": wid, "property": "gate-state", "value": "closed for routing; full geometry retained", "reason": "two barriers without verified opening hours or access rights"})
+                assumptions.append({"way": wid, "property": "gate-state", "value": "open for routing; geometry and barrier nodes retained",
+                                    "reason": "gate opened in this build; access rights still unverified on site"})
             for key, value in (("lanes", "1" if campus and tags.get("oneway") == "yes" else "2"), ("maxspeed", "20" if campus else "40")):
                 if key not in adjusted:
                     adjusted[key] = value
@@ -136,7 +137,7 @@ def filtered_osm():
         barriers = [ref for ref in refs if any(t.attrib["k"] == "barrier" for t in nodes[ref].findall("tag"))]
         entry["requiredNodes"] = list(dict.fromkeys([refs[0], refs[-1]] + [ref for ref in refs if len(selected_usage.get(ref, ())) > 1] + barriers))
         entry["barrierNodes"] = barriers
-        entry["retainedReason"] = ("Visible TDN gate–TQB connector; gates closed until access is verified" if entry["id"] == CLOSED_GATE_WAY else "Ngo 30 connects TQB–TDN; preserve car direction and two-wheeler exception" if entry["id"] == "472431975" else "HUST internal spine connected to the restored gate corridor" if entry["id"] in CAMPUS_SPINES else f"Immediate neighborhood connector: {entry['tags'].get('name', entry['id'])}")
+        entry["retainedReason"] = ("Visible TDN gate–TQB connector; gates opened in this build" if entry["id"] == CLOSED_GATE_WAY else "Ngo 30 connects TQB–TDN; preserve car direction and two-wheeler exception" if entry["id"] == "472431975" else "HUST internal spine connected to the restored gate corridor" if entry["id"] in CAMPUS_SPINES else f"Immediate neighborhood connector: {entry['tags'].get('name', entry['id'])}")
     for rel in source.findall("relation"):
         tags = {t.attrib["k"]: t.attrib["v"] for t in rel.findall("tag")}
         if tags.get("type") == "restriction" and all(m.attrib["ref"] in (used if m.attrib["type"] == "node" else way_ids) for m in rel.findall("member")):
@@ -166,11 +167,18 @@ def convert():
     patch = ET.Element("edges")
     for edge in imported.getEdges():
         sid = source_id(edge)
+        # Gate way is open: its highway=service type excludes cars, so grant passenger on the carriageway lane
+        # only. The pedestrian lane keeps its own permission set.
         if sid == CLOSED_GATE_WAY:
-            out = ET.SubElement(patch, "edge", id=edge.getID(), disallow="all")
+            out = ET.SubElement(patch, "edge", id=edge.getID())
             for lane in edge.getLanes():
-                ET.SubElement(out, "lane", index=str(lane.getIndex()), disallow="all")
-        elif sid == "1460717681" or (sid == "472431975" and edge.getID().startswith("-")):
+                permissions = set(lane.getPermissions())
+                if permissions == {"pedestrian"}:
+                    ET.SubElement(out, "lane", index=str(lane.getIndex()), allow="pedestrian")
+                else:
+                    permissions |= {"passenger", "delivery"}
+                    ET.SubElement(out, "lane", index=str(lane.getIndex()), allow=" ".join(sorted(permissions)))
+        if sid == "1460717681" or (sid == "472431975" and edge.getID().startswith("-")):
             out = ET.SubElement(patch, "edge", id=edge.getID())
             for lane in edge.getLanes():
                 permissions = lane.getPermissions() - SUMO_VEHICLE_CLASSES_DEPRECATED - {"passenger", "private", "taxi", "bus", "coach", "truck", "trailer", "delivery", "evehicle"}
@@ -355,7 +363,7 @@ def route_pools(net):
             ):
                 add_via(waypoints, campusOnly=True, gateHotspot=True, weight=6)
             covered_ways = {e.lstrip("-").split("#")[0] for r in routes for e in r["edges"]}
-            missing = ((CONNECTORS - {CLOSED_GATE_WAY}) | CAMPUS_SPINES | (HUST_CORRIDOR - {"1196399802"})) - covered_ways
+            missing = (CONNECTORS | CAMPUS_SPINES | (HUST_CORRIDOR - {"1196399802"})) - covered_ways
             assert not missing, f"Missing {category} coverage: {sorted(missing)}"
         if not routes:
             raise RuntimeError(f"No connected {category} routes; starts={len(starts)}, ends={len(ends)}")
@@ -395,13 +403,13 @@ def check_coverage(net):
     for edge in normal:
         sid = source_id(edge)
         if sid == CLOSED_GATE_WAY:
-            assert not any(edge.allows(vclass) for vclass in ("passenger", "motorcycle", "pedestrian")), "Unknown gates must stay closed"
+            assert all(edge.allows(vclass) for vclass in ("passenger", "motorcycle", "pedestrian")), "Gate way must stay open in this build"
         if sid == "1460717681":
             assert not edge.allows("passenger"), "Destination-only Nguyen Hien must not be a car shortcut"
         if sid == "472431975":
             assert edge.allows("motorcycle"), "Ngo 30 must allow motorcycles both directions"
             assert edge.allows("passenger") != edge.getID().startswith("-"), "Ngo 30 car direction was lost"
-    return {"hustCorridorWays": sorted(HUST_CORRIDOR), "hustGateNodes": sorted(HUST_GATES), "motorcycleAndFootBothDirections": True, "carsExcluded": True, "giaiPhongContinuousBothDirections": True, "surfaceLinks": sorted(SURFACE_LINKS), "selectedConnectors": sorted(CONNECTORS), "campusSpines": sorted(CAMPUS_SPINES), "unknownGatesClosed": sorted(CLOSED_GATES), "hustTrafficRules": HUST_RULES}
+    return {"hustCorridorWays": sorted(HUST_CORRIDOR), "hustGateNodes": sorted(HUST_GATES), "motorcycleAndFootBothDirections": True, "carsExcluded": True, "giaiPhongContinuousBothDirections": True, "surfaceLinks": sorted(SURFACE_LINKS), "selectedConnectors": sorted(CONNECTORS), "campusSpines": sorted(CAMPUS_SPINES), "unknownGatesClosed": [], "gateWayOpened": CLOSED_GATE_WAY, "hustTrafficRules": HUST_RULES}
 
 
 def validate_routes():
@@ -652,17 +660,7 @@ def export_map(net):
             continue
         for part, rings in enumerate(polygons(w_poly.intersection(context))):
             data["water"].append({"id": f"osm-water-{wid}-{part}", "polygons": rings})
-    gated_way = next(way for way in source.findall("way") if way.attrib["id"] == CLOSED_GATE_WAY)
-    gated_refs = [nd.attrib["ref"] for nd in gated_way.findall("nd")]
-    for index, node_id in enumerate(gated_refs):
-        if node_id not in CLOSED_GATES:
-            continue
-        x, y = net.convertLonLat2XY(*nodes[node_id])
-        before = net.convertLonLat2XY(*nodes[gated_refs[max(0, index-1)]])
-        after = net.convertLonLat2XY(*nodes[gated_refs[min(len(gated_refs)-1, index+1)]])
-        node = next(n for n in source.findall("node") if n.attrib["id"] == node_id)
-        barrier_type = next(t.attrib["v"] for t in node.findall("tag") if t.attrib["k"] == "barrier")
-        data["barriers"].append({"id": node_id, "x": x, "y": y, "type": barrier_type, "angle": math.degrees(math.atan2(after[0]-before[0], after[1]-before[1])) % 360})
+    # Gate way 37731470 is open in this build, so its two barrier nodes are no longer drawn as closed bars.
     for wid, geometry, tags in osm_buildings:
         if not geometry.intersects(context) or geometry.intersection(covered).area > geometry.area*0.2:
             continue
@@ -755,7 +753,7 @@ def main():
               "networkId": network_id, "routesSha256": hashlib.sha256((ROOT / "sumo/pilot.routes.json").read_bytes()).hexdigest(),
               "sourceSha256": hashlib.sha256((ROOT / "map/map.osm").read_bytes()).hexdigest(), "builtAt": datetime.now(timezone(timedelta(hours=7))).isoformat(), "sourceWays": provenance,
               "assumptions": assumptions, "validation": validation, "coverage": coverage,
-              "limits": ["Synthetic demand; not calibrated Hanoi traffic", "Only the 12 requested connector/spine OSM versions were checked online on 2026-11-02; other source ways retain local snapshot provenance", "Sidewalks are contiguous demo lanes replacing separate OSM footways; exact generated walkingarea polygons are included", "Missing lane widths=3.2m, sidewalks=2m, lanes=2, speed=40km/h (campus default20km/h)", "37731470 geometry is visible but all routing is closed pending verified gate rights; destination-only Nguyen Hien has no public car transit", "Nguyen Hien 28924715 retains car access but has no car OD at its destination-only boundary with1460717681; car route pools do not enter it", "Campus spine36730545 ends at parking_aisle1106598502 outside the selected pilot; no motorcycle OD or invented turnaround is added there", "Signals retain OSM locations but static programs are generated, not surveyed", "Building heights are estimated unless explicitly provided"]}
+              "limits": ["Synthetic demand; not calibrated Hanoi traffic", "Only the 12 requested connector/spine OSM versions were checked online on 2026-11-02; other source ways retain local snapshot provenance", "Sidewalks are contiguous demo lanes replacing separate OSM footways; exact generated walkingarea polygons are included", "Missing lane widths=3.2m, sidewalks=2m, lanes=2, speed=40km/h (campus default20km/h)", "37731470 gate is open in this build: cars, motorcycles and pedestrians may cross it, while on-site access rights remain unverified; destination-only Nguyen Hien has no public car transit", "Nguyen Hien 28924715 retains car access but has no car OD at its destination-only boundary with1460717681; car route pools do not enter it", "Campus spine36730545 ends at parking_aisle1106598502 outside the selected pilot; no motorcycle OD or invented turnaround is added there", "Signals retain OSM locations but static programs are generated, not surveyed", "Building heights are estimated unless explicitly provided"]}
     save_json(ROOT / "sumo/pilot.manifest.json", report)
     print(json.dumps({"routes":route_counts,"geometry":geometry_counts,"osmWays":way_count},ensure_ascii=False))
 

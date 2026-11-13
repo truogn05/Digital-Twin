@@ -62,7 +62,7 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
         <div id="building-meta" class="building-meta"></div>
       </div>
       <div class="compass" aria-label="Hướng bắc"><span>Bắc</span><div>↑</div></div>
-      <div class="map-footer"><span>Kéo để xoay · Cuộn để thu phóng · Bấm vào tòa nhà để xem khung 3D</span><span id="map-summary"></span><span>© OpenStreetMap contributors · Overture Maps Foundation</span></div>
+      <div class="map-footer"><span></span><span id="map-summary"></span><span></span></div>
       <div id="message" class="message" role="status" aria-live="polite" hidden></div>
     </section>
   </main>

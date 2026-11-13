@@ -5,9 +5,5 @@ Warning: Not joining junctions 1755146744,422434376,442575424 (not compact (maxE
 Warning: Speed of straight connection '-953227384_1->163843399#0_1' reduced by 5.48 due to turning radius of 17.45 (length=10.36, angle=50.65).
 Warning: Speed of straight connection '-953227384_1->163843399#0_2' reduced by 5.05 due to turning radius of 19.04 (length=11.03, angle=49.66).
 Success.
-Warning: Discarding invalid crossing ':283127795_c0' at junction '283127795' with edges [-37731470#2 37731470#2] (no vehicle lanes to cross).
-Warning: Discarding invalid crossing ':442572167_c2' at junction '442572167' with edges [37731470#0 -37731470#0] (no vehicle lanes to cross).
-Warning: Discarding invalid crossing ':cluster_10126209728_13818515206_c0' at junction 'cluster_10126209728_13818515206' with edges [-37731470#0 37731470#0] (no vehicle lanes to cross).
 Warning: Speed of straight connection '-953227384_1->163843399#0_1' reduced by 5.48 due to turning radius of 17.45 (length=10.36, angle=50.65).
 Warning: Speed of straight connection '-953227384_1->163843399#0_2' reduced by 5.05 due to turning radius of 19.04 (length=11.03, angle=49.66).
-Warning: Unused state in tlLogic 'GS_283127795', program '0' at tl-index 13

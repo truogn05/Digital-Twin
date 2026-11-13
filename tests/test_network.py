@@ -58,7 +58,7 @@ class NetworkCoverageTests(unittest.TestCase):
     def test_open_connectors_are_reachable_to_and_from_public_main_roads(self):
         normal = [edge for edge in self.net.getEdges() if edge.getFunction() == ""]
         main = [edge for edge in normal if edge.getName() in CLIPS]
-        selected = (CONNECTORS | CAMPUS_SPINES) - {CLOSED_GATE_WAY}
+        selected = CONNECTORS | CAMPUS_SPINES
         for edge in normal:
             if source_id(edge) not in selected:
                 continue
@@ -79,16 +79,15 @@ class NetworkCoverageTests(unittest.TestCase):
             self.assertTrue(edge.allows("motorcycle"))
             self.assertEqual(edge.allows("passenger"), not edge.getID().startswith("-"))
 
-    def test_unknown_gates_and_destination_access_block_transit(self):
+    def test_gate_way_open_and_destination_access_restricted(self):
         for edge in self.net.getEdges():
             if source_id(edge) == CLOSED_GATE_WAY:
                 for vclass in ("passenger", "motorcycle", "pedestrian"):
-                    self.assertFalse(edge.allows(vclass))
+                    self.assertTrue(edge.allows(vclass), f"Gate way must be open for {vclass}")
             if source_id(edge) == "1460717681":
                 self.assertFalse(edge.allows("passenger"))
         for category, routes in self.pools.items():
             for route in routes:
-                self.assertFalse(any(source_id(self.net.getEdge(edge)) == CLOSED_GATE_WAY for edge in route["edges"]))
                 if not route.get("campusOnly"):
                     self.assertIn(self.net.getEdge(route["edges"][0]).getName(), CLIPS)
                     self.assertIn(self.net.getEdge(route["edges"][-1]).getName(), CLIPS)
@@ -96,7 +95,10 @@ class NetworkCoverageTests(unittest.TestCase):
                     self.assertFalse(any(source_id(self.net.getEdge(edge)) == "28924715" for edge in route["edges"]))
             if category != "car":
                 covered = {source_id(self.net.getEdge(edge)) for route in routes for edge in route["edges"]}
-                self.assertTrue((CONNECTORS - {CLOSED_GATE_WAY}) | CAMPUS_SPINES <= covered)
+                self.assertTrue(CONNECTORS | CAMPUS_SPINES <= covered)
+        gate_routes = [route for routes in self.pools.values() for route in routes
+                       if any(source_id(self.net.getEdge(edge)) == CLOSED_GATE_WAY for edge in route["edges"])]
+        self.assertTrue(gate_routes, "Opened gate must appear in at least one route")
 
     def test_assets_match_final_network_and_original_source_provenance(self):
         manifest = json.loads((ROOT / "sumo/pilot.manifest.json").read_text(encoding="utf-8"))
@@ -110,8 +112,8 @@ class NetworkCoverageTests(unittest.TestCase):
         self.assertEqual(records["472431975"]["tags"]["oneway:motorcycle"], "no")
         self.assertIn("283127795", records[CLOSED_GATE_WAY]["requiredNodes"])
         self.assertIn("442572167", records[CLOSED_GATE_WAY]["requiredNodes"])
-        self.assertIn("closed", records[CLOSED_GATE_WAY]["retainedReason"])
-        self.assertEqual(len(self.map["barriers"]), 2)
+        self.assertIn("opened", records[CLOSED_GATE_WAY]["retainedReason"])
+        self.assertEqual(len(self.map["barriers"]), 0)
 
     def test_hust_buildings_include_names_levels_archetypes_and_parts(self):
         by_name = {b.get("name"): b for b in self.map["buildings"] if b.get("name")}
