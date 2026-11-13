@@ -463,6 +463,7 @@ export function buildBuildingsLayer(buildings: Footprint[], origin: XY): Buildin
       const hits: THREE.Intersection[] = [];
       pickingMesh.raycast(raycaster, hits);
       if (!hits.length) return null;
+      hits.sort((a, b) => a.distance - b.distance);
       const hit = hits[0];
       const faceIdx = hit.faceIndex ?? -1;
       if (faceIdx < 0 || faceIdx >= faceToBuilding.length) return null;

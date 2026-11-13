@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Entity, Footprint, Kind, MapData, State, XY } from './types.ts';
 import { bodyPosition, interpolateEntity } from './spatial.ts';
+import { MapCameraController, type WorldBounds } from './camera.ts';
 import {
   buildBuildingsLayer,
   createBuildingSelectionFrame,
@@ -16,7 +16,7 @@ export class TrafficScene {
   private scene = new THREE.Scene();
   private camera = new THREE.PerspectiveCamera(42, 1, 1, 12000);
   private renderer: THREE.WebGLRenderer;
-  private controls: OrbitControls;
+  private controls: MapCameraController;
   private map?: MapData;
   private buildingGroup = new THREE.Group();
   private selectionGroup = new THREE.Group();
@@ -34,6 +34,8 @@ export class TrafficScene {
   private paused = true;
   private object = new THREE.Object3D();
   private frozen?: Entity[];
+  private lastHeading = Number.NaN;
+  private trafficDirty = true;
   private animation = 0;
   private resizeObserver: ResizeObserver;
 
@@ -48,26 +50,28 @@ export class TrafficScene {
     this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
-    this.renderer.domElement.setAttribute('aria-label', 'Bản đồ 3D mạng đường Bách–Kinh–Xây. Kéo để xoay, cuộn để phóng to, bấm vào tòa nhà để xem khung 3D.');
+    this.renderer.domElement.setAttribute('aria-label', 'Bản đồ 3D mạng đường Bách–Kinh–Xây. Chuột trái để xoay quanh điểm bấm, chuột phải để kéo bản đồ, cuộn để phóng to, bấm vào tòa nhà để xem khung 3D.');
     this.renderer.domElement.setAttribute('role', 'img');
     this.element.appendChild(this.renderer.domElement);
-    this.controls = new OrbitControls(this.camera, this.renderer.domElement);
-    this.controls.enableDamping = true;
-    this.controls.addEventListener('start', () => this.onInteraction?.());
-    this.controls.maxPolarAngle = Math.PI * 0.48;
-    this.controls.minDistance = 20;
-    this.controls.maxDistance = 3200;
+    this.controls = new MapCameraController(this.camera, this.renderer.domElement, {
+      pickPivot: (ndc) => {
+        if (!this.buildingsLayer) return null;
+        this.raycaster.setFromCamera(ndc, this.camera);
+        return this.buildingsLayer.pickBuilding(this.raycaster)?.point ?? null;
+      },
+      onInteraction: () => this.onInteraction?.(),
+    });
     this.scene.add(new THREE.HemisphereLight(0xffffff, 0x9ba3ab, 1.8));
     const sunlight = new THREE.DirectionalLight(0xffffff, 2.1);
     sunlight.position.set(-300, 650, 250);
     this.scene.add(sunlight, this.buildingGroup, this.selectionGroup, this.labelGroup);
     this.renderer.domElement.addEventListener('pointerdown', (e) => {
-      if (e.button === 0) {
+      if (e.button === 0 && !e.shiftKey) {
         this.pointerDownPos = { x: e.clientX, y: e.clientY, time: performance.now() };
       }
     });
     this.renderer.domElement.addEventListener('pointerup', (e) => {
-      if (e.button !== 0) return;
+      if (e.button !== 0 || e.shiftKey) return;
       const dist = Math.hypot(e.clientX - this.pointerDownPos.x, e.clientY - this.pointerDownPos.y);
       const elapsed = performance.now() - this.pointerDownPos.time;
       if (dist <= 5 && elapsed <= 400) {
@@ -80,8 +84,15 @@ export class TrafficScene {
     const render = () => {
       this.animation = requestAnimationFrame(render);
       this.controls.update();
-      this.onHeading?.(this.controls.getAzimuthalAngle());
-      this.drawTraffic();
+      const heading = this.controls.getAzimuthalAngle();
+      if (Math.abs(heading - this.lastHeading) > 1e-4) {
+        this.lastHeading = heading;
+        this.onHeading?.(heading);
+      }
+      if (this.trafficDirty || (!this.paused && !this.frozen && this.current.length)) {
+        this.drawTraffic();
+        this.trafficDirty = false;
+      }
       this.renderer.render(this.scene, this.camera);
     };
     render();
@@ -132,14 +143,26 @@ export class TrafficScene {
   home(topDown = false) {
     const bounds = this.map?.bounds;
     const span = bounds ? Math.max(bounds[2] - bounds[0], bounds[3] - bounds[1]) : 1100;
-    this.camera.position.set(topDown ? 0 : span * .48, span * (topDown ? 1.5 : 1.05), topDown ? 0.01 : span * .8);
-    this.controls.target.set(0, 0, 0);
-    this.controls.update();
+    this.controls.setView(
+      new THREE.Vector3(topDown ? 0 : span * 0.48, span * (topDown ? 1.5 : 1.05), topDown ? 0.01 : span * 0.8),
+      new THREE.Vector3(0, 0, 0),
+    );
   }
 
   load(data: MapData) {
     this.map = data;
     const origin = data.origin;
+    if (data.bounds) {
+      const span = Math.max(data.bounds[2] - data.bounds[0], data.bounds[3] - data.bounds[1]);
+      const pad = Math.max(800, span * 0.8);
+      const worldBounds: WorldBounds = {
+        minX: data.bounds[0] - origin[0] - pad,
+        maxX: data.bounds[2] - origin[0] + pad,
+        minZ: -(data.bounds[3] - origin[1]) - pad,
+        maxZ: -(data.bounds[1] - origin[1]) + pad,
+      };
+      this.controls.setBounds(worldBounds);
+    }
     const ground = new THREE.Mesh(new THREE.PlaneGeometry(8000, 8000), new THREE.MeshStandardMaterial({ color: 0xe9ecef, roughness: 1 }));
     ground.rotation.x = -Math.PI / 2;
     ground.position.y = -.15;
@@ -307,15 +330,17 @@ export class TrafficScene {
   focus(entity: Entity) {
     if (!this.map) return;
     const [x, z] = bodyPosition(entity, this.map.origin);
-    this.controls.target.set(x, 1, z);
-    this.camera.position.set(x + 22, 36, z + 28);
-    this.controls.update();
+    this.controls.setView(
+      new THREE.Vector3(x + 22, 36, z + 28),
+      new THREE.Vector3(x, 1, z),
+    );
   }
 
   clearTraffic() {
     this.current = [];
     this.previous.clear();
     this.frozen = undefined;
+    this.trafficDirty = true;
   }
 
   setBuildings(visible: boolean) {
@@ -335,6 +360,7 @@ export class TrafficScene {
     this.receivedAt = now;
     this.paused = state.status !== 'running';
     this.frozen = undefined;
+    this.trafficDirty = true;
     state.signals.forEach((signal) => {
       const markers = this.signals.get(signal.id);
       if (!markers) return;
@@ -346,6 +372,7 @@ export class TrafficScene {
   setConnected(connected: boolean) {
     if (this.connected && !connected) this.frozen = this.poses();
     this.connected = connected;
+    this.trafficDirty = true;
   }
 
   private poses() {
