@@ -1,5 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <osm version="0.6" generator="digitalTwin pilot builder">
+  <node id="-5" lon="105.8459540839" lat="21.0065555035" version="1" />
+  <node id="-4" lon="105.8463774977" lat="21.0065507878" version="1" />
   <node id="-3" lon="105.8494163317" lat="21.0012000000" version="1" />
   <node id="-2" lon="105.8504000000" lat="21.0032264562" version="1" />
   <node id="-1" lon="105.8504000000" lat="21.0032874516" version="1" />
@@ -400,6 +402,11 @@
     <tag k="motorcycle" v="yes" />
     <tag k="foot" v="yes" />
   </node>
+  <node id="8016235114" visible="true" version="2" changeset="143941945" timestamp="2023-11-12T17:26:47Z" user="FanaticAir75626" uid="11141338" lat="21.0051195" lon="105.8465090">
+    <tag k="barrier" v="gate" />
+    <tag k="motorcycle" v="yes" />
+    <tag k="foot" v="yes" />
+  </node>
   <node id="8016235139" visible="true" version="5" changeset="153773168" timestamp="2024-07-10T08:33:50Z" user="ItsLouisAnderson" uid="11691953" lat="21.0022667" lon="105.8488983">
     <tag k="crossing" v="marked" />
     <tag k="crossing:markings" v="yes" />
@@ -442,6 +449,7 @@
   <node id="8340838066" visible="true" version="5" changeset="184379355" timestamp="2026-06-21T08:04:47Z" user="Vmosnokia31" uid="23326231" lat="21.0051629" lon="105.8412886" />
   <node id="8340858386" visible="true" version="5" changeset="184379355" timestamp="2026-06-21T08:04:47Z" user="Vmosnokia31" uid="23326231" lat="21.0045406" lon="105.8414980" />
   <node id="8341744588" visible="true" version="3" changeset="143360478" timestamp="2023-10-30T11:37:50Z" user="FanaticAir75626" uid="11141338" lat="21.0063322" lon="105.8472656" />
+  <node id="8341767052" visible="true" version="3" changeset="143941945" timestamp="2023-11-12T17:26:47Z" user="FanaticAir75626" uid="11141338" lat="21.0063400" lon="105.8465440" />
   <node id="8407730149" visible="true" version="2" changeset="127999448" timestamp="2022-10-24T14:13:57Z" user="ItsLouisAnderson" uid="11691953" lat="21.0063626" lon="105.8446564" />
   <node id="8407730150" visible="true" version="3" changeset="141157579" timestamp="2023-09-12T10:55:53Z" user="ItsLouisAnderson" uid="11691953" lat="21.0064979" lon="105.8446465" />
   <node id="8407730151" visible="true" version="3" changeset="141157579" timestamp="2023-09-12T10:55:53Z" user="ItsLouisAnderson" uid="11691953" lat="21.0066172" lon="105.8446084" />
@@ -515,12 +523,16 @@
   <node id="10126209618" visible="true" version="3" changeset="183100729" timestamp="2026-05-24T10:27:32Z" user="Hung159" uid="22065819" lat="21.0077309" lon="105.8444926" />
   <node id="10126209619" visible="true" version="1" changeset="127999448" timestamp="2022-10-24T14:13:57Z" user="ItsLouisAnderson" uid="11691953" lat="21.0073073" lon="105.8440900" />
   <node id="10126209673" visible="true" version="2" changeset="150219614" timestamp="2024-04-19T11:43:43Z" user="FanaticAir75626" uid="11141338" lat="21.0055823" lon="105.8456508" />
+  <node id="10126209674" visible="true" version="3" changeset="150219614" timestamp="2024-04-19T11:43:43Z" user="FanaticAir75626" uid="11141338" lat="21.0055655" lon="105.8465218" />
   <node id="10126209678" visible="true" version="3" changeset="141046610" timestamp="2023-09-10T04:38:13Z" user="ItsLouisAnderson" uid="11691953" lat="21.0071846" lon="105.8439391">
     <tag k="traffic_calming" v="rumble_strip" />
   </node>
   <node id="10126209679" visible="true" version="2" changeset="141157579" timestamp="2023-09-12T10:55:53Z" user="ItsLouisAnderson" uid="11691953" lat="21.0046923" lon="105.8456261">
     <tag k="direction" v="both" />
     <tag k="traffic_calming" v="rumble_strip" />
+  </node>
+  <node id="10126209686" visible="true" version="2" changeset="143941945" timestamp="2023-11-12T17:26:47Z" user="FanaticAir75626" uid="11141338" lat="21.0050731" lon="105.8465076">
+    <tag k="highway" v="crossing" />
   </node>
   <node id="10126209687" visible="true" version="1" changeset="127999448" timestamp="2022-10-24T14:13:57Z" user="ItsLouisAnderson" uid="11691953" lat="21.0049623" lon="105.8469697" />
   <node id="10126209700" visible="true" version="1" changeset="127999448" timestamp="2022-10-24T14:13:57Z" user="ItsLouisAnderson" uid="11691953" lat="21.0071676" lon="105.8474419" />
@@ -683,6 +695,19 @@
     <tag k="crossing" v="uncontrolled" />
     <tag k="highway" v="crossing" />
   </node>
+  <node id="11299745402" visible="true" version="1" changeset="143360478" timestamp="2023-10-30T11:37:50Z" user="FanaticAir75626" uid="11141338" lat="21.0063324" lon="105.8472255" />
+  <node id="11299745418" visible="true" version="1" changeset="143360478" timestamp="2023-10-30T11:37:50Z" user="FanaticAir75626" uid="11141338" lat="21.0063325" lon="105.8472063">
+    <tag k="barrier" v="gate" />
+    <tag k="motorcycle" v="yes" />
+    <tag k="foot" v="yes" />
+  </node>
+  <node id="11343840515" visible="true" version="1" changeset="143941945" timestamp="2023-11-12T17:26:47Z" user="FanaticAir75626" uid="11141338" lat="21.0063474" lon="105.8458792" />
+  <node id="11343840516" visible="true" version="4" changeset="150219614" timestamp="2024-04-19T11:43:43Z" user="FanaticAir75626" uid="11141338" lat="21.0065569" lon="105.8458287">
+    <tag k="barrier" v="gate" />
+    <tag k="motorcycle" v="yes" />
+    <tag k="foot" v="yes" />
+  </node>
+  <node id="11343840517" visible="true" version="2" changeset="149949313" timestamp="2024-04-13T12:23:09Z" user="FanaticAir75626" uid="11141338" lat="21.0065489" lon="105.8465500" />
   <node id="11393648036" visible="true" version="1" changeset="144745448" timestamp="2023-12-04T08:42:42Z" user="FanaticAir75626" uid="11141338" lat="21.0025379" lon="105.8447374" />
   <node id="11393648068" visible="true" version="1" changeset="144745448" timestamp="2023-12-04T08:42:42Z" user="FanaticAir75626" uid="11141338" lat="21.0050467" lon="105.8430544">
     <tag k="crossing" v="unmarked" />
@@ -690,6 +715,10 @@
     <tag k="highway" v="crossing" />
   </node>
   <node id="11480628538" visible="true" version="1" changeset="145811045" timestamp="2024-01-02T19:02:36Z" user="FanaticAir75626" uid="11141338" lat="21.0066914" lon="105.8467718" />
+  <node id="11480628545" visible="true" version="1" changeset="145811045" timestamp="2024-01-02T19:02:36Z" user="FanaticAir75626" uid="11141338" lat="21.0055811" lon="105.8465222" />
+  <node id="11480628547" visible="true" version="2" changeset="149949313" timestamp="2024-04-13T12:23:09Z" user="FanaticAir75626" uid="11141338" lat="21.0065494" lon="105.8465021" />
+  <node id="11480628551" visible="true" version="1" changeset="145811045" timestamp="2024-01-02T19:02:36Z" user="FanaticAir75626" uid="11141338" lat="21.0063405" lon="105.8464961" />
+  <node id="11480628554" visible="true" version="1" changeset="145811045" timestamp="2024-01-02T19:02:36Z" user="FanaticAir75626" uid="11141338" lat="21.0063395" lon="105.8465919" />
   <node id="11774805962" visible="true" version="1" changeset="149376303" timestamp="2024-03-31T05:13:38Z" user="FanaticAir75626" uid="11141338" lat="21.0073617" lon="105.8440518" />
   <node id="11774805967" visible="true" version="1" changeset="149376303" timestamp="2024-03-31T05:13:38Z" user="FanaticAir75626" uid="11141338" lat="21.0069889" lon="105.8447435" />
   <node id="11774876771" visible="true" version="1" changeset="149376303" timestamp="2024-03-31T05:13:38Z" user="FanaticAir75626" uid="11141338" lat="21.0071377" lon="105.8443689" />
@@ -743,6 +772,11 @@
     <tag k="highway" v="traffic_signals" />
     <tag k="traffic_signals" v="signal" />
     <tag k="traffic_signals:direction" v="forward" />
+  </node>
+  <node id="13818515208" visible="true" version="1" changeset="182516640" timestamp="2026-05-11T15:18:03Z" user="FanaticAir75626" uid="11141338" lat="21.0063408" lon="105.8464721">
+    <tag k="barrier" v="gate" />
+    <tag k="motorcycle" v="yes" />
+    <tag k="foot" v="yes" />
   </node>
   <node id="13955250844" visible="true" version="1" changeset="184379355" timestamp="2026-06-21T08:04:47Z" user="Vmosnokia31" uid="23326231" lat="21.0042400" lon="105.8412450" />
   <node id="13955250845" visible="true" version="1" changeset="184379355" timestamp="2026-06-21T08:04:47Z" user="Vmosnokia31" uid="23326231" lat="21.0064675" lon="105.8415280" />
@@ -1104,6 +1138,24 @@
     <tag k="name:etymology:wikidata" v="Q10831494" />
     <tag k="surface" v="asphalt" />
     <tag k="lanes" v="2" />
+    <tag k="sidewalk" v="both" />
+  </way>
+  <way id="596802431" version="1">
+    <nd ref="5684339526" />
+    <nd ref="10126209686" />
+    <nd ref="8016235114" />
+    <nd ref="10126209674" />
+    <nd ref="11480628545" />
+    <nd ref="8341767052" />
+    <nd ref="11343840517" />
+    <tag k="highway" v="service" />
+    <tag k="name" v="Đường trục chính KTX Bách khoa" />
+    <tag k="oneway" v="no" />
+    <tag k="motorcar" v="no" />
+    <tag k="motorcycle" v="yes" />
+    <tag k="foot" v="yes" />
+    <tag k="lanes" v="2" />
+    <tag k="maxspeed" v="20" />
     <tag k="sidewalk" v="both" />
   </way>
   <way id="601455488" version="1">
@@ -1729,6 +1781,22 @@
     <tag k="sidewalk" v="right" />
     <tag k="surface" v="asphalt" />
   </way>
+  <way id="897520484" version="1">
+    <nd ref="8341767052" />
+    <nd ref="11480628554" />
+    <nd ref="11299745418" />
+    <nd ref="11299745402" />
+    <nd ref="8341744588" />
+    <tag k="highway" v="service" />
+    <tag k="name" v="Nhánh ngang KTX – Tạ Quang Bửu" />
+    <tag k="oneway" v="no" />
+    <tag k="motorcar" v="no" />
+    <tag k="motorcycle" v="yes" />
+    <tag k="foot" v="yes" />
+    <tag k="lanes" v="2" />
+    <tag k="maxspeed" v="20" />
+    <tag k="sidewalk" v="both" />
+  </way>
   <way id="905363915" version="1">
     <nd ref="11280657890" />
     <nd ref="8407730154" />
@@ -2022,6 +2090,51 @@
     <tag k="lanes" v="1" />
     <tag k="maxspeed" v="20" />
     <tag k="sidewalk" v="right" />
+  </way>
+  <way id="1222990805" version="1">
+    <nd ref="11343840515" />
+    <nd ref="13818515208" />
+    <nd ref="11480628551" />
+    <nd ref="8341767052" />
+    <tag k="highway" v="service" />
+    <tag k="name" v="Nhánh sân KTX Bách khoa" />
+    <tag k="oneway" v="no" />
+    <tag k="motorcar" v="no" />
+    <tag k="motorcycle" v="yes" />
+    <tag k="foot" v="yes" />
+    <tag k="lanes" v="2" />
+    <tag k="maxspeed" v="20" />
+    <tag k="sidewalk" v="both" />
+  </way>
+  <way id="12229908061" version="1">
+    <nd ref="11343840517" />
+    <nd ref="11480628547" />
+    <nd ref="-4" />
+    <tag k="highway" v="service" />
+    <tag k="service" v="parking_aisle" />
+    <tag k="name" v="Nhà gửi xe KTX (Đầu Đông)" />
+    <tag k="oneway" v="no" />
+    <tag k="motorcar" v="no" />
+    <tag k="motorcycle" v="yes" />
+    <tag k="foot" v="yes" />
+    <tag k="lanes" v="2" />
+    <tag k="maxspeed" v="20" />
+    <tag k="sidewalk" v="both" />
+  </way>
+  <way id="12229908062" version="1">
+    <nd ref="11813606325" />
+    <nd ref="11343840516" />
+    <nd ref="-5" />
+    <tag k="highway" v="service" />
+    <tag k="service" v="parking_aisle" />
+    <tag k="name" v="Nhà gửi xe KTX (Đầu Tây)" />
+    <tag k="oneway" v="no" />
+    <tag k="motorcar" v="no" />
+    <tag k="motorcycle" v="yes" />
+    <tag k="foot" v="yes" />
+    <tag k="lanes" v="2" />
+    <tag k="maxspeed" v="20" />
+    <tag k="sidewalk" v="both" />
   </way>
   <way id="1226367640" version="1">
     <nd ref="8822946768" />

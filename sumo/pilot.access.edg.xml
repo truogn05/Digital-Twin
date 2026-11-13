@@ -1,5 +1,17 @@
 <?xml version='1.0' encoding='utf-8'?>
 <edges>
+  <edge id="-1222990805">
+    <lane index="0" allow="pedestrian" />
+    <lane index="1" allow="motorcycle" />
+  </edge>
+  <edge id="-12229908061">
+    <lane index="0" allow="pedestrian" />
+    <lane index="1" allow="motorcycle" />
+  </edge>
+  <edge id="-12229908062">
+    <lane index="0" allow="pedestrian" />
+    <lane index="1" allow="motorcycle" />
+  </edge>
   <edge id="-1460717681#0">
     <lane index="0" allow="pedestrian" />
     <lane index="1" allow="army authority bicycle custom1 custom2 emergency hov moped motorcycle vip" />
@@ -12,13 +24,49 @@
     <lane index="0" allow="pedestrian" />
     <lane index="1" allow="bicycle delivery motorcycle passenger" />
   </edge>
-  <edge id="-37731470#2">
+  <edge id="-37731470#1">
     <lane index="0" allow="pedestrian" />
     <lane index="1" allow="bicycle delivery motorcycle passenger" />
   </edge>
-  <edge id="-472431975">
+  <edge id="-37731470#3">
+    <lane index="0" allow="pedestrian" />
+    <lane index="1" allow="bicycle delivery motorcycle passenger" />
+  </edge>
+  <edge id="-472431975#0">
     <lane index="0" allow="pedestrian" />
     <lane index="1" allow="bicycle moped motorcycle" />
+  </edge>
+  <edge id="-472431975#1">
+    <lane index="0" allow="pedestrian" />
+    <lane index="1" allow="bicycle moped motorcycle" />
+  </edge>
+  <edge id="-596802431#0">
+    <lane index="0" allow="pedestrian" />
+    <lane index="1" allow="motorcycle" />
+  </edge>
+  <edge id="-596802431#1">
+    <lane index="0" allow="pedestrian" />
+    <lane index="1" allow="motorcycle" />
+  </edge>
+  <edge id="-596802431#2">
+    <lane index="0" allow="pedestrian" />
+    <lane index="1" allow="motorcycle" />
+  </edge>
+  <edge id="-897520484">
+    <lane index="0" allow="pedestrian" />
+    <lane index="1" allow="motorcycle" />
+  </edge>
+  <edge id="1222990805">
+    <lane index="0" allow="pedestrian" />
+    <lane index="1" allow="motorcycle" />
+  </edge>
+  <edge id="12229908061">
+    <lane index="0" allow="pedestrian" />
+    <lane index="1" allow="motorcycle" />
+  </edge>
+  <edge id="12229908062">
+    <lane index="0" allow="pedestrian" />
+    <lane index="1" allow="motorcycle" />
   </edge>
   <edge id="1460717681#0">
     <lane index="0" allow="pedestrian" />
@@ -32,8 +80,28 @@
     <lane index="0" allow="pedestrian" />
     <lane index="1" allow="bicycle delivery motorcycle passenger" />
   </edge>
-  <edge id="37731470#2">
+  <edge id="37731470#1">
     <lane index="0" allow="pedestrian" />
     <lane index="1" allow="bicycle delivery motorcycle passenger" />
+  </edge>
+  <edge id="37731470#3">
+    <lane index="0" allow="pedestrian" />
+    <lane index="1" allow="bicycle delivery motorcycle passenger" />
+  </edge>
+  <edge id="596802431#0">
+    <lane index="0" allow="pedestrian" />
+    <lane index="1" allow="motorcycle" />
+  </edge>
+  <edge id="596802431#1">
+    <lane index="0" allow="pedestrian" />
+    <lane index="1" allow="motorcycle" />
+  </edge>
+  <edge id="596802431#2">
+    <lane index="0" allow="pedestrian" />
+    <lane index="1" allow="motorcycle" />
+  </edge>
+  <edge id="897520484">
+    <lane index="0" allow="pedestrian" />
+    <lane index="1" allow="motorcycle" />
   </edge>
 </edges>

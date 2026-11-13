@@ -39,6 +39,19 @@ CAMPUS_SPINES = {"905363915", "1217463137", "1217463138", "1217463139", "3673054
 CLOSED_GATE_WAY = "37731470"
 CLOSED_GATES = {"6657913066", "6657842569"}
 HUST_GATES = {"11180381340", "11180381341", "7966635637", "11101880656", "7984241342", "7984241345"}
+KTX_GARAGE_WAY = "1222990806"
+KTX_GARAGE_EAST = "12229908061"
+KTX_GARAGE_WEST = "12229908062"
+KTX_SOURCE_WAYS = {"596802431", "1222990805", "897520484", KTX_GARAGE_WAY}
+KTX_PATHS = {"596802431", "1222990805", "897520484", KTX_GARAGE_EAST, KTX_GARAGE_WEST}
+KTX_NAMES = {
+    "596802431": "Đường trục chính KTX Bách khoa",
+    "897520484": "Nhánh ngang KTX – Tạ Quang Bửu",
+    "1222990805": "Nhánh sân KTX Bách khoa",
+    KTX_GARAGE_EAST: "Nhà gửi xe KTX (Đầu Đông)",
+    KTX_GARAGE_WEST: "Nhà gửi xe KTX (Đầu Tây)",
+}
+KTX_GATES = {"8016235114", "11299745418", "13818515208", "11343840516"}
 HUST_RULES = "https://hust.edu.vn/vi/news/hoat-dong-chung/dai-hoc-bach-khoa-ha-noi-trien-khai-quy-dinh-giao-thong-moi-trong-khuon-vien-dai-hoc-655290.html"
 
 
@@ -65,23 +78,35 @@ def filtered_osm():
         campus = way.attrib["id"] in HUST_CORRIDOR | CAMPUS_SPINES
         link = way.attrib["id"] in SURFACE_LINKS
         connector = way.attrib["id"] in CONNECTORS
-        if not (campus or link or connector or (name in CLIPS and tags.get("highway") in {"primary", "secondary", "tertiary"})):
+        ktx = way.attrib["id"] in KTX_SOURCE_WAYS
+        if not (campus or ktx or link or connector or (name in CLIPS and tags.get("highway") in {"primary", "secondary", "tertiary"})):
             continue
         original_refs = [nd.attrib["ref"] for nd in way.findall("nd")]
         coords = [(float(nodes[ref].attrib["lon"]), float(nodes[ref].attrib["lat"])) for ref in original_refs]
         original_coord_refs = {(round(lon, 10), round(lat, 10)): ref for (lon, lat), ref in zip(coords, original_refs)}
-        clipped = LineString(coords) if campus or link or connector else LineString(coords).intersection(box(*CLIPS[name]))
-        pieces = [clipped] if clipped.geom_type == "LineString" else list(getattr(clipped, "geoms", []))
-        for index, line in enumerate(pieces):
+        if way.attrib["id"] == KTX_GARAGE_WAY:
+            full_line = LineString(coords)
+            east_door = full_line.interpolate(0.22, normalized=True).coords[0]
+            west_door = full_line.interpolate(0.76, normalized=True).coords[0]
+            pieces = [
+                (KTX_GARAGE_EAST, LineString([coords[0], coords[1], east_door])),
+                (KTX_GARAGE_WEST, LineString([coords[-1], coords[-2], west_door])),
+            ]
+        else:
+            clipped = LineString(coords) if campus or ktx or link or connector else LineString(coords).intersection(box(*CLIPS[name]))
+            raw_pieces = [clipped] if clipped.geom_type == "LineString" else list(getattr(clipped, "geoms", []))
+            pieces = [(None, p) for p in raw_pieces]
+
+        for index, (forced_wid, line) in enumerate(pieces):
             if line.is_empty or line.geom_type != "LineString" or line.length < 0.00001:
                 continue
-            wid = way.attrib["id"] if index == 0 else str(next_id)
-            if index:
+            wid = forced_wid or (way.attrib["id"] if index == 0 else str(next_id))
+            if not forced_wid and index:
                 next_id -= 1
             out = ET.Element("way", id=wid, version="1")
             for point_index, (lon, lat) in enumerate(line.coords):
                 key = (round(lon, 10), round(lat, 10))
-                nid = original_refs[point_index] if campus or link or connector else original_coord_refs.get(key)
+                nid = original_refs[point_index] if (campus or link or connector or (ktx and not forced_wid)) else original_coord_refs.get(key)
                 if nid is None and (wid, key) not in clipped_node_ids:
                     nid = str(next_id)
                     next_id -= 1
@@ -91,6 +116,13 @@ def filtered_osm():
                 used.add(nid)
                 ET.SubElement(out, "nd", ref=nid)
             adjusted = dict(tags)
+            if ktx:
+                adjusted["name"] = KTX_NAMES[wid]
+                adjusted["oneway"] = "no"
+                adjusted["motorcar"] = "no"
+                adjusted["motorcycle"] = "yes"
+                adjusted["foot"] = "yes"
+                assumptions.append({"way": wid, "property": "ktx-access", "value": "motorcycle/foot two-way; motorcar=no", "reason": "KTX internal paths allow motorcycles and pedestrians only"})
             if campus:
                 adjusted["name"] = "Đường nội bộ Bách khoa"
                 # Campus customers only; the divided road and TDN gate exclude cars under the 2025 HUST rule.
@@ -106,7 +138,7 @@ def filtered_osm():
                 adjusted["name"] = "Đường nối cổng Trần Đại Nghĩa – Tạ Quang Bửu"
                 assumptions.append({"way": wid, "property": "gate-state", "value": "open for routing; geometry and barrier nodes retained",
                                     "reason": "gate opened in this build; access rights still unverified on site"})
-            for key, value in (("lanes", "1" if campus and tags.get("oneway") == "yes" else "2"), ("maxspeed", "20" if campus else "40")):
+            for key, value in (("lanes", "1" if campus and tags.get("oneway") == "yes" else "2"), ("maxspeed", "20" if campus or ktx else "40")):
                 if key not in adjusted:
                     adjusted[key] = value
                     assumptions.append({"way": wid, "name": name, "property": key, "value": value, "reason": "missing OSM attribute; demo assumption"})
@@ -119,7 +151,7 @@ def filtered_osm():
             provenance.append({"id": way.attrib["id"], "version": way.attrib.get("version"), "editedAt": way.attrib.get("timestamp"), "tags": tags, "derivedId": wid})
     for nid in sorted(used, key=int):
         node = copy.deepcopy(nodes[nid])
-        if nid in HUST_GATES:
+        if nid in HUST_GATES | KTX_GATES:
             ET.SubElement(node, "tag", k="motorcycle", v="yes")
             ET.SubElement(node, "tag", k="foot", v="yes")
         result.append(node)
@@ -178,6 +210,15 @@ def convert():
                 else:
                     permissions |= {"passenger", "delivery"}
                     ET.SubElement(out, "lane", index=str(lane.getIndex()), allow=" ".join(sorted(permissions)))
+        if sid in KTX_PATHS:
+            out = ET.SubElement(patch, "edge", id=edge.getID())
+            has_sidewalk = any(set(lane.getPermissions()) == {"pedestrian"} for lane in edge.getLanes())
+            for lane in edge.getLanes():
+                permissions = set(lane.getPermissions())
+                if permissions == {"pedestrian"}:
+                    ET.SubElement(out, "lane", index=str(lane.getIndex()), allow="pedestrian")
+                else:
+                    ET.SubElement(out, "lane", index=str(lane.getIndex()), allow="motorcycle" if has_sidewalk else "motorcycle pedestrian")
         if sid == "1460717681" or (sid == "472431975" and edge.getID().startswith("-")):
             out = ET.SubElement(patch, "edge", id=edge.getID())
             for lane in edge.getLanes():
@@ -189,7 +230,7 @@ def convert():
     connection_patch = ET.Element("connections")
     for connection in ET.parse(ROOT / "sumo/pilot.import.net.xml").getroot().findall("connection"):
         attrs = connection.attrib
-        if attrs.get("allow") == "bicycle" and "-472431975" in {attrs.get("from"), attrs.get("to")}:
+        if attrs.get("allow") == "bicycle" and ("-472431975" in {attrs.get("from", "").split("#")[0], attrs.get("to", "").split("#")[0]}):
             ET.SubElement(connection_patch, "connection", **{key: attrs[key] for key in ("from", "to", "fromLane", "toLane")}, allow="bicycle motorcycle moped")
     xml_write(ROOT / "sumo/pilot.access.con.xml", connection_patch)
     patched = [binary, "--sumo-net-file", "pilot.import.net.xml", "--edge-files", "pilot.access.edg.xml", "--connection-files", "pilot.access.con.xml", "--output-file", "pilot.net.xml", "--offset.disable-normalization", "true", "--output.street-names", "true", "--output.original-names", "true"]
@@ -363,7 +404,44 @@ def route_pools(net):
             ):
                 add_via(waypoints, campusOnly=True, gateHotspot=True, weight=6)
             covered_ways = {e.lstrip("-").split("#")[0] for r in routes for e in r["edges"]}
-            missing = (CONNECTORS | CAMPUS_SPINES | (HUST_CORRIDOR - {"1196399802"})) - covered_ways
+            for waypoints in (
+                # KTX Parking Garage East (12229908061): spawn out (-12229908061) -> KTX spine -> TDN / TQB / courtyard
+                (f"-{KTX_GARAGE_EAST}", "-596802431", "37731470", "37731777", "-946030627"),
+                (f"-{KTX_GARAGE_EAST}", "-596802431", "37731470", "-1231582014", "-1226367640", "-953227384", "163843399", "704626468", "709685353"),
+                (f"-{KTX_GARAGE_EAST}", "-596802431", "-37731470", "838419184"),
+                (f"-{KTX_GARAGE_EAST}", "-596802431", "897520484", "838419184"),
+                (f"-{KTX_GARAGE_EAST}", "-596802431", "897520484", "709685353"),
+                (f"-{KTX_GARAGE_EAST}", "-596802431", "-1222990805"),
+                # KTX Parking Garage East (12229908061): enter & despawn (+12229908061) <- KTX spine <- TDN / TQB / courtyard
+                ("946030627", "-37731777", "-37731470", "596802431", KTX_GARAGE_EAST),
+                ("163843398", "953227384", "1226367640", "1231582014", "-37731470", "596802431", KTX_GARAGE_EAST),
+                ("-838419184", "37731470", "596802431", KTX_GARAGE_EAST),
+                ("-838419184", "-897520484", "596802431", KTX_GARAGE_EAST),
+                ("472431976", "-897520484", "596802431", KTX_GARAGE_EAST),
+                ("1222990805", "596802431", KTX_GARAGE_EAST),
+                # KTX Parking Garage West (12229908062): spawn out (-12229908062) <-> Ngo 30 TQB / TDN / TQB
+                (f"-{KTX_GARAGE_WEST}", "1231582014", "37731777", "-946030627"),
+                (f"-{KTX_GARAGE_WEST}", "-1226367640", "-953227384", "163843399", "704626468", "709685353"),
+                (f"-{KTX_GARAGE_WEST}", "838419184"),
+                (f"-{KTX_GARAGE_WEST}", "709685353"),
+                # KTX Parking Garage West (12229908062): enter & despawn (+12229908062) <- Ngo 30 TQB / TDN / TQB
+                ("-838419184", KTX_GARAGE_WEST),
+                ("946030627", "-37731777", "-1231582014", KTX_GARAGE_WEST),
+                ("163843398", "953227384", "1226367640", KTX_GARAGE_WEST),
+                # Through-KTX & courtyard (1222990805) both directions
+                ("946030627", "-37731777", "-37731470", "596802431", "897520484", "838419184"),
+                ("-838419184", "-897520484", "37731470", "37731777", "-946030627"),
+                ("946030627", "-37731777", "-37731470", "596802431", "-1222990805"),
+                ("1222990805", "37731470", "37731777", "-946030627"),
+                ("-838419184", "-897520484", "-1222990805"),
+                ("1222990805", "897520484", "838419184"),
+            ):
+                assert add_via(waypoints, campusOnly=True, gateHotspot=True, weight=4), f"Failed KTX {category} route {waypoints}"
+            covered_ways = {e.lstrip("-").split("#")[0] for r in routes for e in r["edges"]}
+            signed_ktx = {e.split("#")[0] for r in routes for e in r["edges"]}
+            missing_ktx_dirs = {f"{sign}{wid}" for wid in KTX_PATHS for sign in ("", "-")} - signed_ktx
+            assert not missing_ktx_dirs, f"Missing {category} KTX bidirectional coverage: {sorted(missing_ktx_dirs)}"
+            missing = (CONNECTORS | CAMPUS_SPINES | KTX_PATHS | (HUST_CORRIDOR - {"1196399802"})) - covered_ways
             assert not missing, f"Missing {category} coverage: {sorted(missing)}"
         if not routes:
             raise RuntimeError(f"No connected {category} routes; starts={len(starts)}, ends={len(ends)}")
@@ -379,6 +457,13 @@ def check_coverage(net):
     campus = [e for e in normal if source_id(e) in HUST_CORRIDOR]
     assert HUST_CORRIDOR <= {source_id(e) for e in campus}, "Missing HUST corridor OSM ways"
     assert all(not e.allows("passenger") for e in campus), "Cars must not use HUST divided corridor"
+    ktx_edges = [e for e in normal if source_id(e) in KTX_PATHS]
+    assert KTX_PATHS <= {source_id(e) for e in ktx_edges}, "Missing KTX OSM ways"
+    assert all(not e.allows("passenger") for e in ktx_edges), "Cars must not enter KTX internal paths"
+    assert all(e.allows("motorcycle") and e.allows("pedestrian") for e in ktx_edges), "KTX paths must allow motorcycles and pedestrians"
+    east_nodes = {n for e in ktx_edges if source_id(e) == KTX_GARAGE_EAST for n in (e.getFromNode(), e.getToNode())}
+    west_nodes = {n for e in ktx_edges if source_id(e) == KTX_GARAGE_WEST for n in (e.getFromNode(), e.getToNode())}
+    assert east_nodes.isdisjoint(west_nodes), "Garage East and West ends must remain separated"
     def connected(start_id, end_id, vclass, required):
         for start in normal:
             if source_id(start) != start_id or not start.allows(vclass):
@@ -409,7 +494,7 @@ def check_coverage(net):
         if sid == "472431975":
             assert edge.allows("motorcycle"), "Ngo 30 must allow motorcycles both directions"
             assert edge.allows("passenger") != edge.getID().startswith("-"), "Ngo 30 car direction was lost"
-    return {"hustCorridorWays": sorted(HUST_CORRIDOR), "hustGateNodes": sorted(HUST_GATES), "motorcycleAndFootBothDirections": True, "carsExcluded": True, "giaiPhongContinuousBothDirections": True, "surfaceLinks": sorted(SURFACE_LINKS), "selectedConnectors": sorted(CONNECTORS), "campusSpines": sorted(CAMPUS_SPINES), "unknownGatesClosed": [], "gateWayOpened": CLOSED_GATE_WAY, "hustTrafficRules": HUST_RULES}
+    return {"hustCorridorWays": sorted(HUST_CORRIDOR), "hustGateNodes": sorted(HUST_GATES), "ktxPaths": sorted(KTX_PATHS), "ktxGateNodes": sorted(KTX_GATES), "motorcycleAndFootBothDirections": True, "carsExcluded": True, "giaiPhongContinuousBothDirections": True, "surfaceLinks": sorted(SURFACE_LINKS), "selectedConnectors": sorted(CONNECTORS), "campusSpines": sorted(CAMPUS_SPINES), "unknownGatesClosed": [], "gateWayOpened": CLOSED_GATE_WAY, "hustTrafficRules": HUST_RULES}
 
 
 def validate_routes():
@@ -533,7 +618,7 @@ def export_map(net):
         if len(pts) < 2:
             continue
         wid = way.attrib["id"]
-        if "highway" in tags and wid not in (HUST_CORRIDOR | CAMPUS_SPINES | CONNECTORS | SURFACE_LINKS) and tags.get("name") not in CLIPS:
+        if "highway" in tags and wid not in (HUST_CORRIDOR | CAMPUS_SPINES | CONNECTORS | SURFACE_LINKS | KTX_SOURCE_WAYS) and tags.get("name") not in CLIPS:
             if len(pts) >= 4 and pts[0] == pts[-1] and tags.get("area") == "yes":
                 poly = transform(net.convertLonLat2XY, Polygon(pts)).buffer(0)
                 if not poly.is_empty:

@@ -4,7 +4,7 @@ import hashlib
 import unittest
 import xml.etree.ElementTree as ET
 
-from scripts.build_network import ROOT, HUST_CORRIDOR, HUST_GATES, CONNECTORS, CAMPUS_SPINES, CLOSED_GATE_WAY, CLIPS, source_id, check_coverage, sumolib
+from scripts.build_network import ROOT, HUST_CORRIDOR, HUST_GATES, CONNECTORS, CAMPUS_SPINES, KTX_PATHS, KTX_GATES, KTX_GARAGE_EAST, KTX_GARAGE_WEST, CLOSED_GATE_WAY, CLIPS, source_id, check_coverage, sumolib
 
 
 class NetworkCoverageTests(unittest.TestCase):
@@ -35,7 +35,31 @@ class NetworkCoverageTests(unittest.TestCase):
                 self.assertTrue(all(self.net.getEdge(edge).allows(category) for edge in route["edges"]))
             used_ways = {source_id(self.net.getEdge(edge)) for route in campus for edge in route["edges"]}
             self.assertTrue(CAMPUS_SPINES <= used_ways)
-        self.assertFalse(any(any(edge.lstrip("-").split("#")[0] in HUST_CORRIDOR | CAMPUS_SPINES for edge in route["edges"]) for route in self.pools["car"]))
+        self.assertFalse(any(any(edge.lstrip("-").split("#")[0] in HUST_CORRIDOR | CAMPUS_SPINES | KTX_PATHS for edge in route["edges"]) for route in self.pools["car"]))
+
+    def test_ktx_paths_split_garage_and_exclude_cars(self):
+        ktx_edges = [e for e in self.net.getEdges() if e.getFunction() == "" and source_id(e) in KTX_PATHS]
+        self.assertEqual({source_id(e) for e in ktx_edges}, KTX_PATHS)
+        for edge in ktx_edges:
+            self.assertFalse(edge.allows("passenger"), f"Cars must not use KTX edge {edge.getID()}")
+            self.assertTrue(edge.allows("motorcycle"), f"Motorcycles must use KTX edge {edge.getID()}")
+            self.assertTrue(edge.allows("pedestrian"), f"Pedestrians must use KTX edge {edge.getID()}")
+        nodes = {n.attrib["id"]: n for n in self.source.findall("node")}
+        for gate in KTX_GATES:
+            self.assertIn("barrier", {t.attrib["k"] for t in nodes[gate].findall("tag")})
+        east_nodes = {n for e in ktx_edges if source_id(e) == KTX_GARAGE_EAST for n in (e.getFromNode(), e.getToNode())}
+        west_nodes = {n for e in ktx_edges if source_id(e) == KTX_GARAGE_WEST for n in (e.getFromNode(), e.getToNode())}
+        self.assertTrue(east_nodes.isdisjoint(west_nodes), "Garage East and West ends must stay split")
+        for category in ("motorcycle", "pedestrian"):
+            ktx_routes = [r for r in self.pools[category] if any(edge.lstrip("-").split("#")[0] in KTX_PATHS for edge in r["edges"])]
+            self.assertGreaterEqual(len(ktx_routes), 20)
+            signed_used = {edge.split("#")[0] for r in ktx_routes for edge in r["edges"]}
+            self.assertTrue({f"{sign}{wid}" for wid in KTX_PATHS for sign in ("", "-")} <= signed_used)
+            for route in ktx_routes:
+                used = {edge.lstrip("-").split("#")[0] for edge in route["edges"]}
+                self.assertFalse({KTX_GARAGE_EAST, KTX_GARAGE_WEST} <= used, f"Route bridges split garage: {route['id']}")
+        road_ids = {r["id"].rsplit("_", 1)[0].lstrip("-").split("#")[0] for r in self.map["roads"]}
+        self.assertTrue(KTX_PATHS <= road_ids)
 
     def test_map_contains_corridor_and_named_gates(self):
         road_ids = {r["id"].split("_")[0].lstrip("-").split("#")[0] for r in self.map["roads"] if r["kind"] == "road"}
