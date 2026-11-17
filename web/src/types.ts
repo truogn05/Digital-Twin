@@ -4,6 +4,8 @@ export type XY = [number, number];
 export interface Entity {
   id: string; type: Kind; x: number; y: number; angle: number;
   length: number; width: number; speed: number;
+  pose?: 'walk' | 'sit';
+  incident?: boolean;
 }
 export interface State {
   type: 'state'; status: 'idle' | 'running' | 'paused' | 'error';
@@ -11,7 +13,7 @@ export interface State {
   simTime: number; demand: Demand; seed: number; entities: Entity[];
   metrics: {
     active: Demand; pending: number; insertedLast60: number; halting: number;
-    meanSpeed: number; issued: Demand;
+    meanSpeed: number; issued: Demand; campusCollisions?: number;
   };
   signals: { id: string; state: string }[]; message?: string;
 }

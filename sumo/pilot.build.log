@@ -2,8 +2,45 @@ Success.
 Warning: Not joining junctions 13818515204,13818515205,283127795,6657842578,6657854688 (long edge).
 Warning: Not joining junctions 150350260,6617022182 (only 1 edge within and no cross-traffic).
 Warning: Not joining junctions 1755146744,422434376,442575424 (not compact (maxEdge=163843399#1 length=5.53)).
+Warning: Lane '-1106598504_1' is not connected from any incoming edge at junction '10126205550'.
+Warning: Lane '-1196399806#1_1' is not connected from any incoming edge at junction '11101880663'.
+Warning: Edge '-183423974#0' is not connected to outgoing edges at junction '4956604762'.
+Warning: Edge '1106598504' is not connected to outgoing edges at junction '10126205550'.
+Warning: Edge '1196399806#1' is not connected to outgoing edges at junction '11101880663'.
+Warning: Edge '1217463138' is not connected to outgoing edges at junction '8407730152'.
+Warning: Lane '1217463139_1' is not connected from any incoming edge at junction '8407730152'.
+Warning: Lane '183423974#0_1' is not connected from any incoming edge at junction '4956604762'.
 Warning: Speed of straight connection '-953227384_1->163843399#0_1' reduced by 5.48 due to turning radius of 17.45 (length=10.36, angle=50.65).
 Warning: Speed of straight connection '-953227384_1->163843399#0_2' reduced by 5.05 due to turning radius of 19.04 (length=11.03, angle=49.66).
 Success.
+Warning: Lane '-1106598504_1' is not connected from any incoming edge at junction '10126205550'.
+Warning: Lane '-1196399806#1_1' is not connected from any incoming edge at junction '11101880663'.
+Warning: Edge '-183423974#0.15' is not connected to outgoing edges at junction '4956604762'.
+Warning: Edge '1106598504' is not connected to outgoing edges at junction '10126205550'.
+Warning: Edge '1196399806#1' is not connected to outgoing edges at junction '11101880663'.
+Warning: Edge '1217463138' is not connected to outgoing edges at junction '8407730152'.
+Warning: Lane '1217463139_1' is not connected from any incoming edge at junction '8407730152'.
+Warning: Lane '183423974#0_1' is not connected from any incoming edge at junction '4956604762'.
+Warning: Invalid pedestrian topology: crossing ':11101880530_c1' across [-36730545#0 36730545#0] has no target.
+Warning: Invalid pedestrian topology: crossing ':1494034258_c0' across [36730545#0 -36730545#0] has no target.
+Warning: Invalid pedestrian topology: crossing ':442572167_c2' across [37731470#0 -37731470#0] has no target.
+Warning: Invalid pedestrian topology: crossing ':5684339526_c2' across [-37731470#0 37731470#0] has no target.
+Warning: Invalid pedestrian topology: crossing ':7702519729_c2' across [856290143#1] has no target.
+Warning: Discarding invalid crossing ':8340918656_c2' at junction '8340918656' with edges [-183423974#0 183423974#0] (no walkingarea found).
 Warning: Speed of straight connection '-953227384_1->163843399#0_1' reduced by 5.48 due to turning radius of 17.45 (length=10.36, angle=50.65).
 Warning: Speed of straight connection '-953227384_1->163843399#0_2' reduced by 5.05 due to turning radius of 19.04 (length=11.03, angle=49.66).
+Warning: 11 total messages of type: Invalid pedestrian topology: crossing '%' across [%] has no target.
+Success.
+Warning: Lane '-1106598504_1' is not connected from any incoming edge at junction '10126205550'.
+Warning: Lane '-1196399802_1' is not connected from any incoming edge at junction '7702519729'.
+Warning: Lane '-1196399806#1_1' is not connected from any incoming edge at junction '11101880663'.
+Warning: Edge '-183423974#0.15' is not connected to outgoing edges at junction '4956604762'.
+Warning: Lane '-183423974#1_2' is not connected from any incoming edge at junction 'cluster_11179121095_1937942184'.
+Warning: Edge '1106598504' is not connected to outgoing edges at junction '10126205550'.
+Warning: Lane '1196399802_1' is not connected from any incoming edge at junction '7984241327'.
+Warning: Edge '1196399806#1' is not connected to outgoing edges at junction '11101880663'.
+Warning: Discarding invalid crossing ':7364293050_c0' at junction '7364293050' with edges [856290142#2.31] (no walkingarea found).
+Warning: Discarding invalid crossing ':cluster_10126209723_6658027063_c0' at junction 'cluster_10126209723_6658027063' with edges [856290140#0.56] (no walkingarea found).
+Warning: Speed of straight connection '-953227384_1->163843399#0_1' reduced by 5.48 due to turning radius of 17.45 (length=10.36, angle=50.65).
+Warning: Speed of straight connection '-953227384_1->163843399#0_2' reduced by 5.05 due to turning radius of 19.04 (length=11.03, angle=49.66).
+Warning: 7 total messages of type: Lane '%' is not connected from any incoming edge at junction '%'.

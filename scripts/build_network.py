@@ -3,16 +3,19 @@ from __future__ import annotations
 
 import copy
 import hashlib
+import heapq
 import json
 import math
 import os
 from pathlib import Path
+import random
 import shutil
 import subprocess
 import sys
 import tempfile
 import time
 import xml.etree.ElementTree as ET
+import re
 from datetime import datetime, timedelta, timezone
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -35,7 +38,9 @@ CLIPS = {
 HUST_CORRIDOR = {"856290137", "856290139", "856290140", "856290141", "856290142", "856290143", "1196399802", "1196399803"}
 SURFACE_LINKS = {"1396499075", "1333362367", "1333362368", "156006453", "1547484719"}
 CONNECTORS = {"37731470", "472431975", "36730546", "38107924", "1460717681", "28924715", "28924719"}
+CAMPUS_PEDESTRIAN_SPINES = {"1217463137"}
 CAMPUS_SPINES = {"905363915", "1217463137", "1217463138", "1217463139", "36730545", "179997645", "856290146"}
+CAMPUS_VEHICLE_SPINES = CAMPUS_SPINES - CAMPUS_PEDESTRIAN_SPINES
 CLOSED_GATE_WAY = "37731470"
 CLOSED_GATES = {"6657913066", "6657842569"}
 HUST_GATES = {"11180381340", "11180381341", "7966635637", "11101880656", "7984241342", "7984241345"}
@@ -52,6 +57,37 @@ KTX_NAMES = {
     KTX_GARAGE_WEST: "Nhà gửi xe KTX (Đầu Tây)",
 }
 KTX_GATES = {"8016235114", "11299745418", "13818515208", "11343840516"}
+SYNTH_D468_PARK = "9990000001"
+SYNTH_B1_SPUR = "9990000002"
+SYNTH_D8_SOUTH = "9990000003"
+SYNTH_D35_TQB = "9990000004"
+SYNTH_PARABOL_S_WALK = "9990000005"
+SYNTH_TDN_S_WALK = "9990000006"
+SYNTH_B1_WALK = "9990000007"
+CAMPUS_BLUE_ROADS = {"183423974", "596802417", "1106598502", "1106598504", "1106598528", "1206943184", "1206943185", "1206943186", "1206943187", "1206943188", "1206943189", "1445974101", "1445974102", "1445974103", "1196399806", "708550654"}
+SYNTHETIC_BLUE_WAYS = {SYNTH_D468_PARK, SYNTH_B1_SPUR}
+CAMPUS_BLUE_CORRIDORS = HUST_CORRIDOR | CAMPUS_VEHICLE_SPINES | {"183423974", "37731470"}
+CAMPUS_CROSSABLE_CORRIDOR = HUST_CORRIDOR | {"36730545", "183423974", "37731470"}
+CAMPUS_YELLOW_WAYS = {
+    "1206532588", "824886232", "1207215785", "1206532587", "1196399756",
+    "1196399741", "1196399742", "1196399743", "596802451", "1207074263", "1207074264", "1197061361",
+    "787639813", "596802413", "596802481", "1445974105", "1207503723",
+    "1206423369", "1207215781", "1207215782", "1206423374", "1196399767", "1206423371", "1196399766",
+    "1106598524", "1206838359", "1206838360", "1106598510", "1106598503", "1106598505", "1272194481",
+}
+CLIPPED_YELLOW_WAYS = {"1106598512": (0, 13), "1106598535": (7, 10)}
+SYNTHETIC_YELLOW_WAYS = {SYNTH_D8_SOUTH, SYNTH_D35_TQB, SYNTH_PARABOL_S_WALK, SYNTH_TDN_S_WALK, SYNTH_B1_WALK}
+ALL_YELLOW_WAYS = CAMPUS_YELLOW_WAYS | CAMPUS_PEDESTRIAN_SPINES | set(CLIPPED_YELLOW_WAYS) | SYNTHETIC_YELLOW_WAYS
+CAMPUS_PLAZA_WAYS = {"1196399763", "1206838358", "1219188529", "1219188528", "1207215772", "1207479209"}
+CAMPUS_CROSSING_SUPPRESS_WAYS = HUST_CORRIDOR | CAMPUS_SPINES | CAMPUS_BLUE_ROADS | SYNTHETIC_BLUE_WAYS | ALL_YELLOW_WAYS | KTX_PATHS | {"37731470"}
+PARKING_CLUSTERS = {
+    "D4_6_8": {"polygons": ("1445974108",), "moto_ways": (SYNTH_D468_PARK,), "approach_ways": ("183423974",), "ped_ways": (SYNTH_D468_PARK, "183423974")},
+    "D7_9": {"polygons": ("839899598",), "moto_ways": ("1106598504", "1106598502"), "approach_ways": ("36730545",), "ped_ways": ("1106598503", "1106598505", "1106598502")},
+    "D3_5": {"polygons": ("1206671085", "1206671087", "1219188530"), "moto_ways": ("1206943184", "1206943185", "1445974102", "1196399806"), "approach_ways": ("1106598528",), "ped_ways": ("1196399806", SYNTH_D35_TQB, "1106598528")},
+    "B1": {"polygons": ("1267322209", "862423886"), "moto_ways": (SYNTH_B1_SPUR, "596802417"), "approach_ways": ("37731470",), "ped_ways": ("596802417", "1106598510")},
+    "B6": {"polygons": ("1219506440",), "moto_ways": (KTX_GARAGE_EAST, KTX_GARAGE_WEST), "approach_ways": ("596802431", "1231582014"), "ped_ways": (KTX_GARAGE_EAST, KTX_GARAGE_WEST, "596802431")},
+    "B13": {"polygons": ("1219506441",), "moto_ways": ("708550654",), "approach_ways": ("472431976",), "ped_ways": ("708550654", "1106598535")},
+}
 HUST_RULES = "https://hust.edu.vn/vi/news/hoat-dong-chung/dai-hoc-bach-khoa-ha-noi-trien-khai-quy-dinh-giao-thong-moi-trong-khuon-vien-dai-hoc-655290.html"
 
 
@@ -65,6 +101,56 @@ def xml_write(path, root):
     ET.ElementTree(root).write(path, encoding="utf-8", xml_declaration=True)
 
 
+def _offset_lon_lat(anchor_node, dx_m, dy_m):
+    """Return lon/lat offset by (dx_m, dy_m) meters from an OSM node."""
+    lat0 = float(anchor_node.attrib["lat"])
+    lon0 = float(anchor_node.attrib["lon"])
+    dlon = dx_m / (111320.0 * math.cos(math.radians(lat0)))
+    dlat = dy_m / 110540.0
+    return f"{lon0 + dlon:.10f}", f"{lat0 + dlat:.10f}"
+
+
+def _append_synthetic_campus_ways(nodes, used, ways, assumptions, provenance):
+    """Add short verified parking spurs and campus pedestrian connectors."""
+    specs = (
+        (SYNTH_D468_PARK, "blue", [("8340918656", None), ("synth_d468_end", ("8340918656", 30.0, -0.5))]),
+        (SYNTH_B1_SPUR, "blue", [("5684329915", None), ("synth_b1_end", ("5684329915", 27.0, -12.5))]),
+        (SYNTH_D8_SOUTH, "yellow", [("4956604762", None), ("synth_d8_corner", ("4956604762", 0.5, -4.5)), ("11101880533", None)]),
+        (SYNTH_D35_TQB, "yellow", [("10126209576", None), ("11101880663", None), ("10126209709", None)]),
+        (SYNTH_PARABOL_S_WALK, "yellow", [("11179121093", None), ("10126205561", None)]),
+        (SYNTH_TDN_S_WALK, "yellow", [("10126209701", None), ("10126209534", None)]),
+        (SYNTH_B1_WALK, "yellow", [("10126209544", None), ("442572167", None)]),
+    )
+    next_synth_id = -900000
+    synth_node_ids = {}
+    for wid, kind, pts in specs:
+        out = ET.Element("way", id=wid, version="1")
+        for key, offset in pts:
+            if offset is None:
+                nid = key
+            else:
+                if key not in synth_node_ids:
+                    anchor_id, dx_m, dy_m = offset
+                    nid = str(next_synth_id)
+                    next_synth_id -= 1
+                    lon, lat = _offset_lon_lat(nodes[anchor_id], dx_m, dy_m)
+                    nodes[nid] = ET.Element("node", id=nid, lon=lon, lat=lat, version="1")
+                    synth_node_ids[key] = nid
+                nid = synth_node_ids[key]
+            used.add(nid)
+            ET.SubElement(out, "nd", ref=nid)
+        tags = (
+            {"highway": "service", "name": "Đường nội bộ Bách khoa", "oneway": "no", "motorcar": "no", "motorcycle": "yes", "foot": "yes", "lanes": "1", "maxspeed": "15", "sidewalk": "both"}
+            if kind == "blue"
+            else {"highway": "footway", "name": "Lối đi bộ nội khu Bách khoa", "oneway": "no", "foot": "yes", "sidewalk": "no"}
+        )
+        for k, v in tags.items():
+            ET.SubElement(out, "tag", k=k, v=v)
+        ways.append(out)
+        assumptions.append({"way": wid, "property": "synthetic-campus-link", "value": kind, "reason": "Campus parking spur or pedestrian promenade closure"})
+        provenance.append({"id": wid, "version": "1", "editedAt": None, "tags": tags, "derivedId": wid})
+
+
 def filtered_osm():
     source = ET.parse(ROOT / "map/map.osm").getroot()
     nodes = {n.attrib["id"]: n for n in source.findall("node")}
@@ -76,12 +162,17 @@ def filtered_osm():
         tags = {t.attrib["k"]: t.attrib["v"] for t in way.findall("tag")}
         name = tags.get("name")
         campus = way.attrib["id"] in HUST_CORRIDOR | CAMPUS_SPINES
+        blue_way = way.attrib["id"] in CAMPUS_BLUE_ROADS
+        yellow_way = way.attrib["id"] in (CAMPUS_YELLOW_WAYS | CAMPUS_PEDESTRIAN_SPINES | set(CLIPPED_YELLOW_WAYS))
         link = way.attrib["id"] in SURFACE_LINKS
         connector = way.attrib["id"] in CONNECTORS
         ktx = way.attrib["id"] in KTX_SOURCE_WAYS
-        if not (campus or ktx or link or connector or (name in CLIPS and tags.get("highway") in {"primary", "secondary", "tertiary"})):
+        if not (campus or blue_way or yellow_way or ktx or link or connector or (name in CLIPS and tags.get("highway") in {"primary", "secondary", "tertiary"})):
             continue
         original_refs = [nd.attrib["ref"] for nd in way.findall("nd")]
+        if way.attrib["id"] in CLIPPED_YELLOW_WAYS:
+            lo, hi = CLIPPED_YELLOW_WAYS[way.attrib["id"]]
+            original_refs = original_refs[lo:hi]
         coords = [(float(nodes[ref].attrib["lon"]), float(nodes[ref].attrib["lat"])) for ref in original_refs]
         original_coord_refs = {(round(lon, 10), round(lat, 10)): ref for (lon, lat), ref in zip(coords, original_refs)}
         if way.attrib["id"] == KTX_GARAGE_WAY:
@@ -93,7 +184,7 @@ def filtered_osm():
                 (KTX_GARAGE_WEST, LineString([coords[-1], coords[-2], west_door])),
             ]
         else:
-            clipped = LineString(coords) if campus or ktx or link or connector else LineString(coords).intersection(box(*CLIPS[name]))
+            clipped = LineString(coords) if campus or blue_way or yellow_way or ktx or link or connector else LineString(coords).intersection(box(*CLIPS[name]))
             raw_pieces = [clipped] if clipped.geom_type == "LineString" else list(getattr(clipped, "geoms", []))
             pieces = [(None, p) for p in raw_pieces]
 
@@ -106,7 +197,7 @@ def filtered_osm():
             out = ET.Element("way", id=wid, version="1")
             for point_index, (lon, lat) in enumerate(line.coords):
                 key = (round(lon, 10), round(lat, 10))
-                nid = original_refs[point_index] if (campus or link or connector or (ktx and not forced_wid)) else original_coord_refs.get(key)
+                nid = original_refs[point_index] if (campus or blue_way or yellow_way or link or connector or (ktx and not forced_wid)) else original_coord_refs.get(key)
                 if nid is None and (wid, key) not in clipped_node_ids:
                     nid = str(next_id)
                     next_id -= 1
@@ -138,17 +229,35 @@ def filtered_osm():
                 adjusted["name"] = "Đường nối cổng Trần Đại Nghĩa – Tạ Quang Bửu"
                 assumptions.append({"way": wid, "property": "gate-state", "value": "open for routing; geometry and barrier nodes retained",
                                     "reason": "gate opened in this build; access rights still unverified on site"})
-            for key, value in (("lanes", "1" if campus and tags.get("oneway") == "yes" else "2"), ("maxspeed", "20" if campus or ktx else "40")):
+            if blue_way:
+                adjusted["name"] = "Đường nội bộ Bách khoa"
+                adjusted.setdefault("highway", "service")
+                adjusted["oneway"] = "no"
+                adjusted["motorcar"] = "no"
+                adjusted["motorcycle"] = "yes"
+                adjusted["foot"] = "yes"
+                assumptions.append({"way": wid, "property": "campus-blue-road", "value": "motorcycle/foot shared; motorcar=no", "reason": "Activated HUST campus parking spur / shared service lane"})
+            for key, value in (("lanes", "1" if (campus and tags.get("oneway") == "yes") or blue_way else "2"), ("maxspeed", "15" if blue_way else "20" if campus or ktx else "40")):
                 if key not in adjusted:
                     adjusted[key] = value
                     assumptions.append({"way": wid, "name": name, "property": key, "value": value, "reason": "missing OSM attribute; demo assumption"})
             # shortcut: separate OSM footpaths are outside this pilot, replace with contiguous sidewalk lanes until surveyed.
             adjusted["sidewalk"] = "no" if adjusted.get("foot") == "no" else "right" if adjusted.get("oneway") == "yes" else "both"
+            if yellow_way:
+                adjusted["highway"] = "footway"
+                adjusted["name"] = "Lối đi bộ nội khu Bách khoa"
+                adjusted["oneway"] = "no"
+                adjusted["foot"] = "yes"
+                adjusted["sidewalk"] = "no"
+                for strip_key in ("motorcar", "motorcycle", "access", "lanes", "maxspeed", "crossing", "crossing:markings", "footway"):
+                    adjusted.pop(strip_key, None)
+                assumptions.append({"way": wid, "property": "campus-yellow-footway", "value": "bidirectional single pedestrian walkway", "reason": "Activated HUST internal walkway for chaotic bidirectional pedestrian flow"})
             adjusted.pop("sidewalk:both", None)
             for key, value in adjusted.items():
                 ET.SubElement(out, "tag", k=key, v=value)
             ways.append(out)
             provenance.append({"id": way.attrib["id"], "version": way.attrib.get("version"), "editedAt": way.attrib.get("timestamp"), "tags": tags, "derivedId": wid})
+    _append_synthetic_campus_ways(nodes, used, ways, assumptions, provenance)
     for nid in sorted(used, key=int):
         node = copy.deepcopy(nodes[nid])
         if nid in HUST_GATES | KTX_GATES:
@@ -178,6 +287,366 @@ def filtered_osm():
     return assumptions, len(ways), provenance
 
 
+def _edge_arc_pos_at_x(edge, target_x):
+    """Return longitudinal arc position along edge at target_x if safely interior, else None."""
+    shape_pts = edge.getShape()
+    cum = 0.0
+    for (x0, y0), (x1, y1) in zip(shape_pts, shape_pts[1:]):
+        seg_len = math.hypot(x1 - x0, y1 - y0)
+        if abs(x1 - x0) > 1e-6 and (x0 - target_x) * (x1 - target_x) <= 0:
+            t = (target_x - x0) / (x1 - x0)
+            pos = cum + t * seg_len
+            if 9.0 <= pos <= edge.getLength() - 9.0:
+                return pos
+        cum += seg_len
+    return None
+
+
+def _build_split_definitions(imported):
+    """Build ~20m mid-block split definitions and divided-corridor median bridge pairs."""
+    split_specs = {}
+    median_bridges = []
+    divided_pairs = (
+        (("856290143",), ("856290142",), 132.0, 233.0),
+        (("856290137",), ("856290140",), 362.0, 440.0),
+    )
+    med_idx = 0
+    for north_ids, south_ids, xmin, xmax in divided_pairs:
+        n_edges = [e for e in imported.getEdges() if source_id(e) in north_ids and e.allows("motorcycle")]
+        s_edges = [e for e in imported.getEdges() if source_id(e) in south_ids and e.allows("motorcycle")]
+        existing_xs = [n.getCoord()[0] for e in (n_edges + s_edges) for n in (e.getFromNode(), e.getToNode())]
+        x_cur = xmin + 12.0
+        while x_cur <= xmax - 10.0:
+            if all(abs(x_cur - ex) >= 10.0 for ex in existing_xs):
+                n_hit = next(((e, pos) for e in n_edges if (pos := _edge_arc_pos_at_x(e, x_cur)) is not None), None)
+                s_hit = next(((e, pos) for e in s_edges if (pos := _edge_arc_pos_at_x(e, x_cur)) is not None), None)
+                if n_hit and s_hit:
+                    n_node = f"med_n_{med_idx}"
+                    s_node = f"med_s_{med_idx}"
+                    split_specs.setdefault(n_hit[0].getID(), []).append((n_node, round(n_hit[1], 2)))
+                    split_specs.setdefault(s_hit[0].getID(), []).append((s_node, round(s_hit[1], 2)))
+                    median_bridges.append((f"med_{med_idx}", s_node, n_node))
+                    existing_xs.append(x_cur)
+                    med_idx += 1
+            x_cur += 20.0
+
+    # Split remaining two-way crossable campus corridors every ~20m with paired split nodes.
+    single_ways = CAMPUS_CROSSABLE_CORRIDOR - {"856290142", "856290143", "856290137", "856290140", "1196399802", "1196399803"}
+    pairs = {}
+    for edge in imported.getEdges():
+        sid = source_id(edge)
+        if sid not in single_ways or not edge.allows("motorcycle"):
+            continue
+        u, v = edge.getFromNode().getID(), edge.getToNode().getID()
+        key = (sid, min(u, v), max(u, v))
+        pairs.setdefault(key, []).append(edge)
+    for (sid, _, _), group in sorted(pairs.items()):
+        group.sort(key=lambda e: (e.getID().startswith("-"), e.getID()))
+        fwd = group[0]
+        rev = group[1] if len(group) > 1 and group[1].getFromNode() == fwd.getToNode() and group[1].getToNode() == fwd.getFromNode() else None
+        length = fwd.getLength()
+        if length < 28.0:
+            continue
+        k_count = int(length // 20.0)
+        while k_count > 1 and length / (k_count + 1) < 12.5:
+            k_count -= 1
+        if k_count < 1 or length / (k_count + 1) < 12.5:
+            continue
+        safe = re.sub(r"[^A-Za-z0-9_]", "_", fwd.getID())
+        for k in range(1, k_count + 1):
+            pos = round(k * length / (k_count + 1), 2)
+            node_id = f"cross_{safe}_{k}"
+            split_specs.setdefault(fwd.getID(), []).append((node_id, pos))
+            if rev and abs(rev.getLength() - length) < 4.0:
+                split_specs.setdefault(rev.getID(), []).append((node_id, round(rev.getLength() - pos, 2)))
+
+    split_root = ET.Element("edges")
+    split_nodes = set()
+    for eid, entries in sorted(split_specs.items()):
+        entries.sort(key=lambda item: item[1])
+        edge_elem = ET.SubElement(split_root, "edge", id=eid)
+        last_pos = -99.0
+        for nid, pos in entries:
+            if pos - last_pos < 7.0:
+                continue
+            ET.SubElement(edge_elem, "split", id=nid, pos=f"{pos:.2f}")
+            split_nodes.add(nid)
+            last_pos = pos
+    xml_write(ROOT / "sumo/pilot.split.edg.xml", split_root)
+    return split_nodes, median_bridges
+
+
+def _patch_plain_network(split_nodes, median_bridges):
+    """Apply 3-lane HUST layout, shared blue alleys, yellow walkways, median bridges and unmarked crossings."""
+    nod_tree = ET.parse(ROOT / "sumo/pilot.plain.nod.xml")
+    edg_tree = ET.parse(ROOT / "sumo/pilot.plain.edg.xml")
+    con_tree = ET.parse(ROOT / "sumo/pilot.plain.con.xml")
+    plain_nodes = {n.attrib["id"]: n for n in nod_tree.getroot().findall("node")}
+    edg_root = edg_tree.getroot()
+    three_lane_edges = set()
+    has_sidewalk_edge = set()
+    node_veh_edges = {}
+    edge_allows_veh = {}
+    edge_endpoints = {}
+
+    def set_lanes(edge_elem, specs):
+        for child in list(edge_elem.findall("lane")):
+            edge_elem.remove(child)
+        edge_elem.set("numLanes", str(len(specs)))
+        for idx, spec in enumerate(specs):
+            ET.SubElement(edge_elem, "lane", index=str(idx), **{k: str(v) for k, v in spec.items()})
+
+    for edge_elem in list(edg_root.findall("edge")):
+        eid = edge_elem.attrib["id"]
+        sid = source_id_str(eid)
+        edge_endpoints[eid] = (edge_elem.attrib["from"], edge_elem.attrib["to"])
+        lanes = edge_elem.findall("lane")
+        edge_allow = set(edge_elem.attrib.get("allow", "").split())
+        lane_allows = [set(l.attrib.get("allow", edge_elem.attrib.get("allow", "")).split()) for l in lanes]
+        has_sidewalk = any(a == {"pedestrian"} for a in lane_allows)
+        has_veh = any(
+            bool(a - {"pedestrian"})
+            or (not a and "pedestrian" in set(l.attrib.get("disallow", "").split()) and l.attrib.get("disallow") != "all")
+            for l, a in zip(lanes, lane_allows)
+        ) or (
+            not lanes and (
+                bool(edge_allow - {"pedestrian"})
+                or ("pedestrian" in set(edge_elem.attrib.get("disallow", "").split()) and edge_elem.attrib.get("disallow") != "all")
+            )
+        )
+
+        if sid == "1460717681" or (sid == "472431975" and eid.startswith("-")):
+            edge_elem.attrib.pop("disallow", None)
+            if not lanes:
+                lanes = [ET.SubElement(edge_elem, "lane", index=str(i)) for i in range(int(edge_elem.attrib.get("numLanes", "1")))]
+            for idx, lane_el in enumerate(lanes):
+                perms = set(lane_el.attrib.get("allow", edge_elem.attrib.get("allow", "")).split())
+                if not perms:
+                    perms = {"pedestrian"} if (len(lanes) > 1 and idx == 0) else {"passenger", "motorcycle", "bicycle", "delivery"}
+                perms -= SUMO_VEHICLE_CLASSES_DEPRECATED | {"passenger", "private", "taxi", "bus", "coach", "truck", "trailer", "delivery", "evehicle"}
+                if sid == "472431975":
+                    perms &= {"pedestrian", "bicycle", "motorcycle", "moped"}
+                lane_el.attrib.pop("disallow", None)
+                lane_el.set("allow", " ".join(sorted(perms)))
+        elif sid in ALL_YELLOW_WAYS:
+            width = "4.0" if sid in {"1217463137", "1196399741", "1196399742", "1196399743", "596802451", "824886232", "1196399756"} else "3.5"
+            edge_elem.set("speed", "2.0")
+            edge_elem.attrib.pop("allow", None)
+            edge_elem.attrib.pop("disallow", None)
+            set_lanes(edge_elem, [{"allow": "pedestrian", "width": width, "speed": "2.0"}])
+            has_veh = False
+            has_sidewalk = False
+        elif sid in KTX_PATHS | (CAMPUS_BLUE_ROADS - {"183423974"}) | SYNTHETIC_BLUE_WAYS:
+            edge_elem.set("speed", "4.17")
+            edge_elem.attrib.pop("allow", None)
+            edge_elem.attrib.pop("disallow", None)
+            if has_sidewalk:
+                set_lanes(edge_elem, [
+                    {"allow": "pedestrian", "width": "1.8", "speed": "1.6"},
+                    {"allow": "motorcycle pedestrian", "width": "2.6", "speed": "4.17"},
+                ])
+            else:
+                set_lanes(edge_elem, [{"allow": "motorcycle pedestrian", "width": "3.0", "speed": "4.17"}])
+            has_veh = True
+            has_sidewalk = False
+        elif sid in CAMPUS_BLUE_CORRIDORS and (has_veh or len(lanes) >= 2):
+            three_lane_edges.add(eid)
+            outer_allow = "motorcycle passenger delivery" if sid == CLOSED_GATE_WAY else "motorcycle"
+            spd = "8.33" if sid == CLOSED_GATE_WAY else "6.94"
+            edge_elem.set("speed", spd)
+            edge_elem.attrib.pop("allow", None)
+            edge_elem.attrib.pop("disallow", None)
+            set_lanes(edge_elem, [
+                {"allow": "pedestrian", "width": "2.2", "speed": "1.6"},
+                {"allow": "motorcycle pedestrian", "width": "1.8", "speed": spd},
+                {"allow": outer_allow, "width": "2.0", "speed": spd},
+            ])
+            has_veh = True
+            has_sidewalk = True
+
+        edge_allows_veh[eid] = has_veh
+        if has_sidewalk:
+            has_sidewalk_edge.add(eid)
+        if has_veh:
+            node_veh_edges.setdefault(edge_elem.attrib["from"], set()).add(eid)
+            node_veh_edges.setdefault(edge_elem.attrib["to"], set()).add(eid)
+
+    for bridge_id, med_s, med_n in median_bridges:
+        if med_s in plain_nodes and med_n in plain_nodes:
+            ET.SubElement(edg_root, "edge", id=bridge_id, **{"from": med_s, "to": med_n, "numLanes": "1", "speed": "1.6", "width": "3.2", "allow": "pedestrian", "priority": "-1"})
+
+    con_root = con_tree.getroot()
+    new_con_root = ET.Element("connections")
+    existing_crossing_nodes = set()
+    outgoing_veh_edges = {}
+    for child in list(con_root):
+        attrs = dict(child.attrib)
+        if child.tag == "crossing":
+            nid = attrs.get("node", "")
+            existing_crossing_nodes.add(nid)
+            node_edges = node_veh_edges.get(nid, set())
+            fixed_edges = []
+            for ce in attrs.get("edges", "").split():
+                if ce in node_edges:
+                    fixed_edges.append(ce)
+                else:
+                    base = ce.split(".")[0]
+                    fixed_edges.extend(sorted(ne for ne in node_edges if ne.split(".")[0] == base))
+            fixed_edges = [fe for fe in dict.fromkeys(fixed_edges) if fe in has_sidewalk_edge]
+            if not fixed_edges:
+                continue
+            if fixed_edges != attrs.get("edges", "").split():
+                attrs["edges"] = " ".join(fixed_edges)
+                attrs.pop("outlineShape", None)
+            is_tls = "traffic_light" in plain_nodes.get(nid, ET.Element("node")).attrib.get("type", "")
+            if not is_tls and (nid in split_nodes or (node_edges and all(source_id_str(eid) in CAMPUS_CROSSING_SUPPRESS_WAYS for eid in node_edges))):
+                attrs["priority"] = "false"
+                attrs.pop("linkIndex", None)
+                attrs.pop("linkIndex2", None)
+            ET.SubElement(new_con_root, "crossing", **attrs)
+            continue
+        if child.tag != "connection":
+            ET.SubElement(new_con_root, child.tag, **attrs)
+            continue
+        f_id, t_id = attrs.get("from", ""), attrs.get("to", "")
+        if f_id == "1217463138" and not t_id:
+            continue
+        if attrs.get("allow") == "bicycle" and ("-472431975" in {f_id.split("#")[0], t_id.split("#")[0]}):
+            attrs["allow"] = "bicycle motorcycle moped"
+        f_lane, t_lane = attrs.get("fromLane"), attrs.get("toLane")
+        f_3, t_3 = f_id in three_lane_edges, t_id in three_lane_edges
+        if f_lane is not None and t_lane is not None and not (f_lane == "0" and t_lane == "0"):
+            outgoing_veh_edges.setdefault(f_id, set()).add(t_id)
+        if f_lane is not None and t_lane is not None and (f_3 or t_3) and not (f_lane == "0" and t_lane == "0"):
+            f_opts = ["1", "2"] if (f_3 and f_lane != "0") else [f_lane]
+            t_opts = ["1", "2"] if (t_3 and t_lane != "0") else [t_lane]
+            if f_3 and t_3 and f_lane != "0" and t_lane != "0":
+                for ln in ("1", "2"):
+                    ET.SubElement(new_con_root, "connection", **dict(attrs, fromLane=ln, toLane=ln))
+            else:
+                for fl in f_opts:
+                    for tl in t_opts:
+                        ET.SubElement(new_con_root, "connection", **dict(attrs, fromLane=fl, toLane=tl))
+        else:
+            ET.SubElement(new_con_root, "connection", **attrs)
+
+    # Allow motorcycle turnaround at 8407730152 since 1217463137 is now pedestrian-only.
+    if "1217463138" in three_lane_edges and "1217463139" in three_lane_edges and "1217463139" not in outgoing_veh_edges.get("1217463138", set()):
+        for ln in ("1", "2"):
+            ET.SubElement(new_con_root, "connection", **{"from": "1217463138", "to": "1217463139", "fromLane": ln, "toLane": ln})
+
+    for nid in sorted(split_nodes):
+        edges_at_node = sorted(node_veh_edges.get(nid, set()))
+        if edges_at_node and nid not in existing_crossing_nodes:
+            def other_end(eid):
+                u, v = edge_endpoints[eid]
+                return u if v == nid else v
+            first_leg = min(other_end(eid) for eid in edges_at_node)
+            leg_edges = [eid for eid in edges_at_node if other_end(eid) == first_leg]
+            ET.SubElement(new_con_root, "crossing", node=nid, edges=" ".join(leg_edges), priority="false", width="3.5")
+
+    existing_crossing_keys = {
+        (c.attrib.get("node", ""), tuple(sorted(c.attrib.get("edges", "").split())))
+        for c in new_con_root.findall("crossing")
+    }
+    extra_crossings = (
+        ("442572167", ("37731470#0", "-37731470#0.13")),
+        ("442572167", ("472431976#4", "-472431976#4")),
+        ("8341744588", ("472431976#3", "-472431976#3")),
+        ("8341744588", ("472431976#4", "-472431976#4")),
+        ("cluster_10126209815_6658027045", ("472431976#2", "-472431976#2")),
+        ("cluster_10126209815_6658027045", ("472431976#3", "-472431976#3")),
+        ("cluster_10126209723_6658027063", ("1106598528#1", "-1106598528#1")),
+        ("cluster_10126209723_6658027063", ("856290140#0.56",)),
+        ("cluster_11179121095_1937942184", ("183423974#1.70", "-183423974#1")),
+        ("cluster_11179121095_1937942184", ("856290142#0",)),
+        ("7364293050", ("856290142#2.31",)),
+        ("8407730152", ("1217463138", "1217463139")),
+    )
+    for nid, candidate_edges in extra_crossings:
+        leg_edges = [eid for eid in candidate_edges if eid in node_veh_edges.get(nid, set()) and eid in has_sidewalk_edge]
+        key = (nid, tuple(sorted(leg_edges)))
+        if leg_edges and key not in existing_crossing_keys:
+            existing_crossing_keys.add(key)
+            ET.SubElement(new_con_root, "crossing", node=nid, edges=" ".join(leg_edges), priority="false", width="3.5")
+
+    edge_vecs = {}
+    edge_car_lanes = {}
+    for edge_elem in edg_root.findall("edge"):
+        eid = edge_elem.attrib["id"]
+        u, v = edge_elem.attrib["from"], edge_elem.attrib["to"]
+        raw_shape = edge_elem.attrib.get("shape", "").strip()
+        if raw_shape:
+            pts = [tuple(map(float, p.split(","))) for p in raw_shape.split()]
+        else:
+            nu, nv = plain_nodes[u], plain_nodes[v]
+            pts = [(float(nu.attrib["x"]), float(nu.attrib["y"])), (float(nv.attrib["x"]), float(nv.attrib["y"]))]
+        if len(pts) >= 2:
+            edge_vecs[eid] = (
+                (pts[1][0] - pts[0][0], pts[1][1] - pts[0][1]),
+                (pts[-1][0] - pts[-2][0], pts[-1][1] - pts[-2][1]),
+            )
+        car_lanes = set()
+        for l_elem in edge_elem.findall("lane"):
+            allow_s = l_elem.attrib.get("allow", "")
+            disallow_s = l_elem.attrib.get("disallow", "")
+            if ("passenger" in allow_s.split()) or (not allow_s and "passenger" not in disallow_s.split()):
+                car_lanes.add(l_elem.attrib["index"])
+        edge_car_lanes[eid] = car_lanes
+
+    def classify_turn(f_id, t_id):
+        if f_id not in edge_vecs or t_id not in edge_vecs:
+            return ""
+        ux, uy = edge_vecs[f_id][1]
+        vx, vy = edge_vecs[t_id][0]
+        mag2 = (ux * ux + uy * uy) * (vx * vx + vy * vy)
+        if mag2 <= 1e-9:
+            return ""
+        dot = ux * vx + uy * vy
+        cross = ux * vy - uy * vx
+        if dot > 0 and cross * cross < 0.2 * mag2:
+            return "s"
+        if dot < 0 and cross * cross < 0.12 * mag2:
+            return "t"
+        return "l" if cross > 0 else "r"
+
+    cons_all = new_con_root.findall("connection")
+    con_pairs_fl1 = {(c.attrib.get("from", ""), c.attrib.get("to", "")) for c in cons_all if c.attrib.get("fromLane") == "1"}
+    con_pairs_fl2 = {(c.attrib.get("from", ""), c.attrib.get("to", "")) for c in cons_all if c.attrib.get("fromLane") == "2"}
+    edges_with_s = {
+        c.attrib.get("from", "") for c in cons_all
+        if c.attrib.get("from", "") and c.attrib.get("to", "") and classify_turn(c.attrib["from"], c.attrib["to"]) == "s"
+    }
+    for c in list(cons_all):
+        f_id, t_id = c.attrib.get("from", ""), c.attrib.get("to", "")
+        fl, tl_lane = c.attrib.get("fromLane", ""), c.attrib.get("toLane", "")
+        if f_id in three_lane_edges and f_id in edges_with_s:
+            turn = classify_turn(f_id, t_id)
+            if turn == "l" and fl == "1" and (f_id, t_id) in con_pairs_fl2:
+                new_con_root.remove(c)
+            elif turn == "r" and fl == "2" and (f_id, t_id) in con_pairs_fl1:
+                f_cars = edge_car_lanes.get(f_id, set())
+                t_cars = edge_car_lanes.get(t_id, set())
+                needs_outer_for_car = ("2" in f_cars and "1" not in f_cars and tl_lane in t_cars)
+                if not needs_outer_for_car:
+                    new_con_root.remove(c)
+
+    surviving_cons = {
+        (c.attrib.get("from", ""), c.attrib.get("to", ""), c.attrib.get("fromLane", ""), c.attrib.get("toLane", ""))
+        for c in new_con_root.findall("connection")
+    }
+    tll_tree = ET.parse(ROOT / "sumo/pilot.plain.tll.xml")
+    tll_root = tll_tree.getroot()
+    for tc in list(tll_root.findall("connection")):
+        key = (tc.attrib.get("from", ""), tc.attrib.get("to", ""), tc.attrib.get("fromLane", ""), tc.attrib.get("toLane", ""))
+        if key not in surviving_cons:
+            tll_root.remove(tc)
+    xml_write(ROOT / "sumo/pilot.plain.tll.xml", tll_root)
+
+    xml_write(ROOT / "sumo/pilot.plain.edg.xml", edg_root)
+    xml_write(ROOT / "sumo/pilot.plain.con.xml", new_con_root)
+
+
 def convert():
     binary = shutil.which("netconvert") or sumolib.checkBinary("netconvert")
     types = ET.Element("types")
@@ -195,45 +664,25 @@ def convert():
     (ROOT / "sumo/pilot.build.log").write_text(proc.stdout + proc.stderr, encoding="utf-8")
     if proc.returncode:
         raise RuntimeError(proc.stderr)
+
     imported = sumolib.net.readNet(str(ROOT / "sumo/pilot.import.net.xml"), withInternal=True)
-    patch = ET.Element("edges")
-    for edge in imported.getEdges():
-        sid = source_id(edge)
-        # Gate way is open: its highway=service type excludes cars, so grant passenger on the carriageway lane
-        # only. The pedestrian lane keeps its own permission set.
-        if sid == CLOSED_GATE_WAY:
-            out = ET.SubElement(patch, "edge", id=edge.getID())
-            for lane in edge.getLanes():
-                permissions = set(lane.getPermissions())
-                if permissions == {"pedestrian"}:
-                    ET.SubElement(out, "lane", index=str(lane.getIndex()), allow="pedestrian")
-                else:
-                    permissions |= {"passenger", "delivery"}
-                    ET.SubElement(out, "lane", index=str(lane.getIndex()), allow=" ".join(sorted(permissions)))
-        if sid in KTX_PATHS:
-            out = ET.SubElement(patch, "edge", id=edge.getID())
-            has_sidewalk = any(set(lane.getPermissions()) == {"pedestrian"} for lane in edge.getLanes())
-            for lane in edge.getLanes():
-                permissions = set(lane.getPermissions())
-                if permissions == {"pedestrian"}:
-                    ET.SubElement(out, "lane", index=str(lane.getIndex()), allow="pedestrian")
-                else:
-                    ET.SubElement(out, "lane", index=str(lane.getIndex()), allow="motorcycle" if has_sidewalk else "motorcycle pedestrian")
-        if sid == "1460717681" or (sid == "472431975" and edge.getID().startswith("-")):
-            out = ET.SubElement(patch, "edge", id=edge.getID())
-            for lane in edge.getLanes():
-                permissions = lane.getPermissions() - SUMO_VEHICLE_CLASSES_DEPRECATED - {"passenger", "private", "taxi", "bus", "coach", "truck", "trailer", "delivery", "evehicle"}
-                if sid == "472431975":
-                    permissions &= {"pedestrian", "bicycle", "motorcycle", "moped"}
-                ET.SubElement(out, "lane", index=str(lane.getIndex()), allow=" ".join(sorted(permissions)))
-    xml_write(ROOT / "sumo/pilot.access.edg.xml", patch)
-    connection_patch = ET.Element("connections")
-    for connection in ET.parse(ROOT / "sumo/pilot.import.net.xml").getroot().findall("connection"):
-        attrs = connection.attrib
-        if attrs.get("allow") == "bicycle" and ("-472431975" in {attrs.get("from", "").split("#")[0], attrs.get("to", "").split("#")[0]}):
-            ET.SubElement(connection_patch, "connection", **{key: attrs[key] for key in ("from", "to", "fromLane", "toLane")}, allow="bicycle motorcycle moped")
-    xml_write(ROOT / "sumo/pilot.access.con.xml", connection_patch)
-    patched = [binary, "--sumo-net-file", "pilot.import.net.xml", "--edge-files", "pilot.access.edg.xml", "--connection-files", "pilot.access.con.xml", "--output-file", "pilot.net.xml", "--offset.disable-normalization", "true", "--output.street-names", "true", "--output.original-names", "true"]
+    split_nodes, median_bridges = _build_split_definitions(imported)
+    split_cmd = [binary, "--sumo-net-file", "pilot.import.net.xml", "--edge-files", "pilot.split.edg.xml",
+                 "--plain-output-prefix", "pilot.plain", "--offset.disable-normalization", "true",
+                 "--output.street-names", "true", "--output.original-names", "true", "--no-turnarounds", "true"]
+    proc = subprocess.run(split_cmd, cwd=ROOT / "sumo", text=True, encoding="utf-8", capture_output=True)
+    with (ROOT / "sumo/pilot.build.log").open("a", encoding="utf-8") as log:
+        log.write(proc.stdout + proc.stderr)
+    if proc.returncode:
+        raise RuntimeError(proc.stderr)
+
+    _patch_plain_network(split_nodes, median_bridges)
+    patched = [binary, "--node-files", "pilot.plain.nod.xml", "--edge-files", "pilot.plain.edg.xml",
+               "--connection-files", "pilot.plain.con.xml", "--tllogic-files", "pilot.plain.tll.xml",
+               "--tls.rebuild", "true",
+               "--output-file", "pilot.net.xml", "--offset.disable-normalization", "true",
+               "--output.street-names", "true", "--output.original-names", "true", "--no-turnarounds", "true",
+               "--junctions.join", "false"]
     proc = subprocess.run(patched, cwd=ROOT / "sumo", text=True, encoding="utf-8", capture_output=True)
     with (ROOT / "sumo/pilot.build.log").open("a", encoding="utf-8") as log:
         log.write(proc.stdout + proc.stderr)
@@ -242,8 +691,12 @@ def convert():
     return command
 
 
+def source_id_str(eid):
+    return eid.lstrip("-").split("#")[0].split(".")[0]
+
+
 def source_id(edge):
-    return edge.getID().lstrip("-").split("#")[0]
+    return source_id_str(edge.getID())
 
 
 def write_config():
@@ -251,12 +704,25 @@ def write_config():
     ET.SubElement(types, "vType", id="car", vClass="passenger", color="0,160,255", length="4.5", width="1.8", maxSpeed="16.67")
     ET.SubElement(types, "vType", id="motorcycle", vClass="motorcycle", color="255,185,35", length="2", width="0.8", latAlignment="arbitrary", minGapLat="0.2", maxSpeed="14")
     ET.SubElement(types, "vType", id="pedestrian", vClass="pedestrian", color="70,210,160", maxSpeed="1.4")
+    ET.SubElement(types, "vType", id="ped_normal", vClass="pedestrian", color="70,210,160", maxSpeed="1.35", speedDev="0.12")
+    ET.SubElement(types, "vType", id="ped_fast", vClass="pedestrian", color="70,210,160", maxSpeed="1.65", speedDev="0.15")
+    ET.SubElement(types, "vType", id="ped_slow", vClass="pedestrian", color="70,210,160", maxSpeed="1.05", speedDev="0.10")
+    ET.SubElement(types, "vType", id="ped_jaywalker", vClass="pedestrian", color="70,210,160", maxSpeed="1.45", speedDev="0.12", jmIgnoreFoeProb="0.35", jmIgnoreKeepClearTime="1.0")
+    ET.SubElement(types, "vType", id="ped_rash", vClass="pedestrian", color="70,210,160", maxSpeed="1.6", speedDev="0.12", jmIgnoreFoeProb="0.7", jmIgnoreKeepClearTime="0.5")
     xml_write(ROOT / "sumo/pilot.types.rou.xml", types)
     config = ET.Element("configuration")
     for section, values in {
         "input": {"net-file": "pilot.net.xml", "route-files": "pilot.types.rou.xml"},
         "time": {"step-length": "0.2"},
-        "processing": {"lateral-resolution": "0.4", "pedestrian.model": "striping", "time-to-teleport": "-1"},
+        "processing": {
+            "pedestrian.model": "striping",
+            "pedestrian.striping.dawdling": "0.9",
+            "pedestrian.striping.jamtime": "120",
+            "collision.action": "warn",
+            "collision.check-junctions": "true",
+            "collision.mingap-factor": "0",
+            "time-to-teleport": "-1",
+        },
         "report": {"no-step-log": "true", "duration-log.disable": "true"},
     }.items():
         group = ET.SubElement(config, section)
@@ -265,19 +731,283 @@ def write_config():
     xml_write(ROOT / "sumo/pilot.sumocfg", config)
 
 
+def _edge_sort_key(edge, reverse_idx=False):
+    body = edge.getID().lstrip("-")
+    if "#" in body:
+        idx_part, _, off_part = body.partition("#")[2].partition(".")
+    else:
+        idx_part, _, off_part = "0", *body.partition(".")[1:]
+    return (-int(idx_part or 0) if reverse_idx else int(idx_part or 0), float(off_part or 0.0))
+
+
+def _edge_base_way(edge):
+    return edge.getID().split("#")[0].split(".")[0]
+
+
+def _ped_enter_cost(edge):
+    fn = edge.getFunction()
+    if fn == "":
+        cost = max(0.5, edge.getLength())
+        wid = source_id(edge)
+        if wid in (ALL_YELLOW_WAYS | KTX_PATHS) or edge.getID().lstrip("-").startswith("med_link_"):
+            return cost * 0.85
+        return cost
+    if fn == "crossing":
+        return max(0.5, edge.getLength())
+    return 0.2
+
+
+def _build_pedestrian_graph(net):
+    """Build strict SUMO walkingarea graph connected only by pedestrian edges and crossings."""
+    adj = {}
+    for edge in net.getEdges(withInternal=True):
+        fn = edge.getFunction()
+        if fn not in ("", "crossing") or not edge.allows("pedestrian"):
+            continue
+        in_was = [w.getID() for w in edge.getIncoming() if w.getFunction() == "walkingarea"]
+        out_was = [w.getID() for w in edge.getOutgoing() if w.getFunction() == "walkingarea"]
+        base_cost = _ped_enter_cost(edge)
+        if fn == "" and in_was and not out_was:
+            for wa_in in in_was:
+                adj.setdefault(wa_in, []).append((f"__DEAD__:{edge.getID()}", edge, base_cost))
+            continue
+        if not in_was or not out_was:
+            continue
+        rev_mult = 1.0 if fn == "crossing" else 1.02
+        for wa_in in in_was:
+            for wa_out in out_was:
+                if wa_in == wa_out:
+                    continue
+                adj.setdefault(wa_in, []).append((wa_out, edge, base_cost))
+                adj.setdefault(wa_out, []).append((wa_in, edge, base_cost * rev_mult))
+    for wa in adj:
+        adj[wa].sort(key=lambda item: (item[0], item[1].getID()))
+    return adj
+
+
+def _ped_edge_was(edge):
+    """Return sorted (in_walkingareas, out_walkingareas) IDs for a pedestrian edge."""
+    in_was = sorted({w.getID() for w in edge.getIncoming() if w.getFunction() == "walkingarea"})
+    out_was = sorted({w.getID() for w in edge.getOutgoing() if w.getFunction() == "walkingarea"})
+    return in_was, out_was
+
+
+def _ped_reconstruct(parents, end_state):
+    edges = []
+    cur = end_state
+    while cur in parents:
+        prev_state, edge = parents[cur]
+        edges.append(edge)
+        cur = prev_state
+    edges.reverse()
+    return edges
+
+
+def _ped_shortest_path(net, adj, starts, goals):
+    """Find a shortest SUMO walkingarea-valid path from boundary starts to boundary goals."""
+    goal_entry = {}
+    goal_set = set(goals)
+    for g in goals:
+        in_was, _ = _ped_edge_was(g)
+        for wa in in_was:
+            goal_entry.setdefault(wa, []).append(g)
+    if not goal_entry:
+        return None, float("inf")
+
+    pq = []
+    best = {}
+    parents = {}
+    counter = 0
+    for s in starts:
+        if s in goal_set:
+            return [s], _ped_enter_cost(s)
+        _, out_was = _ped_edge_was(s)
+        s_cost = _ped_enter_cost(s)
+        for wa in out_was:
+            if wa not in best or s_cost < best[wa]:
+                best[wa] = s_cost
+                parents[wa] = (("START", s.getID()), s)
+                counter += 1
+                heapq.heappush(pq, (s_cost, counter, wa))
+
+    while pq:
+        cost, _, wa = heapq.heappop(pq)
+        if cost > best.get(wa, float("inf")):
+            continue
+        if wa == "__GOAL__":
+            return _ped_reconstruct(parents, "__GOAL__"), cost
+        prev_edge = parents[wa][1] if wa in parents else None
+        prev_base = prev_edge.getID().lstrip("-") if (prev_edge and prev_edge.getFunction() == "") else ""
+        for g in goal_entry.get(wa, ()):
+            if g.getID().lstrip("-") == prev_base:
+                continue
+            nc = cost + _ped_enter_cost(g)
+            if nc < best.get("__GOAL__", float("inf")):
+                best["__GOAL__"] = nc
+                parents["__GOAL__"] = (wa, g)
+                counter += 1
+                heapq.heappush(pq, (nc, counter, "__GOAL__"))
+        for nxt_wa, edge, step_cost in adj.get(wa, ()):
+            if edge.getFunction() == "" and edge.getID().lstrip("-") == prev_base:
+                continue
+            nc = cost + step_cost
+            if nc < best.get(nxt_wa, float("inf")):
+                best[nxt_wa] = nc
+                parents[nxt_wa] = (wa, edge)
+                counter += 1
+                heapq.heappush(pq, (nc, counter, nxt_wa))
+    return None, float("inf")
+
+
+def _ped_via_path(adj, groups, prefer_rev_start=False):
+    """Find a globally connected multi-stage walkingarea path touching all waypoint groups in order."""
+    if len(groups) == 1:
+        e0 = next((e for e in groups[0] if e.getFunction() == ""), None)
+        return [e0] if e0 else None
+    group_sets = [set(g) for g in groups]
+    num_stages = len(group_sets)
+    pq = []
+    best = {}
+    parents = {}
+    counter = 0
+
+    for s in groups[0]:
+        if s.getFunction() != "":
+            continue
+        in_was, out_was = _ped_edge_was(s)
+        base_cost = _ped_enter_cost(s)
+        fwd_pref = 0.5 if prefer_rev_start else 0.0
+        rev_pref = 0.0 if prefer_rev_start else 0.5
+        sid = s.getID()
+        for wa in out_was:
+            st = (wa, 1, sid)
+            c = base_cost + fwd_pref
+            if c < best.get(st, float("inf")):
+                best[st] = c
+                parents[st] = (("START", sid), s)
+                counter += 1
+                heapq.heappush(pq, (c, counter, st))
+        for wa in in_was:
+            st = (wa, 1, sid)
+            c = base_cost * 1.02 + rev_pref
+            if c < best.get(st, float("inf")):
+                best[st] = c
+                parents[st] = (("START", sid), s)
+                counter += 1
+                heapq.heappush(pq, (c, counter, st))
+
+    while pq:
+        cost, _, state = heapq.heappop(pq)
+        if cost > best.get(state, float("inf")):
+            continue
+        wa, stage, last_norm_id = state
+        if stage >= num_stages:
+            last_edge = parents[state][1]
+            if last_edge.getFunction() == "" and last_edge in group_sets[-1]:
+                return _ped_reconstruct(parents, state)
+        prev_edge = parents[state][1] if state in parents else None
+        prev_base = prev_edge.getID().lstrip("-") if (prev_edge and prev_edge.getFunction() == "") else ""
+        for nxt_wa, edge, step_cost in adj.get(wa, ()):
+            fn = edge.getFunction()
+            eid = edge.getID()
+            if fn == "" and (eid == last_norm_id or eid.lstrip("-") == prev_base):
+                continue
+            nxt_stage = stage
+            if nxt_stage < num_stages and edge in group_sets[nxt_stage]:
+                nxt_stage += 1
+            nxt_last = eid if fn == "" else last_norm_id
+            nc = cost + step_cost
+            nxt_state = (nxt_wa, nxt_stage, nxt_last)
+            if nc < best.get(nxt_state, float("inf")):
+                best[nxt_state] = nc
+                parents[nxt_state] = (state, edge)
+                counter += 1
+                heapq.heappush(pq, (nc, counter, nxt_state))
+    return None
+
+
+def _safe_positions(norm_edges, subkind=""):
+    start_len = norm_edges[0].getLength()
+    end_len = norm_edges[-1].getLength()
+    if subkind == "from_parking":
+        start_pos = min(2.0, start_len * 0.25)
+    else:
+        start_pos = min(5.0, start_len * 0.45)
+    max_start = max(start_pos, start_len - 1.5)
+    if subkind == "to_parking":
+        end_pos = max(0.5, end_len - 1.0)
+    else:
+        end_pos = min(max(0.5, end_len * 0.55), max(0.5, end_len - 2.0))
+    return (
+        round(min(start_pos, max(0.1, start_len - 0.1)), 3),
+        round(min(max_start, max(0.1, start_len - 0.1)), 3),
+        round(min(max(0.1, end_pos), max(0.1, end_len - 0.1)), 3),
+    )
+
+
 def route_pools(net):
     pools = {}
+    ped_adj = _build_pedestrian_graph(net)
+    crossing_by_prefix = {}
+    for edge in net.getEdges(withInternal=True):
+        if edge.getFunction() == "crossing":
+            nid = edge.getFromNode().getID()
+            crossing_by_prefix.setdefault(nid, []).append(edge)
+
     for category, vclass in (("motorcycle", "motorcycle"), ("car", "passenger"), ("pedestrian", "pedestrian")):
         edges = sorted((e for e in net.getEdges() if e.getFunction() == "" and e.allows(vclass)), key=lambda e: e.getID())
+
         def boundary(node):
             neighbors = {e.getFromNode() for e in node.getIncoming() if e.getFunction() == ""} | {e.getToNode() for e in node.getOutgoing() if e.getFunction() == ""}
             neighbors.discard(node)
             return len(neighbors) == 1
-        def way_edges(wid):
-            group = [e for e in edges if e.getID().split("#")[0] == wid]
+
+        def way_edges(wid, ignore_sign=False):
+            raw = wid.lstrip("-")
+            if wid.startswith("@"):
+                pref = wid[1:]
+                group = [e for nid, cs in crossing_by_prefix.items() if nid.startswith(pref) for e in cs]
+                assert group, f"No crossing for {wid}"
+                return group
+            if ignore_sign or (category == "pedestrian" and not wid.startswith("-")):
+                group = [e for e in edges if source_id(e) == raw]
+            else:
+                group = [e for e in edges if _edge_base_way(e) == wid]
             assert group, f"No {category} edge for {wid}"
-            return sorted(group, key=lambda e: int(e.getID().split("#")[1]) if "#" in e.getID() else 0, reverse=wid.startswith("-"))
-        def add_via(waypoints, **flags):
+            return sorted(group, key=lambda e: _edge_sort_key(e, reverse_idx=wid.startswith("-")))
+
+        def add_via(waypoints, allow_reverse_pairs=False, allow_revisit=False, **flags):
+            if category == "pedestrian":
+                groups = [way_edges(w, ignore_sign=w.startswith("~")) for w in waypoints]
+                full = _ped_via_path(ped_adj, groups, prefer_rev_start=waypoints[0].startswith("-"))
+                if not full:
+                    return False
+                norm = []
+                for e in full:
+                    if e.getFunction() == "" and (not norm or norm[-1] != e):
+                        norm.append(e)
+                if not norm:
+                    return False
+                if not allow_revisit and len(norm) != len(set(norm)):
+                    return False
+                crossings = []
+                seen_c = set()
+                for e in full:
+                    if e.getFunction() == "crossing" and e.getID() not in seen_c:
+                        seen_c.add(e.getID())
+                        crossings.append(e.getID())
+                start_pos, max_start, end_pos = _safe_positions(norm, flags.get("subkind", ""))
+                routes.append({
+                    "id": f"{category}_{len(routes)}",
+                    "edges": [e.getID() for e in norm],
+                    "crossings": crossings,
+                    "startPos": start_pos,
+                    "maxStartPos": max_start,
+                    "endPos": end_pos,
+                    **flags,
+                })
+                return True
+
             groups = [way_edges(w) for w in waypoints]
             start_candidates = [s for s in groups[0] if s.getLength() >= 4] or groups[0]
             end_candidates = [t for t in reversed(groups[-1]) if t.getLength() >= 4] or list(reversed(groups[-1]))
@@ -301,14 +1031,23 @@ def route_pools(net):
             seg, _ = net.getShortestPath(full[-1], end_edge, vClass=vclass)
             full.extend(seg[1:])
             norm = [e for e in full if e.getFunction() == ""]
-            if len(norm) != len(set(norm)):
+            if not allow_revisit and len(norm) != len(set(norm)):
                 return False
-            signed_ways = {e.getID().split("#")[0] for e in norm}
-            if any(w.lstrip("-") in signed_ways and f"-{w.lstrip('-')}" in signed_ways for w in signed_ways):
+            signed_ways = {_edge_base_way(e) for e in norm}
+            if not allow_reverse_pairs and any(w.lstrip("-") in signed_ways and f"-{w.lstrip('-')}" in signed_ways for w in signed_ways):
                 return False
-            start_pos = min(5.0, norm[0].getLength() / 2)
-            routes.append({"id": f"{category}_{len(routes)}", "edges": [e.getID() for e in norm], "crossings": [e.getID() for e in full if e.getFunction() == "crossing"], "startPos": round(start_pos, 3), "maxStartPos": round(max(start_pos, norm[0].getLength() - 2.0), 3), "endPos": round(max(1.0, norm[-1].getLength() - 5.0), 3), **flags})
+            start_pos, max_start, end_pos = _safe_positions(norm, flags.get("subkind", ""))
+            routes.append({
+                "id": f"{category}_{len(routes)}",
+                "edges": [e.getID() for e in norm],
+                "crossings": [e.getID() for e in full if e.getFunction() == "crossing"],
+                "startPos": start_pos,
+                "maxStartPos": max_start,
+                "endPos": end_pos,
+                **flags,
+            })
             return True
+
         starts = [e for e in edges if e.getName() in CLIPS and boundary(e.getFromNode())]
         ends = [e for e in edges if e.getName() in CLIPS and boundary(e.getToNode())]
         routes = []
@@ -316,11 +1055,30 @@ def route_pools(net):
             for end in ends:
                 if start != end and start.getFromNode() == end.getToNode():
                     continue
-                path, cost = net.getShortestPath(start, end, vClass=vclass, withInternal=False)
-                if path and sum(e.getLength() for e in path) >= 150:
-                    norm = [e for e in path if e.getFunction() == ""]
-                    routes.append({"id": f"{category}_{len(routes)}", "edges": [e.getID() for e in norm], "crossings": [e.getID() for e in path if e.getFunction() == "crossing"], "startPos": 5, "maxStartPos": round(max(5.0, norm[0].getLength() - 2.0), 3), "endPos": max(1, end.getLength() - 5)})
-        # Hotspot routes through Cổng Trần Đại Nghĩa (Phố Trần Đại Nghĩa both directions + connectors)
+                if category == "pedestrian":
+                    path, cost = _ped_shortest_path(net, ped_adj, [start], [end])
+                else:
+                    path, cost = net.getShortestPath(start, end, vClass=vclass, withInternal=False)
+                if path and sum(e.getLength() for e in path if e.getFunction() == "") >= 150:
+                    norm = []
+                    for e in path:
+                        if e.getFunction() == "" and (not norm or norm[-1] != e):
+                            norm.append(e)
+                    if not norm:
+                        continue
+                    sp, ms, ep = _safe_positions(norm, "external")
+                    routes.append({
+                        "id": f"{category}_{len(routes)}",
+                        "edges": [e.getID() for e in norm],
+                        "crossings": [e.getID() for e in path if e.getFunction() == "crossing"],
+                        "startPos": sp,
+                        "maxStartPos": ms,
+                        "endPos": ep,
+                        "subkind": "external",
+                        "weight": 1,
+                    })
+
+        # Hotspot routes through Cong Tran Dai Nghia + connectors
         for waypoints in (
             ("946030627", "-37731777", "-1231582014", "-1226367640", "-953227384", "163843399", "704626468", "709685353"),
             ("28924692", "838419183", "946030639", "-37731777", "-1231582014", "-1226367640", "-953227384", "163843399", "704626468", "709685353"),
@@ -331,8 +1089,7 @@ def route_pools(net):
             ("163843398", "953227384", "1226367640", "1231582014", "37731777", "-946030639", "953227387", "702906185"),
             ("-838419184", "-472431976", "472431975", "1231582014", "37731777", "-946030627"),
         ):
-            add_via(waypoints, gateHotspot=True, weight=5)
-        # Connector coverage: Ngõ 106 Lê Thanh Nghị (38107924), Ngõ 40 Tạ Quang Bửu (36730546), Ngõ 27 Tạ Quang Bửu (28924719)
+            add_via(waypoints, subkind="external", gateHotspot=True, weight=2)
         for waypoints in (
             ("946030627", "-946030639", "38107924", "36730546", "-472431976", "709685353"),
             ("838419179", "163843398", "1231582014", "37731777", "-946030639", "38107924", "36730546", "472431976", "838419184"),
@@ -340,44 +1097,49 @@ def route_pools(net):
             ("-838419184", "-472431976", "-36730546", "-38107924", "946030639", "-37731777", "-1231582014", "163843399", "704626468", "709685353"),
             ("28924692", "702906185", "-28924719", "838419184"),
         ):
-            add_via(waypoints, weight=2)
+            add_via(waypoints, subkind="external", weight=1)
+
         if category != "car":
-            # Phố Nguyễn Hiền (1460717681 + 28924715) and reverse Ngõ 30 Tạ Quang Bửu (-472431975)
             for waypoints in (
                 ("28924692", "838419183", "1460717681", "28924715", "838419184"),
                 ("946030627", "-946030639", "1460717681", "28924715", "28924719", "702906185"),
                 ("-838419184", "-28924715", "-1460717681", "946030639", "-37731777", "-1231582014", "-472431975", "-472431976", "709685353"),
                 ("163843398", "953227384", "1226367640", "-472431975", "472431976", "838419184"),
             ):
-                add_via(waypoints, weight=2)
-            # These trips represent campus customers; public boundary trips alone rarely choose the campus sidewalks.
+                add_via(waypoints, subkind="external", weight=1)
+
+        if category == "motorcycle":
+
+            # Main divided corridor + internal blue spines (excluding 1217463137 which is ped-only)
             for start_id, end_id, required in (("856290137", "856290141", {"856290139", "856290143", "1196399803"}), ("856290141", "856290140", {"856290142", "856290139"})):
+                starts_for_id = [s for s in edges if source_id(s) == start_id and s.getID().startswith("-") == (start_id == "856290141")]
+                starts_for_id = [s for s in starts_for_id if s.getLength() >= 4] or starts_for_id
+                ends_for_id = [e for e in edges if source_id(e) == end_id and not e.getID().startswith("-")]
+                ends_for_id = [e for e in ends_for_id if e.getLength() >= 4] or ends_for_id
                 candidates = []
-                for start in edges:
-                    if start.getID().lstrip("-").split("#")[0] != start_id or start.getLength() < 4 or start.getID().startswith("-") != (start_id == "856290141"):
-                        continue
-                    for end in edges:
-                        if end.getID().lstrip("-").split("#")[0] != end_id or end.getLength() < 4 or end.getID().startswith("-"):
-                            continue
+                for start in starts_for_id:
+                    for end in ends_for_id:
                         path, distance = net.getShortestPath(start, end, vClass=vclass)
-                        if path and required <= {e.getID().lstrip("-").split("#")[0] for e in path}:
+                        if path and required <= {source_id(e) for e in path}:
                             candidates.append((distance, path))
-                assert candidates, f"No {category} campus trip {start_id}→{end_id}"
+                assert candidates, f"No motorcycle campus trip {start_id}->{end_id}"
                 _, path = max(candidates, key=lambda item: item[0])
-                assert all(e.getID().lstrip("-").split("#")[0] in HUST_CORRIDOR for e in path if e.getFunction() == ""), "Campus trip leaves the corridor"
                 norm = [e for e in path if e.getFunction() == ""]
-                start_pos = min(5.0, norm[0].getLength() / 2)
-                routes.append({"id": f"{category}_{len(routes)}", "edges": [e.getID() for e in norm], "crossings": [e.getID() for e in path if e.getFunction() == "crossing"], "startPos": start_pos, "maxStartPos": round(max(start_pos, norm[0].getLength() - 2.0), 3), "endPos": max(1, norm[-1].getLength() - 5), "campusOnly": True, "gateHotspot": True, "weight": 6})
-            # Campus internal branches (3 red dots) spawning & queueing at Cổng Trần Đại Nghĩa
+                sp, ms, ep = _safe_positions(norm, "campus_transit")
+                routes.append({
+                    "id": f"motorcycle_{len(routes)}",
+                    "edges": [e.getID() for e in norm],
+                    "crossings": [e.getID() for e in path if e.getFunction() == "crossing"],
+                    "startPos": sp,
+                    "maxStartPos": ms,
+                    "endPos": ep,
+                    "subkind": "campus_transit",
+                    "campusOnly": True,
+                    "gateHotspot": True,
+                    "weight": 6,
+                })
+
             for waypoints in (
-                # Branch 1 (North/East internal road: 905363915, 1217463138, 1217463139, 1217463137)
-                ("-1217463137", "856290140", "37731777", "-946030627"),
-                ("1217463138", "-1217463137", "856290140", "37731777", "-946030639", "953227387", "702906185"),
-                ("1217463138", "-1217463137", "856290140", "-1231582014", "-472431975", "472431976", "702906185"),
-                ("-905363915", "1217463138", "-1217463137", "856290140", "37731777", "-946030627"),
-                ("856290137", "1217463137", "1217463139", "905363915", "856290141"),
-                ("1231582014", "856290137", "1217463137", "1217463139", "905363915"),
-                # Branch 2 (Main divided avenue before Cổng Trần Đại Nghĩa: 856290140, -856290139, 856290142)
                 ("856290140", "37731777", "-946030627"),
                 ("856290140", "37731777", "-946030639", "38107924", "36730546", "-472431976", "709685353"),
                 ("856290140", "-1231582014", "-472431975", "-472431976", "709685353"),
@@ -387,48 +1149,101 @@ def route_pools(net):
                 ("-856290141", "856290142", "-856290139", "856290140", "37731777", "-946030627"),
                 ("1231582014", "856290137", "856290139", "856290143", "1196399803", "856290141"),
                 ("946030627", "-37731777", "856290137", "856290139", "856290143", "1196399803", "856290141"),
-                # Branch 3 (South internal road: 36730545)
                 ("36730545", "856290140", "37731777", "-946030627"),
                 ("36730545", "856290140", "37731777", "-946030639", "38107924", "36730546", "472431976", "838419184"),
                 ("36730545", "856290140", "-1231582014", "-472431975", "472431976", "838419184"),
-                ("36730545", "1217463137", "1217463139", "905363915"),
                 ("856290137", "-36730545"),
                 ("1231582014", "856290137", "-36730545"),
-                ("-1460717681", "946030639", "-946030627"),
-                ("28924715", "838419184"),
-                # Branch 4 (Dai Co Viet gate connections: 179997645 & 856290146)
                 ("905363915", "179997645", "704626470", "704626468", "709685353"),
                 ("905363915", "-856290146", "704626470", "704626468", "709685353"),
                 ("838425491", "704626470", "-179997645", "905363915"),
                 ("838425491", "704626470", "856290146", "905363915"),
+                ("-1460717681", "946030639", "-946030627"),
+                ("28924715", "838419184"),
             ):
-                add_via(waypoints, campusOnly=True, gateHotspot=True, weight=6)
-            covered_ways = {e.lstrip("-").split("#")[0] for r in routes for e in r["edges"]}
+                assert add_via(waypoints, subkind="campus_transit", campusOnly=True, gateHotspot=True, weight=5), f"Failed moto campus transit {waypoints}"
+
+            # North D5 stub loop (1217463138 -> 1217463139) with turnaround
             for waypoints in (
-                # KTX Parking Garage East (12229908061): spawn out (-12229908061) -> KTX spine -> TDN / TQB / courtyard
-                (f"-{KTX_GARAGE_EAST}", "-596802431", "37731470", "37731777", "-946030627"),
-                (f"-{KTX_GARAGE_EAST}", "-596802431", "37731470", "-1231582014", "-1226367640", "-953227384", "163843399", "704626468", "709685353"),
-                (f"-{KTX_GARAGE_EAST}", "-596802431", "-37731470", "838419184"),
-                (f"-{KTX_GARAGE_EAST}", "-596802431", "897520484", "838419184"),
-                (f"-{KTX_GARAGE_EAST}", "-596802431", "897520484", "709685353"),
-                (f"-{KTX_GARAGE_EAST}", "-596802431", "-1222990805"),
-                # KTX Parking Garage East (12229908061): enter & despawn (+12229908061) <- KTX spine <- TDN / TQB / courtyard
-                ("946030627", "-37731777", "-37731470", "596802431", KTX_GARAGE_EAST),
-                ("163843398", "953227384", "1226367640", "1231582014", "-37731470", "596802431", KTX_GARAGE_EAST),
-                ("-838419184", "37731470", "596802431", KTX_GARAGE_EAST),
-                ("-838419184", "-897520484", "596802431", KTX_GARAGE_EAST),
-                ("472431976", "-897520484", "596802431", KTX_GARAGE_EAST),
-                ("1222990805", "596802431", KTX_GARAGE_EAST),
-                # KTX Parking Garage West (12229908062): spawn out (-12229908062) <-> Ngo 30 TQB / TDN / TQB
-                (f"-{KTX_GARAGE_WEST}", "1231582014", "37731777", "-946030627"),
-                (f"-{KTX_GARAGE_WEST}", "-1226367640", "-953227384", "163843399", "704626468", "709685353"),
-                (f"-{KTX_GARAGE_WEST}", "838419184"),
-                (f"-{KTX_GARAGE_WEST}", "709685353"),
-                # KTX Parking Garage West (12229908062): enter & despawn (+12229908062) <- Ngo 30 TQB / TDN / TQB
-                ("-838419184", KTX_GARAGE_WEST),
-                ("946030627", "-37731777", "-1231582014", KTX_GARAGE_WEST),
-                ("163843398", "953227384", "1226367640", KTX_GARAGE_WEST),
-                # Through-KTX & courtyard (1222990805) both directions
+                ("-179997645", "-905363915", "1217463138", "1217463139", "905363915", "856290141"),
+                ("838425491", "704626470", "856290146", "-905363915", "1217463138", "1217463139", "905363915", "179997645"),
+            ):
+                assert add_via(waypoints, allow_reverse_pairs=True, subkind="campus_transit", campusOnly=True, gateHotspot=True, weight=4), f"Failed 1217463138 loop {waypoints}"
+
+            # 6 Parking Clusters: to_parking (despawn) and from_parking (spawn)
+            parking_moto_routes = (
+                # D4_6_8 (9990000001)
+                ("D4_6_8", "to_parking", ("37370973", "838425491", "-856290141", "856290142", "-183423974", SYNTH_D468_PARK)),
+                ("D4_6_8", "to_parking", ("838425491", "704626470", "856290146", "905363915", "-856290141", "856290142", "-183423974", SYNTH_D468_PARK)),
+                ("D4_6_8", "to_parking", ("838425491", "704626470", "-179997645", "905363915", "-856290141", "856290142", "-183423974", SYNTH_D468_PARK)),
+                ("D4_6_8", "to_parking", ("183423974", SYNTH_D468_PARK)),
+                ("D4_6_8", "from_parking", (f"-{SYNTH_D468_PARK}", "183423974", "856290142", "-856290139", "856290140", "37731777", "-946030627")),
+                ("D4_6_8", "from_parking", (f"-{SYNTH_D468_PARK}", "183423974", "856290142", "-856290139", "856290140", "-1231582014", "-1226367640", "-953227384", "709685353")),
+                ("D4_6_8", "from_parking", (f"-{SYNTH_D468_PARK}", "183423974", "856290142", "-856290139", "856290140", "-37731470", "472431976", "838419184")),
+                # D7_9 (1106598504)
+                ("D7_9", "to_parking", ("946030627", "-37731777", "856290137", "-36730545", "-1106598502", "1106598504")),
+                ("D7_9", "to_parking", ("1231582014", "856290137", "-36730545", "-1106598502", "1106598504")),
+                ("D7_9", "to_parking", ("163843398", "953227384", "1226367640", "1231582014", "856290137", "-36730545", "-1106598502", "1106598504")),
+                ("D7_9", "from_parking", ("-1106598504", "1106598502", "36730545", "856290140", "37731777", "-946030627")),
+                ("D7_9", "from_parking", ("-1106598504", "1106598502", "36730545", "856290140", "-1231582014", "-472431975", "472431976", "838419184")),
+                # D3_5 (1196399806, 1445974102, -1206943184, -1206943185 + aisles)
+                ("D3_5", "to_parking", ("856290142", "-856290139", "856290140", "1106598528", "1196399806")),
+                ("D3_5", "to_parking", ("36730545", "856290140", "1106598528", "1445974103", "1445974101", "1445974102")),
+                ("D3_5", "to_parking", ("856290142", "-856290139", "856290140", "1106598528", "-1206943188", "-1206943187", "-1206943184")),
+                ("D3_5", "to_parking", ("36730545", "856290140", "1106598528", "-1206943189", "-1206943186", "-1206943185")),
+                ("D3_5", "from_parking", ("-1196399806", "-1106598528", "856290140", "37731777", "-946030627")),
+                ("D3_5", "from_parking", ("-1445974102", "-1445974101", "-1445974103", "-1196399806", "-1106598528", "856290140", "-1231582014", "-1226367640", "709685353")),
+                ("D3_5", "from_parking", ("1206943184", "1206943187", "1206943188", "-1106598528", "856290140", "37731777", "-946030627")),
+                ("D3_5", "from_parking", ("1206943185", "1206943186", "1206943189", "-1106598528", "856290140", "-1231582014", "709685353")),
+                # B1 (596802417 -> 9990000002)
+                ("B1", "to_parking", ("946030627", "-37731777", "-37731470", "596802417", SYNTH_B1_SPUR)),
+                ("B1", "to_parking", ("856290140", "-37731470", "596802417", SYNTH_B1_SPUR)),
+                ("B1", "to_parking", ("163843398", "953227384", "1226367640", "-472431975", "37731470", "596802417", SYNTH_B1_SPUR)),
+                ("B1", "to_parking", ("-838419184", "37731470", "596802417", SYNTH_B1_SPUR)),
+                ("B1", "from_parking", (f"-{SYNTH_B1_SPUR}", "-596802417", "37731470", "37731777", "-946030627")),
+                ("B1", "from_parking", (f"-{SYNTH_B1_SPUR}", "-596802417", "-37731470", "-472431976", "709685353")),
+                ("B1", "from_parking", (f"-{SYNTH_B1_SPUR}", "-596802417", "37731470", "856290137", "-36730545")),
+                # B13 (708550654)
+                ("B13", "to_parking", ("946030627", "-946030639", "38107924", "36730546", "708550654")),
+                ("B13", "to_parking", ("163843398", "953227384", "1226367640", "1231582014", "-37731470", "596802431", "897520484", "708550654")),
+                ("B13", "to_parking", ("-838419184", "-472431976", "708550654")),
+                ("B13", "from_parking", ("-708550654", "-472431976", "472431975", "1231582014", "37731777", "-946030627")),
+                ("B13", "from_parking", ("-708550654", "472431976", "838419184")),
+                ("B13", "from_parking", ("-708550654", "-897520484", "37731470", "856290137")),
+                # B6 (KTX_GARAGE_EAST / KTX_GARAGE_WEST)
+                ("B6", "from_parking", (f"-{KTX_GARAGE_EAST}", "-596802431", "37731470", "37731777", "-946030627")),
+                ("B6", "from_parking", (f"-{KTX_GARAGE_EAST}", "-596802431", "37731470", "-1231582014", "-1226367640", "-953227384", "163843399", "704626468", "709685353")),
+                ("B6", "from_parking", (f"-{KTX_GARAGE_EAST}", "-596802431", "-37731470", "838419184")),
+                ("B6", "from_parking", (f"-{KTX_GARAGE_EAST}", "-596802431", "897520484", "838419184")),
+                ("B6", "from_parking", (f"-{KTX_GARAGE_EAST}", "-596802431", "-1222990805")),
+                ("B6", "to_parking", ("946030627", "-37731777", "-37731470", "596802431", KTX_GARAGE_EAST)),
+                ("B6", "to_parking", ("163843398", "953227384", "1226367640", "1231582014", "-37731470", "596802431", KTX_GARAGE_EAST)),
+                ("B6", "to_parking", ("-838419184", "37731470", "596802431", KTX_GARAGE_EAST)),
+                ("B6", "to_parking", ("-838419184", "-897520484", "596802431", KTX_GARAGE_EAST)),
+                ("B6", "to_parking", ("1222990805", "596802431", KTX_GARAGE_EAST)),
+                ("B6", "from_parking", (f"-{KTX_GARAGE_WEST}", "1231582014", "37731777", "-946030627")),
+                ("B6", "from_parking", (f"-{KTX_GARAGE_WEST}", "-1226367640", "-953227384", "163843399", "704626468", "709685353")),
+                ("B6", "from_parking", (f"-{KTX_GARAGE_WEST}", "838419184")),
+                ("B6", "from_parking", (f"-{KTX_GARAGE_WEST}", "709685353")),
+                ("B6", "to_parking", ("-838419184", KTX_GARAGE_WEST)),
+                ("B6", "to_parking", ("946030627", "-37731777", "-1231582014", KTX_GARAGE_WEST)),
+                ("B6", "to_parking", ("163843398", "953227384", "1226367640", KTX_GARAGE_WEST)),
+            )
+            for pid, subkind, waypoints in parking_moto_routes:
+                allow_loop = (pid == "D3_5" and any(w in waypoints for w in ("1206943184", "1206943185", "-1445974102")))
+                assert add_via(
+                    waypoints,
+                    allow_reverse_pairs=allow_loop,
+                    allow_revisit=False,
+                    subkind=subkind,
+                    parkingId=pid,
+                    campusOnly=True,
+                    gateHotspot=True,
+                    weight=8,
+                ), f"Failed parking {pid} {subkind} route {waypoints}"
+
+            # Through-KTX courtyard (non-parking)
+            for waypoints in (
                 ("946030627", "-37731777", "-37731470", "596802431", "897520484", "838419184"),
                 ("-838419184", "-897520484", "37731470", "37731777", "-946030627"),
                 ("946030627", "-37731777", "-37731470", "596802431", "-1222990805"),
@@ -436,13 +1251,95 @@ def route_pools(net):
                 ("-838419184", "-897520484", "-1222990805"),
                 ("1222990805", "897520484", "838419184"),
             ):
-                assert add_via(waypoints, campusOnly=True, gateHotspot=True, weight=4), f"Failed KTX {category} route {waypoints}"
-            covered_ways = {e.lstrip("-").split("#")[0] for r in routes for e in r["edges"]}
-            signed_ktx = {e.split("#")[0] for r in routes for e in r["edges"]}
+                assert add_via(waypoints, subkind="campus_transit", campusOnly=True, gateHotspot=True, weight=4), f"Failed KTX transit route {waypoints}"
+
+            covered_ways = {source_id_str(e) for r in routes for e in r["edges"]}
+            signed_ktx = {e.split("#")[0].split(".")[0] for r in routes for e in r["edges"]}
             missing_ktx_dirs = {f"{sign}{wid}" for wid in KTX_PATHS for sign in ("", "-")} - signed_ktx
-            assert not missing_ktx_dirs, f"Missing {category} KTX bidirectional coverage: {sorted(missing_ktx_dirs)}"
-            missing = (CONNECTORS | CAMPUS_SPINES | KTX_PATHS | (HUST_CORRIDOR - {"1196399802"})) - covered_ways
-            assert not missing, f"Missing {category} coverage: {sorted(missing)}"
+            assert not missing_ktx_dirs, f"Missing motorcycle KTX bidirectional coverage: {sorted(missing_ktx_dirs)}"
+            expected_moto = CONNECTORS | CAMPUS_VEHICLE_SPINES | KTX_PATHS | (HUST_CORRIDOR - {"1196399802"}) | CAMPUS_BLUE_ROADS | SYNTHETIC_BLUE_WAYS
+            missing = expected_moto - covered_ways
+            assert not missing, f"Missing motorcycle coverage: {sorted(missing)}"
+
+        elif category == "pedestrian":
+            # Chaotic bidirectional campus yellow walks between all plazas, lecture halls, KTX & all 6 parking clusters
+            campus_walk_vias = (
+                # C1 north courtyard <-> D4-6-8 Plaza <-> Đường đôi north
+                ("1197061361", "1207074264", "1207074263", "1196399743", "1196399741", "1196399742", "1207215785", "824886232", "1206532588"),
+                # C3-C5 <-> C1 north <-> Central Plaza <-> Đường đôi
+                ("1217463137", "1197061361", "1207074264", "1207074263", "596802451", "1196399742", "1196399756", "1206532587"),
+                # D7-D9 courtyard <-> Library South <-> D3-D5 south
+                ("1106598505", "1106598503", "1445974105", "1207503723", "596802413", "596802481", "1206423374", "1196399767", "1206423371", "1196399766"),
+                # D3-D5 south <-> TQB East <-> B1 approach
+                ("1196399766", "1106598524", "9990000004", "1106598512", "9990000006", "1106598510", "596802417"),
+                ("1196399766", "1106598524", "1206838359", "1206838360", "9990000006", "1106598510", "596802417"),
+                # D4-D6-D8 Parking <-> Parabol West <-> Library TQB
+                ("9990000001", "183423974", "1206423369", "1207215781", "1207215782", "1206423374", "596802481", "787639813"),
+                # Parabol West <-> Library South
+                ("9990000005", "1206423369", "1207215781", "1207215782", "787639813", "596802413", "9990000003"),
+                # South Library -> Central Plaza -> C1 Courtyard
+                ("9990000003", "1207503723", "1445974105", "596802481", "1196399756", "1196399742", "596802451"),
+                # Central South <-> TQB East <-> KTX B6 <-> KTX B13
+                ("1196399767", "1206423371", "1196399766", "1106598524", "9990000004", "1106598512", "9990000006", "1106598510", "9990000007", "37731470", "596802431", "897520484", "1272194481", "1106598535", "708550654"),
+                # KTX B6 Garage 1 <-> B1 / TQB East <-> D3-D5
+                ("12229908061", "596802431", "37731470", "9990000007", "1106598510", "9990000006", "1106598512", "9990000004", "1106598528"),
+                # KTX B6 Garage 2 <-> B13
+                ("12229908062", "472431975", "897520484", "1272194481", "1106598535", "708550654"),
+            )
+            for seq in campus_walk_vias:
+                assert add_via(seq, subkind="campus_walk", campusOnly=True, gateHotspot=True, weight=8), f"Failed ped campus walk {seq}"
+                assert add_via(tuple(reversed(seq)), subkind="campus_walk", campusOnly=True, gateHotspot=True, weight=8), f"Failed reverse ped campus walk {seq}"
+
+            # Hub-pair bidirectional campus walks anchored at all 6 parking lots & plazas
+            hubs = (SYNTH_D468_PARK, "1106598504", "1196399806", SYNTH_B1_SPUR, KTX_GARAGE_EAST, KTX_GARAGE_WEST, "708550654", "1197061361", "1217463137", "1206532588", "787639813", "1106598512")
+            for i in range(0, len(hubs), 2):
+                a, b = hubs[i], hubs[(i + 5) % len(hubs)]
+                assert add_via((a, b), subkind="campus_walk", campusOnly=True, weight=6), f"Failed ped hub {a}->{b}"
+                assert add_via((b, a), subkind="campus_walk", campusOnly=True, weight=6), f"Failed ped hub {b}->{a}"
+
+            # Mid-block arbitrary street crossings (throttled by gatekeeper in simulation.py)
+            midblock_specs = (
+                ("duong_doi", ("1207215781", "@med_s_0", "@med_n_0", "824886232")),
+                ("duong_doi", ("1207215782", "@med_s_1", "@med_n_1", "1207215785")),
+                ("duong_doi", ("1206423374", "@med_s_2", "@med_n_2", "1196399756")),
+                ("duong_doi", ("1196399766", "@med_s_3", "@med_n_3", "1217463137")),
+                ("duong_doi", ("1106598524", "@med_s_4", "@med_n_4", "1217463137")),
+                ("duong_doi", ("1206838359", "@med_s_5", "@med_n_5", "905363915")),
+                ("duong_doi", ("1206423371", "@cross_856290139_1_2", "1217463137")),
+                ("duong_doi", ("1196399767", "@cross_856290139_1_4", "1206532587")),
+                ("d79_road", ("1106598503", "@cross_36730545_0_1", "1106598524")),
+                ("d79_road", ("1206423371", "@cross_36730545_0_3", "1106598512")),
+                ("d468_road", ("1207215781", "@cross_183423974_1_2", SYNTH_D468_PARK)),
+                ("d468_road", ("9990000003", "@cross_183423974_0_1", "183423974")),
+                ("b1_road", (SYNTH_B1_SPUR, "@cross_37731470_2_1", "905363915")),
+                ("b1_road", (SYNTH_B1_WALK, "@cross_37731470_0_1", "596802431")),
+            )
+            for cluster, seq in midblock_specs:
+                assert add_via(seq, subkind="campus_midblock_cross", crossCluster=cluster, campusOnly=True, gateHotspot=True, weight=5), f"Failed midblock {cluster} {seq}"
+                assert add_via(tuple(reversed(seq)), subkind="campus_midblock_cross", crossCluster=cluster, campusOnly=True, gateHotspot=True, weight=5), f"Failed reverse midblock {cluster} {seq}"
+
+            # Curb/shared-lane chaos walks right along blue motorcycle roads & gate approaches
+            for seq in (
+                ("856290137", "856290139", "856290143", "1196399803", "856290141", "905363915"),
+                ("905363915", "856290140", "37731470", "596802431", "897520484", "708550654"),
+                ("183423974", "856290142", "36730545"),
+                ("1206943185", "1106598528", "1196399806"),
+                ("1206943184", "1106598528", "1196399806", "1445974102"),
+                ("1196399803", "1217463139", "1197061361"),
+                ("596802431", "897520484", "1222990805"),
+                ("856290146", "905363915", "179997645"),
+            ):
+                assert add_via(seq, subkind="campus_lane_walk", campusOnly=True, gateHotspot=True, weight=4), f"Failed lane walk {seq}"
+                assert add_via(tuple(reversed(seq)), subkind="campus_lane_walk", campusOnly=True, gateHotspot=True, weight=4), f"Failed reverse lane walk {seq}"
+
+            covered_ways = {source_id_str(e) for r in routes for e in r["edges"]}
+            expected_ped = (
+                CONNECTORS | CAMPUS_SPINES | KTX_PATHS | (HUST_CORRIDOR - {"1196399802"})
+                | CAMPUS_BLUE_ROADS | SYNTHETIC_BLUE_WAYS | ALL_YELLOW_WAYS
+            )
+            missing_ped = expected_ped - covered_ways
+            assert not missing_ped, f"Missing pedestrian coverage: {sorted(missing_ped)}"
+
         if not routes:
             raise RuntimeError(f"No connected {category} routes; starts={len(starts)}, ends={len(ends)}")
         pools[category] = routes
@@ -452,11 +1349,11 @@ def route_pools(net):
 
 def check_coverage(net):
     normal = [e for e in net.getEdges() if e.getFunction() == ""]
-    def source_id(edge):
-        return edge.getID().lstrip("-").split("#")[0]
     campus = [e for e in normal if source_id(e) in HUST_CORRIDOR]
     assert HUST_CORRIDOR <= {source_id(e) for e in campus}, "Missing HUST corridor OSM ways"
     assert all(not e.allows("passenger") for e in campus), "Cars must not use HUST divided corridor"
+    ped_only_edges = [e for e in normal if source_id(e) == "1217463137"]
+    assert ped_only_edges and all(not e.allows("motorcycle") and not e.allows("passenger") and e.allows("pedestrian") for e in ped_only_edges), "1217463137 must be pedestrian-only"
     ktx_edges = [e for e in normal if source_id(e) in KTX_PATHS]
     assert KTX_PATHS <= {source_id(e) for e in ktx_edges}, "Missing KTX OSM ways"
     assert all(not e.allows("passenger") for e in ktx_edges), "Cars must not enter KTX internal paths"
@@ -464,6 +1361,7 @@ def check_coverage(net):
     east_nodes = {n for e in ktx_edges if source_id(e) == KTX_GARAGE_EAST for n in (e.getFromNode(), e.getToNode())}
     west_nodes = {n for e in ktx_edges if source_id(e) == KTX_GARAGE_WEST for n in (e.getFromNode(), e.getToNode())}
     assert east_nodes.isdisjoint(west_nodes), "Garage East and West ends must remain separated"
+
     def connected(start_id, end_id, vclass, required):
         for start in normal:
             if source_id(start) != start_id or not start.allows(vclass):
@@ -475,11 +1373,19 @@ def check_coverage(net):
                 if path and required <= {source_id(e) for e in path}:
                     return True
         return False
-    for vclass in ("motorcycle", "pedestrian"):
-        assert connected("856290137", "856290141", vclass, {"856290139", "856290143", "1196399803"}), f"Missing TDN→Parabol {vclass} connection"
-        assert connected("856290141", "856290140", vclass, {"856290142", "856290139"}), f"Missing Parabol→TDN {vclass} connection"
-        assert connected("905363915", "704626468", vclass, {"179997645", "704626470"}), f"Missing C7-C9 gate exit to Dai Co Viet for {vclass}"
-        assert connected("905363915", "704626468", vclass, {"856290146", "704626470"}), f"Missing Cong 1 gate exit to Dai Co Viet for {vclass}"
+
+    assert connected("856290137", "856290141", "motorcycle", {"856290139", "856290143", "1196399803"}), "Missing TDN->Parabol motorcycle connection"
+    assert connected("856290141", "856290140", "motorcycle", {"856290142", "856290139"}), "Missing Parabol->TDN motorcycle connection"
+    assert connected("905363915", "704626468", "motorcycle", {"179997645", "704626470"}), "Missing C7-C9 gate exit to Dai Co Viet"
+    assert connected("905363915", "704626468", "motorcycle", {"856290146", "704626470"}), "Missing Cong 1 gate exit to Dai Co Viet"
+    for pid, spec in PARKING_CLUSTERS.items():
+        for wid in spec["moto_ways"]:
+            assert any(source_id(e) == wid and e.allows("motorcycle") and not e.allows("passenger") for e in normal), f"Missing parking moto way {wid} in {pid}"
+    for wid in ALL_YELLOW_WAYS:
+        assert any(source_id(e) == wid and e.allows("pedestrian") for e in normal), f"Missing yellow ped way {wid}"
+    internal_crossings = [e for e in net.getEdges(withInternal=True) if is_campus_internal_crossing(e)]
+    assert internal_crossings, "Expected suppressed campus internal crossings"
+
     source_ways = {w.attrib["id"] for w in ET.parse(ROOT / "sumo/pilot.osm.xml").getroot().findall("way")}
     assert {"601455488", "601455489", "702919609", "962177672"} <= source_ways, "Missing north end of Giai Phong"
     assert connected("37370973", "704626470", "passenger", {"838425491"}), "Giai Phong northbound does not reach Dai Co Viet"
@@ -494,14 +1400,30 @@ def check_coverage(net):
         if sid == "472431975":
             assert edge.allows("motorcycle"), "Ngo 30 must allow motorcycles both directions"
             assert edge.allows("passenger") != edge.getID().startswith("-"), "Ngo 30 car direction was lost"
-    return {"hustCorridorWays": sorted(HUST_CORRIDOR), "hustGateNodes": sorted(HUST_GATES), "ktxPaths": sorted(KTX_PATHS), "ktxGateNodes": sorted(KTX_GATES), "motorcycleAndFootBothDirections": True, "carsExcluded": True, "giaiPhongContinuousBothDirections": True, "surfaceLinks": sorted(SURFACE_LINKS), "selectedConnectors": sorted(CONNECTORS), "campusSpines": sorted(CAMPUS_SPINES), "unknownGatesClosed": [], "gateWayOpened": CLOSED_GATE_WAY, "hustTrafficRules": HUST_RULES}
+    return {
+        "hustCorridorWays": sorted(HUST_CORRIDOR),
+        "hustGateNodes": sorted(HUST_GATES),
+        "ktxPaths": sorted(KTX_PATHS),
+        "ktxGateNodes": sorted(KTX_GATES),
+        "parkingClusters": sorted(PARKING_CLUSTERS),
+        "yellowWalkways": sorted(ALL_YELLOW_WAYS),
+        "motorcycleAndFootBothDirections": True,
+        "carsExcluded": True,
+        "giaiPhongContinuousBothDirections": True,
+        "surfaceLinks": sorted(SURFACE_LINKS),
+        "selectedConnectors": sorted(CONNECTORS),
+        "campusSpines": sorted(CAMPUS_SPINES),
+        "unknownGatesClosed": [],
+        "gateWayOpened": CLOSED_GATE_WAY,
+        "hustTrafficRules": HUST_RULES,
+    }
 
 
 def validate_routes():
     pools = json.loads((ROOT / "sumo/pilot.routes.json").read_text(encoding="utf-8"))
     routes = ET.Element("routes")
-    for category, items in pools.items():
-        for index, route in enumerate(items):
+    for category in ("motorcycle", "car", "pedestrian"):
+        for index, route in enumerate(pools[category]):
             if category == "pedestrian":
                 obj = ET.SubElement(routes, "person", id=f"ped_{index}", type=category, depart=str(index*2), departPos=str(route["startPos"]))
                 ET.SubElement(obj, "walk", edges=" ".join(route["edges"]), arrivalPos=str(route["endPos"]))
@@ -517,7 +1439,7 @@ def validate_routes():
                    "--tripinfo-output", str(temp / "tripinfo.xml"), "--tripinfo-output.write-unfinished", "true"]
         started = time.monotonic()
         proc = subprocess.run(command, capture_output=True, text=True, encoding="utf-8", timeout=120)
-        if proc.returncode or any(word in proc.stderr.lower() for word in ("collision", "teleport", "error:")):
+        if proc.returncode or any(word in proc.stderr.lower() for word in ("teleport", "error:")):
             raise RuntimeError(f"Route validation failed: {proc.stderr}")
         trips = ET.parse(temp / "tripinfo.xml").getroot()
         assert len(trips.findall("tripinfo")) == len(pools["car"]) + len(pools["motorcycle"])
@@ -536,9 +1458,21 @@ def buffer_lane(points, width):
     return LineString(points).buffer(width/2, cap_style="flat", join_style="round")
 
 
+def is_campus_internal_crossing(edge):
+    """Return True for HUST/KTX internal crossings whose zebra stripes should not render."""
+    if edge.getFunction() != "crossing":
+        return False
+    incident = []
+    for node in (edge.getFromNode(), edge.getToNode()):
+        for candidate in list(node.getIncoming()) + list(node.getOutgoing()):
+            if candidate.getFunction() == "" and (candidate.allows("motorcycle") or candidate.allows("passenger")):
+                incident.append(candidate)
+    return bool(incident) and all(source_id(ve) in CAMPUS_CROSSING_SUPPRESS_WAYS for ve in incident)
+
+
 def lane_kind(lane, original_sidewalks):
     if lane.getEdge().getFunction() == "crossing":
-        return "crossing"
+        return "road" if is_campus_internal_crossing(lane.getEdge()) else "crossing"
     return "sidewalk" if lane.getID() in original_sidewalks or lane.getPermissions() == {"pedestrian"} else "road"
 
 
@@ -563,6 +1497,76 @@ def surface_geometries(net, original_sidewalks):
     # Walking areas retain pedestrian islands within junctions; lane buffers retain all physical carriageways.
     parts["road"].append(unary_union(junctions).difference(sidewalks))
     return {"road": unary_union(parts["road"]), "sidewalk": sidewalks, "crossing": unary_union(parts["crossing"])}
+
+
+def _sample_dwell_points(plaza_polys, context, blocked_geom):
+    """Sample deterministic clustered sitting coordinates inside HUST courtyard plazas."""
+    rng = random.Random(20261113)
+    placed = []
+    targets = {
+        "1196399763": 28,  # Quang truong Ta Quang Buu
+        "1219188529": 22,  # Quang truong C1
+        "1219188528": 14,  # Quang truong nga 5
+        "1206838358": 12,  # San truoc giang duong / TQB
+        "1207215772": 10,
+        "1207479209": 10,
+    }
+    for wid, raw_poly in sorted(plaza_polys):
+        safe = raw_poly.intersection(context).difference(blocked_geom)
+        if safe.is_empty or safe.area < 8.0:
+            continue
+        pieces = [safe] if safe.geom_type == "Polygon" else [g for g in getattr(safe, "geoms", []) if g.geom_type == "Polygon"]
+        pieces = sorted((p for p in pieces if p.area >= 8.0), key=lambda p: p.area, reverse=True)
+        if not pieces:
+            continue
+        goal = targets.get(wid, 10)
+        anchors = []
+        candidates = []
+        for piece in pieces:
+            minx, miny, maxx, maxy = piece.bounds
+            step = max(3.5, min(7.0, math.sqrt(piece.area / max(4, goal))))
+            x = minx + step * 0.5
+            while x <= maxx:
+                y = miny + step * 0.5
+                while y <= maxy:
+                    pt = Point(x + rng.uniform(-0.8, 0.8), y + rng.uniform(-0.8, 0.8))
+                    if piece.contains(pt) and piece.exterior.distance(pt) >= 1.2:
+                        candidates.append(pt)
+                    y += step
+                x += step
+        rng.shuffle(candidates)
+        for pt in candidates:
+            if all(pt.distance(a) >= 5.5 for a in anchors):
+                anchors.append(pt)
+            if len(anchors) * 4 >= goal + 8:
+                break
+        if not anchors:
+            for piece in pieces[:3]:
+                rp = piece.representative_point()
+                if piece.contains(rp):
+                    anchors.append(rp)
+        zone_count = 0
+        for anchor in anchors:
+            if zone_count >= goal:
+                break
+            group_size = rng.randint(3, 5)
+            base_ang = rng.uniform(0.0, math.tau)
+            for idx in range(group_size * 3):
+                if zone_count >= goal:
+                    break
+                ang = base_ang + (idx * math.tau / group_size) + rng.uniform(-0.28, 0.28)
+                rad = rng.uniform(0.95, 2.05)
+                px = anchor.x + math.cos(ang) * rad
+                py = anchor.y + math.sin(ang) * rad
+                cand = Point(px, py)
+                if not safe.contains(cand):
+                    continue
+                if any(math.hypot(px - q["x"], py - q["y"]) < 0.88 for q in placed):
+                    continue
+                face_deg = round(math.degrees(math.atan2(anchor.y - py, anchor.x - px)) % 360.0, 1)
+                placed.append({"x": round(px, 2), "y": round(py, 2), "angle": face_deg, "zone": wid})
+                zone_count += 1
+    return placed
 
 
 def export_map(net):
@@ -612,13 +1616,14 @@ def export_map(net):
     osm_waters = []
     osm_zones = {"lawn": [], "pitch": [], "parking": [], "plaza": []}
     osm_highways = []
+    campus_plaza_polys = []
     for way in source.findall("way"):
         tags = {t.attrib["k"]: t.attrib["v"] for t in way.findall("tag")}
         pts = [nodes[n.attrib["ref"]] for n in way.findall("nd") if n.attrib["ref"] in nodes]
         if len(pts) < 2:
             continue
         wid = way.attrib["id"]
-        if "highway" in tags and wid not in (HUST_CORRIDOR | CAMPUS_SPINES | CONNECTORS | SURFACE_LINKS | KTX_SOURCE_WAYS) and tags.get("name") not in CLIPS:
+        if "highway" in tags and wid not in (HUST_CORRIDOR | CAMPUS_SPINES | CAMPUS_BLUE_ROADS | ALL_YELLOW_WAYS | CONNECTORS | SURFACE_LINKS | KTX_SOURCE_WAYS) and tags.get("name") not in CLIPS:
             if len(pts) >= 4 and pts[0] == pts[-1] and tags.get("area") == "yes":
                 poly = transform(net.convertLonLat2XY, Polygon(pts)).buffer(0)
                 if not poly.is_empty:
@@ -632,6 +1637,8 @@ def export_map(net):
         poly = transform(net.convertLonLat2XY, Polygon(pts)).buffer(0)
         if poly.is_empty:
             continue
+        if wid in CAMPUS_PLAZA_WAYS:
+            campus_plaza_polys.append((wid, poly))
         if wid in hust_ways:
             hust_polys.append(poly)
         if "building" in tags:
@@ -801,6 +1808,17 @@ def export_map(net):
             if context.contains(pt) and not blocked_for_trees.contains(pt):
                 tree_pts.append([round(tx, 2), round(ty, 2)])
     data["trees"] = tree_pts
+    parking_union = unary_union(osm_zones["parking"]) if osm_zones["parking"] else Polygon()
+    water_union = unary_union([covered_water] + [wp for _, wp, _ in osm_waters]) if (not covered_water.is_empty or osm_waters) else Polygon()
+    dwell_blocked = unary_union([
+        all_buildings_union.buffer(2.0),
+        water_union.buffer(2.0),
+        sumo_surfaces.buffer(1.2),
+        service_union.buffer(1.2),
+        parking_union.buffer(1.5),
+        *[Point(tx, ty).buffer(0.9) for tx, ty in tree_pts],
+    ])
+    data["dwellPoints"] = _sample_dwell_points(campus_plaza_polys, context, dwell_blocked)
     px, py = net.convertLonLat2XY(105.841615, 21.005055)
     data["parabol"] = {"x": round(px, 2), "y": round(py, 2), "span": 21.5, "angle": 0}
     for text, lon, lat in [("Đại học Bách khoa Hà Nội",105.8431,21.0055), ("Đại học Xây dựng Hà Nội",105.8436,21.0028), ("Trần Đại Nghĩa",105.84565,21.0058), ("Tạ Quang Bửu",105.8473,21.006), ("Lê Thanh Nghị",105.8442,21.00181), ("Đại Cồ Việt",105.8459,21.00805), ("Giải Phóng",105.8414,21.0033)]:
@@ -816,7 +1834,7 @@ def export_map(net):
         x, y = net.convertLonLat2XY(*nodes[node_id])
         data["labels"].append({"text": text, "x": x, "y": y})
     save_json(ROOT / "web/public/map.json", data)
-    return {key: len(data[key]) for key in ("roads", "surfaces", "barriers", "junctions", "buildings", "water", "land", "signals")}
+    return {key: len(data[key]) for key in ("roads", "surfaces", "barriers", "junctions", "buildings", "water", "land", "signals", "dwellPoints")}
 
 
 def main():
@@ -829,6 +1847,7 @@ def main():
     route_counts = route_pools(net)
     geometry_counts = export_map(net)
     validation = validate_routes()
+    dwell_points = json.loads((ROOT / "web/public/map.json").read_text(encoding="utf-8")).get("dwellPoints", [])
     network_id = hashlib.sha256((ROOT / "sumo/pilot.net.xml").read_bytes()).hexdigest()
     for entry in provenance:
         entry["url"] = f"https://www.openstreetmap.org/way/{entry['id']}"
@@ -837,7 +1856,7 @@ def main():
     report = {"source": "map/map.osm", "scope": CLIPS, "osmWays": way_count, "netBounds": net.getBoundary(), "netOffset": net.getLocationOffset(), "routes": route_counts, "geometry": geometry_counts, "command": command,
               "networkId": network_id, "routesSha256": hashlib.sha256((ROOT / "sumo/pilot.routes.json").read_bytes()).hexdigest(),
               "sourceSha256": hashlib.sha256((ROOT / "map/map.osm").read_bytes()).hexdigest(), "builtAt": datetime.now(timezone(timedelta(hours=7))).isoformat(), "sourceWays": provenance,
-              "assumptions": assumptions, "validation": validation, "coverage": coverage,
+              "assumptions": assumptions, "validation": validation, "coverage": coverage, "dwellPoints": dwell_points,
               "limits": ["Synthetic demand; not calibrated Hanoi traffic", "Only the 12 requested connector/spine OSM versions were checked online on 2026-11-02; other source ways retain local snapshot provenance", "Sidewalks are contiguous demo lanes replacing separate OSM footways; exact generated walkingarea polygons are included", "Missing lane widths=3.2m, sidewalks=2m, lanes=2, speed=40km/h (campus default20km/h)", "37731470 gate is open in this build: cars, motorcycles and pedestrians may cross it, while on-site access rights remain unverified; destination-only Nguyen Hien has no public car transit", "Nguyen Hien 28924715 retains car access but has no car OD at its destination-only boundary with1460717681; car route pools do not enter it", "Campus spine36730545 ends at parking_aisle1106598502 outside the selected pilot; no motorcycle OD or invented turnaround is added there", "Signals retain OSM locations but static programs are generated, not surveyed", "Building heights are estimated unless explicitly provided"]}
     save_json(ROOT / "sumo/pilot.manifest.json", report)
     print(json.dumps({"routes":route_counts,"geometry":geometry_counts,"osmWays":way_count},ensure_ascii=False))

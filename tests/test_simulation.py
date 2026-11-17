@@ -5,9 +5,21 @@ import os
 from pathlib import Path
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
-from simulation import KINDS, PRESETS, ROOT, Simulation, advance_demand, validate_demand, validate_seed
+from simulation import (
+    KINDS,
+    MAX_ACTIVE_MIDBLOCK_CROSSERS,
+    PED_VTYPES_CAMPUS,
+    PED_VTYPES_JAYWALK,
+    PRESETS,
+    ROOT,
+    Simulation,
+    advance_demand,
+    select_dwell_entities,
+    validate_demand,
+    validate_seed,
+)
 from run import handle_command
 
 
@@ -78,6 +90,95 @@ class DemandTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             handle_command(sim, {"command": "resume", "demand": PRESETS["low"]})
         self.assertEqual(sim.demand, PRESETS["medium"])
+
+    def test_crossing_gatekeeper_throttles_when_capped_or_congested(self):
+        sim = Simulation()
+        sim._available_ped_vtypes = {"pedestrian", "ped_normal", "ped_fast", "ped_slow", "ped_jaywalker", "ped_rash"}
+        mid_route = {"id": "ped_mid", "edges": ["856290137#0"], "subkind": "campus_midblock_cross"}
+        walk_route = {"id": "ped_walk", "edges": ["1206532587"], "subkind": "campus_walk"}
+        sim.route_pools = {"pedestrian": {"856290137#0": [mid_route]}}
+        sim.origin_choices = {"pedestrian": ["856290137#0"]}
+        sim._campus_walk_routes = [walk_route]
+
+        route_open, vt_open = sim._select_ped_route_and_type(sim.rngs["pedestrian"])
+        self.assertEqual(route_open["id"], "ped_mid")
+        self.assertIn(vt_open, PED_VTYPES_JAYWALK)
+        self.assertEqual(sim.throttled_crossings, 0)
+
+        sim._tracked_midblock_peds = {f"p_{i}": True for i in range(MAX_ACTIVE_MIDBLOCK_CROSSERS)}
+        route_capped, vt_capped = sim._select_ped_route_and_type(sim.rngs["pedestrian"])
+        self.assertEqual(route_capped["id"], "ped_walk")
+        self.assertIn(vt_capped, PED_VTYPES_CAMPUS)
+        self.assertEqual(sim.throttled_crossings, 1)
+
+        sim._tracked_midblock_peds = {}
+        sim._campus_corridor_edges = ["856290137#0", "856290140#0"]
+        sim.connection = MagicMock()
+        sim.connection.edge.getAllSubscriptionResults.return_value = {
+            "856290137#0": {0x10: 4, 0x11: 2.1},
+            "856290140#0": {0x10: 3, 0x11: 2.4},
+        }
+        sim._update_corridor_congestion()
+        self.assertTrue(sim._corridor_congested)
+        route_jam, _ = sim._select_ped_route_and_type(sim.rngs["pedestrian"])
+        self.assertEqual(route_jam["id"], "ped_walk")
+        self.assertEqual(sim.throttled_crossings, 2)
+
+    def test_gentle_campus_collision_cooldown_and_recovery(self):
+        sim = Simulation()
+        sim.connection = MagicMock()
+        sim._ped_subkinds = {"ped_1": "campus_midblock_cross", "ped_ext": "external"}
+        sim._ped_base_speeds = {"ped_1": 1.45, "ped_ext": 1.35}
+
+        moving = [
+            {"id": "moto_1", "type": "motorcycle", "x": 100.0, "y": 100.0, "angle": 90.0, "speed": 4.2, "length": 2.0, "width": 0.8},
+            {"id": "ped_1", "type": "pedestrian", "x": 100.8, "y": 100.4, "angle": 0.0, "speed": 1.4, "length": 0.5, "width": 0.5},
+            {"id": "moto_ext", "type": "motorcycle", "x": 10.0, "y": 10.0, "angle": 90.0, "speed": 6.0, "length": 2.0, "width": 0.8},
+            {"id": "ped_ext", "type": "pedestrian", "x": 10.5, "y": 10.2, "angle": 0.0, "speed": 1.3, "length": 0.5, "width": 0.5},
+        ]
+        ped_roads = {"ped_1": "856290137#0", "ped_ext": "37370971#0"}
+        moto_roads = {"moto_1": "856290137#0", "moto_ext": "37370971#0"}
+
+        sim.sim_time = 10.0
+        sim._resolve_campus_collisions(moving, ped_roads, moto_roads)
+        self.assertEqual(sim.campus_collisions, 1)
+        self.assertEqual(sim.collisions, 0)
+        sim.connection.person.setSpeed.assert_called_once_with("ped_1", 0.05)
+        sim.connection.vehicle.slowDown.assert_called_once_with("moto_1", 0.8, 1.0)
+        self.assertGreater(sim._incident_until["ped_1"], sim.sim_time)
+        self.assertGreater(sim._incident_until["moto_1"], sim.sim_time)
+
+        sim.sim_time = 10.4
+        sim._resolve_campus_collisions(moving, ped_roads, moto_roads)
+        self.assertEqual(sim.campus_collisions, 1)
+
+        sim.sim_time = 12.0
+        sim._release_paused_pedestrians()
+        sim.connection.person.setSpeed.assert_called_with("ped_1", 1.45)
+        self.assertEqual(sim._paused_peds, {})
+
+        sim.sim_time = 15.5
+        sim._resolve_campus_collisions(moving, ped_roads, moto_roads)
+        self.assertEqual(sim.campus_collisions, 2)
+
+    def test_dwell_entities_deterministic_and_do_not_change_issued(self):
+        points = [{"x": float(i), "y": float(i * 2), "angle": float(i * 15 % 360), "zone": "1196399763"} for i in range(30)]
+        first = select_dwell_entities(points, 1200, 42, (0.5, 0.5))
+        second = select_dwell_entities(points, 1200, 42, (0.5, 0.5))
+        self.assertEqual(first, second)
+        self.assertTrue(first)
+        self.assertTrue(all(e["pose"] == "sit" and e["speed"] == 0.0 and e["type"] == "pedestrian" for e in first))
+        self.assertEqual(select_dwell_entities(points, 0, 42, (0.5, 0.5)), [])
+        low = select_dwell_entities(points, 600, 42, (0.5, 0.5))
+        self.assertLess(len(low), len(first))
+
+        sim = Simulation(seed=42, demand=PRESETS["medium"])
+        sim._dwell_points = points
+        sim._refresh_dwell_entities()
+        snap = sim.snapshot()
+        self.assertEqual(snap["metrics"]["issued"]["pedestrian"], 0)
+        self.assertEqual(snap["metrics"]["active"]["pedestrian"], len(first))
+        self.assertEqual(snap["metrics"]["campusCollisions"], 0)
 
 
 @unittest.skipUnless(os.environ.get("SUMO_INTEGRATION") == "1", "Set SUMO_INTEGRATION=1 for real SUMO tests")
@@ -166,6 +267,24 @@ class SumoIntegrationTests(unittest.TestCase):
                 self.assertIsNone(sim.connection)
                 self.assertIsNone(sim.process)
                 self.assertEqual(traci_socket.fileno(), -1)
+            finally:
+                sim.close()
+
+    def test_campus_plaza_sitting_and_zero_sumo_faults(self):
+        with tempfile.TemporaryDirectory() as directory:
+            sim = Simulation(output_root=directory, demand=PRESETS["high"])
+            try:
+                sim.start()
+                for _ in range(250):
+                    sim.step()
+                snap = sim.snapshot()
+                self.assertEqual(snap["metrics"]["teleports"], 0)
+                self.assertEqual(snap["metrics"]["collisions"], 0)
+                self.assertIn("campusCollisions", snap["metrics"])
+                sitting = [e for e in snap["entities"] if e.get("pose") == "sit"]
+                self.assertGreaterEqual(len(sitting), 50)
+                for kind in KINDS:
+                    self.assertGreater(snap["metrics"]["active"][kind], 0)
             finally:
                 sim.close()
 

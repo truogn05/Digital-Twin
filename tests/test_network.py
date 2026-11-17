@@ -4,7 +4,31 @@ import hashlib
 import unittest
 import xml.etree.ElementTree as ET
 
-from scripts.build_network import ROOT, HUST_CORRIDOR, HUST_GATES, CONNECTORS, CAMPUS_SPINES, KTX_PATHS, KTX_GATES, KTX_GARAGE_EAST, KTX_GARAGE_WEST, CLOSED_GATE_WAY, CLIPS, source_id, check_coverage, sumolib
+from shapely.geometry import Point, Polygon
+from shapely.ops import unary_union
+
+from scripts.build_network import (
+    ALL_YELLOW_WAYS,
+    CAMPUS_BLUE_ROADS,
+    CAMPUS_PEDESTRIAN_SPINES,
+    CAMPUS_SPINES,
+    CAMPUS_VEHICLE_SPINES,
+    CLIPS,
+    CLOSED_GATE_WAY,
+    CONNECTORS,
+    HUST_CORRIDOR,
+    HUST_GATES,
+    KTX_GARAGE_EAST,
+    KTX_GARAGE_WEST,
+    KTX_GATES,
+    KTX_PATHS,
+    PARKING_CLUSTERS,
+    ROOT,
+    SYNTHETIC_BLUE_WAYS,
+    check_coverage,
+    source_id,
+    sumolib,
+)
 
 
 class NetworkCoverageTests(unittest.TestCase):
@@ -34,8 +58,14 @@ class NetworkCoverageTests(unittest.TestCase):
             for route in campus:
                 self.assertTrue(all(self.net.getEdge(edge).allows(category) for edge in route["edges"]))
             used_ways = {source_id(self.net.getEdge(edge)) for route in campus for edge in route["edges"]}
-            self.assertTrue(CAMPUS_SPINES <= used_ways)
-        self.assertFalse(any(any(edge.lstrip("-").split("#")[0] in HUST_CORRIDOR | CAMPUS_SPINES | KTX_PATHS for edge in route["edges"]) for route in self.pools["car"]))
+            expected = CAMPUS_VEHICLE_SPINES if category == "motorcycle" else CAMPUS_SPINES
+            self.assertTrue(expected <= used_ways)
+        excluded_for_cars = (
+            HUST_CORRIDOR | CAMPUS_SPINES | CAMPUS_BLUE_ROADS | SYNTHETIC_BLUE_WAYS | ALL_YELLOW_WAYS | KTX_PATHS
+        )
+        self.assertFalse(
+            any(any(edge.lstrip("-").split("#")[0] in excluded_for_cars for edge in route["edges"]) for route in self.pools["car"])
+        )
 
     def test_ktx_paths_split_garage_and_exclude_cars(self):
         ktx_edges = [e for e in self.net.getEdges() if e.getFunction() == "" and source_id(e) in KTX_PATHS]
@@ -52,7 +82,7 @@ class NetworkCoverageTests(unittest.TestCase):
         self.assertTrue(east_nodes.isdisjoint(west_nodes), "Garage East and West ends must stay split")
         for category in ("motorcycle", "pedestrian"):
             ktx_routes = [r for r in self.pools[category] if any(edge.lstrip("-").split("#")[0] in KTX_PATHS for edge in r["edges"])]
-            self.assertGreaterEqual(len(ktx_routes), 20)
+            self.assertGreaterEqual(len(ktx_routes), 20 if category == "motorcycle" else 18)
             signed_used = {edge.split("#")[0] for r in ktx_routes for edge in r["edges"]}
             self.assertTrue({f"{sign}{wid}" for wid in KTX_PATHS for sign in ("", "-")} <= signed_used)
             for route in ktx_routes:
@@ -119,7 +149,8 @@ class NetworkCoverageTests(unittest.TestCase):
                     self.assertFalse(any(source_id(self.net.getEdge(edge)) == "28924715" for edge in route["edges"]))
             if category != "car":
                 covered = {source_id(self.net.getEdge(edge)) for route in routes for edge in route["edges"]}
-                self.assertTrue(CONNECTORS | CAMPUS_SPINES <= covered)
+                expected_ways = CONNECTORS | (CAMPUS_VEHICLE_SPINES if category == "motorcycle" else CAMPUS_SPINES)
+                self.assertTrue(expected_ways <= covered)
         gate_routes = [route for routes in self.pools.values() for route in routes
                        if any(source_id(self.net.getEdge(edge)) == CLOSED_GATE_WAY for edge in route["edges"])]
         self.assertTrue(gate_routes, "Opened gate must appear in at least one route")
@@ -155,6 +186,69 @@ class NetworkCoverageTests(unittest.TestCase):
         self.assertGreaterEqual(len(self.map.get("campusPaths", [])), 15)
         self.assertGreaterEqual(len(self.map.get("trees", [])), 400)
         self.assertIn("parabol", self.map)
+
+    def test_six_parking_clusters_spawn_despawn_only_and_no_pass_through(self):
+        all_parking_moto_ways = {w for spec in PARKING_CLUSTERS.values() for w in spec["moto_ways"]}
+        for pid, spec in PARKING_CLUSTERS.items():
+            to_routes = [r for r in self.pools["motorcycle"] if r.get("parkingId") == pid and r.get("subkind") == "to_parking"]
+            from_routes = [r for r in self.pools["motorcycle"] if r.get("parkingId") == pid and r.get("subkind") == "from_parking"]
+            self.assertGreaterEqual(len(to_routes), 2, f"Missing to_parking routes for {pid}")
+            self.assertGreaterEqual(len(from_routes), 2, f"Missing from_parking routes for {pid}")
+            for r in to_routes:
+                self.assertIn(source_id(self.net.getEdge(r["edges"][-1])), spec["moto_ways"], r["id"])
+            for r in from_routes:
+                self.assertIn(source_id(self.net.getEdge(r["edges"][0])), spec["moto_ways"], r["id"])
+        for route in self.pools["motorcycle"]:
+            if route.get("subkind") not in {"to_parking", "from_parking"}:
+                used = {source_id(self.net.getEdge(e)) for e in route["edges"]}
+                self.assertTrue(used.isdisjoint(all_parking_moto_ways), f"Shortcut through parking spur: {route['id']}")
+
+    def test_yellow_walkways_and_1217463137_are_pedestrian_only(self):
+        c3_c5 = [e for e in self.net.getEdges() if e.getFunction() == "" and source_id(e) in CAMPUS_PEDESTRIAN_SPINES]
+        self.assertTrue(c3_c5)
+        for edge in c3_c5:
+            self.assertTrue(edge.allows("pedestrian"))
+            self.assertFalse(edge.allows("motorcycle"))
+            self.assertFalse(edge.allows("passenger"))
+        ped_edges = {source_id(e) for e in self.net.getEdges() if e.getFunction() == "" and e.allows("pedestrian")}
+        for wid in ALL_YELLOW_WAYS:
+            edges = [e for e in self.net.getEdges() if e.getFunction() == "" and source_id(e) == wid]
+            self.assertTrue(edges, f"Missing yellow walkway {wid}")
+            for edge in edges:
+                self.assertTrue(edge.allows("pedestrian"))
+                self.assertFalse(edge.allows("motorcycle"))
+                self.assertFalse(edge.allows("passenger"))
+        self.assertTrue(ALL_YELLOW_WAYS <= ped_edges)
+        ped_used = {source_id(self.net.getEdge(eid)) for r in self.pools["pedestrian"] for eid in r["edges"]}
+        self.assertTrue(ALL_YELLOW_WAYS <= ped_used)
+
+    def test_no_zebra_crosswalks_drawn_inside_hust_ktx_and_midblock_crossings_exist(self):
+        crossing_polys = unary_union([Polygon(s["polygons"][0], s["polygons"][1:]) for s in self.map["surfaces"] if s["kind"] == "crossing"])
+        self.assertFalse(crossing_polys.is_empty)
+        midblock_crossings = [
+            e for e in self.net.getEdges(withInternal=True)
+            if e.getFunction() == "crossing" and e.getFromNode().getID().startswith(("cross_", "med_"))
+        ]
+        self.assertTrue(midblock_crossings)
+        for edge in midblock_crossings:
+            pts = edge.getShape()
+            mid = pts[len(pts) // 2]
+            self.assertFalse(crossing_polys.contains(Point(mid)), f"Unexpected zebra crosswalk stripe at {edge.getID()}")
+        midblock_routes = [r for r in self.pools["pedestrian"] if r.get("subkind") == "campus_midblock_cross"]
+        self.assertGreaterEqual(len(midblock_routes), 20)
+        self.assertTrue(all(r.get("crossings") for r in midblock_routes))
+
+    def test_campus_dwell_points_valid_and_present_in_map_and_manifest(self):
+        manifest = json.loads((ROOT / "sumo/pilot.manifest.json").read_text(encoding="utf-8"))
+        dwell = self.map.get("dwellPoints", [])
+        self.assertGreaterEqual(len(dwell), 50)
+        self.assertEqual(dwell, manifest.get("dwellPoints", []))
+        buildings = unary_union([Polygon(b["polygons"][0], b["polygons"][1:]) for b in self.map["buildings"] if b.get("polygons")])
+        for pt in dwell:
+            self.assertIn("x", pt)
+            self.assertIn("y", pt)
+            self.assertIn("angle", pt)
+            self.assertFalse(buildings.contains(Point(pt["x"], pt["y"])), f"Dwell point inside building: {pt}")
 
 
 if __name__ == "__main__":

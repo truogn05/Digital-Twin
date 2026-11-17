@@ -3,4 +3,9 @@
   <vType id="car" vClass="passenger" color="0,160,255" length="4.5" width="1.8" maxSpeed="16.67" />
   <vType id="motorcycle" vClass="motorcycle" color="255,185,35" length="2" width="0.8" latAlignment="arbitrary" minGapLat="0.2" maxSpeed="14" />
   <vType id="pedestrian" vClass="pedestrian" color="70,210,160" maxSpeed="1.4" />
+  <vType id="ped_normal" vClass="pedestrian" color="70,210,160" maxSpeed="1.35" speedDev="0.12" />
+  <vType id="ped_fast" vClass="pedestrian" color="70,210,160" maxSpeed="1.65" speedDev="0.15" />
+  <vType id="ped_slow" vClass="pedestrian" color="70,210,160" maxSpeed="1.05" speedDev="0.10" />
+  <vType id="ped_jaywalker" vClass="pedestrian" color="70,210,160" maxSpeed="1.45" speedDev="0.12" jmIgnoreFoeProb="0.35" jmIgnoreKeepClearTime="1.0" />
+  <vType id="ped_rash" vClass="pedestrian" color="70,210,160" maxSpeed="1.6" speedDev="0.12" jmIgnoreFoeProb="0.7" jmIgnoreKeepClearTime="0.5" />
 </routes>

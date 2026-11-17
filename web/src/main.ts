@@ -39,7 +39,7 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
       <div class="divider"></div>
       <h2>Đang hoạt động</h2>
       <div class="active-metrics"><div><span><i class="legend-dot motorcycle"></i>Xe máy</span><strong id="active-motorcycle">0</strong></div><div><span><i class="legend-dot car"></i>Ô tô</span><strong id="active-car">0</strong></div><div><span><i class="legend-dot pedestrian"></i>Đi bộ</span><strong id="active-pedestrian">0</strong></div></div>
-      <details class="settings"><summary>Thống kê chi tiết</summary><dl class="detail-metrics"><div><dt>Xe chờ vào mạng</dt><dd id="pending">0</dd></div><div><dt>Xe thực vào trong 60 giây</dt><dd id="inserted">0</dd></div><div><dt>Xe đang dừng</dt><dd id="halting">0</dd></div><div><dt>Tốc độ trung bình</dt><dd><span id="speed">0.0</span> <small>km/h</small></dd></div></dl></details>
+      <details class="settings"><summary>Thống kê chi tiết</summary><dl class="detail-metrics"><div><dt>Xe chờ vào mạng</dt><dd id="pending">0</dd></div><div><dt>Xe thực vào trong 60 giây</dt><dd id="inserted">0</dd></div><div><dt>Xe đang dừng</dt><dd id="halting">0</dd></div><div><dt>Tốc độ trung bình</dt><dd><span id="speed">0.0</span> <small>km/h</small></dd></div><div><dt>Va chạm khuôn viên</dt><dd id="campus-collisions">0</dd></div></dl></details>
       <p class="notice">Lưu lượng giả định, chưa hiệu chỉnh theo thực địa.</p>
     </aside>
     <section class="map-panel" aria-label="Bản đồ mô phỏng 3D">
@@ -183,6 +183,7 @@ function renderState(state: State) {
   el('inserted').textContent = format.format(state.metrics.insertedLast60);
   el('halting').textContent = format.format(state.metrics.halting);
   el('speed').textContent = (state.metrics.meanSpeed * 3.6).toFixed(1);
+  el('campus-collisions').textContent = format.format(state.metrics.campusCollisions ?? 0);
   if (!demandDirty) kinds.forEach((kind) => { el<HTMLInputElement>(kind).value = String(state.demand[kind]); });
   const seedInput = el<HTMLInputElement>('seed');
   if (seedDirty && seedInput.value.trim() && Number(seedInput.value) === state.seed) seedDirty = false;

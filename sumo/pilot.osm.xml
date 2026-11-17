@@ -1,5 +1,8 @@
 <?xml version='1.0' encoding='utf-8'?>
 <osm version="0.6" generator="digitalTwin pilot builder">
+  <node id="-900002" lon="105.8423315112" lat="21.0037634908" version="1" />
+  <node id="-900001" lon="105.8465790082" lat="21.0047342188" version="1" />
+  <node id="-900000" lon="105.8426194745" lat="21.0041385768" version="1" />
   <node id="-5" lon="105.8459540839" lat="21.0065555035" version="1" />
   <node id="-4" lon="105.8463774977" lat="21.0065507878" version="1" />
   <node id="-3" lon="105.8494163317" lat="21.0012000000" version="1" />
@@ -155,15 +158,29 @@
   <node id="4670387294" visible="true" version="2" changeset="127999448" timestamp="2022-10-24T14:13:57Z" user="ItsLouisAnderson" uid="11691953" lat="21.0030043" lon="105.8458635" />
   <node id="4736525838" visible="true" version="7" changeset="184397027" timestamp="2026-06-21T16:20:58Z" user="Vmosnokia31" uid="23326231" lat="21.0030306" lon="105.8414512" />
   <node id="4736525841" visible="true" version="1" changeset="46875420" timestamp="2017-03-15T17:26:07Z" user="vietld" uid="5490700" lat="21.0018233" lon="105.8437259" />
+  <node id="4956604762" visible="true" version="2" changeset="94708062" timestamp="2020-11-24T12:58:47Z" user="ItsLouisAnderson" uid="11691953" lat="21.0038042" lon="105.8423267">
+    <tag k="amenity" v="parking_entrance" />
+    <tag k="parking" v="underground" />
+  </node>
   <node id="5369311100" visible="true" version="4" changeset="150031299" timestamp="2024-04-15T10:53:45Z" user="openmap-vn" uid="21213273" lat="21.0066603" lon="105.8462013" />
   <node id="5519934728" visible="true" version="6" changeset="165378910" timestamp="2025-04-24T13:11:40Z" user="ItsLouisAnderson" uid="11691953" lat="21.0081019" lon="105.8460661" />
   <node id="5662903998" visible="true" version="10" changeset="184379355" timestamp="2026-06-21T08:04:47Z" user="Vmosnokia31" uid="23326231" lat="21.0063215" lon="105.8413113" />
   <node id="5684009409" visible="true" version="1" changeset="59762639" timestamp="2018-06-12T06:14:41Z" user="Rakesh9" uid="7671617" lat="21.0054996" lon="105.8471794" />
   <node id="5684329914" visible="true" version="2" changeset="127999448" timestamp="2022-10-24T14:13:57Z" user="ItsLouisAnderson" uid="11691953" lat="21.0049949" lon="105.8467585" />
+  <node id="5684329915" visible="true" version="2" changeset="149949313" timestamp="2024-04-13T12:23:09Z" user="FanaticAir75626" uid="11141338" lat="21.0048473" lon="105.8463192" />
   <node id="5684329917" visible="true" version="2" changeset="92627465" timestamp="2020-10-17T12:49:02Z" user="vietnam321" uid="11196308" lat="21.0050257" lon="105.8463219" />
   <node id="5684339526" visible="true" version="2" changeset="92627465" timestamp="2020-10-17T12:49:02Z" user="vietnam321" uid="11196308" lat="21.0050233" lon="105.8465062" />
+  <node id="5684339528" visible="true" version="5" changeset="141034155" timestamp="2023-09-09T17:41:20Z" user="ItsLouisAnderson" uid="11691953" lat="21.0057207" lon="105.8431182" />
   <node id="5684339550" visible="true" version="8" changeset="141103707" timestamp="2023-09-11T10:08:56Z" user="ItsLouisAnderson" uid="11691953" lat="21.0050527" lon="105.8435723" />
+  <node id="5684339559" visible="true" version="4" changeset="141034155" timestamp="2023-09-09T17:41:20Z" user="ItsLouisAnderson" uid="11691953" lat="21.0057173" lon="105.8434555" />
+  <node id="5684339560" visible="true" version="2" changeset="139663562" timestamp="2023-08-09T14:34:17Z" user="ItsLouisAnderson" uid="11691953" lat="21.0067603" lon="105.8434678" />
+  <node id="5684339561" visible="true" version="4" changeset="141034155" timestamp="2023-09-09T17:41:20Z" user="ItsLouisAnderson" uid="11691953" lat="21.0057241" lon="105.8427846" />
+  <node id="5684339562" visible="true" version="3" changeset="139663562" timestamp="2023-08-09T14:34:17Z" user="ItsLouisAnderson" uid="11691953" lat="21.0067671" lon="105.8428015" />
+  <node id="5684339570" visible="true" version="9" changeset="174768301" timestamp="2025-11-17T11:59:45Z" user="melody_Tej" uid="16408483" lat="21.0040749" lon="105.8436931" />
+  <node id="5684339574" visible="true" version="7" changeset="141034155" timestamp="2023-09-09T17:41:20Z" user="ItsLouisAnderson" uid="11691953" lat="21.0044408" lon="105.8437085" />
+  <node id="5684339575" visible="true" version="4" changeset="141169889" timestamp="2023-09-12T15:43:16Z" user="ItsLouisAnderson" uid="11691953" lat="21.0044167" lon="105.8430274" />
   <node id="5684339576" visible="true" version="7" changeset="141034155" timestamp="2023-09-09T17:41:20Z" user="ItsLouisAnderson" uid="11691953" lat="21.0050512" lon="105.8437227" />
+  <node id="5684339577" visible="true" version="5" changeset="141220809" timestamp="2023-09-13T16:54:58Z" user="FanaticAir75626" uid="11141338" lat="21.0037750" lon="105.8436701" />
   <node id="5684339578" visible="true" version="4" changeset="127999448" timestamp="2022-10-24T14:13:57Z" user="ItsLouisAnderson" uid="11691953" lat="21.0056796" lon="105.8446514" />
   <node id="5684339580" visible="true" version="3" changeset="127999448" timestamp="2022-10-24T14:13:57Z" user="ItsLouisAnderson" uid="11691953" lat="21.0060951" lon="105.8446564" />
   <node id="5686502419" visible="true" version="7" changeset="163727745" timestamp="2025-03-17T11:36:21Z" user="ItsLouisAnderson" uid="11691953" lat="21.0012303" lon="105.8414184" />
@@ -310,6 +327,10 @@
   <node id="6657913066" visible="true" version="2" changeset="127999448" timestamp="2022-10-24T14:13:57Z" user="ItsLouisAnderson" uid="11691953" lat="21.0049572" lon="105.8468870">
     <tag k="barrier" v="gate" />
   </node>
+  <node id="6658027043" visible="true" version="3" changeset="149376303" timestamp="2024-03-31T05:13:38Z" user="FanaticAir75626" uid="11141338" lat="21.0064838" lon="105.8473465">
+    <tag k="barrier" v="gate" />
+  </node>
+  <node id="6658027044" visible="true" version="2" changeset="143360478" timestamp="2023-10-30T11:37:50Z" user="FanaticAir75626" uid="11141338" lat="21.0064839" lon="105.8478993" />
   <node id="6658027045" visible="true" version="2" changeset="143360478" timestamp="2023-10-30T11:37:50Z" user="FanaticAir75626" uid="11141338" lat="21.0064838" lon="105.8472624" />
   <node id="6658027046" visible="true" version="3" changeset="145811045" timestamp="2024-01-02T19:02:36Z" user="FanaticAir75626" uid="11141338" lat="21.0066835" lon="105.8466293" />
   <node id="6658027063" visible="true" version="4" changeset="127999448" timestamp="2022-10-24T14:13:57Z" user="ItsLouisAnderson" uid="11691953" lat="21.0049845" lon="105.8454443" />
@@ -448,6 +469,8 @@
   <node id="8340838062" visible="true" version="3" changeset="127999448" timestamp="2022-10-24T14:13:57Z" user="ItsLouisAnderson" uid="11691953" lat="21.0034402" lon="105.8447262" />
   <node id="8340838066" visible="true" version="5" changeset="184379355" timestamp="2026-06-21T08:04:47Z" user="Vmosnokia31" uid="23326231" lat="21.0051629" lon="105.8412886" />
   <node id="8340858386" visible="true" version="5" changeset="184379355" timestamp="2026-06-21T08:04:47Z" user="Vmosnokia31" uid="23326231" lat="21.0045406" lon="105.8414980" />
+  <node id="8340918655" visible="true" version="4" changeset="141220809" timestamp="2023-09-13T16:54:58Z" user="FanaticAir75626" uid="11141338" lat="21.0041295" lon="105.8430236" />
+  <node id="8340918656" visible="true" version="2" changeset="141046610" timestamp="2023-09-10T04:38:13Z" user="ItsLouisAnderson" uid="11691953" lat="21.0041431" lon="105.8423308" />
   <node id="8341744588" visible="true" version="3" changeset="143360478" timestamp="2023-10-30T11:37:50Z" user="FanaticAir75626" uid="11141338" lat="21.0063322" lon="105.8472656" />
   <node id="8341767052" visible="true" version="3" changeset="143941945" timestamp="2023-11-12T17:26:47Z" user="FanaticAir75626" uid="11141338" lat="21.0063400" lon="105.8465440" />
   <node id="8407730149" visible="true" version="2" changeset="127999448" timestamp="2022-10-24T14:13:57Z" user="ItsLouisAnderson" uid="11691953" lat="21.0063626" lon="105.8446564" />
@@ -510,6 +533,14 @@
     <tag k="traffic_signals" v="traffic_lights" />
     <tag k="traffic_signals:direction" v="backward" />
   </node>
+  <node id="10126205546" visible="true" version="2" changeset="141071625" timestamp="2023-09-10T16:30:41Z" user="ItsLouisAnderson" uid="11691953" lat="21.0040587" lon="105.8444597" />
+  <node id="10126205547" visible="true" version="2" changeset="141071625" timestamp="2023-09-10T16:30:41Z" user="ItsLouisAnderson" uid="11691953" lat="21.0040980" lon="105.8443704" />
+  <node id="10126205548" visible="true" version="2" changeset="141071625" timestamp="2023-09-10T16:30:41Z" user="ItsLouisAnderson" uid="11691953" lat="21.0041163" lon="105.8437614" />
+  <node id="10126205549" visible="true" version="2" changeset="141071625" timestamp="2023-09-10T16:30:41Z" user="ItsLouisAnderson" uid="11691953" lat="21.0040134" lon="105.8443755" />
+  <node id="10126205550" visible="true" version="2" changeset="141071625" timestamp="2023-09-10T16:30:41Z" user="ItsLouisAnderson" uid="11691953" lat="21.0040294" lon="105.8437601" />
+  <node id="10126205551" visible="true" version="2" changeset="141071625" timestamp="2023-09-10T16:30:41Z" user="ItsLouisAnderson" uid="11691953" lat="21.0040580" lon="105.8444952">
+    <tag k="barrier" v="lift_gate" />
+  </node>
   <node id="10126205552" visible="true" version="2" changeset="141121047" timestamp="2023-09-11T15:56:39Z" user="ItsLouisAnderson" uid="11691953" lat="21.0049904" lon="105.8447307" />
   <node id="10126205561" visible="true" version="3" changeset="184379355" timestamp="2026-06-21T08:04:47Z" user="Vmosnokia31" uid="23326231" lat="21.0050985" lon="105.8415886">
     <tag k="highway" v="crossing" />
@@ -520,6 +551,32 @@
   </node>
   <node id="10126205568" visible="true" version="1" changeset="127999448" timestamp="2022-10-24T14:13:57Z" user="ItsLouisAnderson" uid="11691953" lat="21.0025977" lon="105.8447285" />
   <node id="10126205569" visible="true" version="1" changeset="127999448" timestamp="2022-10-24T14:13:57Z" user="ItsLouisAnderson" uid="11691953" lat="21.0021152" lon="105.8448228" />
+  <node id="10126209534" visible="true" version="1" changeset="127999448" timestamp="2022-10-24T14:13:57Z" user="ItsLouisAnderson" uid="11691953" lat="21.0049682" lon="105.8458451">
+    <tag k="barrier" v="gate" />
+  </node>
+  <node id="10126209539" visible="true" version="1" changeset="127999448" timestamp="2022-10-24T14:13:57Z" user="ItsLouisAnderson" uid="11691953" lat="21.0049628" lon="105.8462854" />
+  <node id="10126209540" visible="true" version="1" changeset="127999448" timestamp="2022-10-24T14:13:57Z" user="ItsLouisAnderson" uid="11691953" lat="21.0049571" lon="105.8465411" />
+  <node id="10126209541" visible="true" version="1" changeset="127999448" timestamp="2022-10-24T14:13:57Z" user="ItsLouisAnderson" uid="11691953" lat="21.0049501" lon="105.8466784" />
+  <node id="10126209542" visible="true" version="1" changeset="127999448" timestamp="2022-10-24T14:13:57Z" user="ItsLouisAnderson" uid="11691953" lat="21.0049437" lon="105.8467194" />
+  <node id="10126209543" visible="true" version="1" changeset="127999448" timestamp="2022-10-24T14:13:57Z" user="ItsLouisAnderson" uid="11691953" lat="21.0049224" lon="105.8467998" />
+  <node id="10126209544" visible="true" version="1" changeset="127999448" timestamp="2022-10-24T14:13:57Z" user="ItsLouisAnderson" uid="11691953" lat="21.0049047" lon="105.8468620">
+    <tag k="barrier" v="gate" />
+  </node>
+  <node id="10126209545" visible="true" version="1" changeset="127999448" timestamp="2022-10-24T14:13:57Z" user="ItsLouisAnderson" uid="11691953" lat="21.0049620" lon="105.8463209">
+    <tag k="highway" v="crossing" />
+  </node>
+  <node id="10126209566" visible="true" version="1" changeset="127999448" timestamp="2022-10-24T14:13:57Z" user="ItsLouisAnderson" uid="11691953" lat="21.0048806" lon="105.8455600" />
+  <node id="10126209567" visible="true" version="1" changeset="127999448" timestamp="2022-10-24T14:13:57Z" user="ItsLouisAnderson" uid="11691953" lat="21.0046709" lon="105.8455483" />
+  <node id="10126209568" visible="true" version="1" changeset="127999448" timestamp="2022-10-24T14:13:57Z" user="ItsLouisAnderson" uid="11691953" lat="21.0046027" lon="105.8455384" />
+  <node id="10126209569" visible="true" version="1" changeset="127999448" timestamp="2022-10-24T14:13:57Z" user="ItsLouisAnderson" uid="11691953" lat="21.0045311" lon="105.8455104" />
+  <node id="10126209570" visible="true" version="1" changeset="127999448" timestamp="2022-10-24T14:13:57Z" user="ItsLouisAnderson" uid="11691953" lat="21.0044595" lon="105.8454806" />
+  <node id="10126209571" visible="true" version="1" changeset="127999448" timestamp="2022-10-24T14:13:57Z" user="ItsLouisAnderson" uid="11691953" lat="21.0043745" lon="105.8454301" />
+  <node id="10126209572" visible="true" version="1" changeset="127999448" timestamp="2022-10-24T14:13:57Z" user="ItsLouisAnderson" uid="11691953" lat="21.0042902" lon="105.8453760" />
+  <node id="10126209573" visible="true" version="1" changeset="127999448" timestamp="2022-10-24T14:13:57Z" user="ItsLouisAnderson" uid="11691953" lat="21.0042052" lon="105.8453011" />
+  <node id="10126209574" visible="true" version="1" changeset="127999448" timestamp="2022-10-24T14:13:57Z" user="ItsLouisAnderson" uid="11691953" lat="21.0041142" lon="105.8452064" />
+  <node id="10126209575" visible="true" version="1" changeset="127999448" timestamp="2022-10-24T14:13:57Z" user="ItsLouisAnderson" uid="11691953" lat="21.0039921" lon="105.8450774" />
+  <node id="10126209576" visible="true" version="1" changeset="127999448" timestamp="2022-10-24T14:13:57Z" user="ItsLouisAnderson" uid="11691953" lat="21.0038590" lon="105.8449114" />
+  <node id="10126209589" visible="true" version="1" changeset="127999448" timestamp="2022-10-24T14:13:57Z" user="ItsLouisAnderson" uid="11691953" lat="21.0048618" lon="105.8455590" />
   <node id="10126209618" visible="true" version="3" changeset="183100729" timestamp="2026-05-24T10:27:32Z" user="Hung159" uid="22065819" lat="21.0077309" lon="105.8444926" />
   <node id="10126209619" visible="true" version="1" changeset="127999448" timestamp="2022-10-24T14:13:57Z" user="ItsLouisAnderson" uid="11691953" lat="21.0073073" lon="105.8440900" />
   <node id="10126209673" visible="true" version="2" changeset="150219614" timestamp="2024-04-19T11:43:43Z" user="FanaticAir75626" uid="11141338" lat="21.0055823" lon="105.8456508" />
@@ -536,6 +593,29 @@
   </node>
   <node id="10126209687" visible="true" version="1" changeset="127999448" timestamp="2022-10-24T14:13:57Z" user="ItsLouisAnderson" uid="11691953" lat="21.0049623" lon="105.8469697" />
   <node id="10126209700" visible="true" version="1" changeset="127999448" timestamp="2022-10-24T14:13:57Z" user="ItsLouisAnderson" uid="11691953" lat="21.0071676" lon="105.8474419" />
+  <node id="10126209701" visible="true" version="1" changeset="127999448" timestamp="2022-10-24T14:13:57Z" user="ItsLouisAnderson" uid="11691953" lat="21.0049304" lon="105.8455640" />
+  <node id="10126209702" visible="true" version="3" changeset="141103707" timestamp="2023-09-11T10:08:56Z" user="ItsLouisAnderson" uid="11691953" lat="21.0049166" lon="105.8446559" />
+  <node id="10126209703" visible="true" version="2" changeset="141103707" timestamp="2023-09-11T10:08:56Z" user="ItsLouisAnderson" uid="11691953" lat="21.0049369" lon="105.8446779" />
+  <node id="10126209704" visible="true" version="2" changeset="141103707" timestamp="2023-09-11T10:08:56Z" user="ItsLouisAnderson" uid="11691953" lat="21.0049465" lon="105.8447144" />
+  <node id="10126209706" visible="true" version="3" changeset="141103707" timestamp="2023-09-11T10:08:56Z" user="ItsLouisAnderson" uid="11691953" lat="21.0048951" lon="105.8446434" />
+  <node id="10126209707" visible="true" version="3" changeset="141103707" timestamp="2023-09-11T10:08:56Z" user="ItsLouisAnderson" uid="11691953" lat="21.0048648" lon="105.8446393" />
+  <node id="10126209708" visible="true" version="2" changeset="141071625" timestamp="2023-09-10T16:30:41Z" user="ItsLouisAnderson" uid="11691953" lat="21.0042527" lon="105.8446321" />
+  <node id="10126209709" visible="true" version="2" changeset="141071625" timestamp="2023-09-10T16:30:41Z" user="ItsLouisAnderson" uid="11691953" lat="21.0040021" lon="105.8446268" />
+  <node id="10126209714" visible="true" version="2" changeset="141121047" timestamp="2023-09-11T15:56:39Z" user="ItsLouisAnderson" uid="11691953" lat="21.0045199" lon="105.8454322" />
+  <node id="10126209719" visible="true" version="1" changeset="127999448" timestamp="2022-10-24T14:13:57Z" user="ItsLouisAnderson" uid="11691953" lat="21.0048835" lon="105.8454422">
+    <tag k="barrier" v="lift_gate" />
+  </node>
+  <node id="10126209720" visible="true" version="2" changeset="141103707" timestamp="2023-09-11T10:08:56Z" user="ItsLouisAnderson" uid="11691953" lat="21.0049419" lon="105.8455124">
+    <tag k="barrier" v="gate" />
+  </node>
+  <node id="10126209721" visible="true" version="2" changeset="141103707" timestamp="2023-09-11T10:08:56Z" user="ItsLouisAnderson" uid="11691953" lat="21.0049425" lon="105.8455374" />
+  <node id="10126209722" visible="true" version="1" changeset="127999448" timestamp="2022-10-24T14:13:57Z" user="ItsLouisAnderson" uid="11691953" lat="21.0049394" lon="105.8455541" />
+  <node id="10126209723" visible="true" version="2" changeset="141103707" timestamp="2023-09-11T10:08:56Z" user="ItsLouisAnderson" uid="11691953" lat="21.0049418" lon="105.8454436">
+    <tag k="crossing" v="unmarked" />
+    <tag k="crossing:markings" v="no" />
+    <tag k="highway" v="crossing" />
+  </node>
+  <node id="10126209724" visible="true" version="1" changeset="127999448" timestamp="2022-10-24T14:13:57Z" user="ItsLouisAnderson" uid="11691953" lat="21.0049425" lon="105.8455464" />
   <node id="10126209728" visible="true" version="2" changeset="163727745" timestamp="2025-03-17T11:36:21Z" user="ItsLouisAnderson" uid="11691953" lat="21.0050316" lon="105.8457944">
     <tag k="button_operated" v="yes" />
     <tag k="crossing" v="traffic_signals" />
@@ -546,7 +626,11 @@
     <tag k="traffic_signals:sound" v="no" />
     <tag k="traffic_signals:vibration" v="no" />
   </node>
+  <node id="10126209784" visible="true" version="1" changeset="127999448" timestamp="2022-10-24T14:13:57Z" user="ItsLouisAnderson" uid="11691953" lat="21.0063581" lon="105.8473109" />
   <node id="10126209805" visible="true" version="1" changeset="127999448" timestamp="2022-10-24T14:13:57Z" user="ItsLouisAnderson" uid="11691953" lat="21.0040060" lon="105.8472308" />
+  <node id="10126209815" visible="true" version="3" changeset="149376303" timestamp="2024-03-31T05:13:38Z" user="FanaticAir75626" uid="11141338" lat="21.0064838" lon="105.8473109">
+    <tag k="highway" v="crossing" />
+  </node>
   <node id="10126298913" visible="true" version="1" changeset="128001503" timestamp="2022-10-24T15:01:40Z" user="ItsLouisAnderson" uid="11691953" lat="21.0052541" lon="105.8470921" />
   <node id="10126298914" visible="true" version="1" changeset="128001503" timestamp="2022-10-24T15:01:40Z" user="ItsLouisAnderson" uid="11691953" lat="21.0053768" lon="105.8471433" />
   <node id="10126308961" visible="true" version="1" changeset="128001503" timestamp="2022-10-24T15:01:40Z" user="ItsLouisAnderson" uid="11691953" lat="21.0016882" lon="105.8461629" />
@@ -581,24 +665,70 @@
   </node>
   <node id="10997686318" visible="true" version="3" changeset="141121047" timestamp="2023-09-11T15:56:39Z" user="ItsLouisAnderson" uid="11691953" lat="21.0050705" lon="105.8453887" />
   <node id="11101876401" visible="true" version="1" changeset="139663562" timestamp="2023-08-09T14:34:17Z" user="ItsLouisAnderson" uid="11691953" lat="21.0070404" lon="105.8442864" />
+  <node id="11101876402" visible="true" version="1" changeset="139663562" timestamp="2023-08-09T14:34:17Z" user="ItsLouisAnderson" uid="11691953" lat="21.0064368" lon="105.8434635" />
+  <node id="11101880468" visible="true" version="1" changeset="139663562" timestamp="2023-08-09T14:34:17Z" user="ItsLouisAnderson" uid="11691953" lat="21.0064440" lon="105.8427964" />
+  <node id="11101880473" visible="true" version="1" changeset="139663562" timestamp="2023-08-09T14:34:17Z" user="ItsLouisAnderson" uid="11691953" lat="21.0067637" lon="105.8431337" />
+  <node id="11101880508" visible="true" version="1" changeset="139663562" timestamp="2023-08-09T14:34:17Z" user="ItsLouisAnderson" uid="11691953" lat="21.0060343" lon="105.8427899" />
+  <node id="11101880509" visible="true" version="1" changeset="139663562" timestamp="2023-08-09T14:34:17Z" user="ItsLouisAnderson" uid="11691953" lat="21.0060293" lon="105.8434592" />
+  <node id="11101880514" visible="true" version="2" changeset="141034155" timestamp="2023-09-09T17:41:20Z" user="ItsLouisAnderson" uid="11691953" lat="21.0048667" lon="105.8437493" />
+  <node id="11101880522" visible="true" version="2" changeset="141034155" timestamp="2023-09-09T17:41:20Z" user="ItsLouisAnderson" uid="11691953" lat="21.0048689" lon="105.8445456" />
   <node id="11101880530" visible="true" version="2" changeset="141034155" timestamp="2023-09-09T17:41:20Z" user="ItsLouisAnderson" uid="11691953" lat="21.0048672" lon="105.8445875">
     <tag k="crossing" v="unmarked" />
     <tag k="crossing:markings" v="no" />
     <tag k="highway" v="crossing" />
   </node>
+  <node id="11101880531" visible="true" version="2" changeset="141034155" timestamp="2023-09-09T17:41:20Z" user="ItsLouisAnderson" uid="11691953" lat="21.0048670" lon="105.8437194">
+    <tag k="crossing" v="unmarked" />
+    <tag k="crossing:markings" v="no" />
+    <tag k="highway" v="crossing" />
+  </node>
+  <node id="11101880533" visible="true" version="2" changeset="141220809" timestamp="2023-09-13T16:54:58Z" user="FanaticAir75626" uid="11141338" lat="21.0037597" lon="105.8430558" />
+  <node id="11101880534" visible="true" version="1" changeset="139663562" timestamp="2023-08-09T14:34:17Z" user="ItsLouisAnderson" uid="11691953" lat="21.0044678" lon="105.8430578" />
+  <node id="11101880535" visible="true" version="1" changeset="139663562" timestamp="2023-08-09T14:34:17Z" user="ItsLouisAnderson" uid="11691953" lat="21.0045067" lon="105.8431681" />
+  <node id="11101880536" visible="true" version="1" changeset="139663562" timestamp="2023-08-09T14:34:17Z" user="ItsLouisAnderson" uid="11691953" lat="21.0044880" lon="105.8430917" />
+  <node id="11101880537" visible="true" version="1" changeset="139663562" timestamp="2023-08-09T14:34:17Z" user="ItsLouisAnderson" uid="11691953" lat="21.0045002" lon="105.8431261" />
+  <node id="11101880538" visible="true" version="2" changeset="141034155" timestamp="2023-09-09T17:41:20Z" user="ItsLouisAnderson" uid="11691953" lat="21.0045034" lon="105.8432159" />
+  <node id="11101880559" visible="true" version="1" changeset="139663562" timestamp="2023-08-09T14:34:17Z" user="ItsLouisAnderson" uid="11691953" lat="21.0067640" lon="105.8431076" />
+  <node id="11101880570" visible="true" version="1" changeset="139663562" timestamp="2023-08-09T14:34:17Z" user="ItsLouisAnderson" uid="11691953" lat="21.0064536" lon="105.8427965" />
+  <node id="11101880577" visible="true" version="1" changeset="139663562" timestamp="2023-08-09T14:34:17Z" user="ItsLouisAnderson" uid="11691953" lat="21.0060218" lon="105.8427897" />
   <node id="11101880639" visible="true" version="2" changeset="141189232" timestamp="2023-09-13T04:58:51Z" user="ItsLouisAnderson" uid="11691953" lat="21.0055583" lon="105.8417194" />
+  <node id="11101880640" visible="true" version="2" changeset="141103707" timestamp="2023-09-11T10:08:56Z" user="ItsLouisAnderson" uid="11691953" lat="21.0055510" lon="105.8429498" />
   <node id="11101880641" visible="true" version="2" changeset="141189232" timestamp="2023-09-13T04:58:51Z" user="ItsLouisAnderson" uid="11691953" lat="21.0054459" lon="105.8417184" />
+  <node id="11101880642" visible="true" version="1" changeset="139663562" timestamp="2023-08-09T14:34:17Z" user="ItsLouisAnderson" uid="11691953" lat="21.0054356" lon="105.8428094" />
   <node id="11101880643" visible="true" version="2" changeset="141189232" timestamp="2023-09-13T04:58:51Z" user="ItsLouisAnderson" uid="11691953" lat="21.0053490" lon="105.8417176" />
+  <node id="11101880644" visible="true" version="1" changeset="139663562" timestamp="2023-08-09T14:34:17Z" user="ItsLouisAnderson" uid="11691953" lat="21.0053387" lon="105.8426947" />
   <node id="11101880645" visible="true" version="2" changeset="141189232" timestamp="2023-09-13T04:58:51Z" user="ItsLouisAnderson" uid="11691953" lat="21.0052374" lon="105.8417168" />
+  <node id="11101880646" visible="true" version="1" changeset="139663562" timestamp="2023-08-09T14:34:17Z" user="ItsLouisAnderson" uid="11691953" lat="21.0052320" lon="105.8425682" />
+  <node id="11101880652" visible="true" version="2" changeset="141103707" timestamp="2023-09-11T10:08:56Z" user="ItsLouisAnderson" uid="11691953" lat="21.0052089" lon="105.8434592">
+    <tag k="access" v="private" />
+    <tag k="barrier" v="gate" />
+    <tag k="foot" v="yes" />
+  </node>
+  <node id="11101880653" visible="true" version="2" changeset="144280758" timestamp="2023-11-21T10:25:14Z" user="smolentsevda" uid="20590805" lat="21.0052028" lon="105.8425337">
+    <tag k="access" v="destination" />
+    <tag k="barrier" v="gate" />
+    <tag k="foot" v="yes" />
+  </node>
   <node id="11101880656" visible="true" version="2" changeset="173926292" timestamp="2025-10-29T12:06:21Z" user="FanaticAir75626" uid="11141338" lat="21.0050989" lon="105.8416351">
     <tag k="barrier" v="lift_gate" />
     <tag k="lift_gate:type" v="single" />
     <tag k="motorcycle" v="yes" />
     <tag k="foot" v="yes" />
   </node>
+  <node id="11101880659" visible="true" version="1" changeset="139663562" timestamp="2023-08-09T14:34:17Z" user="ItsLouisAnderson" uid="11691953" lat="21.0044620" lon="105.8454087" />
+  <node id="11101880660" visible="true" version="1" changeset="139663562" timestamp="2023-08-09T14:34:17Z" user="ItsLouisAnderson" uid="11691953" lat="21.0043763" lon="105.8453609" />
+  <node id="11101880661" visible="true" version="1" changeset="139663562" timestamp="2023-08-09T14:34:17Z" user="ItsLouisAnderson" uid="11691953" lat="21.0042517" lon="105.8452752" />
+  <node id="11101880662" visible="true" version="1" changeset="139663562" timestamp="2023-08-09T14:34:17Z" user="ItsLouisAnderson" uid="11691953" lat="21.0042177" lon="105.8452403" />
+  <node id="11101880663" visible="true" version="1" changeset="139663562" timestamp="2023-08-09T14:34:17Z" user="ItsLouisAnderson" uid="11691953" lat="21.0038692" lon="105.8448116" />
+  <node id="11101880664" visible="true" version="1" changeset="139663562" timestamp="2023-08-09T14:34:17Z" user="ItsLouisAnderson" uid="11691953" lat="21.0045606" lon="105.8423359">
+    <tag k="barrier" v="lift_gate" />
+  </node>
+  <node id="11104946571" visible="true" version="1" changeset="139711137" timestamp="2023-08-10T14:52:28Z" user="ItsLouisAnderson" uid="11691953" lat="21.0067611" lon="105.8433928" />
   <node id="11104946583" visible="true" version="1" changeset="139711137" timestamp="2023-08-10T14:52:28Z" user="ItsLouisAnderson" uid="11691953" lat="21.0061817" lon="105.8417768" />
   <node id="11104946594" visible="true" version="1" changeset="139711137" timestamp="2023-08-10T14:52:28Z" user="ItsLouisAnderson" uid="11691953" lat="21.0064506" lon="105.8417851" />
   <node id="11107601193" visible="true" version="1" changeset="139750229" timestamp="2023-08-11T13:05:44Z" user="ItsLouisAnderson" uid="11691953" lat="21.0067242" lon="105.8417935" />
+  <node id="11107601522" visible="true" version="1" changeset="139750229" timestamp="2023-08-11T13:05:44Z" user="ItsLouisAnderson" uid="11691953" lat="21.0059758" lon="105.8434586" />
+  <node id="11107601524" visible="true" version="1" changeset="139750229" timestamp="2023-08-11T13:05:44Z" user="ItsLouisAnderson" uid="11691953" lat="21.0063694" lon="105.8434628" />
   <node id="11107781304" visible="true" version="2" changeset="141034155" timestamp="2023-09-09T17:41:20Z" user="ItsLouisAnderson" uid="11691953" lat="21.0050422" lon="105.8433507">
     <tag k="traffic_calming" v="rumble_strip" />
   </node>
@@ -607,6 +737,50 @@
   <node id="11169398706" visible="true" version="1" changeset="140844687" timestamp="2023-09-05T11:02:49Z" user="GrabVN_QThoai" uid="15740602" lat="21.0025068" lon="105.8455782" />
   <node id="11169867130" visible="true" version="1" changeset="140856282" timestamp="2023-09-05T15:27:41Z" user="ItsLouisAnderson" uid="11691953" lat="21.0071079" lon="105.8421752" />
   <node id="11169867131" visible="true" version="3" changeset="141121047" timestamp="2023-09-11T15:56:39Z" user="ItsLouisAnderson" uid="11691953" lat="21.0071981" lon="105.8425445" />
+  <node id="11179121083" visible="true" version="1" changeset="141034155" timestamp="2023-09-09T17:41:20Z" user="ItsLouisAnderson" uid="11691953" lat="21.0048675" lon="105.8436817" />
+  <node id="11179121084" visible="true" version="1" changeset="141034155" timestamp="2023-09-09T17:41:20Z" user="ItsLouisAnderson" uid="11691953" lat="21.0043355" lon="105.8437092" />
+  <node id="11179121085" visible="true" version="1" changeset="141034155" timestamp="2023-09-09T17:41:20Z" user="ItsLouisAnderson" uid="11691953" lat="21.0044510" lon="105.8436283" />
+  <node id="11179121093" visible="true" version="2" changeset="184379355" timestamp="2026-06-21T08:04:47Z" user="Vmosnokia31" uid="23326231" lat="21.0050212" lon="105.8415866" />
+  <node id="11179121094" visible="true" version="1" changeset="141034155" timestamp="2023-09-09T17:41:20Z" user="ItsLouisAnderson" uid="11691953" lat="21.0050117" lon="105.8423729" />
+  <node id="11179121095" visible="true" version="1" changeset="141034155" timestamp="2023-09-09T17:41:20Z" user="ItsLouisAnderson" uid="11691953" lat="21.0050122" lon="105.8423412">
+    <tag k="highway" v="crossing" />
+  </node>
+  <node id="11179121096" visible="true" version="1" changeset="141034155" timestamp="2023-09-09T17:41:20Z" user="ItsLouisAnderson" uid="11691953" lat="21.0050208" lon="105.8416152">
+    <tag k="barrier" v="gate" />
+  </node>
+  <node id="11179121097" visible="true" version="1" changeset="141034155" timestamp="2023-09-09T17:41:20Z" user="ItsLouisAnderson" uid="11691953" lat="21.0045851" lon="105.8437598" />
+  <node id="11179121098" visible="true" version="1" changeset="141034155" timestamp="2023-09-09T17:41:20Z" user="ItsLouisAnderson" uid="11691953" lat="21.0048922" lon="105.8437681" />
+  <node id="11179121099" visible="true" version="1" changeset="141034155" timestamp="2023-09-09T17:41:20Z" user="ItsLouisAnderson" uid="11691953" lat="21.0049106" lon="105.8437749" />
+  <node id="11179121100" visible="true" version="1" changeset="141034155" timestamp="2023-09-09T17:41:20Z" user="ItsLouisAnderson" uid="11691953" lat="21.0049283" lon="105.8437901" />
+  <node id="11179121101" visible="true" version="1" changeset="141034155" timestamp="2023-09-09T17:41:20Z" user="ItsLouisAnderson" uid="11691953" lat="21.0049354" lon="105.8438167" />
+  <node id="11179121102" visible="true" version="1" changeset="141034155" timestamp="2023-09-09T17:41:20Z" user="ItsLouisAnderson" uid="11691953" lat="21.0049269" lon="105.8445025" />
+  <node id="11179121103" visible="true" version="1" changeset="141034155" timestamp="2023-09-09T17:41:20Z" user="ItsLouisAnderson" uid="11691953" lat="21.0049177" lon="105.8445245" />
+  <node id="11179121104" visible="true" version="1" changeset="141034155" timestamp="2023-09-09T17:41:20Z" user="ItsLouisAnderson" uid="11691953" lat="21.0049000" lon="105.8445290" />
+  <node id="11179121105" visible="true" version="1" changeset="141034155" timestamp="2023-09-09T17:41:20Z" user="ItsLouisAnderson" uid="11691953" lat="21.0048695" lon="105.8445313" />
+  <node id="11179121106" visible="true" version="1" changeset="141034155" timestamp="2023-09-09T17:41:20Z" user="ItsLouisAnderson" uid="11691953" lat="21.0045410" lon="105.8445206" />
+  <node id="11179121107" visible="true" version="1" changeset="141034155" timestamp="2023-09-09T17:41:20Z" user="ItsLouisAnderson" uid="11691953" lat="21.0049346" lon="105.8438842" />
+  <node id="11179121108" visible="true" version="1" changeset="141034155" timestamp="2023-09-09T17:41:20Z" user="ItsLouisAnderson" uid="11691953" lat="21.0048377" lon="105.8437666" />
+  <node id="11179121109" visible="true" version="1" changeset="141034155" timestamp="2023-09-09T17:41:20Z" user="ItsLouisAnderson" uid="11691953" lat="21.0049280" lon="105.8444137" />
+  <node id="11179121110" visible="true" version="1" changeset="141034155" timestamp="2023-09-09T17:41:20Z" user="ItsLouisAnderson" uid="11691953" lat="21.0048271" lon="105.8445299" />
+  <node id="11179121112" visible="true" version="1" changeset="141034155" timestamp="2023-09-09T17:41:20Z" user="ItsLouisAnderson" uid="11691953" lat="21.0047408" lon="105.8437640" />
+  <node id="11179121113" visible="true" version="1" changeset="141034155" timestamp="2023-09-09T17:41:20Z" user="ItsLouisAnderson" uid="11691953" lat="21.0047301" lon="105.8445268" />
+  <node id="11179121114" visible="true" version="1" changeset="141034155" timestamp="2023-09-09T17:41:20Z" user="ItsLouisAnderson" uid="11691953" lat="21.0049311" lon="105.8441609" />
+  <node id="11179121117" visible="true" version="1" changeset="141034155" timestamp="2023-09-09T17:41:20Z" user="ItsLouisAnderson" uid="11691953" lat="21.0049871" lon="105.8435533" />
+  <node id="11179121118" visible="true" version="1" changeset="141034155" timestamp="2023-09-09T17:41:20Z" user="ItsLouisAnderson" uid="11691953" lat="21.0049771" lon="105.8435887" />
+  <node id="11179121119" visible="true" version="1" changeset="141034155" timestamp="2023-09-09T17:41:20Z" user="ItsLouisAnderson" uid="11691953" lat="21.0049611" lon="105.8436177" />
+  <node id="11179121120" visible="true" version="1" changeset="141034155" timestamp="2023-09-09T17:41:20Z" user="ItsLouisAnderson" uid="11691953" lat="21.0049430" lon="105.8436359" />
+  <node id="11179121121" visible="true" version="1" changeset="141034155" timestamp="2023-09-09T17:41:20Z" user="ItsLouisAnderson" uid="11691953" lat="21.0049190" lon="105.8436520" />
+  <node id="11179121122" visible="true" version="1" changeset="141034155" timestamp="2023-09-09T17:41:20Z" user="ItsLouisAnderson" uid="11691953" lat="21.0048869" lon="105.8436628" />
+  <node id="11179121123" visible="true" version="1" changeset="141034155" timestamp="2023-09-09T17:41:20Z" user="ItsLouisAnderson" uid="11691953" lat="21.0044482" lon="105.8436502" />
+  <node id="11179121124" visible="true" version="2" changeset="141169889" timestamp="2023-09-12T15:43:16Z" user="ItsLouisAnderson" uid="11691953" lat="21.0049980" lon="105.8430280">
+    <tag k="crossing" v="unmarked" />
+    <tag k="crossing:markings" v="no" />
+    <tag k="highway" v="crossing" />
+    <tag k="tactile_paving" v="yes" />
+  </node>
+  <node id="11179121125" visible="true" version="1" changeset="141034155" timestamp="2023-09-09T17:41:20Z" user="ItsLouisAnderson" uid="11691953" lat="21.0044734" lon="105.8436509" />
+  <node id="11179121126" visible="true" version="1" changeset="141034155" timestamp="2023-09-09T17:41:20Z" user="ItsLouisAnderson" uid="11691953" lat="21.0048677" lon="105.8436622" />
+  <node id="11179121127" visible="true" version="1" changeset="141034155" timestamp="2023-09-09T17:41:20Z" user="ItsLouisAnderson" uid="11691953" lat="21.0048665" lon="105.8437674" />
   <node id="11180381338" visible="true" version="2" changeset="163727745" timestamp="2025-03-17T11:36:21Z" user="ItsLouisAnderson" uid="11691953" lat="21.0049840" lon="105.8455468">
     <tag k="button_operated" v="yes" />
     <tag k="crossing" v="traffic_signals" />
@@ -644,10 +818,29 @@
   <node id="11180381358" visible="true" version="1" changeset="141046610" timestamp="2023-09-10T04:38:13Z" user="ItsLouisAnderson" uid="11691953" lat="21.0072109" lon="105.8438251" />
   <node id="11180381363" visible="true" version="1" changeset="141046610" timestamp="2023-09-10T04:38:13Z" user="ItsLouisAnderson" uid="11691953" lat="21.0072311" lon="105.8426881" />
   <node id="11180381384" visible="true" version="1" changeset="141046610" timestamp="2023-09-10T04:38:13Z" user="ItsLouisAnderson" uid="11691953" lat="21.0072358" lon="105.8432604" />
+  <node id="11181558211" visible="true" version="1" changeset="141071625" timestamp="2023-09-10T16:30:41Z" user="ItsLouisAnderson" uid="11691953" lat="21.0042869" lon="105.8446323" />
+  <node id="11181558212" visible="true" version="1" changeset="141071625" timestamp="2023-09-10T16:30:41Z" user="ItsLouisAnderson" uid="11691953" lat="21.0042712" lon="105.8446322" />
+  <node id="11181558213" visible="true" version="2" changeset="173926292" timestamp="2025-10-29T12:06:21Z" user="FanaticAir75626" uid="11141338" lat="21.0042679" lon="105.8450568" />
+  <node id="11181558214" visible="true" version="1" changeset="141071625" timestamp="2023-09-10T16:30:41Z" user="ItsLouisAnderson" uid="11691953" lat="21.0040931" lon="105.8446288" />
   <node id="11181560939" visible="true" version="1" changeset="141071625" timestamp="2023-09-10T16:30:41Z" user="ItsLouisAnderson" uid="11691953" lat="21.0052621" lon="105.8446439" />
   <node id="11181560968" visible="true" version="1" changeset="141071625" timestamp="2023-09-10T16:30:41Z" user="ItsLouisAnderson" uid="11691953" lat="21.0051645" lon="105.8446421" />
+  <node id="11181560969" visible="true" version="1" changeset="141071625" timestamp="2023-09-10T16:30:41Z" user="ItsLouisAnderson" uid="11691953" lat="21.0057196" lon="105.8432299" />
+  <node id="11181560970" visible="true" version="3" changeset="141121047" timestamp="2023-09-11T15:56:39Z" user="ItsLouisAnderson" uid="11691953" lat="21.0053169" lon="105.8433835" />
+  <node id="11182952750" visible="true" version="1" changeset="141103707" timestamp="2023-09-11T10:08:56Z" user="ItsLouisAnderson" uid="11691953" lat="21.0048656" lon="105.8446224" />
+  <node id="11182952751" visible="true" version="1" changeset="141103707" timestamp="2023-09-11T10:08:56Z" user="ItsLouisAnderson" uid="11691953" lat="21.0049424" lon="105.8453602" />
   <node id="11182952752" visible="true" version="1" changeset="141103707" timestamp="2023-09-11T10:08:56Z" user="ItsLouisAnderson" uid="11691953" lat="21.0051143" lon="105.8446412" />
   <node id="11182952756" visible="true" version="1" changeset="141103707" timestamp="2023-09-11T10:08:56Z" user="ItsLouisAnderson" uid="11691953" lat="21.0051900" lon="105.8417164">
+    <tag k="highway" v="crossing" />
+  </node>
+  <node id="11182952761" visible="true" version="2" changeset="141169889" timestamp="2023-09-12T15:43:16Z" user="ItsLouisAnderson" uid="11691953" lat="21.0055493" lon="105.8432239" />
+  <node id="11182952797" visible="true" version="2" changeset="169234458" timestamp="2025-07-21T10:01:11Z" user="Tewuzij" uid="16194143" lat="21.0052111" lon="105.8425436">
+    <tag k="crossing" v="unmarked" />
+    <tag k="crossing:markings" v="no" />
+    <tag k="highway" v="crossing" />
+  </node>
+  <node id="11182952812" visible="true" version="2" changeset="143018282" timestamp="2023-10-23T13:14:53Z" user="ItsLouisAnderson" uid="11691953" lat="21.0052210" lon="105.8434509">
+    <tag k="crossing" v="unmarked" />
+    <tag k="crossing:markings" v="no" />
     <tag k="highway" v="crossing" />
   </node>
   <node id="11183804937" visible="true" version="1" changeset="141121047" timestamp="2023-09-11T15:56:39Z" user="ItsLouisAnderson" uid="11691953" lat="21.0051821" lon="105.8446424">
@@ -655,16 +848,51 @@
     <tag k="crossing:markings" v="no" />
     <tag k="highway" v="crossing" />
   </node>
+  <node id="11183804962" visible="true" version="1" changeset="141121047" timestamp="2023-09-11T15:56:39Z" user="ItsLouisAnderson" uid="11691953" lat="21.0046332" lon="105.8446842">
+    <tag k="noexit" v="yes" />
+  </node>
+  <node id="11183804963" visible="true" version="1" changeset="141121047" timestamp="2023-09-11T15:56:39Z" user="ItsLouisAnderson" uid="11691953" lat="21.0046282" lon="105.8452083" />
+  <node id="11183804964" visible="true" version="1" changeset="141121047" timestamp="2023-09-11T15:56:39Z" user="ItsLouisAnderson" uid="11691953" lat="21.0045250" lon="105.8446828">
+    <tag k="noexit" v="yes" />
+  </node>
+  <node id="11183804965" visible="true" version="1" changeset="141121047" timestamp="2023-09-11T15:56:39Z" user="ItsLouisAnderson" uid="11691953" lat="21.0045210" lon="105.8452070" />
+  <node id="11183804966" visible="true" version="1" changeset="141121047" timestamp="2023-09-11T15:56:39Z" user="ItsLouisAnderson" uid="11691953" lat="21.0045203" lon="105.8453554" />
+  <node id="11183804967" visible="true" version="1" changeset="141121047" timestamp="2023-09-11T15:56:39Z" user="ItsLouisAnderson" uid="11691953" lat="21.0046270" lon="105.8454352" />
+  <node id="11183804968" visible="true" version="1" changeset="141121047" timestamp="2023-09-11T15:56:39Z" user="ItsLouisAnderson" uid="11691953" lat="21.0046274" lon="105.8453568" />
   <node id="11184974609" visible="true" version="1" changeset="141143514" timestamp="2023-09-12T05:26:27Z" user="ItsLouisAnderson" uid="11691953" lat="21.0066904" lon="105.8445646" />
+  <node id="11184974616" visible="true" version="3" changeset="141157579" timestamp="2023-09-12T10:55:53Z" user="ItsLouisAnderson" uid="11691953" lat="21.0067595" lon="105.8436767" />
+  <node id="11184974617" visible="true" version="3" changeset="141157579" timestamp="2023-09-12T10:55:53Z" user="ItsLouisAnderson" uid="11691953" lat="21.0067592" lon="105.8437452" />
   <node id="11184994351" visible="true" version="1" changeset="141143514" timestamp="2023-09-12T05:26:27Z" user="ItsLouisAnderson" uid="11691953" lat="21.0071657" lon="105.8440001" />
+  <node id="11184994352" visible="true" version="1" changeset="141143514" timestamp="2023-09-12T05:26:27Z" user="ItsLouisAnderson" uid="11691953" lat="21.0067582" lon="105.8439968" />
   <node id="11185493531" visible="true" version="1" changeset="141157579" timestamp="2023-09-12T10:55:53Z" user="ItsLouisAnderson" uid="11691953" lat="21.0064615" lon="105.8446504" />
   <node id="11185535803" visible="true" version="1" changeset="141157579" timestamp="2023-09-12T10:55:53Z" user="ItsLouisAnderson" uid="11691953" lat="21.0065546" lon="105.8446332" />
+  <node id="11185535804" visible="true" version="1" changeset="141157579" timestamp="2023-09-12T10:55:53Z" user="ItsLouisAnderson" uid="11691953" lat="21.0067563" lon="105.8444769">
+    <tag k="highway" v="crossing" />
+  </node>
   <node id="11185686881" visible="true" version="1" changeset="141160713" timestamp="2023-09-12T12:17:19Z" user="FanaticAir75626" uid="11141338" lat="21.0041071" lon="105.8472042" />
   <node id="11185686882" visible="true" version="1" changeset="141160713" timestamp="2023-09-12T12:17:19Z" user="FanaticAir75626" uid="11141338" lat="21.0040692" lon="105.8471585">
     <tag k="crossing" v="unmarked" />
     <tag k="crossing:markings" v="no" />
     <tag k="highway" v="crossing" />
   </node>
+  <node id="11186157300" visible="true" version="1" changeset="141169889" timestamp="2023-09-12T15:43:16Z" user="ItsLouisAnderson" uid="11691953" lat="21.0050115" lon="105.8423847" />
+  <node id="11186157312" visible="true" version="1" changeset="141169889" timestamp="2023-09-12T15:43:16Z" user="ItsLouisAnderson" uid="11691953" lat="21.0049987" lon="105.8429981" />
+  <node id="11186157314" visible="true" version="1" changeset="141169889" timestamp="2023-09-12T15:43:16Z" user="ItsLouisAnderson" uid="11691953" lat="21.0044440" lon="105.8430388" />
+  <node id="11186157315" visible="true" version="1" changeset="141169889" timestamp="2023-09-12T15:43:16Z" user="ItsLouisAnderson" uid="11691953" lat="21.0045304" lon="105.8430194" />
+  <node id="11186157316" visible="true" version="1" changeset="141169889" timestamp="2023-09-12T15:43:16Z" user="ItsLouisAnderson" uid="11691953" lat="21.0044747" lon="105.8430209" />
+  <node id="11186157317" visible="true" version="1" changeset="141169889" timestamp="2023-09-12T15:43:16Z" user="ItsLouisAnderson" uid="11691953" lat="21.0049974" lon="105.8430567" />
+  <node id="11188440446" visible="true" version="1" changeset="141220809" timestamp="2023-09-13T16:54:58Z" user="FanaticAir75626" uid="11141338" lat="21.0037191" lon="105.8435905" />
+  <node id="11188440447" visible="true" version="1" changeset="141220809" timestamp="2023-09-13T16:54:58Z" user="FanaticAir75626" uid="11141338" lat="21.0038216" lon="105.8430194" />
+  <node id="11188440448" visible="true" version="1" changeset="141220809" timestamp="2023-09-13T16:54:58Z" user="FanaticAir75626" uid="11141338" lat="21.0037480" lon="105.8430944" />
+  <node id="11188440449" visible="true" version="1" changeset="141220809" timestamp="2023-09-13T16:54:58Z" user="FanaticAir75626" uid="11141338" lat="21.0037282" lon="105.8436270" />
+  <node id="11188440450" visible="true" version="1" changeset="141220809" timestamp="2023-09-13T16:54:58Z" user="FanaticAir75626" uid="11141338" lat="21.0037485" lon="105.8436564" />
+  <node id="11188440451" visible="true" version="1" changeset="141220809" timestamp="2023-09-13T16:54:58Z" user="FanaticAir75626" uid="11141338" lat="21.0037612" lon="105.8436650" />
+  <node id="11188440452" visible="true" version="1" changeset="141220809" timestamp="2023-09-13T16:54:58Z" user="FanaticAir75626" uid="11141338" lat="21.0037365" lon="105.8436440" />
+  <node id="11188440453" visible="true" version="1" changeset="141220809" timestamp="2023-09-13T16:54:58Z" user="FanaticAir75626" uid="11141338" lat="21.0037220" lon="105.8436103" />
+  <node id="11188440454" visible="true" version="1" changeset="141220809" timestamp="2023-09-13T16:54:58Z" user="FanaticAir75626" uid="11141338" lat="21.0037884" lon="105.8430295" />
+  <node id="11188440455" visible="true" version="1" changeset="141220809" timestamp="2023-09-13T16:54:58Z" user="FanaticAir75626" uid="11141338" lat="21.0037516" lon="105.8430738" />
+  <node id="11188440456" visible="true" version="1" changeset="141220809" timestamp="2023-09-13T16:54:58Z" user="FanaticAir75626" uid="11141338" lat="21.0037735" lon="105.8430395" />
+  <node id="11188440457" visible="true" version="1" changeset="141220809" timestamp="2023-09-13T16:54:58Z" user="FanaticAir75626" uid="11141338" lat="21.0038050" lon="105.8430218" />
   <node id="11198039465" visible="true" version="1" changeset="141390720" timestamp="2023-09-17T16:57:37Z" user="ItsLouisAnderson" uid="11691953" lat="21.0057538" lon="105.8446523">
     <tag k="crossing" v="unmarked" />
     <tag k="crossing:markings" v="no" />
@@ -691,9 +919,14 @@
     <tag k="crossing:markings" v="no" />
     <tag k="highway" v="crossing" />
   </node>
+  <node id="11296870866" visible="true" version="1" changeset="143294449" timestamp="2023-10-29T04:38:06Z" user="FanaticAir75626" uid="11141338" lat="21.0049986" lon="105.8430009" />
+  <node id="11296870867" visible="true" version="1" changeset="143294449" timestamp="2023-10-29T04:38:06Z" user="FanaticAir75626" uid="11141338" lat="21.0049975" lon="105.8430537" />
   <node id="11296911383" visible="true" version="1" changeset="143294733" timestamp="2023-10-29T04:51:49Z" user="FanaticAir75626" uid="11141338" lat="21.0044498" lon="105.8472063">
     <tag k="crossing" v="uncontrolled" />
     <tag k="highway" v="crossing" />
+  </node>
+  <node id="11296954570" visible="true" version="1" changeset="143294449" timestamp="2023-10-29T04:38:06Z" user="FanaticAir75626" uid="11141338" lat="21.0067574" lon="105.8441928">
+    <tag k="barrier" v="yes" />
   </node>
   <node id="11299745402" visible="true" version="1" changeset="143360478" timestamp="2023-10-30T11:37:50Z" user="FanaticAir75626" uid="11141338" lat="21.0063324" lon="105.8472255" />
   <node id="11299745418" visible="true" version="1" changeset="143360478" timestamp="2023-10-30T11:37:50Z" user="FanaticAir75626" uid="11141338" lat="21.0063325" lon="105.8472063">
@@ -729,6 +962,11 @@
   <node id="11774876823" visible="true" version="1" changeset="149376303" timestamp="2024-03-31T05:13:38Z" user="FanaticAir75626" uid="11141338" lat="21.0078687" lon="105.8474326" />
   <node id="11774876824" visible="true" version="1" changeset="149376303" timestamp="2024-03-31T05:13:38Z" user="FanaticAir75626" uid="11141338" lat="21.0075158" lon="105.8440343" />
   <node id="11813606325" visible="true" version="1" changeset="149949313" timestamp="2024-04-13T12:23:09Z" user="FanaticAir75626" uid="11141338" lat="21.0065576" lon="105.8457659" />
+  <node id="11813606327" visible="true" version="1" changeset="149949313" timestamp="2024-04-13T12:23:09Z" user="FanaticAir75626" uid="11141338" lat="21.0063321" lon="105.8473210">
+    <tag k="access" v="private" />
+    <tag k="barrier" v="gate" />
+  </node>
+  <node id="11813606328" visible="true" version="1" changeset="149949313" timestamp="2024-04-13T12:23:09Z" user="FanaticAir75626" uid="11141338" lat="21.0063321" lon="105.8473106" />
   <node id="11813606347" visible="true" version="1" changeset="149949313" timestamp="2024-04-13T12:23:09Z" user="FanaticAir75626" uid="11141338" lat="21.0067459" lon="105.8450948" />
   <node id="11813606348" visible="true" version="1" changeset="149949313" timestamp="2024-04-13T12:23:09Z" user="FanaticAir75626" uid="11141338" lat="21.0070782" lon="105.8445278" />
   <node id="11919517092" visible="true" version="3" changeset="165378910" timestamp="2025-04-24T13:11:40Z" user="ItsLouisAnderson" uid="11691953" lat="21.0079875" lon="105.8450055" />
@@ -749,10 +987,15 @@
   <node id="12973445912" visible="true" version="1" changeset="168438668" timestamp="2025-07-03T10:47:44Z" user="Grab_Cong" uid="18820325" lat="21.0034052" lon="105.8412330" />
   <node id="12973445915" visible="true" version="1" changeset="168438668" timestamp="2025-07-03T10:47:44Z" user="Grab_Cong" uid="18820325" lat="21.0033436" lon="105.8412322" />
   <node id="13175522231" visible="true" version="1" changeset="172535003" timestamp="2025-09-27T16:57:10Z" user="Hung159" uid="22065819" lat="21.0018405" lon="105.8463295" />
+  <node id="13266903700" visible="true" version="1" changeset="173926292" timestamp="2025-10-29T12:06:21Z" user="FanaticAir75626" uid="11141338" lat="21.0042661" lon="105.8452851" />
+  <node id="13266929101" visible="true" version="1" changeset="173926292" timestamp="2025-10-29T12:06:21Z" user="FanaticAir75626" uid="11141338" lat="21.0042692" lon="105.8448902" />
+  <node id="13266929102" visible="true" version="1" changeset="173926292" timestamp="2025-10-29T12:06:21Z" user="FanaticAir75626" uid="11141338" lat="21.0042668" lon="105.8451921" />
+  <node id="13266929112" visible="true" version="1" changeset="173926292" timestamp="2025-10-29T12:06:21Z" user="FanaticAir75626" uid="11141338" lat="21.0041181" lon="105.8436958" />
   <node id="13266929117" visible="true" version="1" changeset="173926292" timestamp="2025-10-29T12:06:21Z" user="FanaticAir75626" uid="11141338" lat="21.0050714" lon="105.8452961" />
   <node id="13297016179" visible="true" version="1" changeset="174518306" timestamp="2025-11-11T15:57:18Z" user="Hung Tran 9x0" uid="20910140" lat="21.0018244" lon="105.8440963" />
   <node id="13297024501" visible="true" version="1" changeset="174518306" timestamp="2025-11-11T15:57:18Z" user="Hung Tran 9x0" uid="20910140" lat="21.0018248" lon="105.8441614" />
   <node id="13297024506" visible="true" version="1" changeset="174518306" timestamp="2025-11-11T15:57:18Z" user="Hung Tran 9x0" uid="20910140" lat="21.0013824" lon="105.8451920" />
+  <node id="13818380296" visible="true" version="1" changeset="182516640" timestamp="2026-05-11T15:18:03Z" user="FanaticAir75626" uid="11141338" lat="21.0042183" lon="105.8437020" />
   <node id="13818515204" visible="true" version="1" changeset="182516640" timestamp="2026-05-11T15:18:03Z" user="FanaticAir75626" uid="11141338" lat="21.0048967" lon="105.8456409">
     <tag k="highway" v="traffic_signals" />
     <tag k="traffic_signals" v="signal" />
@@ -1077,6 +1320,22 @@
     <tag k="maxspeed" v="20" />
     <tag k="sidewalk" v="both" />
   </way>
+  <way id="183423974" version="1">
+    <nd ref="4956604762" />
+    <nd ref="8340918656" />
+    <nd ref="11101880664" />
+    <nd ref="11179121095" />
+    <nd ref="1937942184" />
+    <tag k="highway" v="service" />
+    <tag k="name" v="Đường nội bộ Bách khoa" />
+    <tag k="oneway" v="no" />
+    <tag k="motorcar" v="no" />
+    <tag k="motorcycle" v="yes" />
+    <tag k="foot" v="yes" />
+    <tag k="lanes" v="1" />
+    <tag k="maxspeed" v="15" />
+    <tag k="sidewalk" v="both" />
+  </way>
   <way id="472431975" version="1">
     <nd ref="426927892" />
     <nd ref="426927906" />
@@ -1140,6 +1399,35 @@
     <tag k="lanes" v="2" />
     <tag k="sidewalk" v="both" />
   </way>
+  <way id="596802413" version="1">
+    <nd ref="11101880533" />
+    <nd ref="11188440456" />
+    <nd ref="11188440454" />
+    <nd ref="11188440457" />
+    <nd ref="11188440447" />
+    <nd ref="8340918655" />
+    <nd ref="5684339575" />
+    <tag k="highway" v="footway" />
+    <tag k="motor_vehicle" v="no" />
+    <tag k="sidewalk" v="no" />
+    <tag k="name" v="Lối đi bộ nội khu Bách khoa" />
+    <tag k="oneway" v="no" />
+    <tag k="foot" v="yes" />
+  </way>
+  <way id="596802417" version="1">
+    <nd ref="5684329917" />
+    <nd ref="10126209545" />
+    <nd ref="5684329915" />
+    <tag k="highway" v="service" />
+    <tag k="name" v="Đường nội bộ Bách khoa" />
+    <tag k="oneway" v="no" />
+    <tag k="motorcar" v="no" />
+    <tag k="motorcycle" v="yes" />
+    <tag k="foot" v="yes" />
+    <tag k="lanes" v="1" />
+    <tag k="maxspeed" v="15" />
+    <tag k="sidewalk" v="both" />
+  </way>
   <way id="596802431" version="1">
     <nd ref="5684339526" />
     <nd ref="10126209686" />
@@ -1157,6 +1445,38 @@
     <tag k="lanes" v="2" />
     <tag k="maxspeed" v="20" />
     <tag k="sidewalk" v="both" />
+  </way>
+  <way id="596802451" version="1">
+    <nd ref="5684339559" />
+    <nd ref="11107601522" />
+    <nd ref="11101880509" />
+    <nd ref="11107601524" />
+    <nd ref="11101876402" />
+    <nd ref="5684339560" />
+    <tag k="bicycle" v="private" />
+    <tag k="foot" v="yes" />
+    <tag k="highway" v="footway" />
+    <tag k="motor_vehicle" v="private" />
+    <tag k="oneway" v="no" />
+    <tag k="sidewalk" v="no" />
+    <tag k="name" v="Lối đi bộ nội khu Bách khoa" />
+  </way>
+  <way id="596802481" version="1">
+    <nd ref="5684339575" />
+    <nd ref="11186157314" />
+    <nd ref="11101880534" />
+    <nd ref="11101880536" />
+    <nd ref="11101880537" />
+    <nd ref="11101880535" />
+    <nd ref="11101880538" />
+    <nd ref="11179121085" />
+    <nd ref="11179121123" />
+    <nd ref="5684339574" />
+    <tag k="highway" v="footway" />
+    <tag k="sidewalk" v="no" />
+    <tag k="name" v="Lối đi bộ nội khu Bách khoa" />
+    <tag k="oneway" v="no" />
+    <tag k="foot" v="yes" />
   </way>
   <way id="601455488" version="1">
     <nd ref="1755146742" />
@@ -1350,6 +1670,22 @@
     <tag k="sidewalk" v="both" />
     <tag k="surface" v="asphalt" />
   </way>
+  <way id="708550654" version="1">
+    <nd ref="6658027045" />
+    <nd ref="10126209815" />
+    <nd ref="6658027043" />
+    <nd ref="6658027044" />
+    <tag k="highway" v="service" />
+    <tag k="surface" v="asphalt" />
+    <tag k="name" v="Đường nội bộ Bách khoa" />
+    <tag k="oneway" v="no" />
+    <tag k="motorcar" v="no" />
+    <tag k="motorcycle" v="yes" />
+    <tag k="foot" v="yes" />
+    <tag k="lanes" v="1" />
+    <tag k="maxspeed" v="15" />
+    <tag k="sidewalk" v="both" />
+  </way>
   <way id="708964307" version="1">
     <nd ref="6661738533" />
     <nd ref="6661738532" />
@@ -1431,6 +1767,20 @@
     <tag k="smoothness" v="excellent" />
     <tag k="surface" v="asphalt" />
   </way>
+  <way id="787639813" version="1">
+    <nd ref="5684339575" />
+    <nd ref="11186157316" />
+    <nd ref="11186157315" />
+    <nd ref="11179121124" />
+    <nd ref="7364293050" />
+    <tag k="highway" v="footway" />
+    <tag k="motor_vehicle" v="yes" />
+    <tag k="width" v="2" />
+    <tag k="sidewalk" v="no" />
+    <tag k="name" v="Lối đi bộ nội khu Bách khoa" />
+    <tag k="oneway" v="no" />
+    <tag k="foot" v="yes" />
+  </way>
   <way id="813363002" version="1">
     <nd ref="1755146855" />
     <nd ref="442907396" />
@@ -1456,6 +1806,21 @@
     <tag k="sidewalk:right:surface" v="paving_stones" />
     <tag k="smoothness" v="excellent" />
     <tag k="surface" v="asphalt" />
+  </way>
+  <way id="824886232" version="1">
+    <nd ref="11101880640" />
+    <nd ref="11101880642" />
+    <nd ref="11101880644" />
+    <nd ref="11101880646" />
+    <nd ref="11182952797" />
+    <nd ref="11101880653" />
+    <tag k="bicycle" v="private" />
+    <tag k="foot" v="yes" />
+    <tag k="highway" v="footway" />
+    <tag k="motor_vehicle" v="private" />
+    <tag k="oneway" v="no" />
+    <tag k="sidewalk" v="no" />
+    <tag k="name" v="Lối đi bộ nội khu Bách khoa" />
   </way>
   <way id="838419179" version="1">
     <nd ref="421501422" />
@@ -2000,6 +2365,218 @@
     <tag k="sidewalk" v="right" />
     <tag k="surface" v="asphalt" />
   </way>
+  <way id="1106598502" version="1">
+    <nd ref="10126205546" />
+    <nd ref="10126205551" />
+    <nd ref="1494034258" />
+    <tag k="highway" v="service" />
+    <tag k="service" v="parking_aisle" />
+    <tag k="name" v="Đường nội bộ Bách khoa" />
+    <tag k="oneway" v="no" />
+    <tag k="motorcar" v="no" />
+    <tag k="motorcycle" v="yes" />
+    <tag k="foot" v="yes" />
+    <tag k="lanes" v="1" />
+    <tag k="maxspeed" v="15" />
+    <tag k="sidewalk" v="both" />
+  </way>
+  <way id="1106598503" version="1">
+    <nd ref="10126205546" />
+    <nd ref="10126205547" />
+    <nd ref="10126205548" />
+    <nd ref="13266929112" />
+    <tag k="highway" v="footway" />
+    <tag k="service" v="parking_aisle" />
+    <tag k="sidewalk" v="no" />
+    <tag k="name" v="Lối đi bộ nội khu Bách khoa" />
+    <tag k="oneway" v="no" />
+    <tag k="foot" v="yes" />
+  </way>
+  <way id="1106598504" version="1">
+    <nd ref="10126205546" />
+    <nd ref="10126205549" />
+    <nd ref="10126205550" />
+    <tag k="highway" v="service" />
+    <tag k="service" v="parking_aisle" />
+    <tag k="name" v="Đường nội bộ Bách khoa" />
+    <tag k="oneway" v="no" />
+    <tag k="motorcar" v="no" />
+    <tag k="motorcycle" v="yes" />
+    <tag k="foot" v="yes" />
+    <tag k="lanes" v="1" />
+    <tag k="maxspeed" v="15" />
+    <tag k="sidewalk" v="both" />
+  </way>
+  <way id="1106598505" version="1">
+    <nd ref="10126205548" />
+    <nd ref="10126205550" />
+    <tag k="highway" v="footway" />
+    <tag k="service" v="parking_aisle" />
+    <tag k="sidewalk" v="no" />
+    <tag k="name" v="Lối đi bộ nội khu Bách khoa" />
+    <tag k="oneway" v="no" />
+    <tag k="foot" v="yes" />
+  </way>
+  <way id="1106598510" version="1">
+    <nd ref="10126209534" />
+    <nd ref="10126209539" />
+    <nd ref="10126209545" />
+    <nd ref="10126209540" />
+    <nd ref="10126209541" />
+    <nd ref="10126209542" />
+    <nd ref="10126209543" />
+    <nd ref="10126209544" />
+    <tag k="highway" v="footway" />
+    <tag k="sidewalk" v="no" />
+    <tag k="name" v="Lối đi bộ nội khu Bách khoa" />
+    <tag k="oneway" v="no" />
+    <tag k="foot" v="yes" />
+  </way>
+  <way id="1106598512" version="1">
+    <nd ref="10126209701" />
+    <nd ref="10126209566" />
+    <nd ref="10126209589" />
+    <nd ref="10126209567" />
+    <nd ref="10126209568" />
+    <nd ref="10126209569" />
+    <nd ref="10126209570" />
+    <nd ref="10126209571" />
+    <nd ref="10126209572" />
+    <nd ref="10126209573" />
+    <nd ref="10126209574" />
+    <nd ref="10126209575" />
+    <nd ref="10126209576" />
+    <tag k="highway" v="footway" />
+    <tag k="sidewalk" v="no" />
+    <tag k="name" v="Lối đi bộ nội khu Bách khoa" />
+    <tag k="oneway" v="no" />
+    <tag k="foot" v="yes" />
+  </way>
+  <way id="1106598524" version="1">
+    <nd ref="10126209709" />
+    <nd ref="11181558214" />
+    <nd ref="10126209708" />
+    <nd ref="11181558212" />
+    <nd ref="11181558211" />
+    <nd ref="10126209707" />
+    <nd ref="10126209706" />
+    <nd ref="10126209702" />
+    <nd ref="10126209703" />
+    <nd ref="10126209704" />
+    <nd ref="11182952751" />
+    <tag k="highway" v="footway" />
+    <tag k="sidewalk" v="no" />
+    <tag k="name" v="Lối đi bộ nội khu Bách khoa" />
+    <tag k="oneway" v="no" />
+    <tag k="foot" v="yes" />
+  </way>
+  <way id="1106598528" version="1">
+    <nd ref="6658027063" />
+    <nd ref="10126209723" />
+    <nd ref="10126209719" />
+    <nd ref="11183804967" />
+    <nd ref="10126209714" />
+    <tag k="highway" v="service" />
+    <tag k="service" v="parking_aisle" />
+    <tag k="name" v="Đường nội bộ Bách khoa" />
+    <tag k="oneway" v="no" />
+    <tag k="motorcar" v="no" />
+    <tag k="motorcycle" v="yes" />
+    <tag k="foot" v="yes" />
+    <tag k="lanes" v="1" />
+    <tag k="maxspeed" v="15" />
+    <tag k="sidewalk" v="both" />
+  </way>
+  <way id="1106598535" version="1">
+    <nd ref="10126209815" />
+    <nd ref="10126209784" />
+    <nd ref="11813606328" />
+    <tag k="highway" v="footway" />
+    <tag k="sidewalk" v="no" />
+    <tag k="name" v="Lối đi bộ nội khu Bách khoa" />
+    <tag k="oneway" v="no" />
+    <tag k="foot" v="yes" />
+  </way>
+  <way id="1196399741" version="1">
+    <nd ref="5684339562" />
+    <nd ref="11101880570" />
+    <nd ref="11101880468" />
+    <nd ref="11101880508" />
+    <nd ref="11101880577" />
+    <nd ref="5684339561" />
+    <tag k="bicycle" v="private" />
+    <tag k="foot" v="yes" />
+    <tag k="highway" v="footway" />
+    <tag k="motor_vehicle" v="private" />
+    <tag k="oneway" v="no" />
+    <tag k="sidewalk" v="no" />
+    <tag k="name" v="Lối đi bộ nội khu Bách khoa" />
+  </way>
+  <way id="1196399742" version="1">
+    <nd ref="5684339561" />
+    <nd ref="5684339528" />
+    <nd ref="11181560969" />
+    <nd ref="5684339559" />
+    <tag k="bicycle" v="private" />
+    <tag k="foot" v="yes" />
+    <tag k="highway" v="footway" />
+    <tag k="motor_vehicle" v="private" />
+    <tag k="sidewalk" v="no" />
+    <tag k="name" v="Lối đi bộ nội khu Bách khoa" />
+    <tag k="oneway" v="no" />
+  </way>
+  <way id="1196399743" version="1">
+    <nd ref="5684339560" />
+    <nd ref="11104946571" />
+    <nd ref="11101880473" />
+    <nd ref="11101880559" />
+    <nd ref="5684339562" />
+    <tag k="bicycle" v="private" />
+    <tag k="foot" v="yes" />
+    <tag k="highway" v="footway" />
+    <tag k="motor_vehicle" v="private" />
+    <tag k="oneway" v="no" />
+    <tag k="sidewalk" v="no" />
+    <tag k="name" v="Lối đi bộ nội khu Bách khoa" />
+  </way>
+  <way id="1196399756" version="1">
+    <nd ref="11101880652" />
+    <nd ref="11182952812" />
+    <nd ref="11181560970" />
+    <nd ref="11182952761" />
+    <nd ref="5684339528" />
+    <tag k="bicycle" v="private" />
+    <tag k="foot" v="yes" />
+    <tag k="highway" v="footway" />
+    <tag k="motor_vehicle" v="private" />
+    <tag k="oneway" v="no" />
+    <tag k="sidewalk" v="no" />
+    <tag k="name" v="Lối đi bộ nội khu Bách khoa" />
+  </way>
+  <way id="1196399766" version="1">
+    <nd ref="11179121105" />
+    <nd ref="11101880522" />
+    <nd ref="11101880530" />
+    <nd ref="11182952750" />
+    <nd ref="10126209707" />
+    <tag k="highway" v="footway" />
+    <tag k="sidewalk" v="no" />
+    <tag k="name" v="Lối đi bộ nội khu Bách khoa" />
+    <tag k="oneway" v="no" />
+    <tag k="foot" v="yes" />
+  </way>
+  <way id="1196399767" version="1">
+    <nd ref="11179121127" />
+    <nd ref="11101880514" />
+    <nd ref="11101880531" />
+    <nd ref="11179121083" />
+    <nd ref="11179121126" />
+    <tag k="highway" v="footway" />
+    <tag k="sidewalk" v="no" />
+    <tag k="name" v="Lối đi bộ nội khu Bách khoa" />
+    <tag k="oneway" v="no" />
+    <tag k="foot" v="yes" />
+  </way>
   <way id="1196399802" version="1">
     <nd ref="7984241327" />
     <nd ref="7702519729" />
@@ -2029,6 +2606,291 @@
     <tag k="maxspeed" v="20" />
     <tag k="sidewalk" v="right" />
   </way>
+  <way id="1196399806" version="1">
+    <nd ref="10126209714" />
+    <nd ref="11101880659" />
+    <nd ref="11101880660" />
+    <nd ref="13266903700" />
+    <nd ref="11101880661" />
+    <nd ref="11101880662" />
+    <nd ref="11101880663" />
+    <tag k="highway" v="service" />
+    <tag k="service" v="parking_aisle" />
+    <tag k="name" v="Đường nội bộ Bách khoa" />
+    <tag k="oneway" v="no" />
+    <tag k="motorcar" v="no" />
+    <tag k="motorcycle" v="yes" />
+    <tag k="foot" v="yes" />
+    <tag k="lanes" v="1" />
+    <tag k="maxspeed" v="15" />
+    <tag k="sidewalk" v="both" />
+  </way>
+  <way id="1197061361" version="1">
+    <nd ref="11184974617" />
+    <nd ref="11184994352" />
+    <nd ref="11296954570" />
+    <nd ref="11185535804" />
+    <nd ref="8407730152" />
+    <tag k="bicycle" v="private" />
+    <tag k="foot" v="yes" />
+    <tag k="highway" v="footway" />
+    <tag k="motor_vehicle" v="private" />
+    <tag k="sidewalk" v="no" />
+    <tag k="name" v="Lối đi bộ nội khu Bách khoa" />
+    <tag k="oneway" v="no" />
+  </way>
+  <way id="1206423369" version="1">
+    <nd ref="11179121093" />
+    <nd ref="11179121096" />
+    <nd ref="11179121095" />
+    <nd ref="11179121094" />
+    <tag k="highway" v="footway" />
+    <tag k="sidewalk" v="no" />
+    <tag k="name" v="Lối đi bộ nội khu Bách khoa" />
+    <tag k="oneway" v="no" />
+    <tag k="foot" v="yes" />
+  </way>
+  <way id="1206423371" version="1">
+    <nd ref="11179121097" />
+    <nd ref="11179121112" />
+    <nd ref="11179121108" />
+    <nd ref="11179121127" />
+    <nd ref="11179121098" />
+    <nd ref="11179121099" />
+    <nd ref="11179121100" />
+    <nd ref="11179121101" />
+    <nd ref="11179121107" />
+    <nd ref="11179121114" />
+    <nd ref="11179121109" />
+    <nd ref="11179121102" />
+    <nd ref="11179121103" />
+    <nd ref="11179121104" />
+    <nd ref="11179121105" />
+    <nd ref="11179121110" />
+    <nd ref="11179121113" />
+    <nd ref="11179121106" />
+    <tag k="highway" v="footway" />
+    <tag k="sidewalk" v="no" />
+    <tag k="name" v="Lối đi bộ nội khu Bách khoa" />
+    <tag k="oneway" v="no" />
+    <tag k="foot" v="yes" />
+  </way>
+  <way id="1206423374" version="1">
+    <nd ref="11186157317" />
+    <nd ref="11179121117" />
+    <nd ref="11179121118" />
+    <nd ref="11179121119" />
+    <nd ref="11179121120" />
+    <nd ref="11179121121" />
+    <nd ref="11179121122" />
+    <nd ref="11179121126" />
+    <nd ref="11179121125" />
+    <nd ref="11179121123" />
+    <tag k="highway" v="footway" />
+    <tag k="sidewalk" v="no" />
+    <tag k="name" v="Lối đi bộ nội khu Bách khoa" />
+    <tag k="oneway" v="no" />
+    <tag k="foot" v="yes" />
+  </way>
+  <way id="1206532587" version="1">
+    <nd ref="5684339550" />
+    <nd ref="11101880652" />
+    <tag k="highway" v="footway" />
+    <tag k="oneway" v="no" />
+    <tag k="sidewalk" v="no" />
+    <tag k="name" v="Lối đi bộ nội khu Bách khoa" />
+    <tag k="foot" v="yes" />
+  </way>
+  <way id="1206532588" version="1">
+    <nd ref="11101880653" />
+    <nd ref="7702519729" />
+    <tag k="highway" v="footway" />
+    <tag k="oneway" v="no" />
+    <tag k="sidewalk" v="no" />
+    <tag k="name" v="Lối đi bộ nội khu Bách khoa" />
+    <tag k="foot" v="yes" />
+  </way>
+  <way id="1206838359" version="1">
+    <nd ref="11182952751" />
+    <nd ref="10126209723" />
+    <nd ref="10126209720" />
+    <tag k="highway" v="footway" />
+    <tag k="sidewalk" v="no" />
+    <tag k="name" v="Lối đi bộ nội khu Bách khoa" />
+    <tag k="oneway" v="no" />
+    <tag k="foot" v="yes" />
+  </way>
+  <way id="1206838360" version="1">
+    <nd ref="10126209720" />
+    <nd ref="10126209721" />
+    <nd ref="10126209724" />
+    <nd ref="10126209722" />
+    <nd ref="10126209701" />
+    <tag k="highway" v="footway" />
+    <tag k="sidewalk" v="no" />
+    <tag k="name" v="Lối đi bộ nội khu Bách khoa" />
+    <tag k="oneway" v="no" />
+    <tag k="foot" v="yes" />
+  </way>
+  <way id="1206943184" version="1">
+    <nd ref="11183804962" />
+    <nd ref="11183804963" />
+    <tag k="highway" v="service" />
+    <tag k="service" v="parking_aisle" />
+    <tag k="name" v="Đường nội bộ Bách khoa" />
+    <tag k="oneway" v="no" />
+    <tag k="motorcar" v="no" />
+    <tag k="motorcycle" v="yes" />
+    <tag k="foot" v="yes" />
+    <tag k="lanes" v="1" />
+    <tag k="maxspeed" v="15" />
+    <tag k="sidewalk" v="both" />
+  </way>
+  <way id="1206943185" version="1">
+    <nd ref="11183804964" />
+    <nd ref="11183804965" />
+    <tag k="highway" v="service" />
+    <tag k="service" v="parking_aisle" />
+    <tag k="name" v="Đường nội bộ Bách khoa" />
+    <tag k="oneway" v="no" />
+    <tag k="motorcar" v="no" />
+    <tag k="motorcycle" v="yes" />
+    <tag k="foot" v="yes" />
+    <tag k="lanes" v="1" />
+    <tag k="maxspeed" v="15" />
+    <tag k="sidewalk" v="both" />
+  </way>
+  <way id="1206943186" version="1">
+    <nd ref="11183804965" />
+    <nd ref="11183804966" />
+    <tag k="highway" v="service" />
+    <tag k="service" v="parking_aisle" />
+    <tag k="tunnel" v="building_passage" />
+    <tag k="name" v="Đường nội bộ Bách khoa" />
+    <tag k="oneway" v="no" />
+    <tag k="motorcar" v="no" />
+    <tag k="motorcycle" v="yes" />
+    <tag k="foot" v="yes" />
+    <tag k="lanes" v="1" />
+    <tag k="maxspeed" v="15" />
+    <tag k="sidewalk" v="both" />
+  </way>
+  <way id="1206943187" version="1">
+    <nd ref="11183804963" />
+    <nd ref="11183804968" />
+    <tag k="highway" v="service" />
+    <tag k="service" v="parking_aisle" />
+    <tag k="tunnel" v="building_passage" />
+    <tag k="name" v="Đường nội bộ Bách khoa" />
+    <tag k="oneway" v="no" />
+    <tag k="motorcar" v="no" />
+    <tag k="motorcycle" v="yes" />
+    <tag k="foot" v="yes" />
+    <tag k="lanes" v="1" />
+    <tag k="maxspeed" v="15" />
+    <tag k="sidewalk" v="both" />
+  </way>
+  <way id="1206943188" version="1">
+    <nd ref="11183804968" />
+    <nd ref="11183804967" />
+    <tag k="highway" v="service" />
+    <tag k="service" v="parking_aisle" />
+    <tag k="name" v="Đường nội bộ Bách khoa" />
+    <tag k="oneway" v="no" />
+    <tag k="motorcar" v="no" />
+    <tag k="motorcycle" v="yes" />
+    <tag k="foot" v="yes" />
+    <tag k="lanes" v="1" />
+    <tag k="maxspeed" v="15" />
+    <tag k="sidewalk" v="both" />
+  </way>
+  <way id="1206943189" version="1">
+    <nd ref="11183804966" />
+    <nd ref="10126209714" />
+    <tag k="highway" v="service" />
+    <tag k="service" v="parking_aisle" />
+    <tag k="name" v="Đường nội bộ Bách khoa" />
+    <tag k="oneway" v="no" />
+    <tag k="motorcar" v="no" />
+    <tag k="motorcycle" v="yes" />
+    <tag k="foot" v="yes" />
+    <tag k="lanes" v="1" />
+    <tag k="maxspeed" v="15" />
+    <tag k="sidewalk" v="both" />
+  </way>
+  <way id="1207074263" version="1">
+    <nd ref="5684339560" />
+    <nd ref="11184974616" />
+    <tag k="bicycle" v="private" />
+    <tag k="foot" v="yes" />
+    <tag k="highway" v="footway" />
+    <tag k="motor_vehicle" v="private" />
+    <tag k="sidewalk" v="no" />
+    <tag k="name" v="Lối đi bộ nội khu Bách khoa" />
+    <tag k="oneway" v="no" />
+  </way>
+  <way id="1207074264" version="1">
+    <nd ref="11184974616" />
+    <nd ref="11184974617" />
+    <tag k="bicycle" v="private" />
+    <tag k="foot" v="yes" />
+    <tag k="highway" v="footway" />
+    <tag k="motor_vehicle" v="private" />
+    <tag k="tunnel" v="building_passage" />
+    <tag k="sidewalk" v="no" />
+    <tag k="name" v="Lối đi bộ nội khu Bách khoa" />
+    <tag k="oneway" v="no" />
+  </way>
+  <way id="1207215781" version="1">
+    <nd ref="11179121094" />
+    <nd ref="11186157300" />
+    <nd ref="11186157312" />
+    <tag k="highway" v="footway" />
+    <tag k="sidewalk" v="no" />
+    <tag k="name" v="Lối đi bộ nội khu Bách khoa" />
+    <tag k="oneway" v="no" />
+    <tag k="foot" v="yes" />
+  </way>
+  <way id="1207215782" version="1">
+    <nd ref="11186157312" />
+    <nd ref="11296870866" />
+    <nd ref="11179121124" />
+    <nd ref="11296870867" />
+    <nd ref="11186157317" />
+    <tag k="highway" v="footway" />
+    <tag k="sidewalk" v="no" />
+    <tag k="name" v="Lối đi bộ nội khu Bách khoa" />
+    <tag k="oneway" v="no" />
+    <tag k="foot" v="yes" />
+  </way>
+  <way id="1207215785" version="1">
+    <nd ref="5684339528" />
+    <nd ref="11101880640" />
+    <tag k="bicycle" v="private" />
+    <tag k="foot" v="yes" />
+    <tag k="highway" v="footway" />
+    <tag k="motor_vehicle" v="private" />
+    <tag k="oneway" v="no" />
+    <tag k="sidewalk" v="no" />
+    <tag k="name" v="Lối đi bộ nội khu Bách khoa" />
+  </way>
+  <way id="1207503723" version="1">
+    <nd ref="11101880533" />
+    <nd ref="11188440455" />
+    <nd ref="11188440448" />
+    <nd ref="11188440446" />
+    <nd ref="11188440453" />
+    <nd ref="11188440449" />
+    <nd ref="11188440452" />
+    <nd ref="11188440450" />
+    <nd ref="11188440451" />
+    <nd ref="5684339577" />
+    <tag k="highway" v="footway" />
+    <tag k="sidewalk" v="no" />
+    <tag k="name" v="Lối đi bộ nội khu Bách khoa" />
+    <tag k="oneway" v="no" />
+    <tag k="foot" v="yes" />
+  </way>
   <way id="1217463137" version="1">
     <nd ref="426927875" />
     <nd ref="11182952752" />
@@ -2047,15 +2909,12 @@
     <nd ref="8407730151" />
     <nd ref="11184974609" />
     <nd ref="8407730152" />
-    <tag k="highway" v="service" />
+    <tag k="highway" v="footway" />
     <tag k="surface" v="asphalt" />
-    <tag k="name" v="Đường nội bộ Bách khoa" />
-    <tag k="motorcar" v="no" />
-    <tag k="motorcycle" v="yes" />
+    <tag k="name" v="Lối đi bộ nội khu Bách khoa" />
     <tag k="foot" v="yes" />
-    <tag k="lanes" v="2" />
-    <tag k="maxspeed" v="20" />
-    <tag k="sidewalk" v="both" />
+    <tag k="sidewalk" v="no" />
+    <tag k="oneway" v="no" />
   </way>
   <way id="1217463138" version="1">
     <nd ref="11280657890" />
@@ -2167,6 +3026,16 @@
     <tag k="surface" v="asphalt" />
     <tag k="sidewalk" v="both" />
   </way>
+  <way id="1272194481" version="1">
+    <nd ref="8341744588" />
+    <nd ref="11813606328" />
+    <nd ref="11813606327" />
+    <tag k="highway" v="footway" />
+    <tag k="sidewalk" v="no" />
+    <tag k="name" v="Lối đi bộ nội khu Bách khoa" />
+    <tag k="oneway" v="no" />
+    <tag k="foot" v="yes" />
+  </way>
   <way id="1333362367" version="1">
     <nd ref="1755146784" />
     <nd ref="1755146806" />
@@ -2219,6 +3088,63 @@
     <tag k="lanes" v="2" />
     <tag k="maxspeed" v="40" />
   </way>
+  <way id="1445974101" version="1">
+    <nd ref="13266929102" />
+    <nd ref="11181558213" />
+    <tag k="highway" v="service" />
+    <tag k="layer" v="-1" />
+    <tag k="service" v="parking_aisle" />
+    <tag k="tunnel" v="yes" />
+    <tag k="name" v="Đường nội bộ Bách khoa" />
+    <tag k="oneway" v="no" />
+    <tag k="motorcar" v="no" />
+    <tag k="motorcycle" v="yes" />
+    <tag k="foot" v="yes" />
+    <tag k="lanes" v="1" />
+    <tag k="maxspeed" v="15" />
+    <tag k="sidewalk" v="both" />
+  </way>
+  <way id="1445974102" version="1">
+    <nd ref="11181558213" />
+    <nd ref="13266929101" />
+    <tag k="highway" v="service" />
+    <tag k="service" v="parking_aisle" />
+    <tag k="name" v="Đường nội bộ Bách khoa" />
+    <tag k="oneway" v="no" />
+    <tag k="motorcar" v="no" />
+    <tag k="motorcycle" v="yes" />
+    <tag k="foot" v="yes" />
+    <tag k="lanes" v="1" />
+    <tag k="maxspeed" v="15" />
+    <tag k="sidewalk" v="both" />
+  </way>
+  <way id="1445974103" version="1">
+    <nd ref="13266903700" />
+    <nd ref="13266929102" />
+    <tag k="highway" v="service" />
+    <tag k="service" v="parking_aisle" />
+    <tag k="name" v="Đường nội bộ Bách khoa" />
+    <tag k="oneway" v="no" />
+    <tag k="motorcar" v="no" />
+    <tag k="motorcycle" v="yes" />
+    <tag k="foot" v="yes" />
+    <tag k="lanes" v="1" />
+    <tag k="maxspeed" v="15" />
+    <tag k="sidewalk" v="both" />
+  </way>
+  <way id="1445974105" version="1">
+    <nd ref="5684339577" />
+    <nd ref="5684339570" />
+    <nd ref="13266929112" />
+    <nd ref="13818380296" />
+    <nd ref="11179121084" />
+    <nd ref="5684339574" />
+    <tag k="highway" v="footway" />
+    <tag k="sidewalk" v="no" />
+    <tag k="name" v="Lối đi bộ nội khu Bách khoa" />
+    <tag k="oneway" v="no" />
+    <tag k="foot" v="yes" />
+  </way>
   <way id="1460717681" version="1">
     <nd ref="317969208" />
     <nd ref="10126308961" />
@@ -2259,6 +3185,79 @@
     <tag k="surface" v="asphalt" />
     <tag k="maxspeed" v="40" />
     <tag k="sidewalk" v="right" />
+  </way>
+  <way id="9990000001" version="1">
+    <nd ref="8340918656" />
+    <nd ref="-900000" />
+    <tag k="highway" v="service" />
+    <tag k="name" v="Đường nội bộ Bách khoa" />
+    <tag k="oneway" v="no" />
+    <tag k="motorcar" v="no" />
+    <tag k="motorcycle" v="yes" />
+    <tag k="foot" v="yes" />
+    <tag k="lanes" v="1" />
+    <tag k="maxspeed" v="15" />
+    <tag k="sidewalk" v="both" />
+  </way>
+  <way id="9990000002" version="1">
+    <nd ref="5684329915" />
+    <nd ref="-900001" />
+    <tag k="highway" v="service" />
+    <tag k="name" v="Đường nội bộ Bách khoa" />
+    <tag k="oneway" v="no" />
+    <tag k="motorcar" v="no" />
+    <tag k="motorcycle" v="yes" />
+    <tag k="foot" v="yes" />
+    <tag k="lanes" v="1" />
+    <tag k="maxspeed" v="15" />
+    <tag k="sidewalk" v="both" />
+  </way>
+  <way id="9990000003" version="1">
+    <nd ref="4956604762" />
+    <nd ref="-900002" />
+    <nd ref="11101880533" />
+    <tag k="highway" v="footway" />
+    <tag k="name" v="Lối đi bộ nội khu Bách khoa" />
+    <tag k="oneway" v="no" />
+    <tag k="foot" v="yes" />
+    <tag k="sidewalk" v="no" />
+  </way>
+  <way id="9990000004" version="1">
+    <nd ref="10126209576" />
+    <nd ref="11101880663" />
+    <nd ref="10126209709" />
+    <tag k="highway" v="footway" />
+    <tag k="name" v="Lối đi bộ nội khu Bách khoa" />
+    <tag k="oneway" v="no" />
+    <tag k="foot" v="yes" />
+    <tag k="sidewalk" v="no" />
+  </way>
+  <way id="9990000005" version="1">
+    <nd ref="11179121093" />
+    <nd ref="10126205561" />
+    <tag k="highway" v="footway" />
+    <tag k="name" v="Lối đi bộ nội khu Bách khoa" />
+    <tag k="oneway" v="no" />
+    <tag k="foot" v="yes" />
+    <tag k="sidewalk" v="no" />
+  </way>
+  <way id="9990000006" version="1">
+    <nd ref="10126209701" />
+    <nd ref="10126209534" />
+    <tag k="highway" v="footway" />
+    <tag k="name" v="Lối đi bộ nội khu Bách khoa" />
+    <tag k="oneway" v="no" />
+    <tag k="foot" v="yes" />
+    <tag k="sidewalk" v="no" />
+  </way>
+  <way id="9990000007" version="1">
+    <nd ref="10126209544" />
+    <nd ref="442572167" />
+    <tag k="highway" v="footway" />
+    <tag k="name" v="Lối đi bộ nội khu Bách khoa" />
+    <tag k="oneway" v="no" />
+    <tag k="foot" v="yes" />
+    <tag k="sidewalk" v="no" />
   </way>
   <relation id="16748173" visible="true" version="2" changeset="145171149" timestamp="2023-12-16T01:27:01Z" user="phoenixsaigon1698" uid="3323343">
     <member type="way" ref="1231582014" role="from" />
