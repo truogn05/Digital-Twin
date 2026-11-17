@@ -5,15 +5,14 @@ import unittest
 from shapely.geometry import LineString, Point, Polygon
 from shapely.ops import unary_union
 
-from scripts.build_network import ROOT, buffer_lane, lane_kind, sumolib
+from scripts.build_network import ROOT, build_visual_net, buffer_lane, lane_kind, sumolib
 
 
 class SurfaceTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.data = json.loads((ROOT / "web/public/map.json").read_text(encoding="utf-8"))
-        cls.net = sumolib.net.readNet(str(ROOT / "sumo/pilot.net.xml"), withInternal=True)
-        imported = sumolib.net.readNet(str(ROOT / "sumo/pilot.import.net.xml"), withInternal=True)
+        imported, cls.net = build_visual_net()
         cls.original_sidewalks = {lane.getID() for edge in imported.getEdges(withInternal=True) for lane in edge.getLanes() if lane.getPermissions() == {"pedestrian"} and edge.getFunction() != "crossing"}
         cls.parts = {kind: [] for kind in ("road", "sidewalk", "crossing")}
         for surface in cls.data["surfaces"]:

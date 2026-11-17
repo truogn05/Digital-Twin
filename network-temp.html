@@ -1,0 +1,973 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Xem trước mạng lưới đường KTX (network-temp)</title>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --panel: #ffffff;
+      --border: #dce2ec;
+      --text: #1e293b;
+      --muted: #64748b;
+      --ktx-main: #dc2626;
+      --garage: #d97706;
+      --perimeter: #334155;
+      --unopened: #94a3b8;
+      --select: #2563eb;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    header {
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    header h1 {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 700;
+    }
+
+    header .subtitle {
+      font-size: 13px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .toolbar {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+      font-size: 13px;
+    }
+
+    .toolbar label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .layout {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: 1fr 360px;
+    }
+
+    @media (max-width: 900px) {
+      .layout {
+        grid-template-columns: 1fr;
+        grid-template-rows: 60vh auto;
+      }
+    }
+
+    .map-wrap {
+      position: relative;
+      background: #eef2f6;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    svg#map {
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: grab;
+    }
+
+    svg#map:active {
+      cursor: grabbing;
+    }
+
+    .legend {
+      position: absolute;
+      left: 14px;
+      bottom: 14px;
+      background: rgba(255, 255, 255, 0.94);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 12px;
+      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.08);
+      max-width: 310px;
+    }
+
+    .legend-title {
+      font-weight: 700;
+      margin-bottom: 6px;
+      color: var(--text);
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin: 4px 0;
+    }
+
+    .swatch {
+      width: 24px;
+      height: 5px;
+      border-radius: 3px;
+      flex-shrink: 0;
+    }
+
+    .swatch.dashed {
+      background: repeating-linear-gradient(
+        90deg,
+        var(--unopened) 0 5px,
+        transparent 5px 9px
+      );
+      height: 3px;
+    }
+
+    .zoom-controls {
+      position: absolute;
+      right: 14px;
+      bottom: 14px;
+      display: flex;
+      gap: 6px;
+    }
+
+    .btn {
+      border: 1px solid var(--border);
+      background: var(--panel);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.06);
+    }
+
+    .btn:hover {
+      background: #f8fafc;
+    }
+
+    aside {
+      background: var(--panel);
+      border-left: 1px solid var(--border);
+      padding: 16px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .card {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      background: #fafbfd;
+    }
+
+    .empty-hint {
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.5;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      margin-bottom: 8px;
+    }
+
+    .badge-ktx { background: #fee2e2; color: #b91c1c; }
+    .badge-garage { background: #fef3c7; color: #b45309; }
+    .badge-perimeter { background: #e2e8f0; color: #334155; }
+    .badge-unopened { background: #f1f5f9; color: #475569; }
+
+    .road-title {
+      font-size: 16px;
+      font-weight: 700;
+      margin: 0 0 8px 0;
+    }
+
+    .meta-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 0;
+      border-top: 1px solid #e9eef5;
+      font-size: 13px;
+    }
+
+    .meta-row code {
+      background: #e2e8f0;
+      padding: 2px 6px;
+      border-radius: 5px;
+      font-family: Consolas, monospace;
+      font-weight: 700;
+      font-size: 12px;
+    }
+
+    .veh-grid {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-top: 8px;
+    }
+
+    .veh-pill {
+      font-size: 12px;
+      font-weight: 600;
+      padding: 4px 8px;
+      border-radius: 6px;
+    }
+
+    .veh-ok { background: #dcfce7; color: #166534; }
+    .veh-no { background: #fee2e2; color: #991b1b; }
+
+    .desc {
+      margin: 10px 0 0 0;
+      font-size: 13px;
+      line-height: 1.5;
+      color: #334155;
+    }
+
+    .copy-row {
+      margin-top: 10px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .copy-status {
+      font-size: 12px;
+      color: #16a34a;
+      font-weight: 600;
+    }
+
+    .quick-list-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      margin: 4px 0 6px;
+    }
+
+    .quick-item {
+      width: 100%;
+      text-align: left;
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      margin-bottom: 6px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 13px;
+    }
+
+    .quick-item:hover {
+      border-color: #94a3b8;
+      background: #f8fafc;
+    }
+
+    .quick-item.active {
+      border-color: var(--select);
+      background: #eff6ff;
+      font-weight: 600;
+    }
+
+    .quick-code {
+      font-family: Consolas, monospace;
+      font-size: 11px;
+      color: var(--muted);
+      background: #f1f5f9;
+      padding: 2px 6px;
+      border-radius: 4px;
+      flex-shrink: 0;
+    }
+
+    .road-hit {
+      fill: none;
+      stroke: transparent;
+      stroke-width: 12;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      cursor: pointer;
+    }
+
+    .road-line {
+      fill: none;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      pointer-events: none;
+      transition: opacity 0.15s;
+    }
+
+    .road-glow {
+      fill: none;
+      stroke: var(--select);
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .road-group:hover .road-glow {
+      opacity: 0.35;
+    }
+
+    .road-group.selected .road-glow {
+      opacity: 0.75;
+    }
+
+    .pill-label {
+      cursor: pointer;
+      user-select: none;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>Bản xem trước mạng đường nội bộ KTX (network-temp)</h1>
+      <div class="subtitle">Bấm trực tiếp vào bất kỳ đoạn đường nào (hoặc nhãn số trên bản đồ) để xem tên, mã đường và luồng xe dự kiến</div>
+    </div>
+    <div class="toolbar">
+      <label><input type="checkbox" id="toggleLabels" checked /> Hiện nhãn số/tên</label>
+      <label><input type="checkbox" id="toggleUnopened" checked /> Hiện lối phụ chưa mở</label>
+      <label><input type="checkbox" id="toggleGarageFlow" checked /> Hiện mũi tên ra/vào Nhà xe</label>
+    </div>
+  </header>
+
+  <div class="layout">
+    <div class="map-wrap">
+      <svg id="map" viewBox="432 0 226 250" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <marker id="arrowGreen" markerWidth="6" markerHeight="6" refX="4.5" refY="3" orient="auto">
+            <path d="M0,0 L6,3 L0,6 Z" fill="#16a34a" />
+          </marker>
+          <marker id="arrowPurple" markerWidth="6" markerHeight="6" refX="4.5" refY="3" orient="auto">
+            <path d="M0,0 L6,3 L0,6 Z" fill="#9333ea" />
+          </marker>
+        </defs>
+
+        <!-- Nền khu vực & thảm cỏ lấy từ map.json -->
+        <g id="layer-context"></g>
+        <!-- Đường biên và đường KTX -->
+        <g id="layer-unopened"></g>
+        <g id="layer-perimeter"></g>
+        <g id="layer-ktx"></g>
+        <!-- Điểm cổng, nhà gửi xe, hướng spawn/despawn -->
+        <g id="layer-garage-flow"></g>
+        <!-- Nhãn số / tên bấm được -->
+        <g id="layer-labels"></g>
+      </svg>
+
+      <div class="legend">
+        <div class="legend-title">Chú giải</div>
+        <div class="legend-item"><span class="swatch" style="background:#dc2626"></span> Đường KTX mở mới (chỉ Xe máy + Đi bộ)</div>
+        <div class="legend-item"><span class="swatch" style="background:#d97706"></span> Nhà gửi xe 2 đầu (cắt rời ở giữa)</div>
+        <div class="legend-item"><span class="swatch" style="background:#334155"></span> Đường biên hiện có (Ô tô + Xe máy + Đi bộ)</div>
+        <div class="legend-item"><span class="swatch dashed"></span> Lối phụ nội khu chưa mở (giữ nguyên)</div>
+      </div>
+
+      <div class="zoom-controls">
+        <button class="btn" id="zoomIn">+ Phóng to</button>
+        <button class="btn" id="zoomOut">- Thu nhỏ</button>
+        <button class="btn" id="zoomReset">Mặc định</button>
+      </div>
+    </div>
+
+    <aside>
+      <div class="card" id="detailCard">
+        <div class="empty-hint">
+          <b>Chưa chọn đường nào.</b><br />
+          Hãy bấm vào một đoạn đường trên bản đồ (hoặc chọn nhanh bên dưới) để xem <b>tên gọi, mã số đường</b> và cách tổ chức giao thông của đoạn đó.
+        </div>
+      </div>
+
+      <div>
+        <div class="quick-list-title">Đường nội bộ KTX đề xuất mở</div>
+        <div id="quickKtx"></div>
+
+        <div class="quick-list-title" style="margin-top:12px">Đường biên bao quanh KTX</div>
+        <div id="quickPerimeter"></div>
+
+        <div class="quick-list-title" style="margin-top:12px">Lối phụ nội khu (chưa mở)</div>
+        <div id="quickUnopened"></div>
+      </div>
+    </aside>
+  </div>
+
+  <script>
+    // Chuyển hệ tọa độ mét SUMO (Y hướng Bắc) sang SVG (Y hướng xuống)
+    const Y_TOP = 824;
+    const toSvg = ([x, y]) => [Number(x.toFixed(2)), Number((Y_TOP - y).toFixed(2))];
+    const ptsAttr = (coords) => coords.map((p) => toSvg(p).join(",")).join(" ");
+
+    const LAWNS = [
+      [[500.84, 687.65], [529.27, 687.5], [529.19, 703.62], [500.92, 703.75]],
+      [[556.69, 669.03], [584.28, 668.58], [610.59, 668.15], [611.24, 708.1], [584.94, 708.53], [557.35, 708.97]]
+    ];
+
+    const PARKING_SURFACE = [
+      [476.41, 772.28], [479.35, 782.37], [515.66, 782.07], [560.36, 784.88],
+      [592.55, 791.89], [618.85, 793.25], [620.19, 783.59], [560.59, 783.97],
+      [555.6, 778.25], [536.01, 771.9]
+    ];
+
+    // Khối Nhà gửi xe nằm giữa khoảng [493..534] trên nhánh 1222990806
+    const GARAGE_BUILDING = [
+      [492.5, 767.5], [534.5, 767.5], [534.5, 782.5], [492.5, 782.5]
+    ];
+
+    const ROADS = [
+      // === NHÓM 1: ĐƯỜNG KTX MỞ MỚI ===
+      {
+        id: "ktx-1",
+        shortTag: "KTX-1",
+        name: "Trục dọc chính Bắc–Nam KTX",
+        osmId: "596802431",
+        group: "ktx",
+        statusText: "Mở mới (đề xuất)",
+        badgeClass: "badge-ktx",
+        color: "#dc2626",
+        width: 4.5,
+        labelPos: [549.8, 708],
+        allow: { motorcycle: true, pedestrian: true, car: false },
+        coords: [[548.3, 604.7], [548.3, 611.3], [549.5, 667.0], [551.3, 752.0], [551.8, 775.5]],
+        desc: "Trục xương sống chạy thẳng từ Đường nối TĐN–TQB phía Nam lên tới ngã tư nhánh ngang trên và nối vào Đầu Đông Nhà gửi xe. Lưu thông 2 chiều cho xe máy và người đi bộ, cấm hoàn toàn ô tô."
+      },
+      {
+        id: "ktx-2",
+        shortTag: "KTX-2",
+        name: "Nhánh ngang trên (Đông) — Ra Tạ Quang Bửu",
+        osmId: "897520484",
+        group: "ktx",
+        statusText: "Mở mới (đề xuất)",
+        badgeClass: "badge-ktx",
+        color: "#dc2626",
+        width: 4.2,
+        labelPos: [590, 751.8],
+        allow: { motorcycle: true, pedestrian: true, car: false },
+        coords: [[551.3, 752.0], [553.6, 752.0], [627.96, 751.56]],
+        desc: "Nối từ ngã tư trên trục dọc KTX đi thẳng sang Phố Tạ Quang Bửu. Cho phép xe máy và người đi bộ ra vào 2 chiều giữa KTX và Tạ Quang Bửu."
+      },
+      {
+        id: "ktx-3",
+        shortTag: "KTX-3",
+        name: "Nhánh ngang trên (Tây) — Sân cụt KTX",
+        osmId: "1222990805",
+        group: "ktx",
+        statusText: "Mở mới (đề xuất)",
+        badgeClass: "badge-ktx",
+        color: "#dc2626",
+        width: 4.2,
+        labelPos: [514, 752.2],
+        allow: { motorcycle: true, pedestrian: true, car: false },
+        coords: [[551.3, 752.0], [549.0, 752.0], [482.3, 752.4]],
+        desc: "Nhánh rẽ trái từ ngã tư trục dọc vào khu sân giữa các tòa KTX (đầu Tây cụt, không thông ra Phố Trần Đại Nghĩa). Dùng để sinh luồng xe máy/người đi bộ ra vào sân KTX."
+      },
+      {
+        id: "ktx-4a",
+        shortTag: "KTX-4A",
+        name: "Nhà gửi xe KTX — Đầu Đông",
+        osmId: "1222990806_E",
+        group: "ktx",
+        statusText: "Đầu nhà xe (Spawn & Despawn)",
+        badgeClass: "badge-garage",
+        color: "#d97706",
+        width: 4.8,
+        labelPos: [543, 775.5],
+        allow: { motorcycle: true, pedestrian: true, car: false },
+        coords: [[551.8, 775.5], [534.0, 775.5]],
+        desc: "Đoạn ngắn (~18 m) nối từ đỉnh Bắc trục dọc KTX (KTX-1) vào cửa Đông Nhà gửi xe. Xe máy đi vào sẽ biến mất; xe máy mới có thể xuất phát (spawn) từ đây để đi xuống trong KTX."
+      },
+      {
+        id: "ktx-4b",
+        shortTag: "KTX-4B",
+        name: "Nhà gửi xe KTX — Đầu Tây",
+        osmId: "1222990806_W",
+        group: "ktx",
+        statusText: "Đầu nhà xe (Spawn & Despawn)",
+        badgeClass: "badge-garage",
+        color: "#d97706",
+        width: 4.8,
+        labelPos: [483, 775.6],
+        allow: { motorcycle: true, pedestrian: true, car: false },
+        coords: [[471.96, 775.62], [493.0, 775.6]],
+        desc: "Đoạn ngắn (~21 m) nối từ đường biên phía Tây (Ngõ 30 Tạ Quang Bửu — lối thông ra Trần Đại Nghĩa) vào cửa Tây Nhà gửi xe. Xe máy từ ngoài có thể rẽ vào và biến mất, hoặc spawn đi ra đường ngoài."
+      },
+      {
+        id: "ktx-gap",
+        shortTag: "Cắt giữa",
+        name: "Phần lõi bên trong Nhà gửi xe (Bị cắt tách rời)",
+        osmId: "1222990806 (bỏ đoạn giữa)",
+        group: "ktx",
+        statusText: "Không cho đi xuyên",
+        badgeClass: "badge-unopened",
+        color: "#b45309",
+        width: 2.2,
+        dashed: "4 4",
+        labelPos: [513.5, 775.5],
+        allow: { motorcycle: false, pedestrian: false, car: false },
+        coords: [[493.0, 775.6], [534.0, 775.5]],
+        desc: "Đoạn dài ~41 m nằm xuyên giữa tòa Nhà gửi xe sẽ bị loại bỏ khỏi mạng SUMO để tách hẳn Đầu Đông (KTX-4A) và Đầu Tây (KTX-4B), không cho xe chạy xuyên thẳng từ KTX ra ngoài qua nhà xe."
+      },
+
+      // === NHÓM 2: ĐƯỜNG BIÊN XUNG QUANH ===
+      {
+        id: "per-tdn",
+        shortTag: "TĐN",
+        name: "Phố Trần Đại Nghĩa (biên Tây Nam)",
+        osmId: "1231582014",
+        group: "perimeter",
+        statusText: "Đường biên hiện có",
+        badgeClass: "badge-perimeter",
+        color: "#334155",
+        width: 5.2,
+        labelPos: [459, 675],
+        allow: { motorcycle: true, pedestrian: true, car: true },
+        coords: [[459.2, 578.0], [459.0, 622.9], [459.0, 667.65], [458.95, 723.95], [451.26, 744.3]],
+        desc: "Trục Trần Đại Nghĩa phía Tây khu KTX (đang có đủ ôtô, xe máy, người đi bộ). Từ đây xe đi qua ngã rẽ Ngõ 30 TQB để tiếp cận Đầu Tây Nhà gửi xe (KTX-4B), hoặc đi qua đường biên Nam."
+      },
+      {
+        id: "per-south",
+        shortTag: "Đ.Nam",
+        name: "Đường nối TĐN – TQB (biên Nam KTX)",
+        osmId: "37731470",
+        group: "perimeter",
+        statusText: "Đường biên hiện có",
+        badgeClass: "badge-perimeter",
+        color: "#334155",
+        width: 5.2,
+        labelPos: [512, 605],
+        allow: { motorcycle: true, pedestrian: true, car: true },
+        coords: [[440.0, 605.3], [466.38, 605.23], [480.06, 605.14], [529.04, 604.81], [548.3, 604.7], [562.68, 603.43], [574.08, 601.69], [586.81, 597.78], [598.8, 597.2]],
+        desc: "Đường biên phía Nam nối Trần Đại Nghĩa và Tạ Quang Bửu. Tại khoảng giữa nối với đầu Nam của Trục dọc chính KTX (KTX-1)."
+      },
+      {
+        id: "per-tqb",
+        shortTag: "TQB",
+        name: "Phố Tạ Quang Bửu (biên Đông KTX)",
+        osmId: "472431976",
+        group: "perimeter",
+        statusText: "Đường biên hiện có",
+        badgeClass: "badge-perimeter",
+        color: "#334155",
+        width: 5.5,
+        labelPos: [626, 710],
+        allow: { motorcycle: true, pedestrian: true, car: true },
+        coords: [[593.0, 578.0], [599.2, 603.6], [610.45, 631.53], [615.73, 645.23], [619.45, 659.0], [626.89, 702.45], [628.19, 713.6], [627.96, 751.56], [627.54, 768.36], [626.85, 795.88], [630.5, 814.0]],
+        desc: "Trục Phố Tạ Quang Bửu phía Đông KTX. Nối trực tiếp với Nhánh ngang Đông KTX (KTX-2) ở khoảng giữa và Ngõ 30 TQB ở phía Bắc."
+      },
+      {
+        id: "per-ngo30",
+        shortTag: "Ngõ 30",
+        name: "Ngõ 30 Tạ Quang Bửu (biên Tây–Bắc & Bắc)",
+        osmId: "472431975",
+        group: "perimeter",
+        statusText: "Đường biên hiện có",
+        badgeClass: "badge-perimeter",
+        color: "#334155",
+        width: 4.4,
+        labelPos: [540, 787],
+        allow: { motorcycle: true, pedestrian: true, car: true },
+        coords: [[458.95, 723.95], [465.56, 736.9], [471.25, 747.73], [471.96, 775.62], [472.15, 785.98], [479.25, 785.97], [515.6, 785.67], [560.13, 788.47], [575.16, 789.44], [591.57, 795.36], [626.85, 795.88]],
+        desc: "Đường biên bao phía Tây–Bắc và phía Bắc KTX (vòng sau Nhà gửi xe nối giữa Trần Đại Nghĩa và Tạ Quang Bửu). Đầu Tây Nhà gửi xe (KTX-4B) mở cửa trực tiếp ra đoạn thẳng đứng của tuyến này."
+      },
+
+      // === NHÓM 3: LỐI PHỤ CHƯA MỞ ===
+      {
+        id: "old-mid-w",
+        shortTag: "Phụ-1",
+        name: "Lối sân giữa phía Tây (Chưa mở)",
+        osmId: "1272194482",
+        group: "unopened",
+        statusText: "Giữ nguyên (không mở)",
+        badgeClass: "badge-unopened",
+        color: "#94a3b8",
+        width: 2.8,
+        dashed: "5 4",
+        labelPos: [478, 667],
+        allow: { motorcycle: false, pedestrian: false, car: false },
+        coords: [[459.0, 667.5], [497.7, 667.0]],
+        desc: "Lối ngang giữa phía Tây giáp Trần Đại Nghĩa. Hiện không nằm trong hình bạn đánh dấu nên kế hoạch đang để giữ nguyên (chưa đưa vào SUMO)."
+      },
+      {
+        id: "old-mid-e",
+        shortTag: "Phụ-2",
+        name: "Lối sân giữa phía Đông (Chưa mở)",
+        osmId: "1236403190",
+        group: "unopened",
+        statusText: "Giữ nguyên (không mở)",
+        badgeClass: "badge-unopened",
+        color: "#94a3b8",
+        width: 2.8,
+        dashed: "5 4",
+        labelPos: [580, 667],
+        allow: { motorcycle: false, pedestrian: false, car: false },
+        coords: [[513.1, 666.8], [549.5, 667.0], [621.0, 667.6]],
+        desc: "Lối ngang giữa đi qua giữa KTX ra Tạ Quang Bửu. Hiện không nằm trong phần tô đỏ/vàng nên đang giữ nguyên chưa mở."
+      },
+      {
+        id: "old-south",
+        shortTag: "Phụ-3",
+        name: "Ngõ nhỏ phía Nam đường nối TĐN–TQB (Chưa mở)",
+        osmId: "596802417",
+        group: "unopened",
+        statusText: "Giữ nguyên (không mở)",
+        badgeClass: "badge-unopened",
+        color: "#94a3b8",
+        width: 2.8,
+        dashed: "5 4",
+        labelPos: [528.9, 594],
+        allow: { motorcycle: false, pedestrian: false, car: false },
+        coords: [[528.9, 604.8], [528.9, 586.6]],
+        desc: "Nhánh nhỏ phía Nam nằm ngoài khu KTX, giữ nguyên không mở."
+      }
+    ];
+
+    const svgEl = document.getElementById("map");
+    const layerContext = document.getElementById("layer-context");
+    const layerUnopened = document.getElementById("layer-unopened");
+    const layerPerimeter = document.getElementById("layer-perimeter");
+    const layerKtx = document.getElementById("layer-ktx");
+    const layerGarageFlow = document.getElementById("layer-garage-flow");
+    const layerLabels = document.getElementById("layer-labels");
+
+    function svgNode(tag, attrs = {}) {
+      const el = document.createElementNS("http://www.w3.org/2000/svg", tag);
+      for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+      return el;
+    }
+
+    function drawContext() {
+      // Sân bãi đỗ xe phía Bắc KTX
+      layerContext.appendChild(svgNode("polygon", {
+        points: ptsAttr(PARKING_SURFACE),
+        fill: "#dde3ec",
+        stroke: "#cbd5e1",
+        "stroke-width": 0.8
+      }));
+
+      // Thảm cỏ trong KTX
+      LAWNS.forEach((poly) => {
+        layerContext.appendChild(svgNode("polygon", {
+          points: ptsAttr(poly),
+          fill: "#cde8cf",
+          stroke: "#a7d7ab",
+          "stroke-width": 0.7
+        }));
+      });
+
+      // Minh họa tòa Nhà gửi xe nằm giữa 2 đầu E & W
+      layerContext.appendChild(svgNode("polygon", {
+        points: ptsAttr(GARAGE_BUILDING),
+        fill: "#fef3c7",
+        stroke: "#d97706",
+        "stroke-width": 1.1,
+        "stroke-dasharray": "3 2"
+      }));
+
+      const [gx, gy] = toSvg([513.5, 779.2]);
+      const gLabel = svgNode("text", {
+        x: gx,
+        y: gy,
+        "text-anchor": "middle",
+        "font-size": "4.2",
+        "font-weight": "700",
+        fill: "#92400e"
+      });
+      gLabel.textContent = "NHÀ GỬI XE KTX";
+      layerContext.appendChild(gLabel);
+    }
+
+    function drawGarageFlow() {
+      // Điểm đầu cụt cửa Tây & cửa Đông
+      const spots = [
+        { pt: [493.0, 775.6], label: "Cửa Tây" },
+        { pt: [534.0, 775.5], label: "Cửa Đông" }
+      ];
+      spots.forEach(({ pt }) => {
+        const [x, y] = toSvg(pt);
+        layerGarageFlow.appendChild(svgNode("circle", {
+          cx: x, cy: y, r: 2.3,
+          fill: "#ffffff", stroke: "#b45309", "stroke-width": 1.2
+        }));
+      });
+
+      // Mũi tên minh họa: xanh lá = Spawn đi ra, tím = đi vào biến mất
+      const arrows = [
+        // Đầu Tây: đi ra (Tây) & đi vào (Đông)
+        { from: [491.5, 777.8], to: [476.5, 777.8], marker: "url(#arrowGreen)", color: "#16a34a" },
+        { from: [476.5, 773.3], to: [490.5, 773.3], marker: "url(#arrowPurple)", color: "#9333ea" },
+        // Đầu Đông: đi ra (Đông) & đi vào (Tây)
+        { from: [535.5, 777.8], to: [548.5, 777.8], marker: "url(#arrowGreen)", color: "#16a34a" },
+        { from: [548.5, 773.3], to: [536.5, 773.3], marker: "url(#arrowPurple)", color: "#9333ea" }
+      ];
+      arrows.forEach((a) => {
+        const [x1, y1] = toSvg(a.from);
+        const [x2, y2] = toSvg(a.to);
+        layerGarageFlow.appendChild(svgNode("line", {
+          x1, y1, x2, y2,
+          stroke: a.color,
+          "stroke-width": 1.1,
+          "marker-end": a.marker
+        }));
+      });
+
+      const [lx, ly] = toSvg([513.5, 763.5]);
+      const hint = svgNode("text", {
+        x: lx, y: ly,
+        "text-anchor": "middle",
+        "font-size": "3.4",
+        fill: "#475569"
+      });
+      hint.textContent = "Xanh: Xe đi ra (Spawn)  •  Tím: Xe đi vào biến mất";
+      layerGarageFlow.appendChild(hint);
+    }
+
+    const roadGroups = new Map();
+    const labelGroups = new Map();
+    const quickButtons = new Map();
+    let selectedId = null;
+
+    function renderRoads() {
+      ROADS.forEach((r) => {
+        const targetLayer =
+          r.group === "ktx" ? layerKtx :
+          r.group === "perimeter" ? layerPerimeter : layerUnopened;
+
+        const g = svgNode("g", { class: "road-group", "data-id": r.id });
+        const points = ptsAttr(r.coords);
+
+        const glow = svgNode("polyline", {
+          class: "road-glow",
+          points,
+          "stroke-width": r.width + 5
+        });
+
+        const lineAttrs = {
+          class: "road-line",
+          points,
+          stroke: r.color,
+          "stroke-width": r.width
+        };
+        if (r.dashed) lineAttrs["stroke-dasharray"] = r.dashed;
+        const line = svgNode("polyline", lineAttrs);
+
+        const hit = svgNode("polyline", {
+          class: "road-hit",
+          points
+        });
+
+        hit.addEventListener("click", (e) => {
+          e.stopPropagation();
+          selectRoad(r.id);
+        });
+
+        g.appendChild(glow);
+        g.appendChild(line);
+        g.appendChild(hit);
+        targetLayer.appendChild(g);
+        roadGroups.set(r.id, g);
+
+        // Nhãn số/tên bấm được
+        if (r.labelPos) {
+          const [lx, ly] = toSvg(r.labelPos);
+          const lg = svgNode("g", { class: "pill-label", "data-id": r.id });
+          const textLen = r.shortTag.length * 2.5 + 5;
+          const rect = svgNode("rect", {
+            x: lx - textLen / 2,
+            y: ly - 3.6,
+            width: textLen,
+            height: 7.2,
+            rx: 2.2,
+            fill: "#ffffff",
+            stroke: r.color,
+            "stroke-width": 0.7
+          });
+          const txt = svgNode("text", {
+            x: lx,
+            y: ly + 1.3,
+            "text-anchor": "middle",
+            "font-size": "3.6",
+            "font-weight": "700",
+            fill: r.color
+          });
+          txt.textContent = r.shortTag;
+          lg.appendChild(rect);
+          lg.appendChild(txt);
+          lg.addEventListener("click", (e) => {
+            e.stopPropagation();
+            selectRoad(r.id);
+          });
+          layerLabels.appendChild(lg);
+          labelGroups.set(r.id, lg);
+        }
+      });
+    }
+
+    function renderQuickLists() {
+      const containers = {
+        ktx: document.getElementById("quickKtx"),
+        perimeter: document.getElementById("quickPerimeter"),
+        unopened: document.getElementById("quickUnopened")
+      };
+
+      ROADS.forEach((r) => {
+        const btn = document.createElement("button");
+        btn.className = "quick-item";
+        btn.innerHTML = `<span><b>[${r.shortTag}]</b> ${r.name}</span><span class="quick-code">${r.osmId}</span>`;
+        btn.addEventListener("click", () => selectRoad(r.id));
+        containers[r.group].appendChild(btn);
+        quickButtons.set(r.id, btn);
+      });
+    }
+
+    function selectRoad(id) {
+      selectedId = id;
+      roadGroups.forEach((el, k) => el.classList.toggle("selected", k === id));
+      quickButtons.forEach((el, k) => el.classList.toggle("active", k === id));
+
+      const r = ROADS.find((item) => item.id === id);
+      if (!r) return;
+
+      const copyText = `[${r.shortTag}] ${r.name} (Way ${r.osmId})`;
+      const card = document.getElementById("detailCard");
+      card.innerHTML = `
+        <span class="badge ${r.badgeClass}">${r.statusText}</span>
+        <h2 class="road-title">[${r.shortTag}] ${r.name}</h2>
+        <div class="meta-row">
+          <span>Mã đường (Way ID)</span>
+          <code>${r.osmId}</code>
+        </div>
+        <div class="meta-row">
+          <span>Nhãn đọc nhanh</span>
+          <code>${r.shortTag}</code>
+        </div>
+        <div class="veh-grid">
+          <span class="veh-pill ${r.allow.motorcycle ? "veh-ok" : "veh-no"}">${r.allow.motorcycle ? "✓" : "✕"} Xe máy</span>
+          <span class="veh-pill ${r.allow.pedestrian ? "veh-ok" : "veh-no"}">${r.allow.pedestrian ? "✓" : "✕"} Người đi bộ</span>
+          <span class="veh-pill ${r.allow.car ? "veh-ok" : "veh-no"}">${r.allow.car ? "✓" : "✕"} Ô tô</span>
+        </div>
+        <p class="desc">${r.desc}</p>
+        <div class="copy-row">
+          <button class="btn" id="copyBtn">Copy tên + mã đường</button>
+          <span class="copy-status" id="copyStatus"></span>
+        </div>
+      `;
+
+      document.getElementById("copyBtn").addEventListener("click", () => {
+        if (navigator.clipboard) {
+          navigator.clipboard.writeText(copyText).then(() => {
+            document.getElementById("copyStatus").textContent = "Đã copy!";
+          }).catch(() => {
+            document.getElementById("copyStatus").textContent = copyText;
+          });
+        }
+      });
+    }
+
+    // Bật tắt lớp hiển thị
+    document.getElementById("toggleLabels").addEventListener("change", (e) => {
+      layerLabels.style.display = e.target.checked ? "" : "none";
+    });
+    document.getElementById("toggleUnopened").addEventListener("change", (e) => {
+      layerUnopened.style.display = e.target.checked ? "" : "none";
+      labelGroups.forEach((lg, id) => {
+        const r = ROADS.find((x) => x.id === id);
+        if (r && r.group === "unopened") lg.style.display = e.target.checked ? "" : "none";
+      });
+    });
+    document.getElementById("toggleGarageFlow").addEventListener("change", (e) => {
+      layerGarageFlow.style.display = e.target.checked ? "" : "none";
+    });
+
+    // Kéo thả & Zoom đơn giản trên SVG
+    const defaultBox = { x: 432, y: 0, w: 226, h: 250 };
+    let view = { ...defaultBox };
+    const applyView = () => svgEl.setAttribute("viewBox", `${view.x} ${view.y} ${view.w} ${view.h}`);
+
+    const zoomBy = (factor) => {
+      const cx = view.x + view.w / 2;
+      const cy = view.y + view.h / 2;
+      view.w = Math.max(60, Math.min(420, view.w * factor));
+      view.h = Math.max(66, Math.min(460, view.h * factor));
+      view.x = cx - view.w / 2;
+      view.y = cy - view.h / 2;
+      applyView();
+    };
+
+    document.getElementById("zoomIn").addEventListener("click", () => zoomBy(0.8));
+    document.getElementById("zoomOut").addEventListener("click", () => zoomBy(1.25));
+    document.getElementById("zoomReset").addEventListener("click", () => {
+      view = { ...defaultBox };
+      applyView();
+    });
+
+    svgEl.addEventListener("wheel", (e) => {
+      e.preventDefault();
+      zoomBy(e.deltaY < 0 ? 0.9 : 1.12);
+    }, { passive: false });
+
+    let dragging = false;
+    let startPt = null;
+    svgEl.addEventListener("pointerdown", (e) => {
+      if (e.target.closest(".road-hit") || e.target.closest(".pill-label")) return;
+      dragging = true;
+      startPt = { x: e.clientX, y: e.clientY, vx: view.x, vy: view.y };
+    });
+    window.addEventListener("pointermove", (e) => {
+      if (!dragging || !startPt) return;
+      const rect = svgEl.getBoundingClientRect();
+      const dx = (e.clientX - startPt.x) * (view.w / rect.width);
+      const dy = (e.clientY - startPt.y) * (view.h / rect.height);
+      view.x = startPt.vx - dx;
+      view.y = startPt.vy - dy;
+      applyView();
+    });
+    window.addEventListener("pointerup", () => {
+      dragging = false;
+    });
+
+    drawContext();
+    renderRoads();
+    drawGarageFlow();
+    renderQuickLists();
+    // Mặc định chọn sẵn Trục dọc chính KTX để dễ thấy ngay cách hoạt động
+    selectRoad("ktx-1");
+  </script>
+</body>
+</html>

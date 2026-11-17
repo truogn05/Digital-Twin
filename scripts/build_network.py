@@ -151,7 +151,7 @@ def _append_synthetic_campus_ways(nodes, used, ways, assumptions, provenance):
         provenance.append({"id": wid, "version": "1", "editedAt": None, "tags": tags, "derivedId": wid})
 
 
-def filtered_osm():
+def filtered_osm(visual_only=False, output_path=None):
     source = ET.parse(ROOT / "map/map.osm").getroot()
     nodes = {n.attrib["id"]: n for n in source.findall("node")}
     clipped_node_ids = {}
@@ -162,15 +162,15 @@ def filtered_osm():
         tags = {t.attrib["k"]: t.attrib["v"] for t in way.findall("tag")}
         name = tags.get("name")
         campus = way.attrib["id"] in HUST_CORRIDOR | CAMPUS_SPINES
-        blue_way = way.attrib["id"] in CAMPUS_BLUE_ROADS
-        yellow_way = way.attrib["id"] in (CAMPUS_YELLOW_WAYS | CAMPUS_PEDESTRIAN_SPINES | set(CLIPPED_YELLOW_WAYS))
+        blue_way = (not visual_only) and (way.attrib["id"] in CAMPUS_BLUE_ROADS)
+        yellow_way = (not visual_only) and (way.attrib["id"] in (CAMPUS_YELLOW_WAYS | CAMPUS_PEDESTRIAN_SPINES | set(CLIPPED_YELLOW_WAYS)))
         link = way.attrib["id"] in SURFACE_LINKS
         connector = way.attrib["id"] in CONNECTORS
         ktx = way.attrib["id"] in KTX_SOURCE_WAYS
         if not (campus or blue_way or yellow_way or ktx or link or connector or (name in CLIPS and tags.get("highway") in {"primary", "secondary", "tertiary"})):
             continue
         original_refs = [nd.attrib["ref"] for nd in way.findall("nd")]
-        if way.attrib["id"] in CLIPPED_YELLOW_WAYS:
+        if (not visual_only) and way.attrib["id"] in CLIPPED_YELLOW_WAYS:
             lo, hi = CLIPPED_YELLOW_WAYS[way.attrib["id"]]
             original_refs = original_refs[lo:hi]
         coords = [(float(nodes[ref].attrib["lon"]), float(nodes[ref].attrib["lat"])) for ref in original_refs]
@@ -257,7 +257,8 @@ def filtered_osm():
                 ET.SubElement(out, "tag", k=key, v=value)
             ways.append(out)
             provenance.append({"id": way.attrib["id"], "version": way.attrib.get("version"), "editedAt": way.attrib.get("timestamp"), "tags": tags, "derivedId": wid})
-    _append_synthetic_campus_ways(nodes, used, ways, assumptions, provenance)
+    if not visual_only:
+        _append_synthetic_campus_ways(nodes, used, ways, assumptions, provenance)
     for nid in sorted(used, key=int):
         node = copy.deepcopy(nodes[nid])
         if nid in HUST_GATES | KTX_GATES:
@@ -283,7 +284,7 @@ def filtered_osm():
         tags = {t.attrib["k"]: t.attrib["v"] for t in rel.findall("tag")}
         if tags.get("type") == "restriction" and all(m.attrib["ref"] in (used if m.attrib["type"] == "node" else way_ids) for m in rel.findall("member")):
             result.append(copy.deepcopy(rel))
-    xml_write(ROOT / "sumo/pilot.osm.xml", result)
+    xml_write(output_path or (ROOT / "sumo/pilot.osm.xml"), result)
     return assumptions, len(ways), provenance
 
 
@@ -1470,13 +1471,13 @@ def is_campus_internal_crossing(edge):
     return bool(incident) and all(source_id(ve) in CAMPUS_CROSSING_SUPPRESS_WAYS for ve in incident)
 
 
-def lane_kind(lane, original_sidewalks):
+def lane_kind(lane, original_sidewalks, suppress_internal_crossings=False):
     if lane.getEdge().getFunction() == "crossing":
-        return "road" if is_campus_internal_crossing(lane.getEdge()) else "crossing"
+        return "road" if (suppress_internal_crossings and is_campus_internal_crossing(lane.getEdge())) else "crossing"
     return "sidewalk" if lane.getID() in original_sidewalks or lane.getPermissions() == {"pedestrian"} else "road"
 
 
-def surface_geometries(net, original_sidewalks):
+def surface_geometries(net, original_sidewalks, suppress_internal_crossings=False):
     parts = {"road": [], "sidewalk": [], "crossing": []}
     junctions = []
     for edge in net.getEdges(withInternal=True):
@@ -1489,7 +1490,7 @@ def surface_geometries(net, original_sidewalks):
                 if lane.allows("passenger") or lane.allows("motorcycle"):
                     parts["road"].append(buffer_lane(points, lane.getWidth()))
             else:
-                parts[lane_kind(lane, original_sidewalks)].append(buffer_lane(points, lane.getWidth()))
+                parts[lane_kind(lane, original_sidewalks, suppress_internal_crossings)].append(buffer_lane(points, lane.getWidth()))
     for node in net.getNodes():
         if node.getType() != "internal" and len(node.getShape()) >= 3:
             junctions.append(Polygon(node.getShape()).buffer(0))
@@ -1497,6 +1498,76 @@ def surface_geometries(net, original_sidewalks):
     # Walking areas retain pedestrian islands within junctions; lane buffers retain all physical carriageways.
     parts["road"].append(unary_union(junctions).difference(sidewalks))
     return {"road": unary_union(parts["road"]), "sidewalk": sidewalks, "crossing": unary_union(parts["crossing"])}
+
+
+def build_visual_net():
+    """Build the unsplit base visual network so 3D road/sidewalk/crossing meshes match the clean pre-split layout."""
+    binary = shutil.which("netconvert") or sumolib.checkBinary("netconvert")
+    default_types = Path(os.environ.get("SUMO_HOME", Path(binary).resolve().parents[1])) / "data/typemap/osmNetconvert.typ.xml"
+    with tempfile.TemporaryDirectory(prefix="bkkx-visual-") as folder:
+        temp = Path(folder)
+        filtered_osm(visual_only=True, output_path=temp / "visual.osm.xml")
+        types = ET.Element("types")
+        ET.SubElement(types, "type", id="highway.service", priority="1", numLanes="1", speed="5.56", allow="pedestrian bicycle delivery motorcycle", oneway="0")
+        xml_write(temp / "visual.typ.xml", types)
+        cmd1 = [
+            binary, "--osm-files", "visual.osm.xml", "--output-file", "visual.import.net.xml",
+            "--type-files", f"{default_types},visual.typ.xml",
+            "--junctions.join", "true", "--tls.guess-signals", "true",
+            "--tls.join", "false", "--tls.default-type", "static", "--osm.sidewalks", "true",
+            "--osm.crossings", "true", "--osm.oneway-reverse-sidewalk", "true", "--crossings.guess", "true",
+            "--crossings.guess.speed-threshold", "20", "--default.lanewidth", "3.2", "--default.sidewalk-width", "2",
+            "--output.street-names", "true", "--output.original-names", "true", "--no-turnarounds", "true",
+        ]
+        proc = subprocess.run(cmd1, cwd=temp, text=True, encoding="utf-8", capture_output=True)
+        if proc.returncode:
+            raise RuntimeError(proc.stderr)
+        visual_imported = sumolib.net.readNet(str(temp / "visual.import.net.xml"), withInternal=True)
+        patch = ET.Element("edges")
+        for edge in visual_imported.getEdges():
+            sid = source_id(edge)
+            if sid == CLOSED_GATE_WAY:
+                out = ET.SubElement(patch, "edge", id=edge.getID())
+                for lane in edge.getLanes():
+                    permissions = set(lane.getPermissions())
+                    if permissions == {"pedestrian"}:
+                        ET.SubElement(out, "lane", index=str(lane.getIndex()), allow="pedestrian")
+                    else:
+                        permissions |= {"passenger", "delivery"}
+                        ET.SubElement(out, "lane", index=str(lane.getIndex()), allow=" ".join(sorted(permissions)))
+            if sid in KTX_PATHS:
+                out = ET.SubElement(patch, "edge", id=edge.getID())
+                has_sidewalk = any(set(lane.getPermissions()) == {"pedestrian"} for lane in edge.getLanes())
+                for lane in edge.getLanes():
+                    permissions = set(lane.getPermissions())
+                    if permissions == {"pedestrian"}:
+                        ET.SubElement(out, "lane", index=str(lane.getIndex()), allow="pedestrian")
+                    else:
+                        ET.SubElement(out, "lane", index=str(lane.getIndex()), allow="motorcycle" if has_sidewalk else "motorcycle pedestrian")
+            if sid == "1460717681" or (sid == "472431975" and edge.getID().startswith("-")):
+                out = ET.SubElement(patch, "edge", id=edge.getID())
+                for lane in edge.getLanes():
+                    permissions = lane.getPermissions() - SUMO_VEHICLE_CLASSES_DEPRECATED - {"passenger", "private", "taxi", "bus", "coach", "truck", "trailer", "delivery", "evehicle"}
+                    if sid == "472431975":
+                        permissions &= {"pedestrian", "bicycle", "motorcycle", "moped"}
+                    ET.SubElement(out, "lane", index=str(lane.getIndex()), allow=" ".join(sorted(permissions)))
+        xml_write(temp / "visual.access.edg.xml", patch)
+        connection_patch = ET.Element("connections")
+        for connection in ET.parse(temp / "visual.import.net.xml").getroot().findall("connection"):
+            attrs = connection.attrib
+            if attrs.get("allow") == "bicycle" and ("-472431975" in {attrs.get("from", "").split("#")[0], attrs.get("to", "").split("#")[0]}):
+                ET.SubElement(connection_patch, "connection", **{key: attrs[key] for key in ("from", "to", "fromLane", "toLane")}, allow="bicycle motorcycle moped")
+        xml_write(temp / "visual.access.con.xml", connection_patch)
+        cmd2 = [
+            binary, "--sumo-net-file", "visual.import.net.xml", "--edge-files", "visual.access.edg.xml",
+            "--connection-files", "visual.access.con.xml", "--output-file", "visual.net.xml",
+            "--offset.disable-normalization", "true", "--output.street-names", "true", "--output.original-names", "true",
+        ]
+        proc = subprocess.run(cmd2, cwd=temp, text=True, encoding="utf-8", capture_output=True)
+        if proc.returncode:
+            raise RuntimeError(proc.stderr)
+        visual_net = sumolib.net.readNet(str(temp / "visual.net.xml"), withInternal=True, withPrograms=True)
+        return visual_imported, visual_net
 
 
 def _sample_dwell_points(plaza_polys, context, blocked_geom):
@@ -1578,16 +1649,16 @@ def export_map(net):
             "attribution": "© OpenStreetMap contributors · Overture Maps Foundation", "title": "Vùng thí điểm các trục chính Bách–Kinh–Xây"}
     def rounded(points, precision=2):
         return [[round(float(x), precision), round(float(y), precision)] for x, y, *z in points]
-    imported = sumolib.net.readNet(str(ROOT / "sumo/pilot.import.net.xml"), withInternal=True)
-    original_sidewalks = {lane.getID() for edge in imported.getEdges(withInternal=True) for lane in edge.getLanes() if lane.getPermissions() == {"pedestrian"} and edge.getFunction() != "crossing"}
-    for edge in net.getEdges(withInternal=True):
+    visual_imported, visual_net = build_visual_net()
+    original_sidewalks = {lane.getID() for edge in visual_imported.getEdges(withInternal=True) for lane in edge.getLanes() if lane.getPermissions() == {"pedestrian"} and edge.getFunction() != "crossing"}
+    for edge in visual_net.getEdges(withInternal=True):
         function = edge.getFunction()
         if function in {"internal", "walkingarea"}:
             continue
         for lane in edge.getLanes():
             kind = lane_kind(lane, original_sidewalks)
             data["roads"].append({"id": lane.getID(), "name": edge.getName(), "shape": rounded(lane.getShape()), "width": lane.getWidth(), "kind": kind})
-    for node in net.getNodes():
+    for node in visual_net.getNodes():
         if node.getType() == "internal":
             continue
         polygon = node.getShape()
@@ -1602,11 +1673,14 @@ def export_map(net):
             return []
         pieces = [geometry] if geometry.geom_type == "Polygon" else list(getattr(geometry, "geoms", []))
         return [[rounded(p.exterior.coords, precision)] + [rounded(r.coords, precision) for r in p.interiors] for p in pieces if p.geom_type == "Polygon" and p.area > minimum_area]
-    surf_map = surface_geometries(net, original_sidewalks)
+    surf_map = surface_geometries(visual_net, original_sidewalks)
     for kind, geometry in surf_map.items():
         for rings in polygons(set_precision(geometry, .000001), minimum_area=1e-9, precision=6):
             data["surfaces"].append({"kind": kind, "polygons": rings})
     sumo_surfaces = unary_union(list(surf_map.values()))
+    sim_imported = sumolib.net.readNet(str(ROOT / "sumo/pilot.import.net.xml"), withInternal=True)
+    sim_sidewalks = {lane.getID() for edge in sim_imported.getEdges(withInternal=True) for lane in edge.getLanes() if lane.getPermissions() == {"pedestrian"} and edge.getFunction() != "crossing"}
+    sim_surfaces = unary_union(list(surface_geometries(net, sim_sidewalks, suppress_internal_crossings=True).values()))
     source = ET.parse(ROOT / "map/map.osm").getroot()
     nodes = {n.attrib["id"]: (float(n.attrib["lon"]), float(n.attrib["lat"])) for n in source.findall("node")}
     hust_ways = {"1189683385", "1189683386", "1189683387", "1189683388", "1189683389", "1189683390", "1189683391", "1189683392", "1189683393", "1189683394", "210721031", "1237202846"}
@@ -1623,7 +1697,7 @@ def export_map(net):
         if len(pts) < 2:
             continue
         wid = way.attrib["id"]
-        if "highway" in tags and wid not in (HUST_CORRIDOR | CAMPUS_SPINES | CAMPUS_BLUE_ROADS | ALL_YELLOW_WAYS | CONNECTORS | SURFACE_LINKS | KTX_SOURCE_WAYS) and tags.get("name") not in CLIPS:
+        if "highway" in tags and wid not in (HUST_CORRIDOR | CAMPUS_SPINES | CONNECTORS | SURFACE_LINKS | KTX_SOURCE_WAYS) and tags.get("name") not in CLIPS:
             if len(pts) >= 4 and pts[0] == pts[-1] and tags.get("area") == "yes":
                 poly = transform(net.convertLonLat2XY, Polygon(pts)).buffer(0)
                 if not poly.is_empty:
@@ -1814,6 +1888,7 @@ def export_map(net):
         all_buildings_union.buffer(2.0),
         water_union.buffer(2.0),
         sumo_surfaces.buffer(1.2),
+        sim_surfaces.buffer(1.2),
         service_union.buffer(1.2),
         parking_union.buffer(1.5),
         *[Point(tx, ty).buffer(0.9) for tx, ty in tree_pts],
@@ -1834,6 +1909,8 @@ def export_map(net):
         x, y = net.convertLonLat2XY(*nodes[node_id])
         data["labels"].append({"text": text, "x": x, "y": y})
     save_json(ROOT / "web/public/map.json", data)
+    if (ROOT / "web/dist").exists():
+        save_json(ROOT / "web/dist/map.json", data)
     return {key: len(data[key]) for key in ("roads", "surfaces", "barriers", "junctions", "buildings", "water", "land", "signals", "dwellPoints")}
 
 

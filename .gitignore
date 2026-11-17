@@ -8,3 +8,4 @@ web/dist/
 .history/
 docs/
 .workbuddy-ai/
+scripts/script.py
