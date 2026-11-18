@@ -31,22 +31,22 @@ TRANSITION_DURATION = 24.0
 SCENARIOS = {
     "normal": {
         "label": "Bình thường",
-        "demand": {"motorcycle": 3600, "car": 2400, "pedestrian": 4800},
+        "demand": {"motorcycle": 3600, "car": 1200, "pedestrian": 4800},
         "dwellRatio": 0.35,
     },
     "morning": {
         "label": "Sáng",
-        "demand": {"motorcycle": 7200, "car": 3000, "pedestrian": 8400},
+        "demand": {"motorcycle": 7200, "car": 1500, "pedestrian": 8400},
         "dwellRatio": 0.55,
     },
     "noon": {
         "label": "Trưa",
-        "demand": {"motorcycle": 9600, "car": 3000, "pedestrian": 9600},
+        "demand": {"motorcycle": 9600, "car": 1500, "pedestrian": 9600},
         "dwellRatio": 1.00,
     },
     "afternoon": {
         "label": "Chiều",
-        "demand": {"motorcycle": 7200, "car": 3000, "pedestrian": 8400},
+        "demand": {"motorcycle": 7200, "car": 1500, "pedestrian": 8400},
         "dwellRatio": 0.50,
     },
 }
@@ -59,6 +59,14 @@ INBOUND_FLOW_ROLES = frozenset({"ktx_to_campus", "parking_to_hall", "gate_to_cam
 OUTBOUND_FLOW_ROLES = frozenset({"campus_to_ktx", "hall_to_parking", "campus_to_gate"})
 
 HUST_CORRIDOR_WAYS = frozenset({"856290137", "856290140", "856290142", "856290143"})
+TDN_CENTER = (459.23, 606.87)
+TDN_INTERSECTION_WAYS = frozenset({"1231582014", "37731777", "856290137", "856290140", "37731470"})
+TDN_INTERSECTION_EDGES = frozenset({
+    "1231582014#2", "-1231582014#2",
+    "37731777#0", "-37731777#0",
+    "856290137#0", "856290140#3",
+    "37731470#4", "-37731470#4",
+})
 CAMPUS_INTERNAL_WAYS = HUST_CORRIDOR_WAYS | frozenset({
     "905363915", "1217463137", "1217463138", "1217463139", "36730545", "179997645", "856290146",
     "183423974", "596802417", "708550654", "1106598502", "1106598504", "1196399806",
@@ -275,6 +283,18 @@ def _ped_route_weight(scenario, route, flow_dir, focus):
     return 1
 
 
+def _is_tdn_intersection_route(route) -> bool:
+    if route.get("tdnHotspot"):
+        return True
+    edges = route.get("edges", ())
+    if any(e in TDN_INTERSECTION_EDGES for e in edges):
+        return True
+    if any(c.startswith(":283127795_c") for c in route.get("crossings", ())):
+        return True
+    ways = {_way_id(e) for e in edges}
+    return len(ways & TDN_INTERSECTION_WAYS) >= 2
+
+
 def scenario_route_weight(scenario, kind, route) -> int:
     """Return a positive integer sampling weight for a route under a given scenario."""
     scenario = validate_scenario(scenario)
@@ -282,12 +302,16 @@ def scenario_route_weight(scenario, kind, route) -> int:
         raise ValueError(f"Loại tác nhân không hợp lệ: {kind}")
     flow_dir = _infer_flow_dir(kind, route)
     focus = _infer_focus(route)
+    is_tdn = _is_tdn_intersection_route(route)
     if kind == "car":
         is_gate = bool(route.get("gateHotspot")) or (focus == "gate_surrounding")
-        return 2 if (scenario in ("morning", "afternoon") and is_gate) else 1
+        base = 2 if (scenario in ("morning", "afternoon") and is_gate) else 1
+        return base * 5 if is_tdn else base
     if kind == "motorcycle":
-        return max(1, _moto_route_weight(scenario, route, flow_dir, focus))
-    return max(1, _ped_route_weight(scenario, route, flow_dir, focus))
+        base = max(1, _moto_route_weight(scenario, route, flow_dir, focus))
+        return base * 4 if is_tdn else base
+    base = max(1, _ped_route_weight(scenario, route, flow_dir, focus))
+    return base * 4 if is_tdn else base
 
 
 _scenario_route_weight = scenario_route_weight
@@ -829,7 +853,15 @@ class Simulation:
                     pools = self.route_pools[kind]
                     origin = rng.choice(self.origin_choices[kind])
                     route = rng.choice(pools[origin])
-                    c.vehicle.add(object_id, route["id"], typeID=kind, departLane="best", departPos="free", departSpeed="max")
+                    if kind == "motorcycle":
+                        moto_idx = self.issued["motorcycle"]
+                        if "moto_fast" in self._available_ped_vtypes and "moto_slow" in self._available_ped_vtypes:
+                            vtype = ("moto_fast", "motorcycle", "moto_fast", "moto_slow", "motorcycle")[moto_idx % 5]
+                        else:
+                            vtype = "motorcycle"
+                    else:
+                        vtype = kind
+                    c.vehicle.add(object_id, route["id"], typeID=vtype, departLane="best", departPos="free", departSpeed="max")
                     if kind == "motorcycle":
                         self._moto_route_dir[object_id] = _infer_flow_dir("motorcycle", route)
                         self._moto_subkinds[object_id] = route.get("subkind", "external")
@@ -883,7 +915,8 @@ class Simulation:
             for object_id, values in results.items():
                 if not values or tc.VAR_POSITION not in values:
                     continue
-                kind = "pedestrian" if pedestrian else values[tc.VAR_TYPE]
+                raw_type = "" if pedestrian else values[tc.VAR_TYPE]
+                kind = "pedestrian" if pedestrian else ("motorcycle" if raw_type.startswith("moto") else raw_type)
                 length, width = self.dimensions[kind]
                 x, y = values[tc.VAR_POSITION]
                 road_id = values.get(tc.VAR_ROAD_ID, "")
@@ -905,6 +938,13 @@ class Simulation:
         for entity in moving_entities:
             if self.sim_time < self._incident_until.get(entity["id"], -1.0):
                 entity["incident"] = True
+        tdn_x, tdn_y = TDN_CENTER
+        moving_entities.sort(
+            key=lambda e: (
+                (e["x"] - tdn_x) * (e["x"] - tdn_x) + (e["y"] - tdn_y) * (e["y"] - tdn_y),
+                e["id"],
+            )
+        )
         self.entities = moving_entities + self._dwell_entities
         self.pending = len(c.simulation.getPendingVehicles())
         self.signals = self._read_signals(c)

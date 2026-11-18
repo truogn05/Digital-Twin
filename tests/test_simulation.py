@@ -20,6 +20,7 @@ from simulation import (
     SIM_SPEEDS,
     TRANSITION_DURATION,
     Simulation,
+    _is_tdn_intersection_route,
     _transition_blend,
     advance_demand,
     scenario_route_weight,
@@ -186,6 +187,18 @@ class DemandTests(unittest.TestCase):
         ext_moto = moto_weight("normal", lambda r: r.get("subkind") == "external")
         total_moto = moto_weight("normal", lambda _: True)
         self.assertGreaterEqual(ext_moto / total_moto, 0.35)
+
+        for sid in SCENARIO_IDS:
+            for kind in KINDS:
+                tdn_weights = [scenario_route_weight(sid, kind, r) for r in routes[kind] if _is_tdn_intersection_route(r)]
+                non_tdn_weights = [scenario_route_weight(sid, kind, r) for r in routes[kind] if not _is_tdn_intersection_route(r)]
+                self.assertTrue(tdn_weights, f"Missing TDN routes for {kind}")
+                self.assertTrue(non_tdn_weights, f"Missing non-TDN routes for {kind}")
+                self.assertGreater(
+                    sum(tdn_weights) / len(tdn_weights),
+                    2.5 * (sum(non_tdn_weights) / len(non_tdn_weights)),
+                    f"TDN priority too low in {sid}/{kind}",
+                )
 
     def test_dwell_entities_scale_with_scenario_dwell_ratio(self):
         points = [{"x": float(i), "y": float(i * 2), "angle": 0.0, "zone": "plaza"} for i in range(60)]

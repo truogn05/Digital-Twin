@@ -868,13 +868,25 @@ def write_config():
     types = ET.Element("routes")
     ET.SubElement(
         types, "vType", id="car", vClass="passenger", color="0,160,255",
-        length="3.8", width="1.52", minGap="0.65", tau="0.7",
-        accel="3.0", decel="4.5", sigma="0.3", maxSpeed="16.67",
+        length="3.8", width="1.52", minGap="0.65", tau="0.75",
+        accel="2.8", decel="4.5", sigma="0.30", maxSpeed="13.5", speedDev="0.16",
     )
     ET.SubElement(
         types, "vType", id="motorcycle", vClass="motorcycle", color="255,185,35",
-        length="1.6", width="0.56", minGap="0.35", tau="0.4",
-        accel="3.6", decel="5.0", sigma="0.35", maxSpeed="14.5", speedDev="0.12",
+        length="1.6", width="0.56", minGap="0.35", tau="0.45",
+        accel="3.8", decel="5.0", sigma="0.35", maxSpeed="14.8", speedDev="0.24",
+        lcSpeedGain="3.0", lcCooperative="0.3", lcKeepRight="0.0",
+    )
+    ET.SubElement(
+        types, "vType", id="moto_fast", vClass="motorcycle", color="255,185,35",
+        length="1.6", width="0.56", minGap="0.35", tau="0.40",
+        accel="4.4", decel="5.5", sigma="0.30", maxSpeed="17.5", speedDev="0.18",
+        lcSpeedGain="4.5", lcCooperative="0.2", lcKeepRight="0.0",
+    )
+    ET.SubElement(
+        types, "vType", id="moto_slow", vClass="motorcycle", color="255,185,35",
+        length="1.6", width="0.56", minGap="0.45", tau="0.55",
+        accel="2.6", decel="4.5", sigma="0.45", maxSpeed="10.2", speedDev="0.14",
     )
     ET.SubElement(types, "vType", id="pedestrian", vClass="pedestrian", color="70,210,160", maxSpeed="1.4")
     ET.SubElement(types, "vType", id="ped_normal", vClass="pedestrian", color="70,210,160", maxSpeed="1.35", speedDev="0.12")
@@ -1342,8 +1354,16 @@ def route_pools(net):
             ("163843398", "953227384", "1226367640", "1231582014", "37731777", "-946030627"),
             ("163843398", "953227384", "1226367640", "1231582014", "37731777", "-946030639", "953227387", "702906185"),
             ("-838419184", "-472431976", "472431975", "1231582014", "37731777", "-946030627"),
+            ("1226367640", "1231582014", "37731777", "-946030627"),
+            ("946030627", "-37731777", "-1231582014", "-1226367640"),
+            ("1231582014", "37731777", "-946030639"),
+            ("-37731777", "-1231582014", "-1226367640"),
+            ("-472431976", "37731470", "37731777", "-946030627"),
+            ("-472431976", "37731470", "-1231582014", "-1226367640"),
+            ("1226367640", "1231582014", "-37731470", "472431976"),
+            ("946030627", "-37731777", "-37731470", "472431976"),
         ):
-            ok = add_via(waypoints, subkind="external", flowDir="external", flowRole="external", focus="gate_surrounding", gateHotspot=True, weight=2)
+            ok = add_via(waypoints, subkind="external", flowDir="external", flowRole="external", focus="gate_surrounding", gateHotspot=True, tdnHotspot=True, weight=4)
             if category != "pedestrian":
                 assert ok, f"Failed external hotspot {category} {waypoints}"
         for waypoints in (
@@ -1431,6 +1451,14 @@ def route_pools(net):
                 ("two_way", "campus_core", ("856290137", "-36730545")),
                 ("two_way", "gate_surrounding", ("-1460717681", "946030639", "-946030627")),
                 ("two_way", "gate_surrounding", ("28924715", "838419184")),
+                # Short approaches converging at Cong Tran Dai Nghia (283127795)
+                ("inbound", "campus_core", ("1231582014", "856290137", "856290139")),
+                ("inbound", "campus_core", ("-37731777", "856290137", "856290139")),
+                ("inbound", "campus_core", ("37731470", "856290137", "-36730545")),
+                ("outbound", "campus_core", ("856290140", "37731777")),
+                ("outbound", "campus_core", ("856290140", "-1231582014")),
+                ("outbound", "campus_core", ("856290140", "-37731470", "472431976")),
+                ("two_way", "campus_core", ("37731470", "856290137", "-36730545")),
             )
             for flow_dir, focus, waypoints in moto_campus_transits:
                 assert add_via(waypoints, subkind="campus_transit", flowDir=flow_dir, flowRole="campus_transit", focus=focus, campusOnly=True, gateHotspot=True, weight=5), f"Failed moto campus transit {waypoints}"
@@ -1616,6 +1644,9 @@ def route_pools(net):
                 ("~37731777", "37731470", "9990000007", "1106598510", "9990000006", "1106598512", "9990000004", "1106598524", "1196399766"),
                 ("~1231582014", "37731470", "596802431", "1222990805"),
                 ("~1231582014", "~472431975", KTX_GARAGE_WEST),
+                ("~37731777", "37731470", "596802431"),
+                ("~1231582014", "856290137", "1217463137"),
+                ("~37731777", "~1231582014", "856290137"),
                 # Cổng số 1 & C7-C9 Đại Cồ Việt
                 ("~704626470", "179997645", "905363915", "1217463138", "1217463137"),
                 ("~704626470", "856290146", "905363915", "1217463138", "1197061361"),
@@ -1710,12 +1741,28 @@ def route_pools(net):
 
         if not routes:
             raise RuntimeError(f"No connected {category} routes; starts={len(starts)}, ends={len(ends)}")
+        tdn_ways = {"1231582014", "37731777", "856290137", "856290140", "37731470"}
+        tdn_edges = {
+            "1231582014#2", "-1231582014#2",
+            "37731777#0", "-37731777#0",
+            "856290137#0", "856290140#3",
+            "37731470#4", "-37731470#4",
+        }
         for route in routes:
             assert route.get("flowDir") in VALID_FLOW_DIRS, f"Invalid flowDir on {route['id']}: {route.get('flowDir')}"
             assert route.get("focus") in VALID_ROUTE_FOCUSES, f"Invalid focus on {route['id']}: {route.get('focus')}"
             assert route.get("flowRole"), f"Missing flowRole on {route['id']}"
             used = {source_id_str(e) for e in route["edges"]}
             assert not ({KTX_GARAGE_EAST, KTX_GARAGE_WEST} <= used), f"Route bridges split garage: {route['id']}"
+            used_edges = set(route["edges"])
+            used_crossings = set(route.get("crossings", ()))
+            if (
+                route.get("tdnHotspot")
+                or (used_edges & tdn_edges)
+                or any(c.startswith(":283127795_c") for c in used_crossings)
+                or len(used & tdn_ways) >= 2
+            ):
+                route["tdnHotspot"] = True
         pools[category] = routes
     save_json(ROOT / "sumo/pilot.routes.json", pools)
     return {key: len(value) for key, value in pools.items()}

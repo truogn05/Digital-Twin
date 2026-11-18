@@ -1,7 +1,9 @@
 <?xml version='1.0' encoding='utf-8'?>
 <routes>
-  <vType id="car" vClass="passenger" color="0,160,255" length="3.8" width="1.52" minGap="0.65" tau="0.7" accel="3.0" decel="4.5" sigma="0.3" maxSpeed="16.67" />
-  <vType id="motorcycle" vClass="motorcycle" color="255,185,35" length="1.6" width="0.56" minGap="0.35" tau="0.4" accel="3.6" decel="5.0" sigma="0.35" maxSpeed="14.5" speedDev="0.12" />
+  <vType id="car" vClass="passenger" color="0,160,255" length="3.8" width="1.52" minGap="0.65" tau="0.75" accel="2.8" decel="4.5" sigma="0.30" maxSpeed="13.5" speedDev="0.16" />
+  <vType id="motorcycle" vClass="motorcycle" color="255,185,35" length="1.6" width="0.56" minGap="0.35" tau="0.45" accel="3.8" decel="5.0" sigma="0.35" maxSpeed="14.8" speedDev="0.24" lcSpeedGain="3.0" lcCooperative="0.3" lcKeepRight="0.0" />
+  <vType id="moto_fast" vClass="motorcycle" color="255,185,35" length="1.6" width="0.56" minGap="0.35" tau="0.40" accel="4.4" decel="5.5" sigma="0.30" maxSpeed="17.5" speedDev="0.18" lcSpeedGain="4.5" lcCooperative="0.2" lcKeepRight="0.0" />
+  <vType id="moto_slow" vClass="motorcycle" color="255,185,35" length="1.6" width="0.56" minGap="0.45" tau="0.55" accel="2.6" decel="4.5" sigma="0.45" maxSpeed="10.2" speedDev="0.14" />
   <vType id="pedestrian" vClass="pedestrian" color="70,210,160" maxSpeed="1.4" />
   <vType id="ped_normal" vClass="pedestrian" color="70,210,160" maxSpeed="1.35" speedDev="0.12" />
   <vType id="ped_fast" vClass="pedestrian" color="70,210,160" maxSpeed="1.65" speedDev="0.15" />

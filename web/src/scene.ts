@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Entity, Footprint, Kind, MapData, State, XY } from './types.ts';
 import { bodyPosition, interpolateEntity } from './spatial.ts';
+import { computeChaoticPoses } from './chaosTraffic.ts';
 import { MapCameraController, type WorldBounds } from './camera.ts';
 import {
   buildBuildingsLayer,
@@ -15,33 +16,6 @@ import { TrafficLightLayer } from './trafficLights.ts';
 const COLORS = { motorcycle: 0xc48513, car: 0x277fb4, pedestrian: 0x39834d };
 const SITTING_COLOR = 0x2b6e5f;
 const INCIDENT_COLOR = 0xdc2626;
-
-function vehicleStagger(id: string, kind: Kind): { along: number; lat: number; yawRad: number } {
-  let h = 2166136261;
-  for (let i = 0; i < id.length; i++) {
-    h ^= id.charCodeAt(i);
-    h = Math.imul(h, 16777619);
-  }
-  const u1 = ((h >>> 0) % 1000) / 999 - 0.5;
-  const u2 = (((h >>> 10) ^ h) & 0x3ff) / 1023 - 0.5;
-  const u3 = (((h >>> 20) ^ h) & 0x3ff) / 1023 - 0.5;
-  if (kind === 'motorcycle') {
-    const slot = ((h >>> 5) & 3) - 1.5; // -1.5, -0.5, +0.5, +1.5 (4 abreast tracks)
-    return {
-      along: u1 * 1.3,
-      lat: slot * 0.62 + u2 * 0.22,
-      yawRad: u3 * 0.11,
-    };
-  }
-  if (kind === 'car') {
-    return {
-      along: u1 * 0.3,
-      lat: u2 * 0.24,
-      yawRad: u3 * 0.03,
-    };
-  }
-  return { along: 0, lat: 0, yawRad: 0 };
-}
 
 export class TrafficScene {
   private scene = new THREE.Scene();
@@ -68,6 +42,8 @@ export class TrafficScene {
   private frozen?: Entity[];
   private lastHeading = Number.NaN;
   private trafficDirty = true;
+  private chaosTimeSec = 0;
+  private lastFrameMs = performance.now();
   private animation = 0;
   private resizeObserver: ResizeObserver;
 
@@ -173,11 +149,19 @@ export class TrafficScene {
   }
 
   home(topDown = false) {
-    const bounds = this.map?.bounds;
-    const span = bounds ? Math.max(bounds[2] - bounds[0], bounds[3] - bounds[1]) : 1100;
+    const origin = this.map?.origin ?? [459.23, 606.87];
+    const tdnAssembly = this.map?.signalAssemblies?.find((a) => a.id === 'GS_283127795');
+    const tdnSumoX = tdnAssembly?.x ?? 459.23;
+    const tdnSumoY = tdnAssembly?.y ?? 606.87;
+    const tdnX = tdnSumoX - origin[0];
+    const tdnZ = -(tdnSumoY - origin[1]);
     this.controls.setView(
-      new THREE.Vector3(topDown ? 0 : span * 0.48, span * (topDown ? 1.5 : 1.05), topDown ? 0.01 : span * 0.8),
-      new THREE.Vector3(0, 0, 0),
+      new THREE.Vector3(
+        topDown ? tdnX : tdnX + 95,
+        topDown ? 260 : 110,
+        topDown ? tdnZ + 0.01 : tdnZ + 125,
+      ),
+      new THREE.Vector3(tdnX, 0, tdnZ),
     );
   }
 
@@ -411,8 +395,15 @@ export class TrafficScene {
 
   private drawTraffic() {
     if (!this.map) return;
+    const nowMs = performance.now();
+    if (!this.paused) {
+      this.chaosTimeSec += Math.min(0.1, Math.max(0, (nowMs - this.lastFrameMs) * 0.001));
+    }
+    this.lastFrameMs = nowMs;
+    const posedEntities = this.poses();
+    const chaoticPoses = computeChaoticPoses(posedEntities, this.map.origin, this.chaosTimeSec);
     const grouped: Record<Kind, Entity[]> = { car: [], motorcycle: [], pedestrian: [] };
-    this.poses().forEach((entity) => grouped[entity.type]?.push(entity));
+    posedEntities.forEach((entity) => grouped[entity.type]?.push(entity));
     for (const kind of ['car', 'motorcycle', 'pedestrian'] as Kind[]) {
       const entities = grouped[kind];
       let mesh = this.batches.get(kind);
@@ -426,14 +417,17 @@ export class TrafficScene {
       }
       mesh.count = entities.length;
       entities.forEach((entity, i) => {
-        let [x, z] = bodyPosition(entity, this.map!.origin);
-        let yaw = -entity.angle * Math.PI / 180;
-        if (kind === 'motorcycle' || kind === 'car') {
-          const { along, lat, yawRad } = vehicleStagger(entity.id, kind);
-          const headingRad = entity.angle * Math.PI / 180;
-          x += Math.sin(headingRad) * along + Math.cos(headingRad) * lat;
-          z += -Math.cos(headingRad) * along + Math.sin(headingRad) * lat;
-          yaw += yawRad;
+        const pose = chaoticPoses.get(entity.id);
+        let x: number;
+        let z: number;
+        let yaw: number;
+        if (pose) {
+          x = pose.x;
+          z = pose.z;
+          yaw = pose.yaw;
+        } else {
+          [x, z] = bodyPosition(entity, this.map!.origin);
+          yaw = -entity.angle * Math.PI / 180;
         }
         const sitting = kind === 'pedestrian' && entity.pose === 'sit';
         const height = sitting ? 0.98 : kind === 'pedestrian' ? 1.48 : kind === 'car' ? 1.24 : 0.88;
