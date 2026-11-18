@@ -16,6 +16,8 @@ from scripts.build_network import (
     CLIPS,
     CLOSED_GATE_WAY,
     CONNECTORS,
+    EXTERNAL_MOTO_EXCLUDED_WAYS,
+    EXTERNAL_PED_EXCLUDED_WAYS,
     HUST_CORRIDOR,
     HUST_GATES,
     KTX_GARAGE_EAST,
@@ -25,6 +27,8 @@ from scripts.build_network import (
     PARKING_CLUSTERS,
     ROOT,
     SYNTHETIC_BLUE_WAYS,
+    VALID_FLOW_DIRS,
+    VALID_ROUTE_FOCUSES,
     check_coverage,
     source_id,
     sumolib,
@@ -249,6 +253,61 @@ class NetworkCoverageTests(unittest.TestCase):
             self.assertIn("y", pt)
             self.assertIn("angle", pt)
             self.assertFalse(buildings.contains(Point(pt["x"], pt["y"])), f"Dwell point inside building: {pt}")
+
+    def test_every_route_has_valid_directional_metadata_and_external_isolation(self):
+        for category, routes in self.pools.items():
+            self.assertTrue(routes, category)
+            for route in routes:
+                self.assertIn(route.get("flowDir"), VALID_FLOW_DIRS, route["id"])
+                self.assertIn(route.get("focus"), VALID_ROUTE_FOCUSES, route["id"])
+                self.assertTrue(isinstance(route.get("flowRole"), str) and route["flowRole"], route["id"])
+                used_ways = {source_id(self.net.getEdge(eid)) for eid in route["edges"]}
+                if route.get("subkind") == "external":
+                    self.assertNotIn("campusOnly", route, route["id"])
+                    self.assertEqual(route["flowDir"], "external", route["id"])
+                    if category == "pedestrian":
+                        self.assertTrue(used_ways.isdisjoint(ALL_YELLOW_WAYS | KTX_PATHS), f"External ped entered yellow/KTX: {route['id']}")
+                        self.assertTrue(used_ways.isdisjoint(EXTERNAL_PED_EXCLUDED_WAYS), f"External ped entered campus: {route['id']}")
+                    elif category == "motorcycle":
+                        self.assertTrue(used_ways.isdisjoint(HUST_CORRIDOR | KTX_PATHS), f"External moto entered HUST/KTX: {route['id']}")
+                        self.assertTrue(used_ways.isdisjoint(EXTERNAL_MOTO_EXCLUDED_WAYS), f"External moto entered campus: {route['id']}")
+                else:
+                    self.assertTrue(route.get("campusOnly"), f"Campus/KTX/gate route missing campusOnly: {route['id']}")
+
+    def test_directional_inbound_outbound_and_ktx_coverage(self):
+        moto_routes = self.pools["motorcycle"]
+        for pid in PARKING_CLUSTERS:
+            inbound = [r for r in moto_routes if r.get("parkingId") == pid and r.get("subkind") == "to_parking"]
+            outbound = [r for r in moto_routes if r.get("parkingId") == pid and r.get("subkind") == "from_parking"]
+            self.assertGreaterEqual(len(inbound), 4, pid)
+            self.assertGreaterEqual(len(outbound), 4, pid)
+            self.assertTrue(all(r["flowDir"] == "inbound" and r["flowRole"] == "to_parking" for r in inbound), pid)
+            self.assertTrue(all(r["flowDir"] == "outbound" and r["flowRole"] == "from_parking" for r in outbound), pid)
+            if pid != "B6":
+                self.assertTrue(all(self.net.getEdge(r["edges"][0]).getName() in CLIPS for r in inbound), pid)
+                self.assertTrue(all(self.net.getEdge(r["edges"][-1]).getName() in CLIPS for r in outbound), pid)
+        self.assertGreaterEqual(sum(1 for r in moto_routes if r.get("focus") == "ktx"), 20)
+        self.assertGreaterEqual(sum(1 for r in moto_routes if r.get("subkind") == "campus_transit" and r.get("flowDir") == "inbound"), 6)
+        self.assertGreaterEqual(sum(1 for r in moto_routes if r.get("subkind") == "campus_transit" and r.get("flowDir") == "outbound"), 6)
+
+        ped_routes = self.pools["pedestrian"]
+        ped_ktx_routes = [r for r in ped_routes if any(source_id(self.net.getEdge(e)) in KTX_PATHS for e in r["edges"])]
+        self.assertGreaterEqual(len(ped_ktx_routes), 24)
+        for role, expected_dir, minimum in (
+            ("ktx_to_campus", "inbound", 12),
+            ("campus_to_ktx", "outbound", 12),
+            ("parking_to_hall", "inbound", 12),
+            ("hall_to_parking", "outbound", 12),
+            ("gate_to_campus", "inbound", 10),
+            ("campus_to_gate", "outbound", 10),
+            ("noon_circulation", "two_way", 40),
+        ):
+            matched = [r for r in ped_routes if r.get("flowRole") == role]
+            self.assertGreaterEqual(len(matched), minimum, role)
+            self.assertTrue(all(r["flowDir"] == expected_dir for r in matched), role)
+        for pid in PARKING_CLUSTERS:
+            self.assertTrue(any(r.get("parkingId") == pid and r.get("flowRole") == "parking_to_hall" for r in ped_routes), pid)
+            self.assertTrue(any(r.get("parkingId") == pid and r.get("flowRole") == "hall_to_parking" for r in ped_routes), pid)
 
 
 if __name__ == "__main__":

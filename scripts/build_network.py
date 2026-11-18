@@ -88,6 +88,25 @@ PARKING_CLUSTERS = {
     "B6": {"polygons": ("1219506440",), "moto_ways": (KTX_GARAGE_EAST, KTX_GARAGE_WEST), "approach_ways": ("596802431", "1231582014"), "ped_ways": (KTX_GARAGE_EAST, KTX_GARAGE_WEST, "596802431")},
     "B13": {"polygons": ("1219506441",), "moto_ways": ("708550654",), "approach_ways": ("472431976",), "ped_ways": ("708550654", "1106598535")},
 }
+EXTERNAL_PED_EXCLUDED_WAYS = (
+    ALL_YELLOW_WAYS
+    | CAMPUS_SPINES
+    | HUST_CORRIDOR
+    | KTX_PATHS
+    | CAMPUS_BLUE_ROADS
+    | SYNTHETIC_BLUE_WAYS
+)
+EXTERNAL_MOTO_EXCLUDED_WAYS = (
+    HUST_CORRIDOR
+    | KTX_PATHS
+    | CAMPUS_SPINES
+    | CAMPUS_BLUE_ROADS
+    | SYNTHETIC_BLUE_WAYS
+    | ALL_YELLOW_WAYS
+)
+KTX_FOCUS_WAYS = KTX_PATHS | {"708550654", "1106598535", "1272194481"}
+VALID_FLOW_DIRS = frozenset({"inbound", "outbound", "two_way", "external"})
+VALID_ROUTE_FOCUSES = frozenset({"campus_core", "ktx", "gate_surrounding", "perimeter"})
 HUST_RULES = "https://hust.edu.vn/vi/news/hoat-dong-chung/dai-hoc-bach-khoa-ha-noi-trien-khai-quy-dinh-giao-thong-moi-trong-khuon-vien-dai-hoc-655290.html"
 
 
@@ -758,12 +777,18 @@ def _ped_enter_cost(edge):
     return 0.2
 
 
-def _build_pedestrian_graph(net):
+def _build_pedestrian_graph(net, excluded_ways=None):
     """Build strict SUMO walkingarea graph connected only by pedestrian edges and crossings."""
     adj = {}
+    excluded = excluded_ways or set()
     for edge in net.getEdges(withInternal=True):
         fn = edge.getFunction()
         if fn not in ("", "crossing") or not edge.allows("pedestrian"):
+            continue
+        if excluded and (
+            (fn == "" and (source_id(edge) in excluded or edge.getID().startswith("med_")))
+            or (fn == "crossing" and is_campus_internal_crossing(edge))
+        ):
             continue
         in_was = [w.getID() for w in edge.getIncoming() if w.getFunction() == "walkingarea"]
         out_was = [w.getID() for w in edge.getOutgoing() if w.getFunction() == "walkingarea"]
@@ -784,6 +809,45 @@ def _build_pedestrian_graph(net):
     for wa in adj:
         adj[wa].sort(key=lambda item: (item[0], item[1].getID()))
     return adj
+
+
+def _veh_shortest_path(start, end, vclass, excluded_ways=None):
+    """Find shortest SUMO-valid vehicle edge path excluding specified source ways."""
+    excluded = excluded_ways or set()
+    if source_id(start) in excluded or source_id(end) in excluded:
+        return None, float("inf")
+    if start == end:
+        return [start], max(0.5, start.getLength())
+    start_cost = max(0.5, start.getLength())
+    pq = [(start_cost, 0, start)]
+    best = {start.getID(): start_cost}
+    parents = {}
+    counter = 0
+    while pq:
+        cost, _, u = heapq.heappop(pq)
+        uid = u.getID()
+        if cost > best.get(uid, float("inf")):
+            continue
+        if u == end:
+            path = [u]
+            while u.getID() in parents:
+                u = parents[u.getID()]
+                path.append(u)
+            path.reverse()
+            return path, cost
+        for v, conns in sorted(u.getOutgoing().items(), key=lambda item: item[0].getID()):
+            if v.getFunction() != "" or not v.allows(vclass) or source_id(v) in excluded:
+                continue
+            if not any(c.getFrom().allows(vclass) and c.getTo().allows(vclass) for c in conns):
+                continue
+            nc = cost + max(0.5, v.getLength())
+            vid = v.getID()
+            if nc < best.get(vid, float("inf")):
+                best[vid] = nc
+                parents[vid] = u
+                counter += 1
+                heapq.heappush(pq, (nc, counter, v))
+    return None, float("inf")
 
 
 def _ped_edge_was(edge):
@@ -949,11 +1013,15 @@ def _safe_positions(norm_edges, subkind=""):
 def route_pools(net):
     pools = {}
     ped_adj = _build_pedestrian_graph(net)
+    external_ped_adj = _build_pedestrian_graph(net, excluded_ways=EXTERNAL_PED_EXCLUDED_WAYS)
     crossing_by_prefix = {}
     for edge in net.getEdges(withInternal=True):
         if edge.getFunction() == "crossing":
             nid = edge.getFromNode().getID()
             crossing_by_prefix.setdefault(nid, []).append(edge)
+
+    def _focus_for_ways(way_ids, default="campus_core"):
+        return "ktx" if (set(way_ids) & KTX_FOCUS_WAYS) else default
 
     for category, vclass in (("motorcycle", "motorcycle"), ("car", "passenger"), ("pedestrian", "pedestrian")):
         edges = sorted((e for e in net.getEdges() if e.getFunction() == "" and e.allows(vclass)), key=lambda e: e.getID())
@@ -964,23 +1032,27 @@ def route_pools(net):
             return len(neighbors) == 1
 
         def way_edges(wid, ignore_sign=False):
-            raw = wid.lstrip("-")
+            clean = wid.lstrip("~")
+            raw = clean.lstrip("-")
             if wid.startswith("@"):
                 pref = wid[1:]
                 group = [e for nid, cs in crossing_by_prefix.items() if nid.startswith(pref) for e in cs]
                 assert group, f"No crossing for {wid}"
                 return group
-            if ignore_sign or (category == "pedestrian" and not wid.startswith("-")):
+            if ignore_sign or (category == "pedestrian" and not clean.startswith("-")):
                 group = [e for e in edges if source_id(e) == raw]
             else:
-                group = [e for e in edges if _edge_base_way(e) == wid]
+                group = [e for e in edges if _edge_base_way(e) == clean]
             assert group, f"No {category} edge for {wid}"
-            return sorted(group, key=lambda e: _edge_sort_key(e, reverse_idx=wid.startswith("-")))
+            return sorted(group, key=lambda e: _edge_sort_key(e, reverse_idx=clean.startswith("-")))
 
-        def add_via(waypoints, allow_reverse_pairs=False, allow_revisit=False, **flags):
+        def add_via(waypoints, allow_reverse_pairs=False, allow_revisit=False, ped_graph=None, **flags):
             if category == "pedestrian":
                 groups = [way_edges(w, ignore_sign=w.startswith("~")) for w in waypoints]
-                full = _ped_via_path(ped_adj, groups, prefer_rev_start=waypoints[0].startswith("-"))
+                active_adj = ped_graph if ped_graph is not None else (
+                    external_ped_adj if flags.get("subkind") == "external" else ped_adj
+                )
+                full = _ped_via_path(active_adj, groups, prefer_rev_start=waypoints[0].lstrip("~").startswith("-"))
                 if not full:
                     return False
                 norm = []
@@ -1057,7 +1129,13 @@ def route_pools(net):
                 if start != end and start.getFromNode() == end.getToNode():
                     continue
                 if category == "pedestrian":
-                    path, cost = _ped_shortest_path(net, ped_adj, [start], [end])
+                    path, cost = _ped_shortest_path(net, external_ped_adj, [start], [end])
+                    if not path:
+                        path, cost = _ped_shortest_path(net, ped_adj, [start], [end])
+                elif category == "motorcycle":
+                    path, cost = _veh_shortest_path(start, end, vclass, excluded_ways=EXTERNAL_MOTO_EXCLUDED_WAYS)
+                    if not path:
+                        path, cost = net.getShortestPath(start, end, vClass=vclass, withInternal=False)
                 else:
                     path, cost = net.getShortestPath(start, end, vClass=vclass, withInternal=False)
                 if path and sum(e.getLength() for e in path if e.getFunction() == "") >= 150:
@@ -1068,6 +1146,7 @@ def route_pools(net):
                     if not norm:
                         continue
                     sp, ms, ep = _safe_positions(norm, "external")
+                    used_ways = {source_id(e) for e in norm}
                     routes.append({
                         "id": f"{category}_{len(routes)}",
                         "edges": [e.getID() for e in norm],
@@ -1076,6 +1155,9 @@ def route_pools(net):
                         "maxStartPos": ms,
                         "endPos": ep,
                         "subkind": "external",
+                        "flowDir": "external",
+                        "flowRole": "external",
+                        "focus": "gate_surrounding" if (used_ways & CONNECTORS) else "perimeter",
                         "weight": 1,
                     })
 
@@ -1090,7 +1172,9 @@ def route_pools(net):
             ("163843398", "953227384", "1226367640", "1231582014", "37731777", "-946030639", "953227387", "702906185"),
             ("-838419184", "-472431976", "472431975", "1231582014", "37731777", "-946030627"),
         ):
-            add_via(waypoints, subkind="external", gateHotspot=True, weight=2)
+            ok = add_via(waypoints, subkind="external", flowDir="external", flowRole="external", focus="gate_surrounding", gateHotspot=True, weight=2)
+            if category != "pedestrian":
+                assert ok, f"Failed external hotspot {category} {waypoints}"
         for waypoints in (
             ("946030627", "-946030639", "38107924", "36730546", "-472431976", "709685353"),
             ("838419179", "163843398", "1231582014", "37731777", "-946030639", "38107924", "36730546", "472431976", "838419184"),
@@ -1098,7 +1182,9 @@ def route_pools(net):
             ("-838419184", "-472431976", "-36730546", "-38107924", "946030639", "-37731777", "-1231582014", "163843399", "704626468", "709685353"),
             ("28924692", "702906185", "-28924719", "838419184"),
         ):
-            add_via(waypoints, subkind="external", weight=1)
+            ok = add_via(waypoints, subkind="external", flowDir="external", flowRole="external", focus="gate_surrounding", weight=1)
+            if category != "pedestrian":
+                assert ok, f"Failed external connector {category} {waypoints}"
 
         if category != "car":
             for waypoints in (
@@ -1107,7 +1193,9 @@ def route_pools(net):
                 ("-838419184", "-28924715", "-1460717681", "946030639", "-37731777", "-1231582014", "-472431975", "-472431976", "709685353"),
                 ("163843398", "953227384", "1226367640", "-472431975", "472431976", "838419184"),
             ):
-                add_via(waypoints, subkind="external", weight=1)
+                ok = add_via(waypoints, subkind="external", flowDir="external", flowRole="external", focus="gate_surrounding", weight=1)
+                if category != "pedestrian":
+                    assert ok, f"Failed external street {category} {waypoints}"
 
         if category == "motorcycle":
 
@@ -1135,124 +1223,159 @@ def route_pools(net):
                     "maxStartPos": ms,
                     "endPos": ep,
                     "subkind": "campus_transit",
+                    "flowDir": "two_way",
+                    "flowRole": "campus_transit",
+                    "focus": "campus_core",
                     "campusOnly": True,
                     "gateHotspot": True,
-                    "weight": 6,
+                    "weight": 5,
                 })
 
-            for waypoints in (
-                ("856290140", "37731777", "-946030627"),
-                ("856290140", "37731777", "-946030639", "38107924", "36730546", "-472431976", "709685353"),
-                ("856290140", "-1231582014", "-472431975", "-472431976", "709685353"),
-                ("-856290139", "856290140", "37731777", "-946030639", "953227387", "702906185"),
-                ("856290142", "-856290139", "856290140", "37731777", "-946030627"),
-                ("856290142", "-856290139", "856290140", "-1231582014", "-1226367640", "-953227384", "163843399", "704626468", "709685353"),
-                ("-856290141", "856290142", "-856290139", "856290140", "37731777", "-946030627"),
-                ("1231582014", "856290137", "856290139", "856290143", "1196399803", "856290141"),
-                ("946030627", "-37731777", "856290137", "856290139", "856290143", "1196399803", "856290141"),
-                ("36730545", "856290140", "37731777", "-946030627"),
-                ("36730545", "856290140", "37731777", "-946030639", "38107924", "36730546", "472431976", "838419184"),
-                ("36730545", "856290140", "-1231582014", "-472431975", "472431976", "838419184"),
-                ("856290137", "-36730545"),
-                ("1231582014", "856290137", "-36730545"),
-                ("905363915", "179997645", "704626470", "704626468", "709685353"),
-                ("905363915", "-856290146", "704626470", "704626468", "709685353"),
-                ("838425491", "704626470", "-179997645", "905363915"),
-                ("838425491", "704626470", "856290146", "905363915"),
-                ("-1460717681", "946030639", "-946030627"),
-                ("28924715", "838419184"),
-            ):
-                assert add_via(waypoints, subkind="campus_transit", campusOnly=True, gateHotspot=True, weight=5), f"Failed moto campus transit {waypoints}"
+            moto_campus_transits = (
+                # Outbound (campus -> perimeter)
+                ("outbound", "campus_core", ("856290140", "37731777", "-946030627")),
+                ("outbound", "campus_core", ("856290140", "37731777", "-946030639", "38107924", "36730546", "-472431976", "709685353")),
+                ("outbound", "campus_core", ("856290140", "-1231582014", "-472431975", "-472431976", "709685353")),
+                ("outbound", "campus_core", ("-856290139", "856290140", "37731777", "-946030639", "953227387", "702906185")),
+                ("outbound", "campus_core", ("856290142", "-856290139", "856290140", "37731777", "-946030627")),
+                ("outbound", "campus_core", ("856290142", "-856290139", "856290140", "-1231582014", "-1226367640", "-953227384", "163843399", "704626468", "709685353")),
+                ("outbound", "campus_core", ("-856290141", "856290142", "-856290139", "856290140", "37731777", "-946030627")),
+                ("outbound", "campus_core", ("36730545", "856290140", "37731777", "-946030627")),
+                ("outbound", "campus_core", ("36730545", "856290140", "37731777", "-946030639", "38107924", "36730546", "472431976", "838419184")),
+                ("outbound", "campus_core", ("36730545", "856290140", "-1231582014", "-472431975", "472431976", "838419184")),
+                ("outbound", "campus_core", ("905363915", "179997645", "704626470", "704626468", "709685353")),
+                ("outbound", "campus_core", ("905363915", "-856290146", "704626470", "704626468", "709685353")),
+                ("outbound", "campus_core", ("856290143", "1196399803", "856290141", "838425491", "962177672", "711379743", "711379742", "37370971", "708964307")),
+                # Inbound (perimeter -> campus)
+                ("inbound", "campus_core", ("1231582014", "856290137", "856290139", "856290143", "1196399803", "856290141")),
+                ("inbound", "campus_core", ("946030627", "-37731777", "856290137", "856290139", "856290143", "1196399803", "856290141")),
+                ("inbound", "campus_core", ("1231582014", "856290137", "-36730545")),
+                ("inbound", "campus_core", ("838425491", "704626470", "-179997645", "905363915")),
+                ("inbound", "campus_core", ("838425491", "704626470", "856290146", "905363915")),
+                ("inbound", "campus_core", ("37370973", "838425491", "-856290141", "856290142", "-856290139", "856290140")),
+                ("inbound", "campus_core", ("-838419184", "-472431976", "37731470", "856290137", "856290139", "856290143")),
+                ("inbound", "campus_core", ("163843398", "953227384", "1226367640", "1231582014", "856290137", "-36730545")),
+                ("inbound", "campus_core", ("838419179", "813363002", "704626470", "856290146", "905363915", "-856290141", "856290142")),
+                # Internal / Gate-surrounding two-way circulation
+                ("two_way", "campus_core", ("856290137", "-36730545")),
+                ("two_way", "gate_surrounding", ("-1460717681", "946030639", "-946030627")),
+                ("two_way", "gate_surrounding", ("28924715", "838419184")),
+            )
+            for flow_dir, focus, waypoints in moto_campus_transits:
+                assert add_via(waypoints, subkind="campus_transit", flowDir=flow_dir, flowRole="campus_transit", focus=focus, campusOnly=True, gateHotspot=True, weight=5), f"Failed moto campus transit {waypoints}"
 
             # North D5 stub loop (1217463138 -> 1217463139) with turnaround
             for waypoints in (
                 ("-179997645", "-905363915", "1217463138", "1217463139", "905363915", "856290141"),
                 ("838425491", "704626470", "856290146", "-905363915", "1217463138", "1217463139", "905363915", "179997645"),
             ):
-                assert add_via(waypoints, allow_reverse_pairs=True, subkind="campus_transit", campusOnly=True, gateHotspot=True, weight=4), f"Failed 1217463138 loop {waypoints}"
+                assert add_via(waypoints, allow_reverse_pairs=True, subkind="campus_transit", flowDir="two_way", flowRole="campus_transit", focus="campus_core", campusOnly=True, gateHotspot=True, weight=4), f"Failed 1217463138 loop {waypoints}"
 
-            # 6 Parking Clusters: to_parking (despawn) and from_parking (spawn)
+            # 6 Parking Clusters: to_parking (despawn, inbound) and from_parking (spawn, outbound)
             parking_moto_routes = (
                 # D4_6_8 (9990000001)
-                ("D4_6_8", "to_parking", ("37370973", "838425491", "-856290141", "856290142", "-183423974", SYNTH_D468_PARK)),
-                ("D4_6_8", "to_parking", ("838425491", "704626470", "856290146", "905363915", "-856290141", "856290142", "-183423974", SYNTH_D468_PARK)),
-                ("D4_6_8", "to_parking", ("838425491", "704626470", "-179997645", "905363915", "-856290141", "856290142", "-183423974", SYNTH_D468_PARK)),
-                ("D4_6_8", "to_parking", ("183423974", SYNTH_D468_PARK)),
-                ("D4_6_8", "from_parking", (f"-{SYNTH_D468_PARK}", "183423974", "856290142", "-856290139", "856290140", "37731777", "-946030627")),
-                ("D4_6_8", "from_parking", (f"-{SYNTH_D468_PARK}", "183423974", "856290142", "-856290139", "856290140", "-1231582014", "-1226367640", "-953227384", "709685353")),
-                ("D4_6_8", "from_parking", (f"-{SYNTH_D468_PARK}", "183423974", "856290142", "-856290139", "856290140", "-37731470", "472431976", "838419184")),
+                ("D4_6_8", "to_parking", 7, ("37370973", "838425491", "-856290141", "856290142", "-183423974", SYNTH_D468_PARK)),
+                ("D4_6_8", "to_parking", 7, ("838425491", "704626470", "856290146", "905363915", "-856290141", "856290142", "-183423974", SYNTH_D468_PARK)),
+                ("D4_6_8", "to_parking", 7, ("838419179", "813363002", "704626470", "-179997645", "905363915", "-856290141", "856290142", "-183423974", SYNTH_D468_PARK)),
+                ("D4_6_8", "to_parking", 7, ("28924692", "838419183", "946030639", "708533143", "704606544", "838419185", "838425490", "838425491", "-856290141", "856290142", "-183423974", SYNTH_D468_PARK)),
+                ("D4_6_8", "from_parking", 7, (f"-{SYNTH_D468_PARK}", "183423974", "856290142", "-856290139", "856290140", "37731777", "-946030627")),
+                ("D4_6_8", "from_parking", 7, (f"-{SYNTH_D468_PARK}", "183423974", "856290142", "-856290139", "856290140", "-1231582014", "-1226367640", "-953227384", "163843399", "704626468", "709685353")),
+                ("D4_6_8", "from_parking", 7, (f"-{SYNTH_D468_PARK}", "183423974", "856290142", "-856290139", "856290140", "-37731470", "472431976", "838419184")),
+                ("D4_6_8", "from_parking", 7, (f"-{SYNTH_D468_PARK}", "183423974", "856290142", "-856290139", "856290140", "37731777", "708533143", "704606544", "838419185")),
                 # D7_9 (1106598504)
-                ("D7_9", "to_parking", ("946030627", "-37731777", "856290137", "-36730545", "-1106598502", "1106598504")),
-                ("D7_9", "to_parking", ("1231582014", "856290137", "-36730545", "-1106598502", "1106598504")),
-                ("D7_9", "to_parking", ("163843398", "953227384", "1226367640", "1231582014", "856290137", "-36730545", "-1106598502", "1106598504")),
-                ("D7_9", "from_parking", ("-1106598504", "1106598502", "36730545", "856290140", "37731777", "-946030627")),
-                ("D7_9", "from_parking", ("-1106598504", "1106598502", "36730545", "856290140", "-1231582014", "-472431975", "472431976", "838419184")),
-                # D3_5 (1196399806, 1445974102, -1206943184, -1206943185 + aisles)
-                ("D3_5", "to_parking", ("856290142", "-856290139", "856290140", "1106598528", "1196399806")),
-                ("D3_5", "to_parking", ("36730545", "856290140", "1106598528", "1445974103", "1445974101", "1445974102")),
-                ("D3_5", "to_parking", ("856290142", "-856290139", "856290140", "1106598528", "-1206943188", "-1206943187", "-1206943184")),
-                ("D3_5", "to_parking", ("36730545", "856290140", "1106598528", "-1206943189", "-1206943186", "-1206943185")),
-                ("D3_5", "from_parking", ("-1196399806", "-1106598528", "856290140", "37731777", "-946030627")),
-                ("D3_5", "from_parking", ("-1445974102", "-1445974101", "-1445974103", "-1196399806", "-1106598528", "856290140", "-1231582014", "-1226367640", "709685353")),
-                ("D3_5", "from_parking", ("1206943184", "1206943187", "1206943188", "-1106598528", "856290140", "37731777", "-946030627")),
-                ("D3_5", "from_parking", ("1206943185", "1206943186", "1206943189", "-1106598528", "856290140", "-1231582014", "709685353")),
+                ("D7_9", "to_parking", 7, ("946030627", "-37731777", "856290137", "-36730545", "-1106598502", "1106598504")),
+                ("D7_9", "to_parking", 7, ("163843398", "953227384", "1226367640", "1231582014", "856290137", "-36730545", "-1106598502", "1106598504")),
+                ("D7_9", "to_parking", 7, ("-838419184", "-472431976", "37731470", "856290137", "-36730545", "-1106598502", "1106598504")),
+                ("D7_9", "to_parking", 7, ("37370973", "838425491", "-856290141", "856290142", "-856290139", "-36730545", "-1106598502", "1106598504")),
+                ("D7_9", "from_parking", 7, ("-1106598504", "1106598502", "36730545", "856290140", "37731777", "-946030627")),
+                ("D7_9", "from_parking", 7, ("-1106598504", "1106598502", "36730545", "856290140", "-1231582014", "-472431975", "472431976", "838419184")),
+                ("D7_9", "from_parking", 7, ("-1106598504", "1106598502", "36730545", "856290139", "856290143", "1196399803", "856290141", "838425491", "962177672", "711379743", "711379742", "37370971", "708964307")),
+                ("D7_9", "from_parking", 7, ("-1106598504", "1106598502", "36730545", "856290140", "-1231582014", "-1226367640", "-953227384", "163843399", "704626468", "709685353")),
+                # D3_5 (1196399806, 1445974102, -1206943184, -1206943185 + aisles; full perimeter OD)
+                ("D3_5", "to_parking", 6, ("946030627", "-37731777", "856290137", "856290140", "1106598528", "1196399806")),
+                ("D3_5", "to_parking", 6, ("163843398", "953227384", "1226367640", "1231582014", "856290137", "856290140", "1106598528", "1445974103", "1445974101", "1445974102")),
+                ("D3_5", "to_parking", 6, ("37370973", "838425491", "-856290141", "856290142", "-856290139", "856290140", "1106598528", "-1206943188", "-1206943187", "-1206943184")),
+                ("D3_5", "to_parking", 6, ("-838419184", "-472431976", "37731470", "856290137", "856290140", "1106598528", "-1206943189", "-1206943186", "-1206943185")),
+                ("D3_5", "to_parking", 6, ("838419179", "813363002", "704626470", "856290146", "905363915", "-856290141", "856290142", "-856290139", "856290140", "1106598528", "1196399806")),
+                ("D3_5", "from_parking", 6, ("-1196399806", "-1106598528", "856290140", "37731777", "-946030627")),
+                ("D3_5", "from_parking", 6, ("-1445974102", "-1445974101", "-1445974103", "-1196399806", "-1106598528", "856290140", "-1231582014", "-1226367640", "-953227384", "163843399", "704626468", "709685353")),
+                ("D3_5", "from_parking", 6, ("1206943184", "1206943187", "1206943188", "-1106598528", "856290140", "-37731470", "472431976", "838419184")),
+                ("D3_5", "from_parking", 6, ("1206943185", "1206943186", "1206943189", "-1106598528", "856290140", "856290137", "856290139", "856290143", "1196399803", "856290141", "838425491", "962177672", "711379743", "711379742", "37370971", "708964307")),
+                ("D3_5", "from_parking", 6, ("-1196399806", "-1106598528", "856290140", "37731777", "708533143", "704606544", "838419185")),
                 # B1 (596802417 -> 9990000002)
-                ("B1", "to_parking", ("946030627", "-37731777", "-37731470", "596802417", SYNTH_B1_SPUR)),
-                ("B1", "to_parking", ("856290140", "-37731470", "596802417", SYNTH_B1_SPUR)),
-                ("B1", "to_parking", ("163843398", "953227384", "1226367640", "-472431975", "37731470", "596802417", SYNTH_B1_SPUR)),
-                ("B1", "to_parking", ("-838419184", "37731470", "596802417", SYNTH_B1_SPUR)),
-                ("B1", "from_parking", (f"-{SYNTH_B1_SPUR}", "-596802417", "37731470", "37731777", "-946030627")),
-                ("B1", "from_parking", (f"-{SYNTH_B1_SPUR}", "-596802417", "-37731470", "-472431976", "709685353")),
-                ("B1", "from_parking", (f"-{SYNTH_B1_SPUR}", "-596802417", "37731470", "856290137", "-36730545")),
+                ("B1", "to_parking", 7, ("946030627", "-37731777", "-37731470", "596802417", SYNTH_B1_SPUR)),
+                ("B1", "to_parking", 7, ("37370973", "838425491", "-856290141", "856290142", "-856290139", "856290140", "-37731470", "596802417", SYNTH_B1_SPUR)),
+                ("B1", "to_parking", 7, ("163843398", "953227384", "1226367640", "-472431975", "37731470", "596802417", SYNTH_B1_SPUR)),
+                ("B1", "to_parking", 7, ("-838419184", "-472431976", "37731470", "596802417", SYNTH_B1_SPUR)),
+                ("B1", "from_parking", 7, (f"-{SYNTH_B1_SPUR}", "-596802417", "37731470", "37731777", "-946030627")),
+                ("B1", "from_parking", 7, (f"-{SYNTH_B1_SPUR}", "-596802417", "-37731470", "-472431976", "838419182", "704626467", "709685353")),
+                ("B1", "from_parking", 7, (f"-{SYNTH_B1_SPUR}", "-596802417", "-37731470", "472431976", "838419184")),
+                ("B1", "from_parking", 7, (f"-{SYNTH_B1_SPUR}", "-596802417", "37731470", "856290137", "856290139", "856290143", "1196399803", "856290141", "838425491", "962177672", "711379743", "711379742", "37370971", "708964307")),
                 # B13 (708550654)
-                ("B13", "to_parking", ("946030627", "-946030639", "38107924", "36730546", "708550654")),
-                ("B13", "to_parking", ("163843398", "953227384", "1226367640", "1231582014", "-37731470", "596802431", "897520484", "708550654")),
-                ("B13", "to_parking", ("-838419184", "-472431976", "708550654")),
-                ("B13", "from_parking", ("-708550654", "-472431976", "472431975", "1231582014", "37731777", "-946030627")),
-                ("B13", "from_parking", ("-708550654", "472431976", "838419184")),
-                ("B13", "from_parking", ("-708550654", "-897520484", "37731470", "856290137")),
-                # B6 (KTX_GARAGE_EAST / KTX_GARAGE_WEST)
-                ("B6", "from_parking", (f"-{KTX_GARAGE_EAST}", "-596802431", "37731470", "37731777", "-946030627")),
-                ("B6", "from_parking", (f"-{KTX_GARAGE_EAST}", "-596802431", "37731470", "-1231582014", "-1226367640", "-953227384", "163843399", "704626468", "709685353")),
-                ("B6", "from_parking", (f"-{KTX_GARAGE_EAST}", "-596802431", "-37731470", "838419184")),
-                ("B6", "from_parking", (f"-{KTX_GARAGE_EAST}", "-596802431", "897520484", "838419184")),
-                ("B6", "from_parking", (f"-{KTX_GARAGE_EAST}", "-596802431", "-1222990805")),
-                ("B6", "to_parking", ("946030627", "-37731777", "-37731470", "596802431", KTX_GARAGE_EAST)),
-                ("B6", "to_parking", ("163843398", "953227384", "1226367640", "1231582014", "-37731470", "596802431", KTX_GARAGE_EAST)),
-                ("B6", "to_parking", ("-838419184", "37731470", "596802431", KTX_GARAGE_EAST)),
-                ("B6", "to_parking", ("-838419184", "-897520484", "596802431", KTX_GARAGE_EAST)),
-                ("B6", "to_parking", ("1222990805", "596802431", KTX_GARAGE_EAST)),
-                ("B6", "from_parking", (f"-{KTX_GARAGE_WEST}", "1231582014", "37731777", "-946030627")),
-                ("B6", "from_parking", (f"-{KTX_GARAGE_WEST}", "-1226367640", "-953227384", "163843399", "704626468", "709685353")),
-                ("B6", "from_parking", (f"-{KTX_GARAGE_WEST}", "838419184")),
-                ("B6", "from_parking", (f"-{KTX_GARAGE_WEST}", "709685353")),
-                ("B6", "to_parking", ("-838419184", KTX_GARAGE_WEST)),
-                ("B6", "to_parking", ("946030627", "-37731777", "-1231582014", KTX_GARAGE_WEST)),
-                ("B6", "to_parking", ("163843398", "953227384", "1226367640", KTX_GARAGE_WEST)),
+                ("B13", "to_parking", 7, ("946030627", "-946030639", "38107924", "36730546", "708550654")),
+                ("B13", "to_parking", 7, ("163843398", "953227384", "1226367640", "1231582014", "-37731470", "596802431", "897520484", "708550654")),
+                ("B13", "to_parking", 7, ("-838419184", "-472431976", "708550654")),
+                ("B13", "to_parking", 7, ("838419179", "813363002", "704626470", "947077277", "704626468", "838419181", "472431976", "708550654")),
+                ("B13", "from_parking", 7, ("-708550654", "-472431976", "472431975", "1231582014", "37731777", "-946030627")),
+                ("B13", "from_parking", 7, ("-708550654", "472431976", "838419184")),
+                ("B13", "from_parking", 7, ("-708550654", "-472431976", "838419182", "704626467", "709685353")),
+                ("B13", "from_parking", 7, ("-708550654", "-897520484", "-596802431", "37731470", "856290137", "856290139", "856290143", "1196399803", "856290141", "838425491", "962177672", "708964307")),
+                # B6 (KTX_GARAGE_EAST / KTX_GARAGE_WEST; balanced weight=4 across 17 routes)
+                ("B6", "from_parking", 4, (f"-{KTX_GARAGE_EAST}", "-596802431", "37731470", "37731777", "-946030627")),
+                ("B6", "from_parking", 4, (f"-{KTX_GARAGE_EAST}", "-596802431", "37731470", "-1231582014", "-1226367640", "-953227384", "163843399", "704626468", "709685353")),
+                ("B6", "from_parking", 4, (f"-{KTX_GARAGE_EAST}", "-596802431", "-37731470", "838419184")),
+                ("B6", "from_parking", 4, (f"-{KTX_GARAGE_EAST}", "-596802431", "897520484", "838419184")),
+                ("B6", "from_parking", 4, (f"-{KTX_GARAGE_EAST}", "-596802431", "-1222990805")),
+                ("B6", "to_parking", 4, ("946030627", "-37731777", "-37731470", "596802431", KTX_GARAGE_EAST)),
+                ("B6", "to_parking", 4, ("163843398", "953227384", "1226367640", "1231582014", "-37731470", "596802431", KTX_GARAGE_EAST)),
+                ("B6", "to_parking", 4, ("-838419184", "37731470", "596802431", KTX_GARAGE_EAST)),
+                ("B6", "to_parking", 4, ("-838419184", "-897520484", "596802431", KTX_GARAGE_EAST)),
+                ("B6", "to_parking", 4, ("1222990805", "596802431", KTX_GARAGE_EAST)),
+                ("B6", "from_parking", 4, (f"-{KTX_GARAGE_WEST}", "1231582014", "37731777", "-946030627")),
+                ("B6", "from_parking", 4, (f"-{KTX_GARAGE_WEST}", "-1226367640", "-953227384", "163843399", "704626468", "709685353")),
+                ("B6", "from_parking", 4, (f"-{KTX_GARAGE_WEST}", "838419184")),
+                ("B6", "from_parking", 4, (f"-{KTX_GARAGE_WEST}", "709685353")),
+                ("B6", "to_parking", 4, ("-838419184", KTX_GARAGE_WEST)),
+                ("B6", "to_parking", 4, ("946030627", "-37731777", "-1231582014", KTX_GARAGE_WEST)),
+                ("B6", "to_parking", 4, ("163843398", "953227384", "1226367640", KTX_GARAGE_WEST)),
             )
-            for pid, subkind, waypoints in parking_moto_routes:
+            for pid, subkind, weight, waypoints in parking_moto_routes:
                 allow_loop = (pid == "D3_5" and any(w in waypoints for w in ("1206943184", "1206943185", "-1445974102")))
                 assert add_via(
                     waypoints,
                     allow_reverse_pairs=allow_loop,
                     allow_revisit=False,
                     subkind=subkind,
+                    flowDir="inbound" if subkind == "to_parking" else "outbound",
+                    flowRole=subkind,
+                    focus="ktx" if pid in {"B6", "B13"} else "campus_core",
                     parkingId=pid,
                     campusOnly=True,
                     gateHotspot=True,
-                    weight=8,
+                    weight=weight,
                 ), f"Failed parking {pid} {subkind} route {waypoints}"
 
             # Through-KTX courtyard (non-parking)
-            for waypoints in (
-                ("946030627", "-37731777", "-37731470", "596802431", "897520484", "838419184"),
-                ("-838419184", "-897520484", "37731470", "37731777", "-946030627"),
-                ("946030627", "-37731777", "-37731470", "596802431", "-1222990805"),
-                ("1222990805", "37731470", "37731777", "-946030627"),
-                ("-838419184", "-897520484", "-1222990805"),
-                ("1222990805", "897520484", "838419184"),
+            for flow_dir, waypoints in (
+                ("two_way", ("946030627", "-37731777", "-37731470", "596802431", "897520484", "838419184")),
+                ("two_way", ("-838419184", "-897520484", "37731470", "37731777", "-946030627")),
+                ("inbound", ("946030627", "-37731777", "-37731470", "596802431", "-1222990805")),
+                ("outbound", ("1222990805", "37731470", "37731777", "-946030627")),
+                ("inbound", ("-838419184", "-897520484", "-1222990805")),
+                ("outbound", ("1222990805", "897520484", "838419184")),
+                ("inbound", ("163843398", "953227384", "1226367640", "1231582014", "-37731470", "596802431", "-1222990805")),
+                ("outbound", ("1222990805", "-596802431", "37731470", "-1231582014", "-1226367640", "-953227384", "163843399", "704626468", "709685353")),
             ):
-                assert add_via(waypoints, subkind="campus_transit", campusOnly=True, gateHotspot=True, weight=4), f"Failed KTX transit route {waypoints}"
+                assert add_via(
+                    waypoints,
+                    subkind="campus_transit",
+                    flowDir=flow_dir,
+                    flowRole="campus_transit",
+                    focus="ktx",
+                    campusOnly=True,
+                    gateHotspot=True,
+                    weight=4,
+                ), f"Failed KTX transit route {waypoints}"
 
             covered_ways = {source_id_str(e) for r in routes for e in r["edges"]}
             signed_ktx = {e.split("#")[0].split(".")[0] for r in routes for e in r["edges"]}
@@ -1263,7 +1386,82 @@ def route_pools(net):
             assert not missing, f"Missing motorcycle coverage: {sorted(missing)}"
 
         elif category == "pedestrian":
-            # Chaotic bidirectional campus yellow walks between all plazas, lecture halls, KTX & all 6 parking clusters
+            # 1. KTX <-> Lecture Halls (ktx_to_campus inbound vs campus_to_ktx outbound)
+            ktx_hall_pairs = (
+                ("1222990805", "596802431", "37731470", "9990000007", "1106598510", "9990000006", "1106598512", "9990000004", "1106598524", "1196399766"),
+                ("1222990805", "596802431", "37731470", "856290137", "1217463137"),
+                ("1222990805", "596802431", "37731470", "856290137", "1217463137", "1197061361"),
+                ("1222990805", "596802431", "37731470", "9990000007", "1106598510", "596802417"),
+                ("1222990805", "897520484", "~472431976", "37731470", "9990000007", "1106598510", "1206838360", "1206838359", "1106598524", "1196399766", "1206423371", "1196399767", "1206423374", "596802481", "787639813"),
+                ("596802431", "37731470", "856290137", "856290140", "1206423374", "596802481", "787639813"),
+                ("596802431", "37731470", "9990000007", "1106598510", "9990000006", "1106598512", "9990000004", "1106598524", "1196399766", "1206423371", "1196399767", "596802481", "596802413", "1106598503", "1106598505"),
+                ("897520484", "~472431976", "37731470", "856290137", "1217463137"),
+                ("897520484", "~472431976", "37731470", "9990000007", "1106598510", "596802417"),
+                (KTX_GARAGE_EAST, "596802431", "37731470", "856290137", "1217463137", "1197061361"),
+                (KTX_GARAGE_EAST, "596802431", "37731470", "9990000007", "1106598510", "9990000006", "1106598512", "9990000004", "1106598524", "1196399766"),
+                (KTX_GARAGE_WEST, "~472431975", "~1231582014", "856290137", "1217463137"),
+                (KTX_GARAGE_WEST, "~472431975", "~1231582014", "856290137", "1206423371", "1196399767", "1206423374", "787639813"),
+                ("708550654", "897520484", "596802431", "37731470", "9990000007", "1106598510", "9990000006", "1106598512", "9990000004", "1106598524", "1196399766"),
+                ("708550654", "~472431976", "37731470", "856290137", "1217463137", "1197061361"),
+                ("708550654", "~472431976", "37731470", "9990000007", "1106598510", "596802417"),
+            )
+            for seq in ktx_hall_pairs:
+                assert add_via(seq, subkind="campus_walk", flowDir="inbound", flowRole="ktx_to_campus", focus="ktx", campusOnly=True, gateHotspot=True, weight=8), f"Failed ktx_to_campus {seq}"
+                assert add_via(tuple(reversed(seq)), subkind="campus_walk", flowDir="outbound", flowRole="campus_to_ktx", focus="ktx", campusOnly=True, gateHotspot=True, weight=8), f"Failed campus_to_ktx {seq}"
+
+            # 2. 6 Parking Clusters <-> Lecture Halls (parking_to_hall inbound vs hall_to_parking outbound)
+            parking_hall_pairs = (
+                ("D4_6_8", (SYNTH_D468_PARK, "183423974", "1206423369", "1207215781", "1207215782", "787639813")),
+                ("D4_6_8", (SYNTH_D468_PARK, "183423974", "1206423369", "1207215781", "856290142", "1206532587", "1196399756", "1196399742", "1207074263", "1207074264", "1197061361")),
+                ("D4_6_8", (SYNTH_D468_PARK, "183423974", "1206423369", "1207215781", "1207215782", "1206423374", "1196399767", "1206423371", "1196399766")),
+                ("D7_9", ("1106598504", "1106598505", "1106598503", "1445974105", "1207503723", "596802413", "787639813")),
+                ("D7_9", ("1106598504", "1106598503", "1445974105", "596802481", "1206423374", "1196399767", "1206423371", "1196399766", "1217463137")),
+                ("D7_9", ("1106598504", "1106598502", "36730545", "1217463137", "1197061361")),
+                ("D3_5", ("1196399806", "1106598528", "1206838359", "1106598524", "1196399766", "1217463137")),
+                ("D3_5", ("1196399806", "9990000004", "1106598524", "1196399766", "1206423371", "1196399767", "1206423374", "596802481", "787639813")),
+                ("D3_5", ("1196399806", "9990000004", "1106598512", "9990000006", "1106598510", "596802417")),
+                ("B1", (SYNTH_B1_SPUR, "596802417", "1106598510", "9990000006", "1106598512", "9990000004", "1106598524", "1196399766")),
+                ("B1", (SYNTH_B1_SPUR, "596802417", "1106598510", "1206838360", "1206838359", "1106598524", "1196399766", "1217463137", "1197061361")),
+                ("B1", (SYNTH_B1_SPUR, "596802417", "1106598510", "9990000006", "1106598512", "9990000004", "1106598524", "1196399766", "1206423371", "1196399767", "1206423374", "596802481", "787639813")),
+                ("B6", (KTX_GARAGE_EAST, "596802431", "37731470", "9990000007", "1106598510", "9990000006", "1106598512", "9990000004", "1106598524", "1196399766")),
+                ("B6", (KTX_GARAGE_EAST, "596802431", "37731470", "856290137", "1217463137")),
+                ("B6", (KTX_GARAGE_WEST, "~472431975", "~1231582014", "856290137", "1217463137", "1197061361")),
+                ("B13", ("708550654", "897520484", "596802431", "37731470", "9990000007", "1106598510", "596802417")),
+                ("B13", ("708550654", "~472431976", "37731470", "856290137", "1217463137")),
+            )
+            for pid, seq in parking_hall_pairs:
+                focus = "ktx" if pid in {"B6", "B13"} else "campus_core"
+                assert add_via(seq, subkind="campus_walk", flowDir="inbound", flowRole="parking_to_hall", focus=focus, parkingId=pid, campusOnly=True, weight=7), f"Failed parking_to_hall {pid} {seq}"
+                assert add_via(tuple(reversed(seq)), subkind="campus_walk", flowDir="outbound", flowRole="hall_to_parking", focus=focus, parkingId=pid, campusOnly=True, weight=7), f"Failed hall_to_parking {pid} {seq}"
+
+            # 3. Perimeter Gates / Sidewalks <-> Campus & KTX (gate_to_campus inbound vs campus_to_gate outbound)
+            gate_campus_pairs = (
+                # Cổng Parabol (Giải Phóng)
+                ("~838425491", "856290141", "856290142", "1206532587", "1196399756", "1196399742", "1207074263", "1207074264", "1197061361"),
+                ("~838425491", "9990000005", "1206423369", "1207215781", "1207215782", "787639813"),
+                ("~37370973", "~838425491", "9990000005", "1206423369", "183423974", "9990000003", "1207503723", "1445974105", "1106598503", "1106598505"),
+                # Cổng Trần Đại Nghĩa
+                ("~37731777", "856290137", "1217463137"),
+                ("~37731777", "37731470", "9990000007", "1106598510", "9990000006", "1106598512", "9990000004", "1106598524", "1196399766"),
+                ("~1231582014", "37731470", "596802431", "1222990805"),
+                ("~1231582014", "~472431975", KTX_GARAGE_WEST),
+                # Cổng số 1 & C7-C9 Đại Cồ Việt
+                ("~704626470", "179997645", "905363915", "1217463138", "1217463137"),
+                ("~704626470", "856290146", "905363915", "1217463138", "1197061361"),
+                ("~704626468", "838419181", "~472431976", "897520484", "1222990805"),
+                ("~838419180", "~953227384", "~1231582014", "37731470", "596802431", "1222990805"),
+                # Phố Tạ Quang Bửu (B1, KTX, B13, TQB South)
+                ("~472431976", "37731470", "9990000007", "1106598510", "596802417"),
+                ("~472431976", "897520484", "1222990805"),
+                ("838419181", "~472431976", "708550654"),
+                ("~838419184", "~472431976", "37731470", "9990000007", "1106598510", "9990000006", "1106598512", "9990000004", "1106598524", "1196399766"),
+            )
+            for seq in gate_campus_pairs:
+                focus = _focus_for_ways((w.lstrip("~-") for w in seq), default="gate_surrounding")
+                assert add_via(seq, subkind="campus_walk", flowDir="inbound", flowRole="gate_to_campus", focus=focus, campusOnly=True, gateHotspot=True, weight=7), f"Failed gate_to_campus {seq}"
+                assert add_via(tuple(reversed(seq)), subkind="campus_walk", flowDir="outbound", flowRole="campus_to_gate", focus=focus, campusOnly=True, gateHotspot=True, weight=7), f"Failed campus_to_gate {seq}"
+
+            # 4. Noon circulation & internal yellow walks (two_way)
             campus_walk_vias = (
                 # C1 north courtyard <-> D4-6-8 Plaza <-> Đường đôi north
                 ("1197061361", "1207074264", "1207074263", "1196399743", "1196399741", "1196399742", "1207215785", "824886232", "1206532588"),
@@ -1288,15 +1486,9 @@ def route_pools(net):
                 ("12229908062", "472431975", "897520484", "1272194481", "1106598535", "708550654"),
             )
             for seq in campus_walk_vias:
-                assert add_via(seq, subkind="campus_walk", campusOnly=True, gateHotspot=True, weight=8), f"Failed ped campus walk {seq}"
-                assert add_via(tuple(reversed(seq)), subkind="campus_walk", campusOnly=True, gateHotspot=True, weight=8), f"Failed reverse ped campus walk {seq}"
-
-            # Hub-pair bidirectional campus walks anchored at all 6 parking lots & plazas
-            hubs = (SYNTH_D468_PARK, "1106598504", "1196399806", SYNTH_B1_SPUR, KTX_GARAGE_EAST, KTX_GARAGE_WEST, "708550654", "1197061361", "1217463137", "1206532588", "787639813", "1106598512")
-            for i in range(0, len(hubs), 2):
-                a, b = hubs[i], hubs[(i + 5) % len(hubs)]
-                assert add_via((a, b), subkind="campus_walk", campusOnly=True, weight=6), f"Failed ped hub {a}->{b}"
-                assert add_via((b, a), subkind="campus_walk", campusOnly=True, weight=6), f"Failed ped hub {b}->{a}"
+                focus = _focus_for_ways(seq, default="campus_core")
+                assert add_via(seq, subkind="campus_walk", flowDir="two_way", flowRole="noon_circulation", focus=focus, campusOnly=True, gateHotspot=True, weight=6), f"Failed ped campus walk {seq}"
+                assert add_via(tuple(reversed(seq)), subkind="campus_walk", flowDir="two_way", flowRole="noon_circulation", focus=focus, campusOnly=True, gateHotspot=True, weight=6), f"Failed reverse ped campus walk {seq}"
 
             # Mid-block arbitrary street crossings (throttled by gatekeeper in simulation.py)
             midblock_specs = (
@@ -1316,10 +1508,11 @@ def route_pools(net):
                 ("b1_road", (SYNTH_B1_WALK, "@cross_37731470_0_1", "596802431")),
             )
             for cluster, seq in midblock_specs:
-                assert add_via(seq, subkind="campus_midblock_cross", crossCluster=cluster, campusOnly=True, gateHotspot=True, weight=5), f"Failed midblock {cluster} {seq}"
-                assert add_via(tuple(reversed(seq)), subkind="campus_midblock_cross", crossCluster=cluster, campusOnly=True, gateHotspot=True, weight=5), f"Failed reverse midblock {cluster} {seq}"
+                focus = _focus_for_ways(seq, default="campus_core")
+                assert add_via(seq, subkind="campus_midblock_cross", flowDir="two_way", flowRole="noon_circulation", focus=focus, crossCluster=cluster, campusOnly=True, gateHotspot=True, weight=5), f"Failed midblock {cluster} {seq}"
+                assert add_via(tuple(reversed(seq)), subkind="campus_midblock_cross", flowDir="two_way", flowRole="noon_circulation", focus=focus, crossCluster=cluster, campusOnly=True, gateHotspot=True, weight=5), f"Failed reverse midblock {cluster} {seq}"
 
-            # Curb/shared-lane chaos walks right along blue motorcycle roads & gate approaches
+            # Curb/shared-lane chaos walks right along blue motorcycle roads, KTX & gate approaches
             for seq in (
                 ("856290137", "856290139", "856290143", "1196399803", "856290141", "905363915"),
                 ("905363915", "856290140", "37731470", "596802431", "897520484", "708550654"),
@@ -1329,9 +1522,12 @@ def route_pools(net):
                 ("1196399803", "1217463139", "1197061361"),
                 ("596802431", "897520484", "1222990805"),
                 ("856290146", "905363915", "179997645"),
+                ("12229908062", "~472431975", "~472431976", "897520484", "1222990805"),
+                ("37731470", "9990000007", "1106598510", "596802417"),
             ):
-                assert add_via(seq, subkind="campus_lane_walk", campusOnly=True, gateHotspot=True, weight=4), f"Failed lane walk {seq}"
-                assert add_via(tuple(reversed(seq)), subkind="campus_lane_walk", campusOnly=True, gateHotspot=True, weight=4), f"Failed reverse lane walk {seq}"
+                focus = _focus_for_ways((w.lstrip("~-") for w in seq), default="campus_core")
+                assert add_via(seq, subkind="campus_lane_walk", flowDir="two_way", flowRole="noon_circulation", focus=focus, campusOnly=True, gateHotspot=True, weight=4), f"Failed lane walk {seq}"
+                assert add_via(tuple(reversed(seq)), subkind="campus_lane_walk", flowDir="two_way", flowRole="noon_circulation", focus=focus, campusOnly=True, gateHotspot=True, weight=4), f"Failed reverse lane walk {seq}"
 
             covered_ways = {source_id_str(e) for r in routes for e in r["edges"]}
             expected_ped = (
@@ -1343,6 +1539,12 @@ def route_pools(net):
 
         if not routes:
             raise RuntimeError(f"No connected {category} routes; starts={len(starts)}, ends={len(ends)}")
+        for route in routes:
+            assert route.get("flowDir") in VALID_FLOW_DIRS, f"Invalid flowDir on {route['id']}: {route.get('flowDir')}"
+            assert route.get("focus") in VALID_ROUTE_FOCUSES, f"Invalid focus on {route['id']}: {route.get('focus')}"
+            assert route.get("flowRole"), f"Missing flowRole on {route['id']}"
+            used = {source_id_str(e) for e in route["edges"]}
+            assert not ({KTX_GARAGE_EAST, KTX_GARAGE_WEST} <= used), f"Route bridges split garage: {route['id']}"
         pools[category] = routes
     save_json(ROOT / "sumo/pilot.routes.json", pools)
     return {key: len(value) for key, value in pools.items()}

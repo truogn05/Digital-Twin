@@ -8,19 +8,30 @@ import unittest
 from unittest.mock import MagicMock, patch
 
 from simulation import (
+    DEFAULT_SCENARIO,
+    DEFAULT_SIM_SPEED,
     KINDS,
     MAX_ACTIVE_MIDBLOCK_CROSSERS,
     PED_VTYPES_CAMPUS,
     PED_VTYPES_JAYWALK,
-    PRESETS,
     ROOT,
+    SCENARIO_IDS,
+    SCENARIOS,
+    SIM_SPEEDS,
+    TRANSITION_DURATION,
     Simulation,
+    _transition_blend,
     advance_demand,
+    scenario_route_weight,
     select_dwell_entities,
     validate_demand,
+    validate_scenario,
     validate_seed,
+    validate_sim_speed,
 )
 from run import handle_command
+
+HIGH_RATE_DEMAND = {"motorcycle": 24000, "car": 6000, "pedestrian": 12000}
 
 
 class DemandTests(unittest.TestCase):
@@ -28,6 +39,9 @@ class DemandTests(unittest.TestCase):
         state = Simulation().snapshot()
         self.assertEqual(state["networkId"], hashlib.sha256((ROOT / "sumo/pilot.net.xml").read_bytes()).hexdigest())
         self.assertIsNone(state["runId"])
+        self.assertEqual(state["scenario"], DEFAULT_SCENARIO)
+        self.assertEqual(state["simSpeed"], DEFAULT_SIM_SPEED)
+        self.assertIsNone(state["transition"])
 
     def test_mixed_network_or_routes_rejected_before_launch(self):
         for broken in ("networkId", "routesSha256"):
@@ -72,7 +86,7 @@ class DemandTests(unittest.TestCase):
     def test_validation_at_control_boundary(self):
         for value in (-1, math.inf, math.nan, True, "600", 100001, 10**400):
             with self.subTest(value=value), self.assertRaises(ValueError):
-                validate_demand({**PRESETS["low"], "car": value})
+                validate_demand({**SCENARIOS["normal"]["demand"], "car": value})
         with self.assertRaises(ValueError):
             validate_demand({"car": 1})
         for seed in (-1, True, 1.2, 2**31):
@@ -81,15 +95,246 @@ class DemandTests(unittest.TestCase):
 
     def test_invalid_command_does_not_change_demand(self):
         sim = Simulation()
+        default_demand = SCENARIOS[DEFAULT_SCENARIO]["demand"]
         with self.assertRaises(ValueError):
-            handle_command(sim, {"command": "delete", "demand": PRESETS["low"]})
-        self.assertEqual(sim.demand, PRESETS["medium"])
+            handle_command(sim, {"command": "delete", "demand": SCENARIOS["morning"]["demand"]})
+        self.assertEqual(sim.demand, default_demand)
         with self.assertRaises(ValueError):
-            handle_command(sim, {"command": "reset", "demand": PRESETS["low"], "seed": -1})
-        self.assertEqual(sim.demand, PRESETS["medium"])
+            handle_command(sim, {"command": "reset", "demand": SCENARIOS["morning"]["demand"], "seed": -1})
+        self.assertEqual(sim.demand, default_demand)
         with self.assertRaises(ValueError):
-            handle_command(sim, {"command": "resume", "demand": PRESETS["low"]})
-        self.assertEqual(sim.demand, PRESETS["medium"])
+            handle_command(sim, {"command": "resume", "demand": SCENARIOS["morning"]["demand"]})
+        self.assertEqual(sim.demand, default_demand)
+
+    def test_scenario_and_speed_validation(self):
+        self.assertEqual(SCENARIO_IDS, ("normal", "morning", "noon", "afternoon"))
+        self.assertEqual(SIM_SPEEDS, (1, 2, 4))
+        for sid in SCENARIO_IDS:
+            self.assertEqual(validate_scenario(sid), sid)
+        for bad in ("", "low", "medium", "high", "rush", "MORNING", None, 1, True):
+            with self.subTest(bad_scenario=bad), self.assertRaises(ValueError):
+                validate_scenario(bad)
+
+        for speed in SIM_SPEEDS:
+            self.assertEqual(validate_sim_speed(speed), speed)
+        for bad in (0, -1, 3, 8, 1.0, True, False, "2", None):
+            with self.subTest(bad_speed=bad), self.assertRaises(ValueError):
+                validate_sim_speed(bad)
+
+        sim = Simulation()
+        default_demand = SCENARIOS[DEFAULT_SCENARIO]["demand"]
+        invalid_commands = (
+            {"command": "set_scenario"},
+            {"command": "set_scenario", "scenario": "rush"},
+            {"command": "set_scenario", "scenario": "morning", "demand": {"car": 1}},
+            {"command": "set_scenario", "scenario": "morning", "simSpeed": 3},
+            {"command": "set_speed"},
+            {"command": "set_speed", "simSpeed": 3},
+            {"command": "set_speed", "simSpeed": True},
+            {"command": "set_speed", "speed": 0},
+            {"command": "start", "scenario": "unknown"},
+            {"command": "reset", "simSpeed": 8},
+        )
+        for payload in invalid_commands:
+            with self.subTest(payload=payload), self.assertRaises(ValueError):
+                handle_command(sim, payload)
+            self.assertEqual(sim.scenario, DEFAULT_SCENARIO)
+            self.assertEqual(sim.sim_speed, DEFAULT_SIM_SPEED)
+            self.assertEqual(sim.demand, default_demand)
+
+    def test_scenario_route_weight_ratios(self):
+        routes = json.loads((ROOT / "sumo/pilot.routes.json").read_text(encoding="utf-8"))
+        for sid in SCENARIO_IDS:
+            for kind in KINDS:
+                for route in routes[kind]:
+                    weight = scenario_route_weight(sid, kind, route)
+                    self.assertIsInstance(weight, int)
+                    self.assertGreaterEqual(weight, 1)
+
+        def moto_weight(scen, predicate):
+            return sum(scenario_route_weight(scen, "motorcycle", r) for r in routes["motorcycle"] if predicate(r))
+
+        def ped_weight(scen, predicate):
+            return sum(scenario_route_weight(scen, "pedestrian", r) for r in routes["pedestrian"] if predicate(r))
+
+        self.assertGreater(
+            moto_weight("morning", lambda r: r.get("subkind") == "to_parking"),
+            4 * moto_weight("morning", lambda r: r.get("subkind") == "from_parking"),
+        )
+        self.assertGreater(
+            ped_weight("morning", lambda r: r.get("flowDir") == "inbound"),
+            4 * ped_weight("morning", lambda r: r.get("flowDir") == "outbound"),
+        )
+
+        self.assertGreater(
+            moto_weight("afternoon", lambda r: r.get("subkind") == "from_parking"),
+            4 * moto_weight("afternoon", lambda r: r.get("subkind") == "to_parking"),
+        )
+        self.assertGreater(
+            ped_weight("afternoon", lambda r: r.get("flowDir") == "outbound"),
+            4 * ped_weight("afternoon", lambda r: r.get("flowDir") == "inbound"),
+        )
+
+        noon_to = moto_weight("noon", lambda r: r.get("subkind") == "to_parking")
+        noon_from = moto_weight("noon", lambda r: r.get("subkind") == "from_parking")
+        self.assertLessEqual(max(noon_to, noon_from), 1.5 * min(noon_to, noon_from))
+
+        noon_in = ped_weight("noon", lambda r: r.get("flowDir") == "inbound")
+        noon_out = ped_weight("noon", lambda r: r.get("flowDir") == "outbound")
+        self.assertLessEqual(max(noon_in, noon_out), 1.25 * min(noon_in, noon_out))
+
+        ext_moto = moto_weight("normal", lambda r: r.get("subkind") == "external")
+        total_moto = moto_weight("normal", lambda _: True)
+        self.assertGreaterEqual(ext_moto / total_moto, 0.35)
+
+    def test_dwell_entities_scale_with_scenario_dwell_ratio(self):
+        points = [{"x": float(i), "y": float(i * 2), "angle": 0.0, "zone": "plaza"} for i in range(60)]
+        counts = {}
+        for sid in SCENARIO_IDS:
+            sim = Simulation(seed=42, scenario=sid)
+            sim._dwell_points = points
+            sim._refresh_dwell_entities()
+            counts[sid] = len(sim._dwell_entities)
+        self.assertGreater(counts["noon"], counts["morning"])
+        self.assertGreater(counts["morning"], counts["afternoon"])
+        self.assertGreater(counts["afternoon"], counts["normal"])
+
+        fixed_demand_counts = {
+            sid: len(select_dwell_entities(points, 2400, 42, (0.5, 0.5), dwell_ratio=SCENARIOS[sid]["dwellRatio"]))
+            for sid in SCENARIO_IDS
+        }
+        self.assertGreater(fixed_demand_counts["noon"], fixed_demand_counts["morning"])
+        self.assertGreater(fixed_demand_counts["morning"], fixed_demand_counts["afternoon"])
+        self.assertGreater(fixed_demand_counts["afternoon"], fixed_demand_counts["normal"])
+
+    def test_smooth_transition_phases_and_non_reset(self):
+        w0 = _transition_blend(0.0)
+        w1 = _transition_blend(0.2)
+        w2 = _transition_blend(0.5)
+        w3 = _transition_blend(0.85)
+        w4 = _transition_blend(1.0)
+        for weights in (w0, w1, w2, w3, w4):
+            self.assertAlmostEqual(sum(weights), 1.0, places=9)
+        self.assertEqual(w0, (1.0, 0.0, 0.0))
+        self.assertGreater(w1[0], 0.0)
+        self.assertGreater(w1[1], 0.0)
+        self.assertEqual(w1[2], 0.0)
+        self.assertGreater(w2[0], 0.0)
+        self.assertAlmostEqual(w2[1], 0.85, places=9)
+        self.assertGreater(w2[2], 0.0)
+        self.assertEqual(w3[0], 0.0)
+        self.assertGreater(w3[1], 0.0)
+        self.assertGreater(w3[2], 0.15)
+        self.assertEqual(w4, (0.0, 0.0, 1.0))
+
+        sim = Simulation(scenario="morning")
+        conn = MagicMock()
+        sim.connection = conn
+        sim.status = "running"
+        sim.run_dir = Path("runs/mock_run_001")
+        sim._demand_log = MagicMock()
+        sim._all_routes = {
+            "motorcycle": [
+                {"id": "m_to", "edges": ["e1"], "subkind": "to_parking", "flowDir": "inbound"},
+                {"id": "m_from", "edges": ["e2"], "subkind": "from_parking", "flowDir": "outbound"},
+            ],
+            "car": [{"id": "c_ext", "edges": ["e3"], "subkind": "external"}],
+            "pedestrian": [
+                {"id": "p_in", "edges": ["e4"], "subkind": "campus_walk", "flowDir": "inbound"},
+                {"id": "p_out", "edges": ["e5"], "subkind": "campus_walk", "flowDir": "outbound"},
+            ],
+        }
+        sim._rebuild_active_pools()
+        sim._ped_route_dir = {"ped_in_1": "inbound", "ped_out_1": "outbound"}
+        sim._ped_base_speeds = {"ped_in_1": 1.35, "ped_out_1": 1.35}
+        sim._moto_route_dir = {"moto_in_1": "inbound", "moto_out_1": "outbound", "moto_ext_1": "external"}
+        sim._moto_subkinds = {"moto_in_1": "to_parking", "moto_out_1": "from_parking", "moto_ext_1": "external"}
+        sim._dwell_points = [{"x": float(i), "y": float(i), "angle": 0.0} for i in range(40)]
+        sim._refresh_dwell_entities()
+
+        sim.sim_time = 10.0
+        sim.set_scenario("noon", smooth=True)
+        self.assertIs(sim.connection, conn)
+        conn.close.assert_not_called()
+        self.assertEqual(sim.snapshot()["runId"], "mock_run_001")
+        self.assertEqual(sim.scenario, "noon")
+        conn.person.setSpeed.assert_called_once_with("ped_in_1", min(2.0, 1.35 * 1.25))
+        conn.vehicle.setSpeedFactor.assert_called_once_with("moto_in_1", 1.2)
+        self.assertEqual(sim.snapshot()["transition"], {"from": "morning", "to": "noon", "progress": 0.0})
+
+        sim.sim_time = 10.0 + TRANSITION_DURATION * 0.5
+        sim._step_transition()
+        self.assertEqual(sim.snapshot()["transition"], {"from": "morning", "to": "noon", "progress": 0.5})
+
+        sim.sim_time = 10.0 + TRANSITION_DURATION
+        sim._step_transition()
+        self.assertIsNone(sim.snapshot()["transition"])
+        self.assertAlmostEqual(sim._effective_dwell_ratio, SCENARIOS["noon"]["dwellRatio"])
+
+        # Rapid re-switching preserves continuity without resetting connection.
+        sim.set_scenario("morning", smooth=False)
+        sim.sim_time = 40.0
+        sim.set_scenario("noon", smooth=True)
+        sim.sim_time = 46.0
+        sim._step_transition()
+        mid_demand = sim._current_demand()
+        mid_dwell = sim._current_dwell_ratio()
+
+        sim.set_scenario("afternoon", smooth=True)
+        self.assertIs(sim.connection, conn)
+        conn.close.assert_not_called()
+        self.assertEqual(sim.snapshot()["runId"], "mock_run_001")
+        self.assertEqual(sim.snapshot()["transition"], {"from": "noon", "to": "afternoon", "progress": 0.0})
+        for kind in KINDS:
+            self.assertAlmostEqual(sim._current_demand()[kind], mid_demand[kind])
+        self.assertAlmostEqual(sim._current_dwell_ratio(), mid_dwell)
+
+        sim.sim_time = 46.0 + TRANSITION_DURATION
+        sim._step_transition()
+        self.assertIsNone(sim.snapshot()["transition"])
+        self.assertEqual(sim._current_demand(), SCENARIOS["afternoon"]["demand"])
+
+    def test_handle_command_scenario_and_speed(self):
+        sim = Simulation()
+        for speed in SIM_SPEEDS:
+            handle_command(sim, {"command": "set_speed", "simSpeed": speed})
+            self.assertEqual(sim.sim_speed, speed)
+        handle_command(sim, {"command": "set_speed", "speed": 2})
+        self.assertEqual(sim.sim_speed, 2)
+
+        handle_command(sim, {"command": "set_scenario", "scenario": "morning"})
+        self.assertEqual(sim.scenario, "morning")
+        self.assertEqual(sim.demand, SCENARIOS["morning"]["demand"])
+        self.assertIsNone(sim._transition)
+
+        with patch.object(Simulation, "start") as mock_start:
+            handle_command(sim, {"command": "start", "scenario": "afternoon", "simSpeed": 4, "seed": 77})
+            mock_start.assert_called_once()
+        self.assertEqual(sim.scenario, "afternoon")
+        self.assertEqual(sim.sim_speed, 4)
+        self.assertEqual(sim.seed, 77)
+        self.assertEqual(sim.demand, SCENARIOS["afternoon"]["demand"])
+
+        with patch.object(Simulation, "reset") as mock_reset:
+            handle_command(sim, {"command": "reset", "scenario": "noon", "simSpeed": 2, "seed": 123})
+            mock_reset.assert_called_once_with(123)
+        self.assertEqual(sim.scenario, "noon")
+        self.assertEqual(sim.sim_speed, 2)
+        self.assertEqual(sim.demand, SCENARIOS["noon"]["demand"])
+        self.assertIsNone(sim._transition)
+
+        conn = MagicMock()
+        sim.connection = conn
+        sim._demand_log = MagicMock()
+        sim.status = "running"
+        sim.sim_time = 5.0
+        handle_command(sim, {"command": "set_scenario", "scenario": "morning"})
+        self.assertIs(sim.connection, conn)
+        conn.close.assert_not_called()
+        self.assertEqual(sim.scenario, "morning")
+        self.assertIsNotNone(sim._transition)
+        self.assertEqual(sim._transition["from"], "noon")
+        self.assertEqual(sim._transition["to"], "morning")
 
     def test_crossing_gatekeeper_throttles_when_capped_or_congested(self):
         sim = Simulation()
@@ -172,12 +417,19 @@ class DemandTests(unittest.TestCase):
         low = select_dwell_entities(points, 600, 42, (0.5, 0.5))
         self.assertLess(len(low), len(first))
 
-        sim = Simulation(seed=42, demand=PRESETS["medium"])
+        sim = Simulation(seed=42, scenario="noon", demand=SCENARIOS["noon"]["demand"])
         sim._dwell_points = points
         sim._refresh_dwell_entities()
         snap = sim.snapshot()
+        expected = select_dwell_entities(
+            points,
+            SCENARIOS["noon"]["demand"]["pedestrian"],
+            42,
+            (0.5, 0.5),
+            dwell_ratio=SCENARIOS["noon"]["dwellRatio"],
+        )
         self.assertEqual(snap["metrics"]["issued"]["pedestrian"], 0)
-        self.assertEqual(snap["metrics"]["active"]["pedestrian"], len(first))
+        self.assertEqual(snap["metrics"]["active"]["pedestrian"], len(expected))
         self.assertEqual(snap["metrics"]["campusCollisions"], 0)
 
 
@@ -193,18 +445,18 @@ class SumoIntegrationTests(unittest.TestCase):
                 self.assertEqual(sim.snapshot()["networkId"], hashlib.sha256((sim.run_dir / "pilot.net.xml").read_bytes()).hexdigest())
                 for _ in range(300):
                     sim.step()
-                self.assertEqual(sim.issued, {"motorcycle": 40, "car": 10, "pedestrian": 20})
+                self.assertEqual(sim.issued, {"motorcycle": 18, "car": 6, "pedestrian": 11})
                 paused = sim.sim_time
                 sim.pause()
                 for _ in range(5):
                     sim.step()
                 self.assertEqual(sim.sim_time, paused)
-                sim.set_demand(PRESETS["high"])
+                sim.set_demand(HIGH_RATE_DEMAND)
                 sim.start()
                 self.assertEqual(sim.message, "Đang chạy")
                 for _ in range(300):
                     sim.step()
-                self.assertEqual(sim.issued, {"motorcycle": 440, "car": 110, "pedestrian": 220})
+                self.assertEqual(sim.issued, {"motorcycle": 418, "car": 106, "pedestrian": 211})
                 sim.set_demand(dict.fromkeys(KINDS, 0))
                 issued = sim.issued.copy()
                 for _ in range(50):
@@ -218,12 +470,12 @@ class SumoIntegrationTests(unittest.TestCase):
                 self.assertEqual(summary["metrics"]["teleports"], 0)
                 self.assertEqual(summary["metrics"]["collisions"], 0)
                 self.assertTrue((first_run / "pilot.manifest.json").exists())
-                sim.set_demand(PRESETS["medium"])
+                sim.set_scenario(DEFAULT_SCENARIO, smooth=False)
                 sim.reset()
                 self.assertNotEqual(sim.snapshot()["runId"], first_id)
                 for _ in range(300):
                     sim.step()
-                sim.set_demand(PRESETS["high"])
+                sim.set_demand(HIGH_RATE_DEMAND)
                 for _ in range(300):
                     sim.step()
                 sim.set_demand(dict.fromkeys(KINDS, 0))
@@ -272,7 +524,7 @@ class SumoIntegrationTests(unittest.TestCase):
 
     def test_campus_plaza_sitting_and_zero_sumo_faults(self):
         with tempfile.TemporaryDirectory() as directory:
-            sim = Simulation(output_root=directory, demand=PRESETS["high"])
+            sim = Simulation(output_root=directory, scenario="noon", demand=SCENARIOS["noon"]["demand"])
             try:
                 sim.start()
                 for _ in range(250):
@@ -287,6 +539,58 @@ class SumoIntegrationTests(unittest.TestCase):
                     self.assertGreater(snap["metrics"]["active"][kind], 0)
             finally:
                 sim.close()
+
+    def test_all_four_scenarios_and_live_smooth_transition(self):
+        with tempfile.TemporaryDirectory() as directory:
+            sim = Simulation(output_root=directory, scenario="morning")
+            try:
+                sim.start()
+                run_id = sim.snapshot()["runId"]
+                for _ in range(150):
+                    sim.step()
+                self.assertAlmostEqual(sim.sim_time, 30.0, places=5)
+
+                sim.set_scenario("noon", smooth=True)
+                started_transition = sim.snapshot()
+                self.assertEqual(started_transition["runId"], run_id)
+                self.assertEqual(started_transition["scenario"], "noon")
+                self.assertIsNotNone(started_transition["transition"])
+                self.assertEqual(started_transition["transition"]["from"], "morning")
+                self.assertEqual(started_transition["transition"]["to"], "noon")
+
+                for _ in range(150):
+                    sim.step()
+                after_noon = sim.snapshot()
+                self.assertEqual(after_noon["runId"], run_id)
+                self.assertAlmostEqual(sim.sim_time, 60.0, places=5)
+                self.assertIsNone(after_noon["transition"])
+                self.assertEqual(after_noon["scenario"], "noon")
+
+                sim.set_scenario("afternoon", smooth=True)
+                for _ in range(150):
+                    sim.step()
+                after_afternoon = sim.snapshot()
+                self.assertEqual(after_afternoon["runId"], run_id)
+                self.assertAlmostEqual(sim.sim_time, 90.0, places=5)
+                self.assertIsNone(after_afternoon["transition"])
+                self.assertEqual(after_afternoon["scenario"], "afternoon")
+                self.assertEqual(sim.teleports, 0)
+                self.assertEqual(sim.collisions, 0)
+            finally:
+                sim.close()
+
+            normal_sim = Simulation(output_root=directory, scenario="normal")
+            try:
+                normal_sim.start()
+                for _ in range(150):
+                    normal_sim.step()
+                normal_snap = normal_sim.snapshot()
+                self.assertEqual(normal_snap["scenario"], "normal")
+                self.assertIsNone(normal_snap["transition"])
+                self.assertEqual(normal_sim.teleports, 0)
+                self.assertEqual(normal_sim.collisions, 0)
+            finally:
+                normal_sim.close()
 
 
 if __name__ == "__main__":

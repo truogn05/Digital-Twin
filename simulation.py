@@ -23,13 +23,40 @@ import traci
 from traci import constants as tc
 
 KINDS = ("motorcycle", "car", "pedestrian")
-PRESETS = {
-    "low": dict(zip(KINDS, (1200, 300, 600))),
-    "medium": dict(zip(KINDS, (2400, 600, 1200))),
-    "high": dict(zip(KINDS, (24000, 6000, 12000))),
+DEFAULT_SCENARIO = "normal"
+SCENARIO_IDS = ("normal", "morning", "noon", "afternoon")
+SIM_SPEEDS = (1, 2, 4)
+DEFAULT_SIM_SPEED = 1
+TRANSITION_DURATION = 24.0
+SCENARIOS = {
+    "normal": {
+        "label": "Bình thường",
+        "demand": {"motorcycle": 3600, "car": 2400, "pedestrian": 4800},
+        "dwellRatio": 0.35,
+    },
+    "morning": {
+        "label": "Sáng",
+        "demand": {"motorcycle": 7200, "car": 3000, "pedestrian": 8400},
+        "dwellRatio": 0.55,
+    },
+    "noon": {
+        "label": "Trưa",
+        "demand": {"motorcycle": 9600, "car": 3000, "pedestrian": 9600},
+        "dwellRatio": 1.00,
+    },
+    "afternoon": {
+        "label": "Chiều",
+        "demand": {"motorcycle": 7200, "car": 3000, "pedestrian": 8400},
+        "dwellRatio": 0.50,
+    },
 }
 STEP = 0.2
 MAX_RATE = 100_000
+KTX_WAYS = frozenset({"596802431", "1222990805", "897520484", "12229908061", "12229908062"})
+KTX_PARKING_IDS = frozenset({"B6", "B13"})
+FLOW_DIRS = frozenset({"inbound", "outbound", "two_way", "external"})
+INBOUND_FLOW_ROLES = frozenset({"ktx_to_campus", "parking_to_hall", "gate_to_campus"})
+OUTBOUND_FLOW_ROLES = frozenset({"campus_to_ktx", "hall_to_parking", "campus_to_gate"})
 
 HUST_CORRIDOR_WAYS = frozenset({"856290137", "856290140", "856290142", "856290143"})
 CAMPUS_INTERNAL_WAYS = HUST_CORRIDOR_WAYS | frozenset({
@@ -77,13 +104,16 @@ def _is_campus_road(road_id: str) -> bool:
     return _way_id(road_id) in CAMPUS_INTERNAL_WAYS
 
 
-def select_dwell_entities(dwell_points, pedestrian_demand, seed, ped_dimensions):
+def select_dwell_entities(dwell_points, pedestrian_demand, seed, ped_dimensions, dwell_ratio=1.0):
     """Deterministically populate stationary sitting students inside campus plazas."""
-    if not dwell_points or pedestrian_demand <= 0:
+    if not dwell_points or pedestrian_demand <= 0 or dwell_ratio <= 0:
         return []
     ordered = list(dwell_points)
     random.Random(seed + 97).shuffle(ordered)
-    target = min(len(ordered), max(1, round(len(ordered) * min(1.0, pedestrian_demand / 1800.0))))
+    factor = max(0.0, min(1.0, float(dwell_ratio))) * min(1.0, pedestrian_demand / 1800.0)
+    if factor <= 0:
+        return []
+    target = min(len(ordered), max(1, round(len(ordered) * factor)))
     ped_len, ped_wid = ped_dimensions
     return [
         {
@@ -99,6 +129,18 @@ def select_dwell_entities(dwell_points, pedestrian_demand, seed, ped_dimensions)
         }
         for idx, pt in enumerate(ordered[:target])
     ]
+
+
+def validate_scenario(scenario):
+    if not isinstance(scenario, str) or scenario not in SCENARIO_IDS:
+        raise ValueError("Kịch bản phải là normal, morning, noon hoặc afternoon.")
+    return scenario
+
+
+def validate_sim_speed(speed):
+    if isinstance(speed, bool) or not isinstance(speed, int) or speed not in SIM_SPEEDS:
+        raise ValueError("Tốc độ mô phỏng chỉ hỗ trợ x1, x2 hoặc x4.")
+    return speed
 
 
 def validate_demand(demand):
@@ -121,6 +163,155 @@ def validate_seed(seed):
     return seed
 
 
+def _infer_flow_dir(kind, route):
+    flow_dir = route.get("flowDir")
+    if flow_dir in FLOW_DIRS:
+        return flow_dir
+    subkind = route.get("subkind", "external")
+    if kind == "motorcycle":
+        if subkind == "to_parking":
+            return "inbound"
+        if subkind == "from_parking":
+            return "outbound"
+        return "external" if subkind == "external" else "two_way"
+    if kind == "pedestrian":
+        if subkind == "external":
+            return "external"
+        role = route.get("flowRole")
+        if role in INBOUND_FLOW_ROLES:
+            return "inbound"
+        if role in OUTBOUND_FLOW_ROLES:
+            return "outbound"
+        return "two_way"
+    return "external"
+
+
+def _infer_focus(route):
+    focus = route.get("focus")
+    if focus in ("campus_core", "ktx", "gate_surrounding", "perimeter"):
+        return focus
+    if route.get("parkingId") in KTX_PARKING_IDS:
+        return "ktx"
+    if route.get("subkind", "external") == "external":
+        return "gate_surrounding" if route.get("gateHotspot") else "perimeter"
+    return "campus_core"
+
+
+def _moto_route_weight(scenario, route, flow_dir, focus):
+    subkind = route.get("subkind", "external")
+    is_ktx = (focus == "ktx") or (route.get("parkingId") in KTX_PARKING_IDS)
+    is_gate = bool(route.get("gateHotspot")) or (focus == "gate_surrounding")
+    if scenario == "normal":
+        if subkind == "external":
+            return 7 if is_gate else 5
+        if subkind == "campus_transit":
+            return 4
+        if subkind in ("to_parking", "from_parking"):
+            return 3
+        return 4
+    if scenario == "morning":
+        if subkind == "to_parking":
+            return 14 if is_ktx else 16
+        if subkind == "from_parking":
+            return 3 if is_ktx else 1
+        if subkind == "campus_transit":
+            return 5 if flow_dir == "inbound" else (1 if flow_dir == "outbound" else 3)
+        if subkind == "external":
+            return 6 if is_gate else 2
+        return 2
+    if scenario == "noon":
+        if subkind == "to_parking":
+            return 8 if is_ktx else 7
+        if subkind == "from_parking":
+            return 8
+        if subkind == "campus_transit":
+            has_ktx_edge = any(_way_id(e) in KTX_WAYS for e in route.get("edges", ()))
+            if focus in ("ktx", "gate_surrounding") or ("focus" not in route and has_ktx_edge):
+                return 5
+            return 4 if "focus" not in route else 3
+        if subkind == "external":
+            return 4 if is_gate else 2
+        return 3
+    # afternoon
+    if subkind == "from_parking":
+        return 16 if is_ktx else 18
+    if subkind == "to_parking":
+        return 3 if is_ktx else 1
+    if subkind == "campus_transit":
+        return 5 if flow_dir == "outbound" else (1 if flow_dir == "inbound" else 3)
+    if subkind == "external":
+        return 6 if is_gate else 2
+    return 2
+
+
+def _ped_route_weight(scenario, route, flow_dir, focus):
+    subkind = route.get("subkind", "external")
+    is_gate = bool(route.get("gateHotspot")) or (focus == "gate_surrounding")
+    is_focus_boost = focus in ("ktx", "gate_surrounding")
+    is_external = (flow_dir == "external") or (subkind == "external")
+    if scenario == "normal":
+        if is_external:
+            return 3 if is_gate else 2
+        if subkind == "campus_midblock_cross":
+            return 1
+        if flow_dir in ("inbound", "outbound"):
+            return 3
+        return 6 if subkind == "campus_walk" else 5
+    if scenario == "morning":
+        if flow_dir == "inbound":
+            return 18 if is_focus_boost else 16
+        if flow_dir == "outbound":
+            return 2
+        return 1
+    if scenario == "noon":
+        if flow_dir in ("inbound", "outbound"):
+            return 8 if is_focus_boost else 6
+        return 1 if is_external else 2
+    # afternoon
+    if flow_dir == "outbound":
+        return 18 if is_focus_boost else 16
+    if flow_dir == "inbound":
+        return 2
+    return 1
+
+
+def scenario_route_weight(scenario, kind, route) -> int:
+    """Return a positive integer sampling weight for a route under a given scenario."""
+    scenario = validate_scenario(scenario)
+    if kind not in KINDS:
+        raise ValueError(f"Loại tác nhân không hợp lệ: {kind}")
+    flow_dir = _infer_flow_dir(kind, route)
+    focus = _infer_focus(route)
+    if kind == "car":
+        is_gate = bool(route.get("gateHotspot")) or (focus == "gate_surrounding")
+        return 2 if (scenario in ("morning", "afternoon") and is_gate) else 1
+    if kind == "motorcycle":
+        return max(1, _moto_route_weight(scenario, route, flow_dir, focus))
+    return max(1, _ped_route_weight(scenario, route, flow_dir, focus))
+
+
+_scenario_route_weight = scenario_route_weight
+
+
+def _transition_blend(progress: float):
+    """Return smooth 3-phase (from_weight, neutral_weight, to_weight) summing to 1.0."""
+    p = min(1.0, max(0.0, float(progress)))
+    if p <= 0.0:
+        return (1.0, 0.0, 0.0)
+    if p >= 1.0:
+        return (0.0, 0.0, 1.0)
+    if p < 0.35:
+        t = p / 0.35
+        s = t * t * (3.0 - 2.0 * t)
+        return (1.0 - 0.85 * s, 0.85 * s, 0.0)
+    if p < 0.65:
+        t = (p - 0.35) / 0.30
+        return (0.15 * (1.0 - t), 0.85, 0.15 * t)
+    t = (p - 0.65) / 0.35
+    s = t * t * (3.0 - 2.0 * t)
+    return (0.0, 0.85 * (1.0 - s), 0.15 + 0.85 * s)
+
+
 def advance_demand(credits, demand, dt):
     counts = {}
     for kind in KINDS:
@@ -131,10 +322,12 @@ def advance_demand(credits, demand, dt):
 
 
 class Simulation:
-    def __init__(self, *, gui=False, seed=42, demand=None, output_root=None):
+    def __init__(self, *, gui=False, seed=42, scenario=DEFAULT_SCENARIO, demand=None, sim_speed=DEFAULT_SIM_SPEED, output_root=None):
         self.gui = gui
         self.seed = validate_seed(seed)
-        self.demand = validate_demand(demand if demand is not None else PRESETS["medium"])
+        self.scenario = validate_scenario(scenario)
+        self.sim_speed = validate_sim_speed(sim_speed)
+        self.demand = validate_demand(demand if demand is not None else SCENARIOS[self.scenario]["demand"])
         self.output_root = Path(output_root) if output_root else ROOT / "runs"
         self.connection = None
         self.process = None
@@ -165,17 +358,58 @@ class Simulation:
         self._started_wall = None
         self._dwell_points = []
         self._dwell_entities = []
+        self._all_routes = None
+        self.route_pools = {}
+        self.origin_choices = {}
         self._campus_walk_routes = []
         self._campus_corridor_edges = []
         self._corridor_congested = False
         self._available_ped_vtypes = set()
         self._tracked_midblock_peds = {}
         self._ped_subkinds = {}
+        self._ped_route_dir = {}
         self._ped_base_speeds = {}
+        self._seen_peds = set()
         self._paused_peds = {}
+        self._moto_route_dir = {}
+        self._moto_subkinds = {}
         self._collision_cooldown = {}
         self._incident_until = {}
+        self._transition = None
+        self._effective_dwell_ratio = SCENARIOS[self.scenario]["dwellRatio"]
         self.rngs = {kind: random.Random(self.seed + i) for i, kind in enumerate(KINDS)}
+
+    def _rebuild_active_pools(self, weights_override=None):
+        if not self._all_routes:
+            return
+        route_pools = {}
+        origin_choices = {}
+        for kind in KINDS:
+            kind_override = weights_override.get(kind, {}) if weights_override else {}
+            origins = defaultdict(list)
+            for route in sorted(self._all_routes[kind], key=lambda r: r["id"]):
+                if not route.get("edges"):
+                    raise ValueError(f"Route rỗng: {route['id']}")
+                weight = kind_override.get(route["id"], scenario_route_weight(self.scenario, kind, route))
+                for _ in range(max(1, int(weight))):
+                    origins[route["edges"][0]].append(route)
+            if not origins:
+                raise ValueError(f"Không có route cho {kind}.")
+            route_pools[kind] = dict(sorted(origins.items()))
+            origin_choices[kind] = [
+                edge for edge, pool in route_pools[kind].items()
+                for _ in range(len(pool))
+            ]
+        ped_override = weights_override.get("pedestrian", {}) if weights_override else {}
+        campus_walks = [
+            route
+            for route in sorted(self._all_routes["pedestrian"], key=lambda r: r["id"])
+            if route.get("subkind") == "campus_walk"
+            for _ in range(max(1, int(ped_override.get(route["id"], scenario_route_weight(self.scenario, "pedestrian", route)))))
+        ]
+        self.route_pools = route_pools
+        self.origin_choices = origin_choices
+        self._campus_walk_routes = campus_walks
 
     def start(self):
         if self.connection:
@@ -200,29 +434,8 @@ class Simulation:
             raise RuntimeError("Mạng và route không cùng phiên bản. Dừng phiên, dựng lại mạng rồi khởi động lại máy chủ.")
         self.network_id = network_id
         self._dwell_points = list(build.get("dwellPoints") or [])
-        routes = json.loads(route_bytes)
-        self.route_pools = {}
-        self.origin_choices = {}
-        for kind in KINDS:
-            origins = defaultdict(list)
-            for route in sorted(routes[kind], key=lambda r: r["id"]):
-                if not route["edges"]:
-                    raise ValueError(f"Route rỗng: {route['id']}")
-                for _ in range(max(1, int(route.get("weight", 1)))):
-                    origins[route["edges"][0]].append(route)
-            if not origins:
-                raise ValueError(f"Không có route cho {kind}.")
-            self.route_pools[kind] = dict(sorted(origins.items()))
-            self.origin_choices[kind] = [
-                edge for edge, pool in self.route_pools[kind].items()
-                for _ in range(len(pool))
-            ]
-        self._campus_walk_routes = [
-            route
-            for route in sorted(routes["pedestrian"], key=lambda r: r["id"])
-            if route.get("subkind") == "campus_walk"
-            for _ in range(max(1, int(route.get("weight", 1))))
-        ]
+        self._all_routes = json.loads(route_bytes)
+        self._rebuild_active_pools()
         self._log = (self.run_dir / "sumo.log").open("w", encoding="utf-8")
         self._demand_log = (self.run_dir / "demand.jsonl").open("w", encoding="utf-8")
         self._departures_log = (self.run_dir / "departures.jsonl").open("w", encoding="utf-8")
@@ -249,7 +462,7 @@ class Simulation:
                                              waitBetweenRetries=0.1, proc=self.process)
             self.connection._socket.settimeout(10)
             for kind in ("motorcycle", "car"):
-                for route in sorted(routes[kind], key=lambda r: r["id"]):
+                for route in sorted(self._all_routes[kind], key=lambda r: r["id"]):
                     self.connection.route.add(route["id"], route["edges"])
             self.dimensions = {kind: (self.connection.vehicletype.getLength(kind),
                                       self.connection.vehicletype.getWidth(kind)) for kind in KINDS}
@@ -262,8 +475,8 @@ class Simulation:
                 self.connection.edge.subscribe(eid, [tc.LAST_STEP_VEHICLE_NUMBER, tc.LAST_STEP_MEAN_SPEED])
             self._refresh_dwell_entities()
             version = self.connection.getVersion()
-            manifest = {"seed": self.seed, "initialDemand": self.demand, "stepLength": STEP,
-                        "sumoVersion": version, "syntheticDemand": True,
+            manifest = {"seed": self.seed, "scenario": self.scenario, "initialDemand": self.demand,
+                        "stepLength": STEP, "sumoVersion": version, "syntheticDemand": True,
                         "networkSha256": self.network_id}
             self._write_json(self.run_dir / "manifest.json", manifest)
             self._record_demand()
@@ -278,26 +491,190 @@ class Simulation:
     def _write_json(path, data):
         path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
 
+    def _transition_progress(self):
+        if not self._transition:
+            return 1.0
+        duration = self._transition["duration"]
+        if duration <= 0:
+            return 1.0
+        return min(1.0, max(0.0, (self.sim_time - self._transition["startTime"]) / duration))
+
+    def _current_demand(self):
+        if not self._transition:
+            return self.demand
+        w_from, w_neutral, w_to = _transition_blend(self._transition_progress())
+        from_d = self._transition["fromDemand"]
+        to_d = self._transition["toDemand"]
+        return {
+            kind: w_from * from_d[kind] + w_neutral * 0.5 * (from_d[kind] + to_d[kind]) + w_to * to_d[kind]
+            for kind in KINDS
+        }
+
+    def _current_dwell_ratio(self):
+        if not self._transition:
+            return self._effective_dwell_ratio
+        w_from, w_neutral, w_to = _transition_blend(self._transition_progress())
+        from_r = self._transition["fromDwellRatio"]
+        to_r = self._transition["toDwellRatio"]
+        return w_from * from_r + w_neutral * 0.5 * (from_r + to_r) + w_to * to_r
+
+    def _blended_weights(self, progress):
+        if not self._all_routes:
+            return {}
+        w_from, w_neutral, w_to = _transition_blend(progress)
+        from_weights = self._transition["fromWeights"] if self._transition else {}
+        from_scen = self._transition["from"] if self._transition else self.scenario
+        to_scen = self._transition["to"] if self._transition else self.scenario
+        weights = {}
+        for kind in KINDS:
+            kind_from = from_weights.get(kind, {})
+            kind_weights = {}
+            for route in self._all_routes[kind]:
+                rid = route["id"]
+                wf = kind_from.get(rid, scenario_route_weight(from_scen, kind, route))
+                wn = scenario_route_weight("normal", kind, route)
+                wt = scenario_route_weight(to_scen, kind, route)
+                kind_weights[rid] = max(1, round(w_from * wf + w_neutral * wn + w_to * wt))
+            weights[kind] = kind_weights
+        return weights
+
+    def _current_route_weights(self):
+        if not self._all_routes:
+            return {}
+        if self._transition:
+            return self._blended_weights(self._transition_progress())
+        return {
+            kind: {route["id"]: scenario_route_weight(self.scenario, kind, route) for route in self._all_routes[kind]}
+            for kind in KINDS
+        }
+
     def _refresh_dwell_entities(self):
         self._dwell_entities = select_dwell_entities(
             self._dwell_points,
-            self.demand["pedestrian"],
+            self._current_demand()["pedestrian"],
             self.seed,
             self.dimensions["pedestrian"],
+            dwell_ratio=self._current_dwell_ratio(),
         )
         moving = [e for e in self.entities if e.get("pose") != "sit"]
         self.entities = moving + self._dwell_entities
 
     def _record_demand(self):
-        self._demand_log.write(json.dumps({"simTime": self.sim_time, "demand": self.demand}) + "\n")
+        self._demand_log.write(json.dumps({"simTime": self.sim_time, "scenario": self.scenario, "demand": self.demand}) + "\n")
         self._demand_log.flush()
+
+    def _accelerate_trailing_actors(self, prev_scenario):
+        if not self.connection:
+            return
+        if prev_scenario == "morning":
+            has_inbound_ped = any(d == "inbound" for d in self._ped_route_dir.values())
+            ped_dirs = {"inbound"} if has_inbound_ped else {"inbound", "two_way"}
+            moto_dirs = {"inbound", "to_parking"}
+        elif prev_scenario == "afternoon":
+            has_outbound_ped = any(d == "outbound" for d in self._ped_route_dir.values())
+            ped_dirs = {"outbound"} if has_outbound_ped else {"outbound", "two_way"}
+            moto_dirs = {"outbound", "from_parking"}
+        else:
+            ped_dirs = {"inbound", "outbound", "two_way"}
+            moto_dirs = {"inbound", "outbound", "two_way", "to_parking", "from_parking", "campus_transit"}
+
+        for pid, pdir in list(self._ped_route_dir.items()):
+            if pid in self._paused_peds or pdir not in ped_dirs:
+                continue
+            base_speed = self._ped_base_speeds.get(pid, 1.35)
+            boosted = min(2.0, base_speed * 1.25)
+            try:
+                self.connection.person.setSpeed(pid, boosted)
+                self._ped_base_speeds[pid] = boosted
+            except traci.exceptions.TraCIException:
+                pass
+
+        for mid, mdir in list(self._moto_route_dir.items()):
+            subkind = self._moto_subkinds.get(mid, "")
+            if (mdir not in moto_dirs and subkind not in moto_dirs) or (mdir == "external" and subkind in ("", "external")):
+                continue
+            try:
+                self.connection.vehicle.setSpeedFactor(mid, 1.2)
+            except traci.exceptions.TraCIException:
+                pass
+
+    def _step_transition(self):
+        if not self._transition:
+            return
+        progress = self._transition_progress()
+        if progress + 1e-8 >= 1.0:
+            self._transition = None
+            self._effective_dwell_ratio = SCENARIOS[self.scenario]["dwellRatio"]
+            if self._all_routes:
+                self._rebuild_active_pools()
+            self._refresh_dwell_entities()
+            return
+        self._effective_dwell_ratio = self._current_dwell_ratio()
+        if self.sim_time + 1e-8 >= self._transition["nextPoolSync"]:
+            if self._all_routes:
+                self._rebuild_active_pools(weights_override=self._blended_weights(progress))
+            self._refresh_dwell_entities()
+            self._transition["nextPoolSync"] = self.sim_time + 1.0
+
+    def set_scenario(self, scenario, *, demand=None, smooth=True):
+        scenario = validate_scenario(scenario)
+        target_demand = (
+            validate_demand(demand)
+            if demand is not None
+            else validate_demand(SCENARIOS[scenario]["demand"])
+        )
+        target_dwell_ratio = SCENARIOS[scenario]["dwellRatio"]
+        if not self.connection or not smooth:
+            self.scenario = scenario
+            self.demand = target_demand
+            self._transition = None
+            self._effective_dwell_ratio = target_dwell_ratio
+            if self._all_routes:
+                self._rebuild_active_pools()
+            if self.connection:
+                self._refresh_dwell_entities()
+                self._record_demand()
+            self.message = f"Kịch bản: {SCENARIOS[scenario]['label']}"
+            return
+        if scenario == self.scenario and self.demand == target_demand and not self._transition:
+            return
+        prev_scenario = self.scenario
+        cur_demand = self._current_demand()
+        cur_dwell_ratio = self._current_dwell_ratio()
+        cur_weights = self._current_route_weights()
+        self._transition = {
+            "from": prev_scenario,
+            "to": scenario,
+            "startTime": self.sim_time,
+            "duration": TRANSITION_DURATION,
+            "fromDemand": cur_demand,
+            "toDemand": target_demand,
+            "fromDwellRatio": cur_dwell_ratio,
+            "toDwellRatio": target_dwell_ratio,
+            "fromWeights": cur_weights,
+            "nextPoolSync": self.sim_time,
+        }
+        self.scenario = scenario
+        self.demand = target_demand
+        self._effective_dwell_ratio = cur_dwell_ratio
+        self._accelerate_trailing_actors(prev_scenario)
+        self._record_demand()
+        self.message = f"Đang chuyển sang kịch bản {SCENARIOS[scenario]['label']}."
 
     def set_demand(self, demand):
         self.demand = validate_demand(demand)
+        had_transition = self._transition is not None
+        self._transition = None
+        self._effective_dwell_ratio = SCENARIOS[self.scenario]["dwellRatio"]
+        if had_transition and self._all_routes:
+            self._rebuild_active_pools()
         if self.connection:
             self._refresh_dwell_entities()
             self._record_demand()
         self.message = "Đã cập nhật nhu cầu cho bước tiếp theo."
+
+    def set_sim_speed(self, speed):
+        self.sim_speed = validate_sim_speed(speed)
 
     def pause(self):
         if self.connection:
@@ -422,7 +799,8 @@ class Simulation:
         if self.status != "running" or not self.connection:
             return
         c = self.connection
-        counts = advance_demand(self.credits, self.demand, STEP)
+        self._step_transition()
+        counts = advance_demand(self.credits, self._current_demand(), STEP)
         for kind, count in counts.items():
             for _ in range(count):
                 rng = self.rngs[kind]
@@ -436,6 +814,7 @@ class Simulation:
                     c.person.add(object_id, route["edges"][0], pos, typeID=ped_vtype)
                     c.person.appendWalkingStage(object_id, route["edges"], route.get("endPos", -1))
                     self._ped_subkinds[object_id] = subkind
+                    self._ped_route_dir[object_id] = _infer_flow_dir("pedestrian", route)
                     self._ped_base_speeds[object_id] = PED_VTYPE_MAX_SPEEDS.get(ped_vtype, 1.4)
                     if subkind == "campus_midblock_cross":
                         self._tracked_midblock_peds[object_id] = False
@@ -444,11 +823,16 @@ class Simulation:
                     origin = rng.choice(self.origin_choices[kind])
                     route = rng.choice(pools[origin])
                     c.vehicle.add(object_id, route["id"], typeID=kind, departLane="best", departPos="free", departSpeed="max")
+                    if kind == "motorcycle":
+                        self._moto_route_dir[object_id] = _infer_flow_dir("motorcycle", route)
+                        self._moto_subkinds[object_id] = route.get("subkind", "external")
                 self.issued[kind] += 1
                 self._departures_log.write(json.dumps({"simTime": round(self.sim_time, 6), "id": object_id,
                                                        "route": route["id"]}) + "\n")
         c.simulationStep()
         self.sim_time = c.simulation.getTime()
+        if self._transition and self._transition_progress() + 1e-8 >= 1.0:
+            self._step_transition()
         departed = c.simulation.getDepartedIDList()
         self.inserted_total += len(departed)
         if departed:
@@ -456,12 +840,16 @@ class Simulation:
         while self.inserted and self.inserted[0][0] <= self.sim_time - 60:
             self.inserted.popleft()
         self.arrived_total += c.simulation.getArrivedNumber()
+        for vid in c.simulation.getArrivedIDList():
+            self._moto_route_dir.pop(vid, None)
+            self._moto_subkinds.pop(vid, None)
         self.teleports += c.simulation.getStartingTeleportNumber()
         self.collisions += c.simulation.getCollidingVehiclesNumber()
         for object_id in departed:
             c.vehicle.subscribe(object_id, [tc.VAR_POSITION, tc.VAR_ANGLE, tc.VAR_SPEED, tc.VAR_TYPE, tc.VAR_ROAD_ID])
         for object_id in c.simulation.getDepartedPersonIDList():
             c.person.subscribe(object_id, [tc.VAR_POSITION, tc.VAR_ANGLE, tc.VAR_SPEED, tc.VAR_ROAD_ID])
+            self._seen_peds.add(object_id)
         self._update_corridor_congestion()
         self._release_paused_pedestrians()
         moving_entities = []
@@ -474,10 +862,15 @@ class Simulation:
             elif self._tracked_midblock_peds[pid]:
                 self._tracked_midblock_peds.pop(pid, None)
         for pid in list(self._ped_subkinds):
-            if pid not in person_results and pid not in self._tracked_midblock_peds and int(pid.split("_")[1]) < self.issued["pedestrian"] - 200:
+            if pid not in person_results and (
+                pid in self._seen_peds
+                or (pid not in self._tracked_midblock_peds and int(pid.split("_")[1]) < self.issued["pedestrian"] - 200)
+            ):
                 self._ped_subkinds.pop(pid, None)
+                self._ped_route_dir.pop(pid, None)
                 self._ped_base_speeds.pop(pid, None)
                 self._paused_peds.pop(pid, None)
+                self._seen_peds.discard(pid)
         for domain, pedestrian in ((c.vehicle, False), (c.person, True)):
             results = person_results if pedestrian else domain.getAllSubscriptionResults()
             for object_id, values in results.items():
@@ -533,8 +926,16 @@ class Simulation:
                    "issued": self.issued.copy(), "insertedTotal": self.inserted_total,
                    "arrivedTotal": self.arrived_total, "teleports": self.teleports,
                    "collisions": self.collisions, "campusCollisions": self.campus_collisions}
+        transition = None
+        if self._transition:
+            transition = {
+                "from": self._transition["from"],
+                "to": self._transition["to"],
+                "progress": round(self._transition_progress(), 3),
+            }
         return {"type": "state", "status": self.status, "simTime": self.sim_time,
                 "networkId": self.network_id, "runId": self.run_dir.name if self.connection else None,
+                "scenario": self.scenario, "simSpeed": self.sim_speed, "transition": transition,
                 "demand": self.demand.copy(), "seed": self.seed, "entities": self.entities,
                 "metrics": metrics, "signals": self.signals, "message": self.message}
 

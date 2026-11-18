@@ -49,7 +49,7 @@ def check(http_url, ws_url):
             socket.send(json.dumps({"command": command, **values}))
 
         def observe_departures(command):
-            send(command, seed=42, demand=DEMAND)
+            send(command, seed=42, demand=DEMAND, scenario="normal", simSpeed=1)
             until(lambda state: state["status"] == "running" and state["simTime"] <= .2)
             first = {}
 
@@ -70,6 +70,8 @@ def check(http_url, ws_url):
             return first, checkpoint, until(lambda state: state["status"] == "paused")
 
         hello = until(lambda state: True)
+        assert hello.get("scenario") in ("normal", "morning", "noon", "afternoon"), hello
+        assert hello.get("simSpeed") in (1, 2, 4), hello
         try:
             first, checkpoint, paused = observe_departures("start" if hello["status"] == "idle" else "reset")
             frozen_time = paused["simTime"]
@@ -78,8 +80,13 @@ def check(http_url, ws_url):
                 state = until(lambda state: True, timeout=2)
                 assert state["status"] == "paused" and state["simTime"] == frozen_time, state
 
-            invalid = ["{", json.dumps({"command": "set_demand", "demand": {**DEMAND, "car": 10**400}}),
-                       json.dumps({"command": "reset", "seed": -1, "demand": dict.fromkeys(DEMAND, 0)})]
+            invalid = [
+                "{",
+                json.dumps({"command": "set_demand", "demand": {**DEMAND, "car": 10**400}}),
+                json.dumps({"command": "reset", "seed": -1, "demand": dict.fromkeys(DEMAND, 0)}),
+                json.dumps({"command": "set_scenario", "scenario": "rush"}),
+                json.dumps({"command": "set_speed", "simSpeed": 3}),
+            ]
             for raw in invalid:
                 socket.send(raw)
                 deadline = time.monotonic() + 5
@@ -90,6 +97,7 @@ def check(http_url, ws_url):
                     assert time.monotonic() < deadline, "Invalid command did not return an error"
                 state = until(lambda state: True)
                 assert state["demand"] == DEMAND and state["seed"] == 42, state
+                assert state["scenario"] == "normal" and state["simSpeed"] == 1, state
                 assert state["status"] == "paused" and state["simTime"] == frozen_time, state
 
             issued = state["metrics"]["issued"]
@@ -98,10 +106,34 @@ def check(http_url, ws_url):
             send("resume")
             state = until(lambda state: state["simTime"] >= frozen_time + 2)
             assert state["metrics"]["issued"] == issued, "Zero demand emitted new actors"
+
+            send("set_speed", simSpeed=2)
+            until(lambda state: state.get("simSpeed") == 2)
+            send("set_speed", simSpeed=1)
+            state = until(lambda state: state.get("simSpeed") == 1)
+
+            running_run_id = state["runId"]
+            assert running_run_id, state
+            send("set_scenario", scenario="morning")
+            morning_state = until(lambda s: s.get("scenario") == "morning")
+            assert morning_state["runId"] == running_run_id, morning_state
+
+            send("set_scenario", scenario="noon")
+            noon_state = until(
+                lambda s: s.get("scenario") == "noon"
+                and (s.get("transition") is not None or s["simTime"] > morning_state["simTime"])
+            )
+            assert noon_state["runId"] == running_run_id, noon_state
+            assert noon_state["scenario"] == "noon", noon_state
+            if noon_state.get("transition") is not None:
+                assert noon_state["transition"]["from"] == "morning", noon_state
+                assert noon_state["transition"]["to"] == "noon", noon_state
+                assert 0.0 <= noon_state["transition"]["progress"] <= 1.0, noon_state
+
             second, second_checkpoint, _ = observe_departures("reset")
             assert first == second, (first, second)
             assert checkpoint == second_checkpoint, "Same seed produced different actor positions/types"
-            print("PASS: network identity, Origin, startup actors, pause, validation, zero demand, reset/seed.", flush=True)
+            print("PASS: network identity, Origin, startup actors, pause, validation, zero demand, speed, smooth scenario switch, reset/seed.", flush=True)
         finally:
             send("pause")
             until(lambda state: state["status"] in ("paused", "idle", "error"))

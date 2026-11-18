@@ -1,5 +1,12 @@
 export type Kind = 'motorcycle' | 'car' | 'pedestrian';
 export type Demand = Record<Kind, number>;
+export type ScenarioId = 'normal' | 'morning' | 'noon' | 'afternoon';
+export type SimSpeed = 1 | 2 | 4;
+export interface TransitionState {
+  from: ScenarioId;
+  to: ScenarioId;
+  progress: number;
+}
 export type XY = [number, number];
 export interface Entity {
   id: string; type: Kind; x: number; y: number; angle: number;
@@ -11,6 +18,9 @@ export interface State {
   type: 'state'; status: 'idle' | 'running' | 'paused' | 'error';
   networkId: string; runId: string | null;
   simTime: number; demand: Demand; seed: number; entities: Entity[];
+  scenario?: ScenarioId;
+  simSpeed?: SimSpeed;
+  transition?: TransitionState | null;
   metrics: {
     active: Demand; pending: number; insertedLast60: number; halting: number;
     meanSpeed: number; issued: Demand; campusCollisions?: number;

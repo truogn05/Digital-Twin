@@ -16,7 +16,23 @@ import threading
 import time
 import webbrowser
 
-from simulation import KINDS, PRESETS, ROOT, STEP, Simulation, validate_seed
+from simulation import (
+    DEFAULT_SCENARIO,
+    DEFAULT_SIM_SPEED,
+    KINDS,
+    ROOT,
+    SCENARIO_IDS,
+    SCENARIOS,
+    SIM_SPEEDS,
+    STEP,
+    Simulation,
+    validate_demand,
+    validate_scenario,
+    validate_seed,
+    validate_sim_speed,
+)
+
+SPEED_PACING = {1: (1, STEP), 2: (1, STEP / 2), 4: (2, STEP / 2)}
 
 
 class PreviewHandler(SimpleHTTPRequestHandler):
@@ -61,12 +77,18 @@ def desktop(sim):
         try:
             if command in ("start", "reset"):
                 seed = validate_seed(int(seed_var.get()))
-                sim.set_demand(demand())
+                parsed = validate_demand(demand())
                 if command == "reset":
+                    if parsed != sim.demand:
+                        sim.set_demand(parsed)
                     sim.reset(seed)
                 else:
+                    if sim.connection and seed != sim.seed:
+                        raise ValueError("Đổi seed bằng nút Về lúc bắt đầu.")
                     if not sim.connection:
                         sim.seed = seed
+                    if parsed != sim.demand:
+                        sim.set_demand(parsed)
                     sim.start()
             elif command == "pause":
                 sim.pause()
@@ -80,19 +102,46 @@ def desktop(sim):
             message.set(sim.message)
         refresh()
 
-    def preset(name):
-        for kind, value in PRESETS[name].items():
-            inputs[kind].set(str(value))
-        action("set_demand")
+    def choose_scenario(name):
+        for kind, value in SCENARIOS[name]["demand"].items():
+            inputs[kind].set(str(int(value)))
+        try:
+            sim.set_scenario(name, smooth=True)
+            message.set(sim.message)
+        except (ValueError, OverflowError) as error:
+            message.set(str(error))
+        except Exception as error:
+            sim.fail(error)
+            message.set(sim.message)
+        refresh()
 
-    presets = ttk.Frame(frame)
-    presets.pack(fill="x")
-    for name, label in (("low", "Thưa"), ("medium", "Trung bình"), ("high", "Đông")):
-        ttk.Button(presets, text=label, command=lambda name=name: preset(name)).pack(side="left", expand=True, fill="x", padx=2)
+    def choose_speed(speed):
+        try:
+            sim.set_sim_speed(speed)
+        except ValueError as error:
+            message.set(str(error))
+        refresh()
+
+    scenarios_frame = ttk.Frame(frame)
+    scenarios_frame.pack(fill="x")
+    for sid in SCENARIO_IDS:
+        ttk.Button(
+            scenarios_frame,
+            text=SCENARIOS[sid]["label"],
+            command=lambda sid=sid: choose_scenario(sid),
+        ).pack(side="left", expand=True, fill="x", padx=2)
+    speeds_frame = ttk.Frame(frame)
+    speeds_frame.pack(fill="x", pady=(6, 0))
+    for speed in SIM_SPEEDS:
+        ttk.Button(
+            speeds_frame,
+            text=f"x{speed}",
+            command=lambda speed=speed: choose_speed(speed),
+        ).pack(side="left", expand=True, fill="x", padx=2)
     ttk.Button(frame, text="Áp dụng lưu lượng", command=lambda: action("set_demand")).pack(fill="x", pady=10)
     buttons = ttk.Frame(frame)
     buttons.pack(fill="x")
-    for command, label in (("start", "Chạy / Tiếp tục"), ("pause", "Tạm dừng"), ("reset", "Đặt lại")):
+    for command, label in (("start", "Chạy / Tiếp tục"), ("pause", "Tạm dừng"), ("reset", "Về lúc bắt đầu")):
         ttk.Button(buttons, text=label, command=lambda command=command: action(command)).pack(side="left", expand=True, fill="x", padx=2)
     ttk.Separator(frame).pack(fill="x", pady=15)
     ttk.Label(frame, textvariable=stats, font=("Segoe UI", 11), justify="left").pack(anchor="w")
@@ -104,7 +153,10 @@ def desktop(sim):
         state = sim.snapshot()
         m = state["metrics"]
         active = m["active"]
-        stats.set(f"Thời gian: {state['simTime']:.1f} s · {state['status']}\n"
+        scen_label = SCENARIOS[state["scenario"]]["label"]
+        trans = state.get("transition")
+        trans_text = f" · Chuyển cảnh {int(trans['progress'] * 100)}%" if trans else ""
+        stats.set(f"Thời gian: {state['simTime']:.1f} s · {state['status']} · {scen_label} · x{state['simSpeed']}{trans_text}\n"
                   f"Đang chạy: {active['motorcycle']} xe máy · {active['car']} ô tô · {active['pedestrian']} người\n"
                   f"Chờ vào mạng: {m['pending']} · Đã vào / 60 giây: {m['insertedLast60']}\n"
                   f"Xe dừng: {m['halting']} · Tốc độ TB: {m['meanSpeed'] * 3.6:.1f} km/h\n"
@@ -114,6 +166,7 @@ def desktop(sim):
 
     def tick():
         started = time.perf_counter()
+        steps, interval = SPEED_PACING.get(sim.sim_speed, (1, STEP))
         if sim.status == "running":
             if sim.process and sim.process.poll() is not None:
                 sim.close()
@@ -121,12 +174,15 @@ def desktop(sim):
                 message.set(sim.message)
             else:
                 try:
-                    sim.step()
+                    for _ in range(steps):
+                        if sim.status != "running":
+                            break
+                        sim.step()
                 except Exception as error:
                     sim.fail(error)
                     message.set(sim.message)
         refresh()
-        window.after(max(1, int((STEP - (time.perf_counter() - started)) * 1000)), tick)
+        window.after(max(1, int((interval - (time.perf_counter() - started)) * 1000)), tick)
 
     def shutdown():
         sim.close()
@@ -143,31 +199,68 @@ def handle_command(sim, data):
     if not isinstance(data, dict):
         raise ValueError("Lệnh phải là một JSON object.")
     command = data.get("command")
-    if command not in ("start", "pause", "resume", "reset", "set_demand"):
+    if command not in ("start", "pause", "resume", "reset", "set_demand", "set_scenario", "set_speed"):
         raise ValueError("Lệnh không được hỗ trợ.")
     # Validate the entire command before applying any of it.
-    from simulation import validate_demand
+    scenario = validate_scenario(data["scenario"]) if "scenario" in data else None
     demand = validate_demand(data["demand"]) if "demand" in data else None
     seed = validate_seed(data["seed"]) if "seed" in data else sim.seed
+    has_speed = ("simSpeed" in data) or ("speed" in data)
+    sim_speed = None
+    if "simSpeed" in data:
+        sim_speed = validate_sim_speed(data["simSpeed"])
+    if "speed" in data:
+        alt_speed = validate_sim_speed(data["speed"])
+        if sim_speed is None:
+            sim_speed = alt_speed
+
     if command == "set_demand" and demand is None:
         raise ValueError("Thiếu demand.")
+    if command == "set_scenario" and scenario is None:
+        raise ValueError("Thiếu scenario.")
+    if command == "set_speed" and not has_speed:
+        raise ValueError("Thiếu simSpeed.")
     if command == "start" and sim.connection and seed != sim.seed:
-        raise ValueError("Đổi seed bằng nút Đặt lại.")
+        raise ValueError("Đổi seed bằng nút Về lúc bắt đầu.")
     if command == "resume" and not sim.connection:
         raise ValueError("Hãy bắt đầu mô phỏng trước.")
-    if demand is not None:
-        sim.set_demand(demand)
+
+    if sim_speed is not None:
+        sim.set_sim_speed(sim_speed)
+    if command == "set_speed":
+        return
+    if command == "set_scenario":
+        sim.set_scenario(scenario, demand=demand, smooth=True)
+        return
     if command == "set_demand":
+        sim.set_demand(demand)
         return
     if command == "pause":
+        if scenario is not None:
+            sim.set_scenario(scenario, demand=demand, smooth=True)
+        elif demand is not None:
+            sim.set_demand(demand)
         sim.pause()
-    elif command == "reset":
+        return
+    if command == "reset":
+        if scenario is not None:
+            sim.set_scenario(scenario, demand=demand, smooth=False)
+        elif demand is not None:
+            sim.set_demand(demand)
         sim.reset(seed)
-    elif command == "resume":
-        sim.start()
-    else:
+        return
+    if command == "start" and not sim.connection:
         sim.seed = seed
-        sim.start()
+        if scenario is not None:
+            sim.set_scenario(scenario, demand=demand, smooth=False)
+        elif demand is not None:
+            sim.set_demand(demand)
+    else:
+        if scenario is not None:
+            sim.set_scenario(scenario, demand=demand, smooth=True)
+        elif demand is not None:
+            sim.set_demand(demand)
+    sim.start()
 
 
 async def web_server(sim, *, open_browser=True, http_port=5173, ws_port=8765):
@@ -229,16 +322,20 @@ async def web_server(sim, *, open_browser=True, http_port=5173, ws_port=8765):
                 webbrowser.open(url)
             while True:
                 started = time.perf_counter()
+                steps, tick = SPEED_PACING.get(sim.sim_speed, (1, STEP))
                 if sim.status == "running":
                     async with lock:
-                        if sim.status == "running":
+                        for _ in range(steps):
+                            if sim.status != "running":
+                                break
                             try:
                                 await asyncio.to_thread(sim.step)
                             except Exception as error:
                                 sim.fail(error)
+                                break
                 if clients:
                     broadcast(clients, encoded_state())
-                await asyncio.sleep(max(0.001, STEP - (time.perf_counter() - started)))
+                await asyncio.sleep(max(0.001, tick - (time.perf_counter() - started)))
     finally:
         sim.close()
         http.shutdown()
@@ -256,14 +353,15 @@ def main():
     parser.add_argument("--http-port", type=int, default=5173, help="Cổng HTTP cho --web")
     parser.add_argument("--ws-port", type=int, default=8765, help="Cổng WebSocket cho --web")
     parser.add_argument("--seed", type=int, default=42)
-    parser.add_argument("--preset", choices=PRESETS, default="medium")
+    parser.add_argument("--scenario", choices=SCENARIO_IDS, default=DEFAULT_SCENARIO)
+    parser.add_argument("--speed", type=int, choices=SIM_SPEEDS, default=DEFAULT_SIM_SPEED)
     parser.add_argument("--duration", type=float, default=1800, help="Số giây mô phỏng cho --headless")
     args = parser.parse_args()
     if not math.isfinite(args.duration) or args.duration <= 0:
         parser.error("duration phải hữu hạn và lớn hơn 0")
     if not (ROOT / "sumo" / "pilot.sumocfg").exists():
         subprocess.run([sys.executable, str(ROOT / "scripts" / "build_network.py")], check=True)
-    sim = Simulation(gui=not (args.web or args.headless), seed=args.seed, demand=PRESETS[args.preset])
+    sim = Simulation(gui=not (args.web or args.headless), seed=args.seed, scenario=args.scenario, sim_speed=args.speed)
     try:
         if args.headless:
             sim.start()

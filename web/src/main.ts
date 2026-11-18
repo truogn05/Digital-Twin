@@ -1,7 +1,15 @@
 import './style.css';
+import {
+  DEFAULT_SCENARIO,
+  DEFAULT_SIM_SPEED,
+  formatTransitionText,
+  SCENARIO_ORDER,
+  SCENARIOS,
+  SIM_SPEEDS,
+} from './scenarios.ts';
 import { TrafficScene } from './scene.ts';
 import { networksMatch, Startup } from './startup.ts';
-import type { Demand, Kind, MapData, State } from './types.ts';
+import type { Demand, Kind, MapData, ScenarioId, SimSpeed, State, TransitionState } from './types.ts';
 
 document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
   <header class="topbar">
@@ -20,21 +28,30 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
         </button>
       </div>
       <div class="session-row"><span><i id="session-dot"></i><strong id="session-status">Chưa bắt đầu</strong></span><span id="sim-time">00:00</span></div>
-      <div class="play-controls"><button id="start" class="primary">Bắt đầu</button><button id="pause" disabled>Tạm dừng</button><button id="reset" disabled>Đặt lại</button></div>
+      <div class="play-controls"><button id="start" class="primary">Bắt đầu</button><button id="pause" disabled>Tạm dừng</button><button id="reset" title="Đặt lại mô phỏng về 00:00" disabled>Về lúc bắt đầu</button></div>
+      <div class="speed-row">
+        <span>Tốc độ</span>
+        <div class="speed-controls" role="group" aria-label="Tốc độ mô phỏng">${SIM_SPEEDS.map((speed) => `<button type="button" data-speed="${speed}"${speed === DEFAULT_SIM_SPEED ? ' class="selected"' : ''}>x${speed}</button>`).join('')}</div>
+      </div>
       <p id="control-feedback" class="control-feedback" role="status" aria-live="polite">Đang tải bản đồ và kết nối máy chủ.</p>
       <div class="running-summary"><span>Trong mạng: <strong id="active-total">0</strong></span><span>Lượt đã phát: <strong id="issued-total">0</strong></span></div>
       <button id="find-entity" class="find-button" disabled>Tìm phương tiện</button>
       <div class="divider"></div>
-      <form id="demand-form">
-        <h2>Lưu lượng</h2>
-        <p class="section-help">Tổng số lượt khởi hành toàn mạng mỗi giờ.</p>
-        <div class="presets" aria-label="Kịch bản lưu lượng"><button type="button" data-preset="low">Thưa</button><button type="button" data-preset="normal" class="selected">Trung bình</button><button type="button" data-preset="high">Đông</button></div>
-        <label class="demand-field"><span><i class="legend-dot motorcycle"></i>Xe máy <small>xe/giờ</small></span><input id="motorcycle" name="motorcycle" type="number" min="0" max="100000" step="1" value="2400" required inputmode="numeric" /></label>
-        <label class="demand-field"><span><i class="legend-dot car"></i>Ô tô <small>xe/giờ</small></span><input id="car" name="car" type="number" min="0" max="100000" step="1" value="600" required inputmode="numeric" /></label>
-        <label class="demand-field"><span><i class="legend-dot pedestrian"></i>Người đi bộ <small>người/giờ</small></span><input id="pedestrian" name="pedestrian" type="number" min="0" max="100000" step="1" value="1200" required inputmode="numeric" /></label>
-        <button type="submit" id="apply" class="apply-button">Áp dụng lưu lượng</button>
-        <p class="field-help">Mức mới áp dụng cho lượt khởi hành tiếp theo. Nhập 0 để ngừng phát sinh mới.</p>
-      </form>
+      <h2>Kịch bản giao thông</h2>
+      <p class="section-help">Chọn bối cảnh thời điểm quanh khuôn viên ĐHBK &amp; KTX.</p>
+      <div class="scenarios" role="group" aria-label="Kịch bản giao thông">${SCENARIO_ORDER.map((id) => `<button type="button" data-scenario="${id}"${id === DEFAULT_SCENARIO ? ' class="selected"' : ''}>${SCENARIOS[id].label}</button>`).join('')}</div>
+      <div id="scenario-note" class="scenario-note"></div>
+      <div id="transition-banner" class="transition-banner" hidden><span id="transition-text"></span><div class="transition-track"><div id="transition-fill" class="transition-fill"></div></div></div>
+      <details class="settings" id="custom-demand-details">
+        <summary>Tùy chỉnh lưu lượng chi tiết</summary>
+        <form id="demand-form">
+          <label class="demand-field"><span><i class="legend-dot motorcycle"></i>Xe máy <small>xe/giờ</small></span><input id="motorcycle" name="motorcycle" type="number" min="0" max="100000" step="1" value="${SCENARIOS[DEFAULT_SCENARIO].demand.motorcycle}" required inputmode="numeric" /></label>
+          <label class="demand-field"><span><i class="legend-dot car"></i>Ô tô <small>xe/giờ</small></span><input id="car" name="car" type="number" min="0" max="100000" step="1" value="${SCENARIOS[DEFAULT_SCENARIO].demand.car}" required inputmode="numeric" /></label>
+          <label class="demand-field"><span><i class="legend-dot pedestrian"></i>Người đi bộ <small>người/giờ</small></span><input id="pedestrian" name="pedestrian" type="number" min="0" max="100000" step="1" value="${SCENARIOS[DEFAULT_SCENARIO].demand.pedestrian}" required inputmode="numeric" /></label>
+          <button type="submit" id="apply" class="apply-button">Áp dụng lưu lượng</button>
+          <p class="field-help">Mức mới áp dụng cho lượt khởi hành tiếp theo. Nhập 0 để ngừng phát sinh mới.</p>
+        </form>
+      </details>
       <details class="settings"><summary>Tùy chọn tái lập</summary><label class="seed-field" for="seed">Seed <input id="seed" type="number" min="0" max="2147483647" step="1" value="42" required /></label><p class="field-help">Đổi trước khi bắt đầu hoặc đặt lại phiên. Cùng seed và thao tác điều khiển cho kết quả lặp lại.</p></details>
       <div class="divider"></div>
       <h2>Đang hoạt động</h2>
@@ -69,11 +86,6 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
 `;
 
 const el = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
-const presets: Record<string, Demand> = {
-  low: { motorcycle: 1200, car: 300, pedestrian: 600 },
-  normal: { motorcycle: 2400, car: 600, pedestrian: 1200 },
-  high: { motorcycle: 24000, car: 6000, pedestrian: 12000 },
-};
 const kinds: Kind[] = ['motorcycle', 'car', 'pedestrian'];
 const format = new Intl.NumberFormat('vi-VN');
 const startup = new Startup();
@@ -87,9 +99,57 @@ let mismatchMessage = '';
 let connected = false;
 let demandDirty = false;
 let seedDirty = false;
+let activeScenario: ScenarioId = DEFAULT_SCENARIO;
+let activeSpeed: SimSpeed = DEFAULT_SIM_SPEED;
+let pendingScenario: { id: ScenarioId; since: number } | null = null;
+let pendingSpeed: { speed: SimSpeed; since: number } | null = null;
 let messageTimer = 0;
 let reconnectTimer = 0;
 let closing = false;
+
+function isSocketCompatible(): boolean {
+  return (
+    socket?.readyState === WebSocket.OPEN &&
+    !mismatchMessage &&
+    !mapError &&
+    Boolean(latest) &&
+    networksMatch(mapNetworkId, latest!.networkId)
+  );
+}
+
+function renderScenarioUi() {
+  document.querySelectorAll<HTMLButtonElement>('[data-scenario]').forEach((button) => {
+    button.classList.toggle('selected', button.dataset.scenario === activeScenario);
+  });
+  const info = SCENARIOS[activeScenario];
+  const note = el('scenario-note');
+  note.innerHTML = '<strong class="scenario-time"></strong><span class="scenario-summary"></span>';
+  note.querySelector('.scenario-time')!.textContent = info.timeRange;
+  note.querySelector('.scenario-summary')!.textContent = info.summary;
+}
+
+function renderSpeedUi() {
+  document.querySelectorAll<HTMLButtonElement>('[data-speed]').forEach((button) => {
+    button.classList.toggle('selected', Number(button.dataset.speed) === activeSpeed);
+  });
+}
+
+function renderTransition(transition: TransitionState | null | undefined) {
+  const banner = el('transition-banner');
+  const text = formatTransitionText(transition);
+  if (!text || !transition) {
+    banner.hidden = true;
+    el('transition-text').textContent = '';
+    el('transition-fill').style.width = '0%';
+    return;
+  }
+  const pct = Number.isFinite(transition.progress)
+    ? Math.max(0, Math.min(100, Math.round(transition.progress * 100)))
+    : 0;
+  banner.hidden = false;
+  el('transition-text').textContent = text;
+  el('transition-fill').style.width = `${pct}%`;
+}
 
 function showMessage(message: string) {
   clearTimeout(messageTimer);
@@ -117,7 +177,7 @@ function refreshControls() {
   el<HTMLButtonElement>('apply').disabled = blocked;
   el<HTMLButtonElement>('find-entity').disabled = !compatible || !currentEntity() || busy;
   el<HTMLButtonElement>('start').textContent = startup.pending?.command === 'start' ? 'Đang khởi động…' : 'Bắt đầu';
-  el<HTMLButtonElement>('reset').textContent = startup.pending?.command === 'reset' ? 'Đang đặt lại…' : 'Đặt lại';
+  el<HTMLButtonElement>('reset').textContent = startup.pending?.command === 'reset' ? 'Đang đặt lại…' : 'Về lúc bắt đầu';
   el<HTMLButtonElement>('pause').textContent = status === 'paused' ? 'Tiếp tục' : 'Tạm dừng';
   el<HTMLInputElement>('seed').disabled = busy;
   el('session-status').textContent = busy ? 'Đang khởi động SUMO' : { idle: 'Chưa bắt đầu', running: 'Đang mô phỏng', paused: 'Đã tạm dừng', error: 'Mô phỏng dừng do lỗi' }[status];
@@ -167,7 +227,8 @@ function send(command: string, extra: object = {}): boolean {
 function requestStartup(command: 'start' | 'reset', extra: object = {}) {
   if (!startup.begin(command, performance.now(), latest?.runId || null)) return;
   refreshControls();
-  if (!send(command, extra)) startup.fail(startup.error || 'Không thể gửi yêu cầu khởi động. Kiểm tra bản đồ và kết nối máy chủ.');
+  if (send(command, extra)) demandDirty = false;
+  else startup.fail(startup.error || 'Không thể gửi yêu cầu khởi động. Kiểm tra bản đồ và kết nối máy chủ.');
   refreshControls();
 }
 
@@ -184,7 +245,30 @@ function renderState(state: State) {
   el('halting').textContent = format.format(state.metrics.halting);
   el('speed').textContent = (state.metrics.meanSpeed * 3.6).toFixed(1);
   el('campus-collisions').textContent = format.format(state.metrics.campusCollisions ?? 0);
-  if (!demandDirty) kinds.forEach((kind) => { el<HTMLInputElement>(kind).value = String(state.demand[kind]); });
+
+  if (state.scenario && SCENARIOS[state.scenario]) {
+    if (pendingScenario && (state.scenario === pendingScenario.id || performance.now() - pendingScenario.since >= 1500)) {
+      pendingScenario = null;
+    }
+    if (!pendingScenario && activeScenario !== state.scenario) {
+      activeScenario = state.scenario;
+      renderScenarioUi();
+    }
+  }
+  if (state.simSpeed && SIM_SPEEDS.includes(state.simSpeed)) {
+    if (pendingSpeed && (state.simSpeed === pendingSpeed.speed || performance.now() - pendingSpeed.since >= 1500)) {
+      pendingSpeed = null;
+    }
+    if (!pendingSpeed && activeSpeed !== state.simSpeed) {
+      activeSpeed = state.simSpeed;
+      renderSpeedUi();
+    }
+  }
+  renderTransition(state.transition);
+
+  if (!demandDirty && !pendingScenario) {
+    kinds.forEach((kind) => { el<HTMLInputElement>(kind).value = String(Math.round(state.demand[kind])); });
+  }
   const seedInput = el<HTMLInputElement>('seed');
   if (seedDirty && seedInput.value.trim() && Number(seedInput.value) === state.seed) seedDirty = false;
   if (!seedDirty && document.activeElement !== seedInput) seedInput.value = String(state.seed);
@@ -230,16 +314,35 @@ function connect() {
   socket.onerror = () => { socket?.close(); };
 }
 
-document.querySelectorAll<HTMLButtonElement>('[data-preset]').forEach((button) => button.addEventListener('click', () => {
-  const demand = presets[button.dataset.preset!];
+document.querySelectorAll<HTMLButtonElement>('[data-scenario]').forEach((button) => button.addEventListener('click', () => {
+  const id = button.dataset.scenario as ScenarioId;
+  if (!SCENARIOS[id]) return;
+  activeScenario = id;
+  const demand = SCENARIOS[id].demand;
   kinds.forEach((kind) => { el<HTMLInputElement>(kind).value = String(demand[kind]); });
-  demandDirty = true;
-  document.querySelectorAll('[data-preset]').forEach((item) => item.classList.toggle('selected', item === button));
+  renderScenarioUi();
+  if (isSocketCompatible()) {
+    if (send('set_scenario', { scenario: id })) {
+      pendingScenario = { id, since: performance.now() };
+      demandDirty = false;
+      if (status === 'running') {
+        showMessage(`Đang chuyển tiếp sang kịch bản ${SCENARIOS[id].label} (không đặt lại từ đầu).`);
+      }
+    }
+  } else if (!connected || status === 'idle') {
+    demandDirty = false;
+  }
 }));
-kinds.forEach((kind) => el(kind).addEventListener('input', () => {
-  demandDirty = true;
-  document.querySelectorAll('[data-preset]').forEach((item) => item.classList.remove('selected'));
+document.querySelectorAll<HTMLButtonElement>('[data-speed]').forEach((button) => button.addEventListener('click', () => {
+  const simSpeed = Number(button.dataset.speed) as SimSpeed;
+  if (!SIM_SPEEDS.includes(simSpeed)) return;
+  activeSpeed = simSpeed;
+  renderSpeedUi();
+  if (isSocketCompatible() && send('set_speed', { simSpeed })) {
+    pendingSpeed = { speed: simSpeed, since: performance.now() };
+  }
 }));
+kinds.forEach((kind) => el(kind).addEventListener('input', () => { demandDirty = true; }));
 el('seed').addEventListener('input', () => { seedDirty = true; });
 el('demand-form').addEventListener('submit', (event) => {
   event.preventDefault();
@@ -256,8 +359,7 @@ function readStartParams() {
   const demand = readDemand(), rawSeed = el<HTMLInputElement>('seed').value.trim(), seed = Number(rawSeed);
   if (!demand || startup.pending) return null;
   if (!rawSeed || !Number.isInteger(seed) || seed < 0 || seed > 2147483647) { showError('Seed phải là số nguyên từ 0 đến 2147483647.'); return null; }
-  demandDirty = false;
-  return { seed, demand };
+  return { seed, demand, scenario: activeScenario, simSpeed: activeSpeed };
 }
 el('start').addEventListener('click', () => { const params = readStartParams(); if (params) requestStartup('start', params); });
 el('pause').addEventListener('click', () => {
@@ -387,6 +489,8 @@ async function initMap() {
 
 const timeoutCheck = window.setInterval(() => { if (startup.expire(performance.now())) refreshControls(); }, 200);
 window.addEventListener('beforeunload', () => { closing = true; clearTimeout(reconnectTimer); clearInterval(timeoutCheck); socket?.close(); scene?.dispose(); });
+renderScenarioUi();
+renderSpeedUi();
 refreshControls();
 void initMap();
 connect();
