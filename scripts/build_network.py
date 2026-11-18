@@ -79,7 +79,17 @@ CLIPPED_YELLOW_WAYS = {"1106598512": (0, 13), "1106598535": (7, 10)}
 SYNTHETIC_YELLOW_WAYS = {SYNTH_D8_SOUTH, SYNTH_D35_TQB, SYNTH_PARABOL_S_WALK, SYNTH_TDN_S_WALK, SYNTH_B1_WALK}
 ALL_YELLOW_WAYS = CAMPUS_YELLOW_WAYS | CAMPUS_PEDESTRIAN_SPINES | set(CLIPPED_YELLOW_WAYS) | SYNTHETIC_YELLOW_WAYS
 CAMPUS_PLAZA_WAYS = {"1196399763", "1206838358", "1219188529", "1219188528", "1207215772", "1207479209"}
-CAMPUS_CROSSING_SUPPRESS_WAYS = HUST_CORRIDOR | CAMPUS_SPINES | CAMPUS_BLUE_ROADS | SYNTHETIC_BLUE_WAYS | ALL_YELLOW_WAYS | KTX_PATHS | {"37731470"}
+CAMPUS_CROSSING_SUPPRESS_WAYS = HUST_CORRIDOR | CAMPUS_SPINES | CAMPUS_BLUE_ROADS | SYNTHETIC_BLUE_WAYS | ALL_YELLOW_WAYS | KTX_PATHS | KTX_SOURCE_WAYS | {"37731470"}
+DEMOTE_TLS_NODES = {"13818515205", "6657842578", "642960807"}
+UPGRADE_TLS_NODES = {
+    "317969208": "317969208",
+    "104792844": "104792844",
+    "444504947": "444504947",
+    "426927892": "426927892",
+    "282921280": "282921280",
+    "150350260": "150350260",
+    "6617022182": "150350260",
+}
 PARKING_CLUSTERS = {
     "D4_6_8": {"polygons": ("1445974108",), "moto_ways": (SYNTH_D468_PARK,), "approach_ways": ("183423974",), "ped_ways": (SYNTH_D468_PARK, "183423974")},
     "D7_9": {"polygons": ("839899598",), "moto_ways": ("1106598504", "1106598502"), "approach_ways": ("36730545",), "ped_ways": ("1106598503", "1106598505", "1106598502")},
@@ -402,6 +412,15 @@ def _patch_plain_network(split_nodes, median_bridges):
     edg_tree = ET.parse(ROOT / "sumo/pilot.plain.edg.xml")
     con_tree = ET.parse(ROOT / "sumo/pilot.plain.con.xml")
     plain_nodes = {n.attrib["id"]: n for n in nod_tree.getroot().findall("node")}
+    for nid, n_elem in plain_nodes.items():
+        if nid in DEMOTE_TLS_NODES:
+            n_elem.set("type", "priority")
+            n_elem.attrib.pop("tl", None)
+            n_elem.attrib.pop("tlType", None)
+        elif nid in UPGRADE_TLS_NODES:
+            n_elem.set("type", "traffic_light")
+            n_elem.set("tl", UPGRADE_TLS_NODES[nid])
+            n_elem.set("tlType", "static")
     edg_root = edg_tree.getroot()
     three_lane_edges = set()
     has_sidewalk_edge = set()
@@ -519,7 +538,16 @@ def _patch_plain_network(split_nodes, median_bridges):
                 attrs["edges"] = " ".join(fixed_edges)
                 attrs.pop("outlineShape", None)
             is_tls = "traffic_light" in plain_nodes.get(nid, ET.Element("node")).attrib.get("type", "")
-            if not is_tls and (nid in split_nodes or (node_edges and all(source_id_str(eid) in CAMPUS_CROSSING_SUPPRESS_WAYS for eid in node_edges))):
+            suppress_set = CAMPUS_CROSSING_SUPPRESS_WAYS - ({"37731470"} if nid == "283127795" else set())
+            if nid in DEMOTE_TLS_NODES:
+                attrs["priority"] = "false"
+                attrs.pop("linkIndex", None)
+                attrs.pop("linkIndex2", None)
+            elif nid in UPGRADE_TLS_NODES and not all(source_id_str(eid) in suppress_set for eid in fixed_edges):
+                attrs["priority"] = "true"
+                attrs.pop("linkIndex", None)
+                attrs.pop("linkIndex2", None)
+            elif not is_tls and (nid in split_nodes or all(source_id_str(eid) in suppress_set for eid in fixed_edges)):
                 attrs["priority"] = "false"
                 attrs.pop("linkIndex", None)
                 attrs.pop("linkIndex2", None)
@@ -657,14 +685,130 @@ def _patch_plain_network(split_nodes, median_bridges):
     }
     tll_tree = ET.parse(ROOT / "sumo/pilot.plain.tll.xml")
     tll_root = tll_tree.getroot()
+    for tl_elem in list(tll_root.findall("tlLogic")):
+        if tl_elem.attrib.get("id") in DEMOTE_TLS_NODES:
+            tll_root.remove(tl_elem)
     for tc in list(tll_root.findall("connection")):
         key = (tc.attrib.get("from", ""), tc.attrib.get("to", ""), tc.attrib.get("fromLane", ""), tc.attrib.get("toLane", ""))
-        if key not in surviving_cons:
+        if tc.attrib.get("tl") in DEMOTE_TLS_NODES or key not in surviving_cons:
             tll_root.remove(tc)
     xml_write(ROOT / "sumo/pilot.plain.tll.xml", tll_root)
 
+    xml_write(ROOT / "sumo/pilot.plain.nod.xml", nod_tree.getroot())
     xml_write(ROOT / "sumo/pilot.plain.edg.xml", edg_root)
     xml_write(ROOT / "sumo/pilot.plain.con.xml", new_con_root)
+
+
+def _tune_tls_pedestrian_greens(net_path, min_ped_green=6):
+    """Preserve SUMO precomputed signal state strings and tune phase durations/offsets for smooth throughput."""
+    tree = ET.parse(net_path)
+    root = tree.getroot()
+    edge_names = {e.attrib["id"]: e.attrib.get("name", "") for e in root.findall("edge")}
+
+    tier1_streets = {"Đường Đại Cồ Việt", "Đường Giải Phóng"}
+    tier2_streets = {"Phố Trần Đại Nghĩa", "Phố Tạ Quang Bửu", "Phố Lê Thanh Nghị"}
+
+    def street_tier(name):
+        if name in tier1_streets:
+            return 3
+        if name in tier2_streets:
+            return 2
+        return 1
+
+    veh_conns_by_tl = {}
+    ped_links_by_tl = {}
+    for conn in root.findall("connection"):
+        tl_id = conn.attrib.get("tl")
+        if not tl_id:
+            continue
+        li = int(conn.attrib["linkIndex"])
+        f_id = conn.attrib.get("from", "")
+        t_id = conn.attrib.get("to", "")
+        if t_id.startswith(":") and "_c" in t_id:
+            ped_links_by_tl.setdefault(tl_id, set()).add(li)
+        elif not f_id.startswith(":") and not t_id.startswith(":"):
+            veh_conns_by_tl.setdefault(tl_id, []).append(
+                (li, street_tier(edge_names.get(f_id, "")))
+            )
+
+    tls_offsets = {
+        "GS_283127795": "0",
+        "444504947": "10",
+        "cluster_10114776474_10114776475_642960803_9967217676": "18",
+        "426927892": "24",
+        "104792844": "14",
+        "cluster_104792185_6601041475_6601072989_6601072990_#3more": "6",
+    }
+
+    for tl_elem in root.findall("tlLogic"):
+        tl_id = tl_elem.attrib["id"]
+        if tl_id in tls_offsets:
+            tl_elem.set("offset", tls_offsets[tl_id])
+        ped_links = sorted(ped_links_by_tl.get(tl_id, ()))
+        if not ped_links:
+            continue
+        phases = tl_elem.findall("phase")
+        if not phases:
+            continue
+        state_len = len(phases[0].attrib["state"])
+        ped_set = set(ped_links)
+        veh_links = [i for i in range(state_len) if i not in ped_set]
+        veh_conns = veh_conns_by_tl.get(tl_id, [])
+
+        main_phases = []
+        for ph in phases:
+            state = ph.attrib["state"]
+            if len(state) != state_len:
+                continue
+            dur = float(ph.attrib["duration"])
+            is_all_red = all(ch in ("r", "R") for ch in state)
+            is_yellow = "y" in state.lower()
+            is_ped_only = all(state[i] == "r" for i in veh_links) and any(state[i] in ("G", "g") for i in ped_links)
+            is_ped_clear = all(state[i] in ("r", "R") for i in ped_links)
+
+            if is_all_red:
+                ph.set("duration", "1")
+            elif is_ped_only:
+                ph.set("duration", str(int(min_ped_green)))
+            elif not is_yellow and is_ped_clear and dur == 5.0:
+                ph.set("duration", "3")
+            elif not is_yellow and dur >= 20.0:
+                tiers = [tier for vli, tier in veh_conns if state[vli] in ("G", "g")]
+                main_phases.append((max(tiers) if tiers else 1, ph))
+
+        if main_phases:
+            max_t = max(t for t, _ in main_phases)
+            min_t = min(t for t, _ in main_phases)
+            for tier, ph in main_phases:
+                if max_t > min_t:
+                    ph.set("duration", "32" if tier == max_t else "16")
+                else:
+                    ph.set("duration", "25")
+
+        def green_totals():
+            totals = {li: 0.0 for li in ped_links}
+            for ph in tl_elem.findall("phase"):
+                st = ph.attrib["state"]
+                dur = float(ph.attrib["duration"])
+                for li in ped_links:
+                    if st[li] in ("G", "g"):
+                        totals[li] += dur
+            return totals
+
+        totals = green_totals()
+        for li in ped_links:
+            deficit = min_ped_green - totals[li]
+            if deficit > 0.0:
+                candidates = [ph for ph in tl_elem.findall("phase") if ph.attrib["state"][li] in ("G", "g")]
+                if candidates:
+                    best = max(candidates, key=lambda ph: float(ph.attrib["duration"]))
+                    best.set("duration", str(int(math.ceil(float(best.attrib["duration"]) + deficit))))
+                    totals = green_totals()
+
+        for ph in tl_elem.findall("phase"):
+            assert len(ph.attrib["state"]) == state_len, f"Mismatched phase state length on TLS {tl_id}"
+
+    xml_write(net_path, root)
 
 
 def convert():
@@ -708,6 +852,7 @@ def convert():
         log.write(proc.stdout + proc.stderr)
     if proc.returncode:
         raise RuntimeError(proc.stderr)
+    _tune_tls_pedestrian_greens(ROOT / "sumo/pilot.net.xml", min_ped_green=6)
     return command
 
 
@@ -721,8 +866,16 @@ def source_id(edge):
 
 def write_config():
     types = ET.Element("routes")
-    ET.SubElement(types, "vType", id="car", vClass="passenger", color="0,160,255", length="4.5", width="1.8", maxSpeed="16.67")
-    ET.SubElement(types, "vType", id="motorcycle", vClass="motorcycle", color="255,185,35", length="2", width="0.8", latAlignment="arbitrary", minGapLat="0.2", maxSpeed="14")
+    ET.SubElement(
+        types, "vType", id="car", vClass="passenger", color="0,160,255",
+        length="3.8", width="1.52", minGap="0.65", tau="0.7",
+        accel="3.0", decel="4.5", sigma="0.3", maxSpeed="16.67",
+    )
+    ET.SubElement(
+        types, "vType", id="motorcycle", vClass="motorcycle", color="255,185,35",
+        length="1.6", width="0.56", minGap="0.35", tau="0.4",
+        accel="3.6", decel="5.0", sigma="0.35", maxSpeed="14.5", speedDev="0.12",
+    )
     ET.SubElement(types, "vType", id="pedestrian", vClass="pedestrian", color="70,210,160", maxSpeed="1.4")
     ET.SubElement(types, "vType", id="ped_normal", vClass="pedestrian", color="70,210,160", maxSpeed="1.35", speedDev="0.12")
     ET.SubElement(types, "vType", id="ped_fast", vClass="pedestrian", color="70,210,160", maxSpeed="1.65", speedDev="0.15")
@@ -777,6 +930,24 @@ def _ped_enter_cost(edge):
     return 0.2
 
 
+def _is_excluded_routing_crossing(edge, excluded):
+    """Return True when a crossing sits strictly inside excluded campus/KTX areas, preserving perimeter sidewalk gate mouths."""
+    if edge.getFunction() != "crossing":
+        return False
+    nid = _crossing_node_id(edge)
+    if nid.startswith(("cross_", "med_")):
+        return True
+    incident = []
+    for node in (edge.getFromNode(), edge.getToNode()):
+        for candidate in list(node.getIncoming()) + list(node.getOutgoing()):
+            if candidate.getFunction() == "" and (
+                candidate.allows("motorcycle") or candidate.allows("passenger") or candidate.allows("pedestrian")
+            ):
+                incident.append(candidate)
+    excluded_all = excluded | CAMPUS_CROSSING_SUPPRESS_WAYS
+    return bool(incident) and all(source_id(ve) in excluded_all or ve.getID().startswith("med_") for ve in incident)
+
+
 def _build_pedestrian_graph(net, excluded_ways=None):
     """Build strict SUMO walkingarea graph connected only by pedestrian edges and crossings."""
     adj = {}
@@ -787,7 +958,7 @@ def _build_pedestrian_graph(net, excluded_ways=None):
             continue
         if excluded and (
             (fn == "" and (source_id(edge) in excluded or edge.getID().startswith("med_")))
-            or (fn == "crossing" and is_campus_internal_crossing(edge))
+            or (fn == "crossing" and _is_excluded_routing_crossing(edge, excluded))
         ):
             continue
         in_was = [w.getID() for w in edge.getIncoming() if w.getFunction() == "walkingarea"]
@@ -1661,26 +1832,76 @@ def buffer_lane(points, width):
     return LineString(points).buffer(width/2, cap_style="flat", join_style="round")
 
 
-def is_campus_internal_crossing(edge):
-    """Return True for HUST/KTX internal crossings whose zebra stripes should not render."""
+def parse_crossing_edges(net_xml_path):
+    """Parse crossing edge ID -> list of crossed carriageway edge IDs from a SUMO .net.xml file."""
+    root = ET.parse(net_xml_path).getroot()
+    return {
+        edge.attrib["id"]: edge.attrib.get("crossingEdges", "").split()
+        for edge in root.findall("edge")
+        if edge.attrib.get("function") == "crossing"
+    }
+
+
+def _crossing_node_id(edge_or_id):
+    eid = edge_or_id.getID() if hasattr(edge_or_id, "getID") else str(edge_or_id)
+    if eid.startswith(":") and "_c" in eid:
+        return eid[1:].rsplit("_c", 1)[0]
+    return edge_or_id.getFromNode().getID() if hasattr(edge_or_id, "getFromNode") else ""
+
+
+def attach_crossing_edges(net, net_xml_path):
+    """Attach XML crossingEdges metadata onto net and its crossing Edge objects."""
+    ce_map = parse_crossing_edges(net_xml_path)
+    net._crossing_edges_map = ce_map
+    for eid, targets in ce_map.items():
+        if net.hasEdge(eid):
+            net.getEdge(eid)._xml_crossing_edges = targets
+    return ce_map
+
+
+def _edge_crossing_targets(edge, crossing_edges_map=None):
+    eid = edge.getID()
+    if crossing_edges_map and eid in crossing_edges_map:
+        return crossing_edges_map[eid]
+    attached = getattr(edge, "_xml_crossing_edges", None)
+    if attached:
+        return attached
+    if hasattr(edge, "getCrossingEdges"):
+        ce = list(edge.getCrossingEdges())
+        if ce:
+            return [c.getID() if hasattr(c, "getID") else str(c) for c in ce]
+    return []
+
+
+def is_campus_internal_crossing(edge, crossing_edges_map=None):
+    """Return True for HUST/KTX/gate-driveway crossings whose zebra stripes should not render."""
     if edge.getFunction() != "crossing":
         return False
+    nid = _crossing_node_id(edge)
+    suppress_ways = CAMPUS_CROSSING_SUPPRESS_WAYS - ({"37731470"} if nid == "283127795" else set())
+    crossed_ids = _edge_crossing_targets(edge, crossing_edges_map)
+    if crossed_ids:
+        return all(source_id_str(cid) in suppress_ways for cid in crossed_ids)
     incident = []
     for node in (edge.getFromNode(), edge.getToNode()):
         for candidate in list(node.getIncoming()) + list(node.getOutgoing()):
             if candidate.getFunction() == "" and (candidate.allows("motorcycle") or candidate.allows("passenger")):
                 incident.append(candidate)
-    return bool(incident) and all(source_id(ve) in CAMPUS_CROSSING_SUPPRESS_WAYS for ve in incident)
+    return bool(incident) and all(source_id(ve) in suppress_ways for ve in incident)
 
 
-def lane_kind(lane, original_sidewalks, suppress_internal_crossings=False):
-    if lane.getEdge().getFunction() == "crossing":
-        return "road" if (suppress_internal_crossings and is_campus_internal_crossing(lane.getEdge())) else "crossing"
+def lane_kind(lane, original_sidewalks, suppress_internal_crossings=False, active_crossing_ids=None):
+    edge = lane.getEdge()
+    if edge.getFunction() == "crossing":
+        if active_crossing_ids is not None:
+            return "crossing" if edge.getID() in active_crossing_ids else "road"
+        return "road" if (suppress_internal_crossings and is_campus_internal_crossing(edge)) else "crossing"
     return "sidewalk" if lane.getID() in original_sidewalks or lane.getPermissions() == {"pedestrian"} else "road"
 
 
-def surface_geometries(net, original_sidewalks, suppress_internal_crossings=False):
+def surface_geometries(net, original_sidewalks, suppress_internal_crossings=False, active_crossing_ids=None):
     parts = {"road": [], "sidewalk": [], "crossing": []}
+    active_crossing_asphalt = []
     junctions = []
     for edge in net.getEdges(withInternal=True):
         for lane in edge.getLanes():
@@ -1692,14 +1913,302 @@ def surface_geometries(net, original_sidewalks, suppress_internal_crossings=Fals
                 if lane.allows("passenger") or lane.allows("motorcycle"):
                     parts["road"].append(buffer_lane(points, lane.getWidth()))
             else:
-                parts[lane_kind(lane, original_sidewalks, suppress_internal_crossings)].append(buffer_lane(points, lane.getWidth()))
+                buf = buffer_lane(points, lane.getWidth())
+                kind = lane_kind(lane, original_sidewalks, suppress_internal_crossings, active_crossing_ids=active_crossing_ids)
+                parts[kind].append(buf)
+                if kind == "crossing":
+                    active_crossing_asphalt.append(buf)
     for node in net.getNodes():
         if node.getType() != "internal" and len(node.getShape()) >= 3:
             junctions.append(Polygon(node.getShape()).buffer(0))
     sidewalks = unary_union(parts["sidewalk"])
     # Walking areas retain pedestrian islands within junctions; lane buffers retain all physical carriageways.
     parts["road"].append(unary_union(junctions).difference(sidewalks))
+    if active_crossing_asphalt:
+        parts["road"].append(unary_union(active_crossing_asphalt).difference(sidewalks))
     return {"road": unary_union(parts["road"]), "sidewalk": sidewalks, "crossing": unary_union(parts["crossing"])}
+
+
+def _unit_vec(dx, dy):
+    mag = math.hypot(dx, dy)
+    if mag <= 1e-9:
+        return (1.0, 0.0)
+    return (dx / mag, dy / mag)
+
+
+def _shape_direction_and_mid(points):
+    if len(points) < 2:
+        return (1.0, 0.0), (0.0, 0.0)
+    p0, p1 = points[0], points[-1]
+    u = _unit_vec(p1[0] - p0[0], p1[1] - p0[1])
+    mid = ((p0[0] + p1[0]) * 0.5, (p0[1] + p1[1]) * 0.5)
+    return u, mid
+
+
+def _node_public_veh_legs(node):
+    """Count distinct physical public-street vehicular legs incident on node."""
+    private_ways = CAMPUS_CROSSING_SUPPRESS_WAYS - {"37731470"}
+    legs = set()
+    for edge in list(node.getIncoming()) + list(node.getOutgoing()):
+        if edge.getFunction() == "" and (edge.allows("motorcycle") or edge.allows("passenger")):
+            if source_id(edge) in private_ways:
+                continue
+            other = edge.getFromNode().getID() if edge.getToNode() == node else edge.getToNode().getID()
+            legs.add(other)
+    return legs
+
+
+def _parse_sim_signalized_crossings(net, net_xml_path):
+    """Return list of controlled pedestrian crossing records from pilot.net.xml."""
+    root = ET.parse(net_xml_path).getroot()
+    ce_map = parse_crossing_edges(net_xml_path)
+    seen = set()
+    records = []
+    for conn in root.findall("connection"):
+        tl_id = conn.attrib.get("tl")
+        to_edge = conn.attrib.get("to", "")
+        if not tl_id or not (to_edge.startswith(":") and "_c" in to_edge):
+            continue
+        link_idx = int(conn.attrib["linkIndex"])
+        key = (tl_id, to_edge, link_idx)
+        if key in seen:
+            continue
+        seen.add(key)
+        edge = net.getEdge(to_edge) if net.hasEdge(to_edge) else None
+        if edge is None:
+            continue
+        if is_campus_internal_crossing(edge, ce_map):
+            continue
+        lane = edge.getLanes()[0]
+        pts = lane.getShape()
+        if len(pts) < 2:
+            continue
+        u, mid = _shape_direction_and_mid(pts)
+        crossed_sids = frozenset(source_id_str(cid) for cid in ce_map.get(to_edge, []))
+        records.append({
+            "id": to_edge,
+            "nodeId": _crossing_node_id(to_edge),
+            "tlsId": tl_id,
+            "linkIndex": link_idx,
+            "shape": pts,
+            "width": float(lane.getWidth()),
+            "u": u,
+            "mid": mid,
+            "sids": crossed_sids,
+        })
+    return records
+
+
+def _select_visual_crosswalks(visual_net, sim_net, net_xml_path):
+    """Filter, deduplicate, and match visual crosswalks against signalized SUMO crossings."""
+    visual_ce_map = getattr(visual_net, "_crossing_edges_map", {})
+    sim_crossings = _parse_sim_signalized_crossings(sim_net, net_xml_path)
+    candidates = []
+    for edge in sorted(visual_net.getEdges(withInternal=True), key=lambda e: e.getID()):
+        if edge.getFunction() != "crossing":
+            continue
+        if is_campus_internal_crossing(edge, visual_ce_map):
+            continue
+        nid = _crossing_node_id(edge)
+        if nid in DEMOTE_TLS_NODES or not visual_net.hasNode(nid):
+            continue
+        node = visual_net.getNode(nid)
+        pub_legs = len(_node_public_veh_legs(node))
+        if pub_legs < 3:
+            continue
+        lane = edge.getLanes()[0]
+        pts = lane.getShape()
+        if len(pts) < 2:
+            continue
+        u, mid = _shape_direction_and_mid(pts)
+        sids = frozenset(source_id_str(cid) for cid in visual_ce_map.get(edge.getID(), []))
+        candidates.append({
+            "id": edge.getID(),
+            "nodeId": nid,
+            "pubLegs": pub_legs,
+            "shape": pts,
+            "width": round(float(lane.getWidth()), 2),
+            "u": u,
+            "mid": mid,
+            "sids": sids,
+            "tlsId": None,
+            "linkIndex": None,
+            "simId": None,
+        })
+
+    # Match each visual crosswalk to its signalized SUMO crossing (handles _c0/_c1 renumbering cleanly).
+    used_sim = set()
+    for cand in candidates:
+        best_score = None
+        best_sim = None
+        for sc in sim_crossings:
+            if sc["id"] in used_sim:
+                continue
+            dist = math.hypot(cand["mid"][0] - sc["mid"][0], cand["mid"][1] - sc["mid"][1])
+            dot = abs(cand["u"][0] * sc["u"][0] + cand["u"][1] * sc["u"][1])
+            same_node = cand["nodeId"] == sc["nodeId"]
+            same_sids = bool(cand["sids"] and sc["sids"] and cand["sids"] == sc["sids"])
+            if not ((same_node and same_sids and dist < 6.0) or (dist < 4.0 and dot > 0.8)):
+                continue
+            score = (0 if same_node else 1, 0 if same_sids else 1, dist)
+            if best_score is None or score < best_score:
+                best_score = score
+                best_sim = sc
+        if best_sim is not None:
+            used_sim.add(best_sim["id"])
+            cand["tlsId"] = best_sim["tlsId"]
+            cand["linkIndex"] = best_sim["linkIndex"]
+            cand["simId"] = best_sim["id"]
+
+    # Deduplicate stacked crosswalks on the same corridor within < 18m across distinct non-joint nodes.
+    candidates.sort(key=lambda c: (0 if c["tlsId"] else 1, -c["pubLegs"], c["id"]))
+    kept = []
+    for cand in candidates:
+        duplicate = False
+        for prev in kept:
+            if cand["nodeId"] == prev["nodeId"]:
+                continue
+            if cand["tlsId"] and prev["tlsId"] and cand["tlsId"] == prev["tlsId"]:
+                continue
+            if not (cand["sids"] & prev["sids"]):
+                continue
+            dot = abs(cand["u"][0] * prev["u"][0] + cand["u"][1] * prev["u"][1])
+            dist = math.hypot(cand["mid"][0] - prev["mid"][0], cand["mid"][1] - prev["mid"][1])
+            if dot > 0.85 and dist < 18.0:
+                duplicate = True
+                break
+        if not duplicate:
+            kept.append(cand)
+
+    kept.sort(key=lambda c: c["id"])
+    active_ids = {c["id"] for c in kept}
+    sim_to_visual = {c["simId"]: c for c in kept if c["simId"]}
+    crosswalks = [
+        {
+            "id": c["id"],
+            "shape": [[round(float(x), 2), round(float(y), 2)] for x, y, *_ in c["shape"]],
+            "width": c["width"],
+            "tlsId": c["tlsId"],
+            "linkIndex": c["linkIndex"],
+        }
+        for c in kept
+    ]
+    return active_ids, crosswalks, sim_to_visual, sim_crossings
+
+
+def _build_signal_assemblies(net, net_xml_path, sim_to_visual, sim_crossings):
+    """Build vehicleHeads and pedHeads geometry/linkIndex mappings for every active TLS in pilot.net.xml."""
+    root = ET.parse(net_xml_path).getroot()
+    veh_conns_by_tl = {}
+    nodes_by_tl = {}
+    for conn in root.findall("connection"):
+        tl_id = conn.attrib.get("tl")
+        if not tl_id:
+            continue
+        f_id = conn.attrib.get("from", "")
+        t_id = conn.attrib.get("to", "")
+        li = int(conn.attrib["linkIndex"])
+        if f_id.startswith(":") or t_id.startswith(":"):
+            if t_id.startswith(":") and "_c" in t_id:
+                nodes_by_tl.setdefault(tl_id, set()).add(_crossing_node_id(t_id))
+        else:
+            veh_conns_by_tl.setdefault(tl_id, {}).setdefault(f_id, set()).add(li)
+            if net.hasEdge(f_id):
+                nodes_by_tl.setdefault(tl_id, set()).add(net.getEdge(f_id).getToNode().getID())
+
+    ped_by_tl = {}
+    for sc in sim_crossings:
+        ped_by_tl.setdefault(sc["tlsId"], []).append(sc)
+
+    assemblies = []
+    for tl_elem in sorted(root.findall("tlLogic"), key=lambda el: el.attrib["id"]):
+        tl_id = tl_elem.attrib["id"]
+        tl_nodes = sorted(nid for nid in nodes_by_tl.get(tl_id, set()) if net.hasNode(nid))
+        if not tl_nodes:
+            continue
+        primary_node = tl_id if tl_id in tl_nodes else tl_nodes[0]
+        coords = [net.getNode(nid).getCoord() for nid in tl_nodes]
+        cx = sum(pt[0] for pt in coords) / len(coords)
+        cy = sum(pt[1] for pt in coords) / len(coords)
+        tl_node_set = set(tl_nodes)
+
+        vehicle_heads = []
+        for f_id, indices in sorted(veh_conns_by_tl.get(tl_id, {}).items()):
+            if not net.hasEdge(f_id):
+                continue
+            edge = net.getEdge(f_id)
+            # Skip internal short connector segments between two nodes of the same joint TLS (e.g. 37370973#1).
+            if edge.getFromNode().getID() in tl_node_set and edge.getToNode().getID() in tl_node_set:
+                continue
+            veh_lanes = [l for l in edge.getLanes() if l.allows("passenger") or l.allows("motorcycle")]
+            if not veh_lanes:
+                veh_lanes = list(edge.getLanes())
+            road_width = round(sum(float(l.getWidth()) for l in veh_lanes), 2)
+            cantilever = True
+            outer_lane = veh_lanes[0]
+            pts = outer_lane.getShape()
+            if len(pts) < 2:
+                pts = edge.getShape()
+            if len(pts) < 2:
+                continue
+            p_end = pts[-1]
+            p_prev = pts[-2]
+            for idx in range(len(pts) - 2, -1, -1):
+                if math.hypot(p_end[0] - pts[idx][0], p_end[1] - pts[idx][1]) > 1e-4:
+                    p_prev = pts[idx]
+                    break
+            dx, dy = _unit_vec(p_end[0] - p_prev[0], p_end[1] - p_prev[1])
+            right_x, right_y = dy, -dx
+            offset_right = 0.5 * float(outer_lane.getWidth()) + 1.1
+            back = min(1.8, max(0.4, float(edge.getLength()) * 0.25))
+            px = p_end[0] - back * dx + offset_right * right_x
+            py = p_end[1] - back * dy + offset_right * right_y
+            vehicle_heads.append({
+                "x": round(px, 2),
+                "y": round(py, 2),
+                "dir": [round(dx, 4), round(dy, 4)],
+                "roadWidth": road_width,
+                "cantilever": cantilever,
+                "linkIndices": sorted(indices),
+            })
+
+        ped_heads = []
+        for sc in sorted(ped_by_tl.get(tl_id, []), key=lambda item: (item["linkIndex"], item["id"])):
+            vis = sim_to_visual.get(sc["id"])
+            shape_pts = vis["shape"] if vis is not None else sc["shape"]
+            crossing_id = vis["id"] if vis is not None else sc["id"]
+            if len(shape_pts) < 2:
+                continue
+            p0, p1 = shape_pts[0], shape_pts[-1]
+            ux, uy = _unit_vec(p1[0] - p0[0], p1[1] - p0[1])
+            mx, my = (p0[0] + p1[0]) * 0.5, (p0[1] + p1[1]) * 0.5
+            n1 = (-uy, ux)
+            n2 = (uy, -ux)
+            nx, ny = n1 if ((mx - cx) * n1[0] + (my - cy) * n1[1] >= 0.0) else n2
+            ped_heads.append({
+                "x": round(p0[0] - 0.7 * ux + 0.5 * nx, 2),
+                "y": round(p0[1] - 0.7 * uy + 0.5 * ny, 2),
+                "dir": [round(ux, 4), round(uy, 4)],
+                "linkIndex": sc["linkIndex"],
+                "crossingId": crossing_id,
+            })
+            ped_heads.append({
+                "x": round(p1[0] + 0.7 * ux + 0.5 * nx, 2),
+                "y": round(p1[1] + 0.7 * uy + 0.5 * ny, 2),
+                "dir": [round(-ux, 4), round(-uy, 4)],
+                "linkIndex": sc["linkIndex"],
+                "crossingId": crossing_id,
+            })
+
+        assemblies.append({
+            "id": tl_id,
+            "nodeId": primary_node,
+            "x": round(cx, 2),
+            "y": round(cy, 2),
+            "vehicleHeads": vehicle_heads,
+            "pedHeads": ped_heads,
+        })
+    return assemblies
 
 
 def build_visual_net():
@@ -1769,6 +2278,7 @@ def build_visual_net():
         if proc.returncode:
             raise RuntimeError(proc.stderr)
         visual_net = sumolib.net.readNet(str(temp / "visual.net.xml"), withInternal=True, withPrograms=True)
+        attach_crossing_edges(visual_net, temp / "visual.net.xml")
         return visual_imported, visual_net
 
 
@@ -1843,22 +2353,31 @@ def _sample_dwell_points(plaza_polys, context, blocked_geom):
 
 
 def export_map(net):
+    net_xml_path = ROOT / "sumo/pilot.net.xml"
+    if not hasattr(net, "_crossing_edges_map"):
+        attach_crossing_edges(net, net_xml_path)
     xmin, ymin, xmax, ymax = net.getBoundary()
     context = box(xmin - 120, ymin - 120, xmax + 120, ymax + 120)
     data = {"bounds": list(context.bounds), "origin": [(xmin+xmax)/2, (ymin+ymax)/2],
-            "networkId": hashlib.sha256((ROOT / "sumo/pilot.net.xml").read_bytes()).hexdigest(),
+            "networkId": hashlib.sha256(net_xml_path.read_bytes()).hexdigest(),
             "roads": [], "surfaces": [], "barriers": [], "junctions": [], "buildings": [], "water": [], "land": [], "labels": [], "signals": [],
+            "crosswalks": [], "signalAssemblies": [],
             "attribution": "© OpenStreetMap contributors · Overture Maps Foundation", "title": "Vùng thí điểm các trục chính Bách–Kinh–Xây"}
     def rounded(points, precision=2):
         return [[round(float(x), precision), round(float(y), precision)] for x, y, *z in points]
     visual_imported, visual_net = build_visual_net()
     original_sidewalks = {lane.getID() for edge in visual_imported.getEdges(withInternal=True) for lane in edge.getLanes() if lane.getPermissions() == {"pedestrian"} and edge.getFunction() != "crossing"}
+    active_crossing_ids, crosswalks, sim_to_visual, sim_crossings = _select_visual_crosswalks(visual_net, net, net_xml_path)
+    signal_assemblies = _build_signal_assemblies(net, net_xml_path, sim_to_visual, sim_crossings)
+    data["crosswalks"] = crosswalks
+    data["signalAssemblies"] = signal_assemblies
+    data["signals"] = [{"id": asm["id"], "nodeId": asm["nodeId"], "x": asm["x"], "y": asm["y"]} for asm in signal_assemblies]
     for edge in visual_net.getEdges(withInternal=True):
         function = edge.getFunction()
         if function in {"internal", "walkingarea"}:
             continue
         for lane in edge.getLanes():
-            kind = lane_kind(lane, original_sidewalks)
+            kind = lane_kind(lane, original_sidewalks, suppress_internal_crossings=True, active_crossing_ids=active_crossing_ids)
             data["roads"].append({"id": lane.getID(), "name": edge.getName(), "shape": rounded(lane.getShape()), "width": lane.getWidth(), "kind": kind})
     for node in visual_net.getNodes():
         if node.getType() == "internal":
@@ -1866,16 +2385,12 @@ def export_map(net):
         polygon = node.getShape()
         if len(polygon) >= 3:
             data["junctions"].append({"id": node.getID(), "shape": rounded(polygon)})
-        if node.getType() == "traffic_light":
-            x, y = node.getCoord()
-            tls_ids = sorted({c.getTLSID() for edge in node.getIncoming() for cc in edge.getOutgoing().values() for c in cc if c.getTLSID()})
-            data["signals"].append({"id": tls_ids[0] if tls_ids else node.getID(), "nodeId": node.getID(), "x": x, "y": y})
     def polygons(geometry, minimum_area=1, precision=2):
         if geometry.is_empty:
             return []
         pieces = [geometry] if geometry.geom_type == "Polygon" else list(getattr(geometry, "geoms", []))
         return [[rounded(p.exterior.coords, precision)] + [rounded(r.coords, precision) for r in p.interiors] for p in pieces if p.geom_type == "Polygon" and p.area > minimum_area]
-    surf_map = surface_geometries(visual_net, original_sidewalks)
+    surf_map = surface_geometries(visual_net, original_sidewalks, suppress_internal_crossings=True, active_crossing_ids=active_crossing_ids)
     for kind, geometry in surf_map.items():
         for rings in polygons(set_precision(geometry, .000001), minimum_area=1e-9, precision=6):
             data["surfaces"].append({"kind": kind, "polygons": rings})
@@ -2113,7 +2628,7 @@ def export_map(net):
     save_json(ROOT / "web/public/map.json", data)
     if (ROOT / "web/dist").exists():
         save_json(ROOT / "web/dist/map.json", data)
-    return {key: len(data[key]) for key in ("roads", "surfaces", "barriers", "junctions", "buildings", "water", "land", "signals", "dwellPoints")}
+    return {key: len(data[key]) for key in ("roads", "surfaces", "barriers", "junctions", "buildings", "water", "land", "signals", "crosswalks", "signalAssemblies", "dwellPoints")}
 
 
 def main():
@@ -2122,6 +2637,7 @@ def main():
     command = convert()
     write_config()
     net = sumolib.net.readNet(str(ROOT / "sumo/pilot.net.xml"), withInternal=True, withPrograms=True)
+    attach_crossing_edges(net, ROOT / "sumo/pilot.net.xml")
     coverage = check_coverage(net)
     route_counts = route_pools(net)
     geometry_counts = export_map(net)

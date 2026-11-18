@@ -432,6 +432,75 @@ class DemandTests(unittest.TestCase):
         self.assertEqual(snap["metrics"]["active"]["pedestrian"], len(expected))
         self.assertEqual(snap["metrics"]["campusCollisions"], 0)
 
+    def test_signals_populated_on_start_and_refreshed_every_step(self):
+        map_data = json.loads((ROOT / "web/public/map.json").read_text(encoding="utf-8"))
+        expected_tls_ids = [asm["id"] for asm in map_data["signalAssemblies"]]
+        self.assertTrue(expected_tls_ids)
+
+        phase_timeline = {
+            0.0: "GGrr",
+            0.2: "yyrr",  # yellow transition at non-integer sub-second step
+            0.4: "rrGG",
+            0.6: "rryy",
+            0.8: "rrrr",
+            1.0: "GGrr",  # exact integer second
+        }
+        sim_clock = {"t": 0.0}
+        conn = MagicMock()
+        conn._socket = MagicMock()
+        conn.getVersion.return_value = (20, "SUMO mock")
+        conn.vehicletype.getLength.return_value = 2.0
+        conn.vehicletype.getWidth.return_value = 0.8
+        conn.vehicletype.getIDList.return_value = ("pedestrian", "ped_normal")
+        conn.edge.getIDList.return_value = ()
+        conn.edge.getAllSubscriptionResults.return_value = {}
+        conn.vehicle.getAllSubscriptionResults.return_value = {}
+        conn.person.getAllSubscriptionResults.return_value = {}
+        conn.simulation.getDepartedIDList.return_value = ()
+        conn.simulation.getDepartedPersonIDList.return_value = ()
+        conn.simulation.getArrivedNumber.return_value = 0
+        conn.simulation.getArrivedIDList.return_value = ()
+        conn.simulation.getStartingTeleportNumber.return_value = 0
+        conn.simulation.getCollidingVehiclesNumber.return_value = 0
+        conn.simulation.getPendingVehicles.return_value = ()
+        conn.simulation.getTime.side_effect = lambda: sim_clock["t"]
+
+        def advance_clock():
+            sim_clock["t"] = round(sim_clock["t"] + 0.2, 6)
+
+        conn.simulationStep.side_effect = advance_clock
+        conn.trafficlight.getIDList.return_value = tuple(expected_tls_ids)
+        conn.trafficlight.getRedYellowGreenState.side_effect = lambda tid: phase_timeline[sim_clock["t"]]
+
+        proc = MagicMock()
+        with tempfile.TemporaryDirectory() as directory:
+            with patch("simulation.shutil.which", return_value="sumo"), \
+                 patch("simulation.subprocess.Popen", return_value=proc), \
+                 patch("simulation.traci.connect", return_value=conn):
+                sim = Simulation(output_root=directory, demand=dict.fromkeys(KINDS, 0))
+                try:
+                    sim.start()
+                    snap0 = sim.snapshot()
+                    self.assertTrue(snap0["signals"])
+                    self.assertEqual([s["id"] for s in snap0["signals"]], expected_tls_ids)
+                    self.assertTrue(all(s["state"] == "GGrr" for s in snap0["signals"]))
+
+                    for expected_t, expected_state in ((0.2, "yyrr"), (0.4, "rrGG"), (0.6, "rryy"), (0.8, "rrrr"), (1.0, "GGrr")):
+                        sim.step()
+                        self.assertAlmostEqual(sim.sim_time, expected_t, places=6)
+                        snap = sim.snapshot()
+                        self.assertEqual([s["id"] for s in snap["signals"]], expected_tls_ids)
+                        self.assertTrue(all(s["state"] == expected_state for s in snap["signals"]), f"t={expected_t}")
+
+                    sim.pause()
+                    paused_signals = [dict(s) for s in sim.snapshot()["signals"]]
+                    self.assertTrue(paused_signals)
+                    for _ in range(5):
+                        sim.step()
+                    self.assertEqual(sim.snapshot()["signals"], paused_signals)
+                finally:
+                    sim.close()
+
 
 @unittest.skipUnless(os.environ.get("SUMO_INTEGRATION") == "1", "Set SUMO_INTEGRATION=1 for real SUMO tests")
 class SumoIntegrationTests(unittest.TestCase):
@@ -591,6 +660,45 @@ class SumoIntegrationTests(unittest.TestCase):
                 self.assertEqual(normal_sim.collisions, 0)
             finally:
                 normal_sim.close()
+
+    def test_signals_populated_on_start_and_synced_every_step_with_sumo(self):
+        map_data = json.loads((ROOT / "web/public/map.json").read_text(encoding="utf-8"))
+        expected_ids = {asm["id"] for asm in map_data["signalAssemblies"]}
+        with tempfile.TemporaryDirectory() as directory:
+            sim = Simulation(output_root=directory, demand=dict.fromkeys(KINDS, 0))
+            try:
+                sim.start()
+                snap0 = sim.snapshot()
+                self.assertTrue(snap0["signals"])
+                self.assertEqual({s["id"] for s in snap0["signals"]}, expected_ids)
+                prev_states = {s["id"]: s["state"] for s in snap0["signals"]}
+                saw_change = False
+                saw_yellow = False
+
+                for _ in range(250):
+                    sim.step()
+                    snap = sim.snapshot()
+                    cur_states = {s["id"]: s["state"] for s in snap["signals"]}
+                    self.assertEqual(set(cur_states), expected_ids)
+                    for tid in expected_ids:
+                        self.assertEqual(cur_states[tid], sim.connection.trafficlight.getRedYellowGreenState(tid))
+                        if cur_states[tid] != prev_states[tid]:
+                            saw_change = True
+                            if "y" in cur_states[tid].lower():
+                                saw_yellow = True
+                    prev_states = cur_states
+                    if saw_change and saw_yellow:
+                        break
+                self.assertTrue(saw_change, "Expected at least one TLS phase change within 50s")
+                self.assertTrue(saw_yellow, "Expected at least one yellow aspect within 50s")
+
+                sim.pause()
+                paused_signals = [dict(s) for s in sim.snapshot()["signals"]]
+                for _ in range(5):
+                    sim.step()
+                self.assertEqual(sim.snapshot()["signals"], paused_signals)
+            finally:
+                sim.close()
 
 
 if __name__ == "__main__":

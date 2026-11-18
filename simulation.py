@@ -337,7 +337,7 @@ class Simulation:
         self._files = []
         network = ROOT / "sumo" / "pilot.net.xml"
         self.network_id = hashlib.sha256(network.read_bytes()).hexdigest() if network.exists() else ""
-        self.dimensions = {"motorcycle": (2.0, 0.8), "car": (4.5, 1.8), "pedestrian": (0.5, 0.5)}
+        self.dimensions = {"motorcycle": (1.6, 0.56), "car": (3.8, 1.52), "pedestrian": (0.5, 0.5)}
         self._reset_counters()
 
     def _reset_counters(self):
@@ -474,6 +474,7 @@ class Simulation:
             for eid in self._campus_corridor_edges:
                 self.connection.edge.subscribe(eid, [tc.LAST_STEP_VEHICLE_NUMBER, tc.LAST_STEP_MEAN_SPEED])
             self._refresh_dwell_entities()
+            self.signals = self._read_signals(self.connection)
             version = self.connection.getVersion()
             manifest = {"seed": self.seed, "scenario": self.scenario, "initialDemand": self.demand,
                         "stepLength": STEP, "sumoVersion": version, "syntheticDemand": True,
@@ -490,6 +491,12 @@ class Simulation:
     @staticmethod
     def _write_json(path, data):
         path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    def _read_signals(self, c):
+        return [
+            {"id": light, "state": c.trafficlight.getRedYellowGreenState(light)}
+            for light in c.trafficlight.getIDList()
+        ]
 
     def _transition_progress(self):
         if not self._transition:
@@ -900,9 +907,8 @@ class Simulation:
                 entity["incident"] = True
         self.entities = moving_entities + self._dwell_entities
         self.pending = len(c.simulation.getPendingVehicles())
+        self.signals = self._read_signals(c)
         if self.sim_time + 1e-8 >= self._next_stat:
-            self.signals = [{"id": light, "state": c.trafficlight.getRedYellowGreenState(light)}
-                            for light in c.trafficlight.getIDList()]
             state = self.snapshot()
             m = state["metrics"]
             self._stats.writerow([self.sim_time, *(m["active"][k] for k in KINDS), self.pending,

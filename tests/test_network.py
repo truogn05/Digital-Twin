@@ -1,6 +1,7 @@
 """Geographic regressions for the roads reported missing from the pilot."""
 import json
 import hashlib
+import math
 import unittest
 import xml.etree.ElementTree as ET
 
@@ -10,12 +11,14 @@ from shapely.ops import unary_union
 from scripts.build_network import (
     ALL_YELLOW_WAYS,
     CAMPUS_BLUE_ROADS,
+    CAMPUS_CROSSING_SUPPRESS_WAYS,
     CAMPUS_PEDESTRIAN_SPINES,
     CAMPUS_SPINES,
     CAMPUS_VEHICLE_SPINES,
     CLIPS,
     CLOSED_GATE_WAY,
     CONNECTORS,
+    DEMOTE_TLS_NODES,
     EXTERNAL_MOTO_EXCLUDED_WAYS,
     EXTERNAL_PED_EXCLUDED_WAYS,
     HUST_CORRIDOR,
@@ -27,10 +30,17 @@ from scripts.build_network import (
     PARKING_CLUSTERS,
     ROOT,
     SYNTHETIC_BLUE_WAYS,
+    UPGRADE_TLS_NODES,
     VALID_FLOW_DIRS,
     VALID_ROUTE_FOCUSES,
+    _crossing_node_id,
+    attach_crossing_edges,
+    buffer_lane,
+    build_visual_net,
     check_coverage,
+    is_campus_internal_crossing,
     source_id,
+    source_id_str,
     sumolib,
 )
 
@@ -38,7 +48,9 @@ from scripts.build_network import (
 class NetworkCoverageTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.net = sumolib.net.readNet(str(ROOT / "sumo/pilot.net.xml"), withInternal=True)
+        net_xml_path = ROOT / "sumo/pilot.net.xml"
+        cls.net = sumolib.net.readNet(str(net_xml_path), withInternal=True)
+        cls.crossing_edges_map = attach_crossing_edges(cls.net, net_xml_path)
         cls.source = ET.parse(ROOT / "sumo/pilot.osm.xml").getroot()
         cls.pools = json.loads((ROOT / "sumo/pilot.routes.json").read_text(encoding="utf-8"))
         cls.map = json.loads((ROOT / "web/public/map.json").read_text(encoding="utf-8"))
@@ -229,6 +241,53 @@ class NetworkCoverageTests(unittest.TestCase):
     def test_no_zebra_crosswalks_drawn_inside_hust_ktx_and_midblock_crossings_exist(self):
         crossing_polys = unary_union([Polygon(s["polygons"][0], s["polygons"][1:]) for s in self.map["surfaces"] if s["kind"] == "crossing"])
         self.assertFalse(crossing_polys.is_empty)
+        crosswalks = self.map.get("crosswalks", [])
+        self.assertTrue(crosswalks)
+
+        _, visual_net = build_visual_net()
+        visual_ce_map = getattr(visual_net, "_crossing_edges_map", {})
+        for cw in crosswalks:
+            cid = cw["id"]
+            nid = _crossing_node_id(cid)
+            self.assertNotIn(nid, DEMOTE_TLS_NODES, cid)
+            self.assertFalse(nid.startswith(("cross_", "med_")), cid)
+            self.assertTrue(visual_net.hasEdge(cid), cid)
+            edge = visual_net.getEdge(cid)
+            self.assertFalse(is_campus_internal_crossing(edge, visual_ce_map), cid)
+            suppress_ways = CAMPUS_CROSSING_SUPPRESS_WAYS - ({"37731470"} if nid == "283127795" else set())
+            crossed = visual_ce_map.get(cid, [])
+            self.assertTrue(crossed, f"Missing crossingEdges metadata for {cid}")
+            self.assertFalse(
+                any(source_id_str(eid) in suppress_ways for eid in crossed),
+                f"Crosswalk {cid} crosses suppressed HUST/KTX/driveway way: {crossed}",
+            )
+
+        # Ensure surfaces["crossing"] contains no stray polygons outside vetted crosswalks or over suppressed crossings.
+        cw_union = unary_union([buffer_lane(cw["shape"], cw["width"]) for cw in crosswalks]).buffer(0.02)
+        self.assertLess(crossing_polys.difference(cw_union).area, 1e-6)
+        for net_obj, ce_map in ((self.net, self.crossing_edges_map), (visual_net, visual_ce_map)):
+            for edge in net_obj.getEdges(withInternal=True):
+                if edge.getFunction() != "crossing":
+                    continue
+                if is_campus_internal_crossing(edge, ce_map) or _crossing_node_id(edge) in DEMOTE_TLS_NODES:
+                    pts = edge.getShape()
+                    mid = pts[len(pts) // 2]
+                    self.assertFalse(crossing_polys.contains(Point(mid)), f"Unexpected zebra crosswalk surface at {edge.getID()}")
+
+        # Cong TDN (283127795) must have exactly 3 deduplicated crosswalks within 45m and none from demoted neighbors.
+        tdn_x, tdn_y = self.net.getNode("283127795").getCoord()
+        near_tdn = [
+            cw for cw in crosswalks
+            if math.hypot(
+                (cw["shape"][0][0] + cw["shape"][-1][0]) * 0.5 - tdn_x,
+                (cw["shape"][0][1] + cw["shape"][-1][1]) * 0.5 - tdn_y,
+            ) <= 45.0
+        ]
+        self.assertEqual(len(near_tdn), 3, [cw["id"] for cw in near_tdn])
+        for cw in near_tdn:
+            self.assertEqual(_crossing_node_id(cw["id"]), "283127795", cw["id"])
+            self.assertEqual(cw["tlsId"], "GS_283127795", cw["id"])
+
         midblock_crossings = [
             e for e in self.net.getEdges(withInternal=True)
             if e.getFunction() == "crossing" and e.getFromNode().getID().startswith(("cross_", "med_"))
@@ -241,6 +300,56 @@ class NetworkCoverageTests(unittest.TestCase):
         midblock_routes = [r for r in self.pools["pedestrian"] if r.get("subkind") == "campus_midblock_cross"]
         self.assertGreaterEqual(len(midblock_routes), 20)
         self.assertTrue(all(r.get("crossings") for r in midblock_routes))
+
+    def test_signal_assemblies_and_major_intersections_match_net(self):
+        net_root = ET.parse(ROOT / "sumo/pilot.net.xml").getroot()
+        tl_elems = {el.attrib["id"]: el for el in net_root.findall("tlLogic")}
+        assemblies = self.map.get("signalAssemblies", [])
+        asm_by_id = {asm["id"]: asm for asm in assemblies}
+
+        self.assertEqual(len(assemblies), len(tl_elems))
+        self.assertEqual(set(asm_by_id), set(tl_elems))
+
+        for demoted in DEMOTE_TLS_NODES:
+            self.assertNotIn(demoted, tl_elems)
+            self.assertNotIn(demoted, asm_by_id)
+            self.assertFalse(any(asm["nodeId"] == demoted for asm in assemblies), demoted)
+            if self.net.hasNode(demoted):
+                self.assertNotEqual(self.net.getNode(demoted).getType(), "traffic_light", demoted)
+
+        original_major_tls = {
+            "GS_283127795",
+            "cluster_10108025390_14074976839_14074976841_14074976845_#9more",
+            "cluster_10114776474_10114776475_642960803_9967217676",
+            "cluster_104792185_6601041475_6601072989_6601072990_#3more",
+        }
+        upgraded_major_tls = set(UPGRADE_TLS_NODES.values())
+        self.assertEqual(upgraded_major_tls, {"317969208", "104792844", "444504947", "426927892", "282921280", "150350260"})
+        major_tls_ids = original_major_tls | upgraded_major_tls
+        self.assertEqual(len(major_tls_ids), 10)
+        self.assertTrue(major_tls_ids <= set(asm_by_id))
+
+        for tl_id in major_tls_ids:
+            self.assertTrue(asm_by_id[tl_id]["vehicleHeads"], f"Major TLS {tl_id} missing vehicleHeads")
+            self.assertTrue(asm_by_id[tl_id]["pedHeads"], f"Major TLS {tl_id} missing pedHeads")
+
+        for asm in assemblies:
+            tl_id = asm["id"]
+            phases = tl_elems[tl_id].findall("phase")
+            self.assertTrue(phases, tl_id)
+            state_len = len(phases[0].attrib["state"])
+            self.assertTrue(all(len(ph.attrib["state"]) == state_len for ph in phases), tl_id)
+            for vh in asm["vehicleHeads"]:
+                self.assertTrue(vh["linkIndices"], tl_id)
+                for li in vh["linkIndices"]:
+                    self.assertGreaterEqual(li, 0, tl_id)
+                    self.assertLess(li, state_len, tl_id)
+            for ph in asm["pedHeads"]:
+                li = ph["linkIndex"]
+                self.assertGreaterEqual(li, 0, tl_id)
+                self.assertLess(li, state_len, tl_id)
+                ped_green = sum(float(p.attrib["duration"]) for p in phases if p.attrib["state"][li] in ("G", "g"))
+                self.assertGreaterEqual(ped_green, 6.0, f"Ped link {li} at TLS {tl_id} green={ped_green}s < 6s")
 
     def test_campus_dwell_points_valid_and_present_in_map_and_manifest(self):
         manifest = json.loads((ROOT / "sumo/pilot.manifest.json").read_text(encoding="utf-8"))

@@ -1,23 +1,5 @@
 <?xml version='1.0' encoding='utf-8'?>
 <tlLogics xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="1.20" xsi:noNamespaceSchemaLocation="http://sumo.dlr.de/xsd/tllogic_file.xsd">
-  <tlLogic id="13818515205" type="static" programID="0" offset="0">
-    <phase duration="77" state="GGr" />
-    <phase duration="3" state="yyr" />
-    <phase duration="5" state="rrG" />
-    <phase duration="5" state="rrr" />
-  </tlLogic>
-  <tlLogic id="642960807" type="static" programID="0" offset="0">
-    <phase duration="77" state="GGr" />
-    <phase duration="3" state="yyr" />
-    <phase duration="5" state="rrG" />
-    <phase duration="5" state="rrr" />
-  </tlLogic>
-  <tlLogic id="6657842578" type="static" programID="0" offset="0">
-    <phase duration="77" state="GGrr" />
-    <phase duration="3" state="yyrr" />
-    <phase duration="5" state="rrGG" />
-    <phase duration="5" state="rrrr" />
-  </tlLogic>
   <tlLogic id="6670526016" type="static" programID="0" offset="0">
     <phase duration="81" state="GGGG" />
     <phase duration="4" state="yyyy" />
@@ -79,19 +61,15 @@
     <phase duration="4" state="yyyy" />
     <phase duration="5" state="rrrr" />
   </tlLogic>
-  <connection from="-1231582014#1" to="-1231582014#0" fromLane="1" toLane="1" tl="13818515205" linkIndex="0" />
   <connection from="-37731777#0" to="-37731470#4" fromLane="1" toLane="1" tl="GS_283127795" linkIndex="3" />
   <connection from="-37731777#0" to="-1231582014#2" fromLane="1" toLane="1" tl="GS_283127795" linkIndex="4" />
   <connection from="-37731777#0" to="856290137#0" fromLane="1" toLane="1" tl="GS_283127795" linkIndex="5" />
-  <connection from="-37731777#2" to="-37731777#1" fromLane="1" toLane="1" tl="6657842578" linkIndex="1" />
   <connection from="-708533143#1" to="-946030627#1" fromLane="1" toLane="1" tl="cluster_10114776474_10114776475_642960803_9967217676" linkIndex="6" />
   <connection from="-708533143#1" to="-946030639#0" fromLane="1" toLane="1" tl="cluster_10114776474_10114776475_642960803_9967217676" linkIndex="7" />
   <connection from="-708533143#1" to="-37731777#4" fromLane="1" toLane="1" tl="cluster_10114776474_10114776475_642960803_9967217676" linkIndex="8" />
   <connection from="-838419184#1" to="702906185#1" fromLane="1" toLane="1" tl="cluster_104792185_6601041475_6601072989_6601072990_#3more" linkIndex="4" />
   <connection from="-838419184#1" to="-472431976#7" fromLane="1" toLane="1" tl="cluster_104792185_6601041475_6601072989_6601072990_#3more" linkIndex="5" />
   <connection from="-838419184#1" to="838419183#0" fromLane="1" toLane="2" tl="cluster_104792185_6601041475_6601072989_6601072990_#3more" linkIndex="6" />
-  <connection from="-946030627#1" to="-946030627#0" fromLane="1" toLane="1" tl="642960807" linkIndex="1" />
-  <connection from="1231582014#0" to="1231582014#1" fromLane="1" toLane="1" tl="13818515205" linkIndex="1" />
   <connection from="1231582014#2" to="856290137#0" fromLane="1" toLane="1" tl="GS_283127795" linkIndex="10" />
   <connection from="1231582014#2" to="37731777#0" fromLane="1" toLane="1" tl="GS_283127795" linkIndex="11" />
   <connection from="1231582014#2" to="-37731470#4" fromLane="1" toLane="1" tl="GS_283127795" linkIndex="12" />
@@ -101,7 +79,6 @@
   <connection from="28924692#0" to="838419184#1" fromLane="2" toLane="1" tl="cluster_104792185_6601041475_6601072989_6601072990_#3more" linkIndex="3" />
   <connection from="37731470#4" to="-1231582014#2" fromLane="1" toLane="1" tl="GS_283127795" linkIndex="0" />
   <connection from="37731470#4" to="856290137#0" fromLane="1" toLane="1" tl="GS_283127795" linkIndex="1" />
-  <connection from="37731777#1" to="37731777#2" fromLane="1" toLane="1" tl="6657842578" linkIndex="0" />
   <connection from="37731777#4" to="708533143#1" fromLane="1" toLane="1" tl="cluster_10114776474_10114776475_642960803_9967217676" linkIndex="9" />
   <connection from="37731777#4" to="-946030627#1" fromLane="1" toLane="1" tl="cluster_10114776474_10114776475_642960803_9967217676" linkIndex="10" />
   <connection from="37731777#4" to="-946030639#0" fromLane="1" toLane="1" tl="cluster_10114776474_10114776475_642960803_9967217676" linkIndex="11" />
@@ -139,7 +116,6 @@
   <connection from="856290140#3" to="-37731470#4" fromLane="1" toLane="1" tl="GS_283127795" linkIndex="7" />
   <connection from="856290140#3" to="-1231582014#2" fromLane="1" toLane="1" tl="GS_283127795" linkIndex="8" />
   <connection from="856290140#3" to="856290137#0" fromLane="1" toLane="1" tl="GS_283127795" linkIndex="9" />
-  <connection from="946030627#0" to="946030627#1" fromLane="1" toLane="1" tl="642960807" linkIndex="0" />
   <connection from="946030627#1" to="-946030639#0" fromLane="1" toLane="1" tl="cluster_10114776474_10114776475_642960803_9967217676" linkIndex="3" />
   <connection from="946030627#1" to="-37731777#4" fromLane="1" toLane="1" tl="cluster_10114776474_10114776475_642960803_9967217676" linkIndex="4" />
   <connection from="946030627#1" to="708533143#1" fromLane="1" toLane="1" tl="cluster_10114776474_10114776475_642960803_9967217676" linkIndex="5" />

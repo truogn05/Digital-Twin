@@ -9,10 +9,39 @@ import {
   polygonShape as polygon,
   type BuildingsLayerResult,
 } from './buildings.ts';
+import { buildCrosswalksMesh } from './markings.ts';
+import { TrafficLightLayer } from './trafficLights.ts';
 
 const COLORS = { motorcycle: 0xc48513, car: 0x277fb4, pedestrian: 0x39834d };
 const SITTING_COLOR = 0x2b6e5f;
 const INCIDENT_COLOR = 0xdc2626;
+
+function vehicleStagger(id: string, kind: Kind): { along: number; lat: number; yawRad: number } {
+  let h = 2166136261;
+  for (let i = 0; i < id.length; i++) {
+    h ^= id.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  const u1 = ((h >>> 0) % 1000) / 999 - 0.5;
+  const u2 = (((h >>> 10) ^ h) & 0x3ff) / 1023 - 0.5;
+  const u3 = (((h >>> 20) ^ h) & 0x3ff) / 1023 - 0.5;
+  if (kind === 'motorcycle') {
+    const slot = ((h >>> 5) & 3) - 1.5; // -1.5, -0.5, +0.5, +1.5 (4 abreast tracks)
+    return {
+      along: u1 * 1.3,
+      lat: slot * 0.62 + u2 * 0.22,
+      yawRad: u3 * 0.11,
+    };
+  }
+  if (kind === 'car') {
+    return {
+      along: u1 * 0.3,
+      lat: u2 * 0.24,
+      yawRad: u3 * 0.03,
+    };
+  }
+  return { along: 0, lat: 0, yawRad: 0 };
+}
 
 export class TrafficScene {
   private scene = new THREE.Scene();
@@ -26,7 +55,7 @@ export class TrafficScene {
   private buildingsLayer?: BuildingsLayerResult;
   private raycaster = new THREE.Raycaster();
   private pointerDownPos = { x: 0, y: 0, time: 0 };
-  private signals = new Map<string, THREE.Mesh[]>();
+  private trafficLights?: TrafficLightLayer;
   private batches = new Map<Kind, THREE.InstancedMesh>();
   private current: Entity[] = [];
   private previous = new Map<string, Entity>();
@@ -207,10 +236,9 @@ export class TrafficScene {
     flatLayer(data.water, 0x7eb6cc, .02);
     const surfaceStyle = {
       road: { color: 0x697079, height: .08, offset: 0 },
-      sidewalk: { color: 0xb7bec7, height: .14, offset: -1 },
-      crossing: { color: 0xf8f8f8, height: .17, offset: -2 },
+      sidewalk: { color: 0xb7bec7, height: .14, offset: -2 },
     };
-    for (const kind of ['road', 'sidewalk', 'crossing'] as const) {
+    for (const kind of ['road', 'sidewalk'] as const) {
       const style = surfaceStyle[kind];
       const geometries = data.surfaces.filter((surface) => surface.kind === kind).flatMap((surface) => {
         const shape = polygon(surface.polygons, origin);
@@ -232,6 +260,9 @@ export class TrafficScene {
       geometries.forEach((geometry) => geometry.dispose());
     }
 
+    const crosswalksMesh = buildCrosswalksMesh(data.crosswalks ?? [], origin);
+    if (crosswalksMesh) this.scene.add(crosswalksMesh);
+
     this.buildingsLayer = buildBuildingsLayer(data.buildings, origin);
     this.buildingGroup.add(this.buildingsLayer.visualGroup);
     this.labelGroup.add(this.buildingsLayer.badgeGroup);
@@ -250,12 +281,8 @@ export class TrafficScene {
       sprite.renderOrder = 10;
       this.labelGroup.add(sprite);
     });
-    data.signals?.forEach((signal) => {
-      const marker = new THREE.Mesh(new THREE.SphereGeometry(.3, 8, 6), new THREE.MeshBasicMaterial({ color: 0x737d88 }));
-      marker.position.set(signal.x - origin[0], 3, -(signal.y - origin[1]));
-      const markers = this.signals.get(signal.id) || [];
-      markers.push(marker); this.signals.set(signal.id, markers); this.scene.add(marker);
-    });
+    this.trafficLights = new TrafficLightLayer(data.signalAssemblies ?? [], origin);
+    this.scene.add(this.trafficLights.group);
     data.barriers?.forEach((barrier) => {
       const gate = new THREE.Group();
       const material = new THREE.MeshStandardMaterial({ color: 0x9d514b, roughness: .9 });
@@ -364,12 +391,7 @@ export class TrafficScene {
     this.paused = state.status !== 'running';
     this.frozen = undefined;
     this.trafficDirty = true;
-    state.signals.forEach((signal) => {
-      const markers = this.signals.get(signal.id);
-      if (!markers) return;
-      const color = /[gG]/.test(signal.state) ? 0x39864f : /[yY]/.test(signal.state) ? 0xc48513 : 0xb64036;
-      markers.forEach((marker) => (marker.material as THREE.MeshBasicMaterial).color.setHex(color));
-    });
+    this.trafficLights?.update(state.signals);
   }
 
   setConnected(connected: boolean) {
@@ -404,11 +426,19 @@ export class TrafficScene {
       }
       mesh.count = entities.length;
       entities.forEach((entity, i) => {
-        const [x, z] = bodyPosition(entity, this.map!.origin);
+        let [x, z] = bodyPosition(entity, this.map!.origin);
+        let yaw = -entity.angle * Math.PI / 180;
+        if (kind === 'motorcycle' || kind === 'car') {
+          const { along, lat, yawRad } = vehicleStagger(entity.id, kind);
+          const headingRad = entity.angle * Math.PI / 180;
+          x += Math.sin(headingRad) * along + Math.cos(headingRad) * lat;
+          z += -Math.cos(headingRad) * along + Math.sin(headingRad) * lat;
+          yaw += yawRad;
+        }
         const sitting = kind === 'pedestrian' && entity.pose === 'sit';
-        const height = sitting ? 1.05 : kind === 'pedestrian' ? 1.7 : kind === 'car' ? 1.45 : 1.15;
+        const height = sitting ? 0.98 : kind === 'pedestrian' ? 1.48 : kind === 'car' ? 1.24 : 0.88;
         this.object.position.set(x, height / 2 + (sitting ? 0.12 : 0.2), z);
-        this.object.rotation.set(0, -entity.angle * Math.PI / 180, 0);
+        this.object.rotation.set(0, yaw, 0);
         this.object.scale.set(sitting ? entity.width * 1.18 : entity.width, height, sitting ? entity.length * 1.18 : entity.length);
         this.object.updateMatrix(); mesh!.setMatrixAt(i, this.object.matrix);
         this.instanceColor.setHex(entity.incident ? INCIDENT_COLOR : sitting ? SITTING_COLOR : COLORS[kind]);
@@ -423,6 +453,7 @@ export class TrafficScene {
     cancelAnimationFrame(this.animation);
     this.resizeObserver.disconnect();
     this.buildingsLayer?.dispose();
+    this.trafficLights?.dispose();
     this.scene.traverse((obj) => {
       const mesh = obj as THREE.Mesh | THREE.Sprite;
       if ('geometry' in mesh && mesh.geometry) mesh.geometry.dispose();

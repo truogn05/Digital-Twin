@@ -5,7 +5,15 @@ import unittest
 from shapely.geometry import LineString, Point, Polygon
 from shapely.ops import unary_union
 
-from scripts.build_network import ROOT, build_visual_net, buffer_lane, lane_kind, sumolib
+from scripts.build_network import (
+    ROOT,
+    _select_visual_crosswalks,
+    attach_crossing_edges,
+    build_visual_net,
+    buffer_lane,
+    lane_kind,
+    sumolib,
+)
 
 
 class SurfaceTests(unittest.TestCase):
@@ -13,6 +21,10 @@ class SurfaceTests(unittest.TestCase):
     def setUpClass(cls):
         cls.data = json.loads((ROOT / "web/public/map.json").read_text(encoding="utf-8"))
         imported, cls.net = build_visual_net()
+        net_xml_path = ROOT / "sumo/pilot.net.xml"
+        sim_net = sumolib.net.readNet(str(net_xml_path), withInternal=True, withPrograms=True)
+        attach_crossing_edges(sim_net, net_xml_path)
+        cls.active_crossing_ids, _, _, _ = _select_visual_crosswalks(cls.net, sim_net, net_xml_path)
         cls.original_sidewalks = {lane.getID() for edge in imported.getEdges(withInternal=True) for lane in edge.getLanes() if lane.getPermissions() == {"pedestrian"} and edge.getFunction() != "crossing"}
         cls.parts = {kind: [] for kind in ("road", "sidewalk", "crossing")}
         for surface in cls.data["surfaces"]:
@@ -60,10 +72,27 @@ class SurfaceTests(unittest.TestCase):
                         continue
                     kind = "road"
                 else:
-                    kind = lane_kind(lane, self.original_sidewalks)
+                    kind = lane_kind(
+                        lane,
+                        self.original_sidewalks,
+                        suppress_internal_crossings=True,
+                        active_crossing_ids=self.active_crossing_ids,
+                    )
                 expected = buffer_lane(lane.getShape(), lane.getWidth())
                 missing = expected.difference(self.tolerant_surfaces[kind])
                 self.assertLess(missing.area, 1e-6, lane.getID())
+
+    def test_active_crosswalks_sit_on_continuous_road_asphalt(self):
+        crosswalks = self.data.get("crosswalks", [])
+        self.assertTrue(crosswalks)
+        self.assertEqual({cw["id"] for cw in crosswalks}, self.active_crossing_ids)
+        for cw in crosswalks:
+            expected = buffer_lane(cw["shape"], cw["width"])
+            self.assertLess(expected.difference(self.tolerant_surfaces["crossing"]).area, 1e-6, cw["id"])
+            road_portion = expected.difference(self.tolerant_surfaces["sidewalk"])
+            self.assertGreater(road_portion.area, 0, cw["id"])
+            missing = road_portion.difference(self.tolerant_surfaces["road"])
+            self.assertLess(missing.area, 1e-6, cw["id"])
 
     def test_exact_walkingarea_polygons_are_visible(self):
         for edge in self.net.getEdges(withInternal=True):

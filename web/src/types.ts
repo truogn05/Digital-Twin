@@ -44,6 +44,40 @@ export interface Footprint {
   archetype?: string;
   parts?: BuildingPart[];
 }
+export interface CrosswalkSpec {
+  id: string;
+  shape: XY[];       // curb-to-curb centerline in SUMO XY coordinates
+  width: number;     // belt width along roadway (typically 3.2 - 4.0m)
+  tlsId?: string;
+  linkIndex?: number;
+}
+
+export interface VehicleSignalHead {
+  x: number;         // pole base on right-hand curb in SUMO XY
+  y: number;
+  dir: XY;           // unit travel direction [dx, dy] of approaching vehicles in SUMO XY
+  roadWidth: number; // incoming carriageway width (m)
+  cantilever: boolean;
+  linkIndices: number[]; // SUMO linkIndex values in State.signals[].state
+}
+
+export interface PedSignalHead {
+  x: number;         // pole base at one curb end of the crosswalk in SUMO XY
+  y: number;
+  dir: XY;           // unit facing direction [dx, dy] across crosswalk in SUMO XY
+  linkIndex: number; // SUMO pedestrian linkIndex in State.signals[].state
+  crossingId?: string;
+}
+
+export interface SignalAssembly {
+  id: string;        // exact SUMO tlLogic id (matches State.signals[].id)
+  nodeId: string;
+  x: number;
+  y: number;
+  vehicleHeads: VehicleSignalHead[];
+  pedHeads: PedSignalHead[];
+}
+
 export interface MapData {
   networkId: string;
   bounds: [number, number, number, number]; origin: XY;
@@ -53,6 +87,8 @@ export interface MapData {
   buildings: Footprint[]; water: Footprint[]; land: Footprint[];
   labels: { text: string; x: number; y: number }[];
   signals: { id: string; x: number; y: number }[];
+  crosswalks?: CrosswalkSpec[];
+  signalAssemblies?: SignalAssembly[];
   barriers?: { id: string; x: number; y: number; type: string; angle: number }[];
   campusZones?: { kind: 'lawn' | 'pitch' | 'parking' | 'plaza'; polygons: XY[][] }[];
   campusPaths?: { kind: 'service_road' | 'footway'; polygons: XY[][] }[];

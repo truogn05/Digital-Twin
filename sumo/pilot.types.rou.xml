@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <routes>
-  <vType id="car" vClass="passenger" color="0,160,255" length="4.5" width="1.8" maxSpeed="16.67" />
-  <vType id="motorcycle" vClass="motorcycle" color="255,185,35" length="2" width="0.8" latAlignment="arbitrary" minGapLat="0.2" maxSpeed="14" />
+  <vType id="car" vClass="passenger" color="0,160,255" length="3.8" width="1.52" minGap="0.65" tau="0.7" accel="3.0" decel="4.5" sigma="0.3" maxSpeed="16.67" />
+  <vType id="motorcycle" vClass="motorcycle" color="255,185,35" length="1.6" width="0.56" minGap="0.35" tau="0.4" accel="3.6" decel="5.0" sigma="0.35" maxSpeed="14.5" speedDev="0.12" />
   <vType id="pedestrian" vClass="pedestrian" color="70,210,160" maxSpeed="1.4" />
   <vType id="ped_normal" vClass="pedestrian" color="70,210,160" maxSpeed="1.35" speedDev="0.12" />
   <vType id="ped_fast" vClass="pedestrian" color="70,210,160" maxSpeed="1.65" speedDev="0.15" />
