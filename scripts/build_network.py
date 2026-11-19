@@ -608,6 +608,9 @@ def _patch_plain_network(split_nodes, median_bridges):
         if t_id == "37731470#0":
             # Prevent turning vehicles from waiting on internal junction 442572167 across exit crossing c2 when 37731470#0 queues.
             attrs["contPos"] = "0"
+        if (f_id == "856290140#0.56" and t_id == "856290140#1") or (f_id == "856290140#1" and t_id == "856290140#3"):
+            # Allow exiting campus motorcycles to queue smoothly across the two short micro-edges (2.3m + 1.4m) up to GS_283127795.
+            attrs["keepClear"] = "false"
         f_lane, t_lane = attrs.get("fromLane"), attrs.get("toLane")
         f_3, t_3 = f_id in three_lane_edges, t_id in three_lane_edges
         if f_lane is not None and t_lane is not None and not (f_lane == "0" and t_lane == "0"):
@@ -839,7 +842,7 @@ def _tune_tls_pedestrian_greens(net_path, min_ped_green=6):
                         chars[idx_g] = "y"
                     elif idx_g in minor:
                         chars[idx_g] = "g"
-                    elif shared and link_dirs.get(idx_g) != "s":
+                    elif shared and link_dirs.get(idx_g) in ("l", "L"):
                         chars[idx_g] = "g"
                     else:
                         chars[idx_g] = ch
@@ -852,29 +855,20 @@ def _tune_tls_pedestrian_greens(net_path, min_ped_green=6):
                 _apply_arm(cy, arm_edge, "y")
                 ET.SubElement(tl_elem, "phase", duration=str(yellow_s), state="".join(cy))
 
-            def _pair_phases(arm_a, arm_b, lead_dur, both_dur, lag_dur, yellow_s=3):
+            def _dual_arm(arm_a, arm_b, dur_s, yellow_s=3):
                 c0 = ["r"] * state_len
-                _apply_arm(c0, arm_a, "G", shared=False)
-                ET.SubElement(tl_elem, "phase", duration=str(lead_dur), state="".join(c0))
-                c1 = ["r"] * state_len
-                _apply_arm(c1, arm_a, "G", shared=True)
-                _apply_arm(c1, arm_b, "G", shared=True)
-                ET.SubElement(tl_elem, "phase", duration=str(both_dur), state="".join(c1))
-                c2 = ["r"] * state_len
-                _apply_arm(c2, arm_a, "y")
-                _apply_arm(c2, arm_b, "G", shared=False)
-                ET.SubElement(tl_elem, "phase", duration=str(yellow_s), state="".join(c2))
-                c3 = ["r"] * state_len
-                _apply_arm(c3, arm_b, "G", shared=False)
-                ET.SubElement(tl_elem, "phase", duration=str(lag_dur), state="".join(c3))
-                c4 = ["r"] * state_len
-                _apply_arm(c4, arm_b, "y")
-                ET.SubElement(tl_elem, "phase", duration=str(yellow_s), state="".join(c4))
+                _apply_arm(c0, arm_a, "G", shared=True)
+                _apply_arm(c0, arm_b, "G", shared=True)
+                ET.SubElement(tl_elem, "phase", duration=str(dur_s), state="".join(c0))
+                cy = ["r"] * state_len
+                _apply_arm(cy, arm_a, "y")
+                _apply_arm(cy, arm_b, "y")
+                ET.SubElement(tl_elem, "phase", duration=str(yellow_s), state="".join(cy))
 
-            # All 4 TDN arms run strictly protected single-arm greens; TDN main axis gets extended 24s greens
-            _single_arm("1231582014#2", 24, yellow_s=3)
-            _single_arm("-37731777#0", 24, yellow_s=3)
-            _single_arm("856290140#3", 14, yellow_s=3)
+            # TDN main axis runs both directions simultaneously (24s green), cutting total cycle from 91s -> 70s
+            # and nearly doubling Cong DHBK exit capacity (20s / 70s = 28.6%) to prevent gate gridlock.
+            _dual_arm("1231582014#2", "-37731777#0", 24, yellow_s=3)
+            _single_arm("856290140#3", 20, yellow_s=3)
             _single_arm("37731470#4", 10, yellow_s=3)
 
             ped_chars = ["r"] * state_len
@@ -1627,6 +1621,14 @@ def route_pools(net):
                 ("outbound", "campus_core", ("856290140", "-37731470", "=-472431976#4")),
                 ("inbound", "campus_core", ("=472431976#4", "37731470", "856290137", "-36730545")),
                 ("outbound", "campus_core", ("36730545", "856290140", "-37731470", "=-472431976#4")),
+                # Short near-gate exit points right inside Cong TDN + Parabol outbound relief to prevent pileups
+                ("inbound", "campus_core", ("=1226367640#0", "1231582014", "856290137", "-36730545")),
+                ("inbound", "campus_core", ("=-37731777#2", "856290137", "-36730545")),
+                ("inbound", "campus_core", ("=1226367640#0", "1231582014", "=856290137#1")),
+                ("inbound", "campus_core", ("=-37731777#2", "=856290137#1")),
+                ("inbound", "campus_core", ("=472431976#4", "37731470", "=856290137#1")),
+                ("outbound", "campus_core", ("36730545", "856290139", "856290143", "1196399803", "=856290141#1")),
+                ("outbound", "campus_core", ("856290139", "856290143", "1196399803", "=856290141#1")),
             )
             for flow_dir, focus, waypoints in moto_campus_transits:
                 assert add_via(waypoints, subkind="campus_transit", flowDir=flow_dir, flowRole="campus_transit", focus=focus, campusOnly=True, gateHotspot=True, weight=5), f"Failed moto campus transit {waypoints}"
@@ -1886,6 +1888,13 @@ def route_pools(net):
                 ("=472431976#4", "37731470", "856290137", "1217463137"),
                 ("=472431976#4", "897520484", "1222990805"),
                 ("=472431976#2", "708550654"),
+                # Short near-gate pedestrian pairs (80-160m) so students despawn promptly after entering/exiting Cong TDN
+                ("=1231582014#0", "856290137", "=1217463137#0"),
+                ("=-37731777#2", "856290137", "=1217463137#0"),
+                ("=37731470#4", "856290137", "=1217463137#0"),
+                ("=1231582014#0", "856290137", "1206838359"),
+                ("=-37731777#2", "856290137", "1206838359"),
+                ("=37731470#4", "856290137", "1206838359"),
             )
             for seq in gate_campus_pairs:
                 focus = _focus_for_ways((w.lstrip("~-") for w in seq), default="gate_surrounding")

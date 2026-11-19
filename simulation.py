@@ -99,7 +99,11 @@ CORRIDOR_CONGESTED_VEHICLES = 6
 CORRIDOR_MIN_SPEED = 3.0
 CAMPUS_COLLISION_RADIUS = 1.5
 CAMPUS_COLLISION_COOLDOWN = 5.0
-CAMPUS_INCIDENT_DURATION = 1.5
+CAMPUS_INCIDENT_DURATION = 1.2
+TDN_GATE_NO_BRAKE_RADIUS = 25.0
+TDN_GATE_NO_BRAKE_EDGES = frozenset({
+    "856290137#0", "856290140#0.56", "856290140#1", "856290140#3", "37731470#4", "-37731470#4",
+})
 
 
 def _way_id(edge_id: str) -> str:
@@ -829,14 +833,21 @@ class Simulation:
         self._incident_until = {
             eid: exp for eid, exp in self._incident_until.items() if self.sim_time < exp
         }
+        tx, ty = TDN_CENTER
         campus_motos = [
             e for e in moving_entities
-            if e["type"] == "motorcycle" and e["speed"] >= 1.5 and _is_campus_road(moto_roads.get(e["id"], ""))
+            if e["type"] == "motorcycle"
+            and e["speed"] >= 1.5
+            and _is_campus_road(moto_roads.get(e["id"], ""))
+            and moto_roads.get(e["id"], "") not in TDN_GATE_NO_BRAKE_EDGES
+            and math.hypot(e["x"] - tx, e["y"] - ty) > TDN_GATE_NO_BRAKE_RADIUS
         ]
         campus_peds = [
             e for e in moving_entities
             if e["type"] == "pedestrian"
             and (_is_campus_road(ped_roads.get(e["id"], "")) or self._ped_subkinds.get(e["id"]) in CAMPUS_PED_SUBKINDS)
+            and ped_roads.get(e["id"], "") not in TDN_GATE_NO_BRAKE_EDGES
+            and math.hypot(e["x"] - tx, e["y"] - ty) > TDN_GATE_NO_BRAKE_RADIUS
         ]
         if not campus_motos or not campus_peds:
             return
@@ -865,7 +876,7 @@ class Simulation:
                     except traci.exceptions.TraCIException:
                         pass
                     try:
-                        self.connection.vehicle.slowDown(mid, 0.8, 1.0)
+                        self.connection.vehicle.slowDown(mid, 1.8, 0.8)
                     except traci.exceptions.TraCIException:
                         pass
 

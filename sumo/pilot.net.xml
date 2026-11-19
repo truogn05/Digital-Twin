@@ -5628,11 +5628,9 @@
     <lane id="med_5_0" index="0" allow="pedestrian" speed="1.60" length="1.52" width="3.20" shape="413.00,605.49 413.65,606.87" />
   </edge>
   <tlLogic id="GS_283127795" type="static" programID="0" offset="9">
-    <phase duration="24" state="rrrrrrrrrrrrrrrrrrGGGGGrrrr" />
-    <phase duration="3" state="rrrrrrrrrrrrrrrrrryyyyyrrrr" />
-    <phase duration="24" state="rrrrrGGGGGrrrrrrrrrrrrrrrrr" />
-    <phase duration="3" state="rrrrryyyyyrrrrrrrrrrrrrrrrr" />
-    <phase duration="14" state="rrrrrrrrrrgGgGGGGGrrrrrrrrr" />
+    <phase duration="24" state="rrrrrGGGggrrrrrrrrGGGggrrrr" />
+    <phase duration="3" state="rrrrryyyyyrrrrrrrryyyyyrrrr" />
+    <phase duration="20" state="rrrrrrrrrrgGgGGGGGrrrrrrrrr" />
     <phase duration="3" state="rrrrrrrrrryyyyyyyyrrrrrrrrr" />
     <phase duration="10" state="gGGGGrrrrrrrrrrrrrrrrrrrrrr" />
     <phase duration="3" state="yyyyyrrrrrrrrrrrrrrrrrrrrrr" />
@@ -7370,10 +7368,10 @@
   <connection from="856290140#0.36" to="856290140#0.56" fromLane="1" toLane="1" via=":med_s_5_0_1" dir="s" state="M" />
   <connection from="856290140#0.36" to="856290140#0.56" fromLane="2" toLane="2" via=":med_s_5_0_2" dir="s" state="M" />
   <connection from="856290140#0.56" to="1106598528#1" fromLane="1" toLane="1" via=":cluster_10126209723_6658027063_2_0" dir="r" state="M" />
-  <connection from="856290140#0.56" to="856290140#1" fromLane="1" toLane="1" via=":cluster_10126209723_6658027063_3_0" dir="s" state="M" />
-  <connection from="856290140#0.56" to="856290140#1" fromLane="2" toLane="2" via=":cluster_10126209723_6658027063_3_1" dir="s" state="M" />
-  <connection from="856290140#1" to="856290140#3" fromLane="1" toLane="1" via=":cluster_11180381338_13818515207_0_0" dir="s" state="M" />
-  <connection from="856290140#1" to="856290140#3" fromLane="2" toLane="2" via=":cluster_11180381338_13818515207_0_1" dir="s" state="M" />
+  <connection from="856290140#0.56" to="856290140#1" fromLane="1" toLane="1" keepClear="0" via=":cluster_10126209723_6658027063_3_0" dir="s" state="M" />
+  <connection from="856290140#0.56" to="856290140#1" fromLane="2" toLane="2" keepClear="0" via=":cluster_10126209723_6658027063_3_1" dir="s" state="M" />
+  <connection from="856290140#1" to="856290140#3" fromLane="1" toLane="1" keepClear="0" via=":cluster_11180381338_13818515207_0_0" dir="s" state="M" />
+  <connection from="856290140#1" to="856290140#3" fromLane="2" toLane="2" keepClear="0" via=":cluster_11180381338_13818515207_0_1" dir="s" state="M" />
   <connection from="856290140#3" to="37731777#0" fromLane="1" toLane="1" via=":283127795_10_0" tl="GS_283127795" linkIndex="10" dir="r" state="o" />
   <connection from="856290140#3" to="-37731470#4" fromLane="1" toLane="1" via=":283127795_11_0" tl="GS_283127795" linkIndex="11" dir="s" state="o" />
   <connection from="856290140#3" to="-1231582014#2" fromLane="1" toLane="1" via=":283127795_12_0" tl="GS_283127795" linkIndex="12" dir="L" state="o" />
