@@ -8,4 +8,7 @@ web/dist/
 .history/
 docs/
 .workbuddy-ai/
+.agents/
+.specify/
+
 scripts/script.py

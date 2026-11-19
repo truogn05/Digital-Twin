@@ -33,22 +33,22 @@ FOCUS_CORE_ONLY = True
 SCENARIOS = {
     "normal": {
         "label": "Bình thường",
-        "demand": {"motorcycle": 540, "car": 80, "pedestrian": 800},
+        "demand": {"motorcycle": 1500, "car": 100, "pedestrian": 1000},
         "dwellRatio": 0.35,
     },
     "morning": {
         "label": "Sáng",
-        "demand": {"motorcycle": 1650, "car": 80, "pedestrian": 1300},
+        "demand": {"motorcycle": 2000, "car": 200, "pedestrian": 1500},
         "dwellRatio": 0.55,
     },
     "noon": {
         "label": "Trưa",
-        "demand": {"motorcycle": 1250, "car": 80, "pedestrian": 1700},
+        "demand": {"motorcycle": 2250, "car": 250, "pedestrian": 1750},
         "dwellRatio": 1.00,
     },
     "afternoon": {
         "label": "Chiều",
-        "demand": {"motorcycle": 1450, "car": 80, "pedestrian": 1350},
+        "demand": {"motorcycle": 2000, "car": 200, "pedestrian": 1500},
         "dwellRatio": 0.40,
     },
 }
@@ -220,92 +220,102 @@ def _moto_route_weight(scenario, route, flow_dir, focus):
     midblock_out = end_edge in ("-1231582014#0", "-37731470#0")
     is_gate = bool(route.get("gateHotspot")) or (focus == "gate_surrounding")
     if scenario == "normal":
-        if subkind == "external":
-            return 4 if tdn_north_South_in else (3 if is_gate else 1)
-        if subkind == "campus_transit":
-            if flow_dir == "two_way":
-                return 4
-            if (flow_dir == "inbound" and midblock_in) or (flow_dir == "outbound" and midblock_out):
+        if flow_dir == "inbound":
+            if midblock_in:
                 return 1
-            return 3
-        if subkind in ("to_parking", "from_parking"):
-            return 3
+            return 14 if enters_cong_tdn else 2
+        if flow_dir == "outbound":
+            if midblock_out:
+                return 1
+            return 12 if exits_cong_tdn else 2
+        if subkind == "external":
+            return 3 if tdn_north_South_in else (2 if is_gate else 1)
         return 3
     if scenario == "morning":
         if flow_dir == "inbound":
             if midblock_in:
                 return 1
             if tdn_north_South_in:
-                return 28 if enters_cong_tdn else 8
-            # Phía KTX / TQB: ít hơn hai hướng Trần Đại Nghĩa nhưng vẫn đi vào rõ nét
-            return 12 if enters_cong_tdn else 5
+                return 45 if enters_cong_tdn else 3
+            # Phía KTX / TQB đi vào qua Cổng Trần Đại Nghĩa
+            return 22 if enters_cong_tdn else 2
+        if flow_dir == "outbound":
+            return 2 if (exits_cong_tdn and not midblock_out) else 1
         if subkind == "external":
-            return 4 if tdn_north_South_in else 1
+            return 2 if tdn_north_South_in else 1
         return 1
     if scenario == "noon":
-        if subkind in ("to_parking", "from_parking"):
-            return 8
-        if subkind == "campus_transit":
-            if flow_dir == "two_way":
-                return 4
-            if (flow_dir == "inbound" and midblock_in) or (flow_dir == "outbound" and midblock_out):
-                return 1
-            return 7 if (enters_cong_tdn or exits_cong_tdn or focus == "ktx") else 5
+        if (flow_dir == "inbound" and midblock_in) or (flow_dir == "outbound" and midblock_out):
+            return 1
+        if flow_dir == "inbound":
+            if enters_cong_tdn:
+                return 24 if tdn_north_South_in else 14
+            return 2
+        if flow_dir == "outbound":
+            if exits_cong_tdn:
+                return 24 if tdn_north_South_out else 14
+            return 2
         if subkind == "external":
-            return 4 if tdn_north_South_in else 2
-        return 3
+            return 2 if tdn_north_South_in else 1
+        return 2
     # afternoon
     if flow_dir == "outbound":
         if midblock_out:
             return 1
         if tdn_north_South_out:
-            if subkind == "from_parking":
-                return 22 if exits_cong_tdn else 20
-            return 14 if exits_cong_tdn else 12
-        # Ra hướng TQB / KTX
-        return 10 if exits_cong_tdn else 9
+            return 45 if exits_cong_tdn else 3
+        # Ra từ Cổng Trần Đại Nghĩa về hướng TQB / KTX
+        return 22 if exits_cong_tdn else 2
+    if flow_dir == "inbound":
+        return 2 if (enters_cong_tdn and not midblock_in) else 1
     if subkind == "external":
-        return 4 if tdn_north_South_in else 1
+        return 2 if tdn_north_South_in else 1
     return 1
 
 
 def _ped_route_weight(scenario, route, flow_dir, focus):
     subkind = route.get("subkind", "external")
     flow_role = route.get("flowRole", "")
+    edges = route.get("edges", ())
+    via_cong_tdn = any(e.lstrip("-").startswith(("856290137", "856290140")) for e in edges)
     is_gate = bool(route.get("gateHotspot")) or (focus == "gate_surrounding")
     is_focus_boost = focus in ("ktx", "gate_surrounding")
     is_external = (flow_dir == "external") or (subkind == "external")
     if scenario == "normal":
         if is_external:
-            return 3 if is_gate else 1
+            return 2 if is_gate else 1
         if subkind == "campus_midblock_cross":
             return 1
         if flow_dir in ("inbound", "outbound"):
-            return 3
-        return 6 if subkind == "campus_walk" else 4
+            return 10 if via_cong_tdn else 3
+        return 5 if subkind == "campus_walk" else 3
     if scenario == "morning":
         if flow_dir == "inbound":
+            if via_cong_tdn:
+                return 36
             if flow_role == "ktx_to_campus":
-                return 14
-            return 22 if is_focus_boost else 18
+                return 12
+            return 12 if is_focus_boost else 10
         if flow_dir == "outbound":
             return 1
         if is_external:
-            return 3 if is_gate else 1
+            return 2 if is_gate else 1
         return 2
     if scenario == "noon":
         if flow_dir in ("inbound", "outbound"):
-            return 10 if is_focus_boost else 8
+            return 24 if via_cong_tdn else (4 if is_focus_boost else 3)
         if subkind == "campus_midblock_cross":
             return 1
         return 2 if is_external else 3
     # afternoon
     if flow_dir == "outbound":
-        return 22 if is_focus_boost else 18
+        if via_cong_tdn:
+            return 36
+        return 10 if is_focus_boost else 8
     if flow_dir == "inbound":
         return 1
     if is_external:
-        return 3 if is_gate else 1
+        return 2 if is_gate else 1
     return 2
 
 

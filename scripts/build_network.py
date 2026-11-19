@@ -132,12 +132,15 @@ CORE_EXCLUDED_37731777_EDGES = frozenset({
 })
 
 
-def is_core_focus_route(route_edges):
+def is_core_focus_route(route_edges, category=None):
     """Return True iff every edge lies strictly inside the TĐN–HUST–KTX core zone."""
+    car_ktx_excluded = {"37731470", "472431976", "472431975"} | KTX_FOCUS_WAYS
     for eid in route_edges:
         if eid.startswith(":") or eid.startswith("med_"):
             continue
         base_wid = source_id_str(eid)
+        if category == "car" and base_wid in car_ktx_excluded:
+            return False
         if base_wid in CORE_OUTER_EXCLUDED_WAYS:
             return False
         if eid in CORE_EXCLUDED_37731777_EDGES:
@@ -868,11 +871,11 @@ def _tune_tls_pedestrian_greens(net_path, min_ped_green=6):
                 _apply_arm(c4, arm_b, "y")
                 ET.SubElement(tl_elem, "phase", duration=str(yellow_s), state="".join(c4))
 
-            # All 4 TDN arms run strictly protected single-arm greens so opposing left turns never stall mid-junction
-            _single_arm("1231582014#2", 14, yellow_s=3)
-            _single_arm("-37731777#0", 14, yellow_s=3)
+            # All 4 TDN arms run strictly protected single-arm greens; TDN main axis gets extended 24s greens
+            _single_arm("1231582014#2", 24, yellow_s=3)
+            _single_arm("-37731777#0", 24, yellow_s=3)
             _single_arm("856290140#3", 14, yellow_s=3)
-            _single_arm("37731470#4", 12, yellow_s=3)
+            _single_arm("37731470#4", 10, yellow_s=3)
 
             ped_chars = ["r"] * state_len
             for pidx in ped_links:
@@ -1504,14 +1507,18 @@ def route_pools(net):
             if category != "pedestrian":
                 assert ok, f"Failed external hotspot {category} {waypoints}"
         # Symmetric short core external routes focused directly at Cong Tran Dai Nghia (283127795)
-        for waypoints in (
+        core_tdn_waypoints = [
             ("=1226367640#0", "1231582014", "=37731777#2"),
             ("=-37731777#2", "-1231582014", "=-1226367640#0"),
-            ("=1226367640#0", "1231582014", "-37731470", "=-472431976#4"),
-            ("=472431976#4", "37731470", "-1231582014", "=-1226367640#0"),
-            ("=-37731777#2", "-37731470", "=-472431976#4"),
-            ("=472431976#4", "37731470", "=37731777#2"),
-        ):
+        ]
+        if category != "car":
+            core_tdn_waypoints.extend([
+                ("=1226367640#0", "1231582014", "-37731470", "=-472431976#4"),
+                ("=472431976#4", "37731470", "-1231582014", "=-1226367640#0"),
+                ("=-37731777#2", "-37731470", "=-472431976#4"),
+                ("=472431976#4", "37731470", "=37731777#2"),
+            ])
+        for waypoints in core_tdn_waypoints:
             ok = add_via(waypoints, subkind="external", flowDir="external", flowRole="external", focus="gate_surrounding", gateHotspot=True, tdnHotspot=True, weight=5)
             assert ok, f"Failed core external TDN {category} {waypoints}"
         for waypoints in (
@@ -1985,7 +1992,7 @@ def route_pools(net):
                 or len(used & tdn_ways) >= 2
             ):
                 route["tdnHotspot"] = True
-            route["inCoreFocus"] = is_core_focus_route(route["edges"])
+            route["inCoreFocus"] = is_core_focus_route(route["edges"], category)
         assert any(r["inCoreFocus"] for r in routes), f"No inCoreFocus routes built for {category}"
         pools[category] = routes
     save_json(ROOT / "sumo/pilot.routes.json", pools)
@@ -2352,6 +2359,30 @@ def _select_visual_crosswalks(visual_net, sim_net, net_xml_path):
             kept.append(cand)
 
     kept.sort(key=lambda c: c["id"])
+    # Tuck Ngã tư Cổng Trần Đại Nghĩa crosswalks outward into each approaching arm with a slimmer belt.
+    for c in kept:
+        if c["nodeId"] != "283127795" or not visual_net.hasNode("283127795"):
+            continue
+        cx, cy = visual_net.getNode("283127795").getCoord()
+        pts = c["shape"]
+        p0, p1 = pts[0], pts[-1]
+        ux, uy = _unit_vec(p1[0] - p0[0], p1[1] - p0[1])
+        mx, my = (p0[0] + p1[0]) * 0.5, (p0[1] + p1[1]) * 0.5
+        n1, n2 = (-uy, ux), (uy, -ux)
+        nx, ny = n1 if ((mx - cx) * n1[0] + (my - cy) * n1[1] >= 0.0) else n2
+        if nx < -0.7:
+            shift = 3.0  # West arm (Cổng ĐHBK) sits closest to junction center
+        elif ny > 0.7:
+            shift = 2.3  # North arm (Trần Đại Nghĩa)
+        elif nx > 0.7:
+            shift = 2.2  # East arm (hướng Tạ Quang Bửu)
+        else:
+            shift = 1.8  # South arm (Trần Đại Nghĩa)
+        shifted = [(float(x) + nx * shift, float(y) + ny * shift) for x, y, *_ in pts]
+        c["shape"] = shifted
+        c["mid"] = ((shifted[0][0] + shifted[-1][0]) * 0.5, (shifted[0][1] + shifted[-1][1]) * 0.5)
+        c["width"] = 2.4
+
     active_ids = {c["id"] for c in kept}
     sim_to_visual = {c["simId"]: c for c in kept if c["simId"]}
     crosswalks = [
@@ -2674,6 +2705,8 @@ def export_map(net):
         pieces = [geometry] if geometry.geom_type == "Polygon" else list(getattr(geometry, "geoms", []))
         return [[rounded(p.exterior.coords, precision)] + [rounded(r.coords, precision) for r in p.interiors] for p in pieces if p.geom_type == "Polygon" and p.area > minimum_area]
     surf_map = surface_geometries(visual_net, original_sidewalks, suppress_internal_crossings=True, active_crossing_ids=active_crossing_ids)
+    if crosswalks:
+        surf_map["crossing"] = unary_union([buffer_lane(cw["shape"], cw["width"]) for cw in crosswalks])
     for kind, geometry in surf_map.items():
         for rings in polygons(set_precision(geometry, .000001), minimum_area=1e-9, precision=6):
             data["surfaces"].append({"kind": kind, "polygons": rings})

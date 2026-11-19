@@ -57,7 +57,7 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
       <h2>Đang hoạt động</h2>
       <div class="active-metrics"><div><span><i class="legend-dot motorcycle"></i>Xe máy</span><strong id="active-motorcycle">0</strong></div><div><span><i class="legend-dot car"></i>Ô tô</span><strong id="active-car">0</strong></div><div><span><i class="legend-dot pedestrian"></i>Đi bộ</span><strong id="active-pedestrian">0</strong></div></div>
       <details class="settings"><summary>Thống kê chi tiết</summary><dl class="detail-metrics"><div><dt>Xe chờ vào mạng</dt><dd id="pending">0</dd></div><div><dt>Xe thực vào trong 60 giây</dt><dd id="inserted">0</dd></div><div><dt>Xe đang dừng</dt><dd id="halting">0</dd></div><div><dt>Tốc độ trung bình</dt><dd><span id="speed">0.0</span> <small>km/h</small></dd></div><div><dt>Va chạm khuôn viên</dt><dd id="campus-collisions">0</dd></div></dl></details>
-      <p class="notice">Lưu lượng giả định, chưa hiệu chỉnh theo thực địa.</p>
+      <p class="notice">Lưu lượng giả định.</p>
     </aside>
     <section class="map-panel" aria-label="Bản đồ mô phỏng 3D">
       <button type="button" id="sidebar-open" class="sidebar-open-btn" title="Mở thanh điều khiển" aria-label="Mở thanh điều khiển" hidden>
@@ -326,7 +326,7 @@ document.querySelectorAll<HTMLButtonElement>('[data-scenario]').forEach((button)
       pendingScenario = { id, since: performance.now() };
       demandDirty = false;
       if (status === 'running') {
-        showMessage(`Đang chuyển tiếp sang kịch bản ${SCENARIOS[id].label} (không đặt lại từ đầu).`);
+        showMessage(`Đang chuyển tiếp sang ${SCENARIOS[id].label}.`);
       }
     }
   } else if (!connected || status === 'idle') {

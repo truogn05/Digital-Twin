@@ -53,8 +53,8 @@ def desktop(sim):
     frame = ttk.Frame(window, padding=22)
     frame.pack(fill="both", expand=True)
     ttk.Label(frame, text="BÁCH–KINH–XÂY", font=("Segoe UI", 20, "bold")).pack(anchor="w")
-    ttk.Label(frame, text="Vùng thí điểm các trục chính · SUMO + TraCI").pack(anchor="w", pady=(0, 7))
-    ttk.Label(frame, text="Lưu lượng giả định · Chưa hiệu chỉnh thực địa", foreground="#996600").pack(anchor="w")
+    ttk.Label(frame, text="Các trục chính · SUMO + TraCI").pack(anchor="w", pady=(0, 7))
+    ttk.Label(frame, text="Lưu lượng giả định", foreground="#996600").pack(anchor="w")
     form = ttk.Frame(frame)
     form.pack(fill="x", pady=18)
     inputs = {}

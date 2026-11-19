@@ -5628,14 +5628,13 @@
     <lane id="med_5_0" index="0" allow="pedestrian" speed="1.60" length="1.52" width="3.20" shape="413.00,605.49 413.65,606.87" />
   </edge>
   <tlLogic id="GS_283127795" type="static" programID="0" offset="9">
-    <phase duration="14" state="rrrrrrrrrrrrrrrrrrGGGGGrrrr" />
+    <phase duration="24" state="rrrrrrrrrrrrrrrrrrGGGGGrrrr" />
     <phase duration="3" state="rrrrrrrrrrrrrrrrrryyyyyrrrr" />
-    <phase duration="14" state="rrrrrGGGGGrrrrrrrrrrrrrrrrr" />
+    <phase duration="24" state="rrrrrGGGGGrrrrrrrrrrrrrrrrr" />
     <phase duration="3" state="rrrrryyyyyrrrrrrrrrrrrrrrrr" />
-    <phase duration="8" state="rrrrrrrrrrgGgGGGGGrrrrrrrrr" />
-    <phase duration="11" state="gGgGgrrrrrgGgggGggrrrrrrrrr" />
-    <phase duration="3" state="gGGGGrrrrryyyyyyyyrrrrrrrrr" />
-    <phase duration="5" state="gGGGGrrrrrrrrrrrrrrrrrrrrrr" />
+    <phase duration="14" state="rrrrrrrrrrgGgGGGGGrrrrrrrrr" />
+    <phase duration="3" state="rrrrrrrrrryyyyyyyyrrrrrrrrr" />
+    <phase duration="10" state="gGGGGrrrrrrrrrrrrrrrrrrrrrr" />
     <phase duration="3" state="yyyyyrrrrrrrrrrrrrrrrrrrrrr" />
     <phase duration="6" state="rrrrrrrrrrrrrrrrrrrrrrrGGGG" />
     <phase duration="1" state="rrrrrrrrrrrrrrrrrrrrrrrrrrr" />

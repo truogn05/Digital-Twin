@@ -42,14 +42,14 @@ test('formatTransitionText handles active, clamped, and inactive transitions', (
   assert.equal(formatTransitionText(undefined), '');
   assert.equal(
     formatTransitionText({ from: 'morning', to: 'noon', progress: 0.45 }),
-    'Đang chuyển tiếp mượt: Sáng → Trưa (45%)',
+    'Đang chuyển tiếp: Sáng → Trưa (45%)',
   );
   assert.equal(
     formatTransitionText({ from: 'normal', to: 'afternoon', progress: 1.2 }),
-    'Đang chuyển tiếp mượt: Bình thường → Chiều (100%)',
+    'Đang chuyển tiếp: Bình thường → Chiều (100%)',
   );
   assert.equal(
     formatTransitionText({ from: 'afternoon', to: 'normal', progress: -0.1 }),
-    'Đang chuyển tiếp mượt: Chiều → Bình thường (0%)',
+    'Đang chuyển tiếp: Chiều → Bình thường (0%)',
   );
 });
