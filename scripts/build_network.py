@@ -80,16 +80,13 @@ SYNTHETIC_YELLOW_WAYS = {SYNTH_D8_SOUTH, SYNTH_D35_TQB, SYNTH_PARABOL_S_WALK, SY
 ALL_YELLOW_WAYS = CAMPUS_YELLOW_WAYS | CAMPUS_PEDESTRIAN_SPINES | set(CLIPPED_YELLOW_WAYS) | SYNTHETIC_YELLOW_WAYS
 CAMPUS_PLAZA_WAYS = {"1196399763", "1206838358", "1219188529", "1219188528", "1207215772", "1207479209"}
 CAMPUS_CROSSING_SUPPRESS_WAYS = HUST_CORRIDOR | CAMPUS_SPINES | CAMPUS_BLUE_ROADS | SYNTHETIC_BLUE_WAYS | ALL_YELLOW_WAYS | KTX_PATHS | KTX_SOURCE_WAYS | {"37731470"}
-DEMOTE_TLS_NODES = {"13818515205", "6657842578", "642960807"}
-UPGRADE_TLS_NODES = {
-    "317969208": "317969208",
-    "104792844": "104792844",
-    "444504947": "444504947",
-    "426927892": "426927892",
-    "282921280": "282921280",
-    "150350260": "150350260",
-    "6617022182": "150350260",
+DEMOTE_TLS_NODES = {
+    "13818515205", "6657854688", "6657842578", "642960807",
+    "444504947", "426927892", "282921280", "104792844", "317969208", "150350260", "6617022182",
 }
+UPGRADE_TLS_NODES = {}
+ACTIVE_TLS_NODES = frozenset({"283127795"})
+ACTIVE_TLS_IDS = frozenset({"GS_283127795"})
 PARKING_CLUSTERS = {
     "D4_6_8": {"polygons": ("1445974108",), "moto_ways": (SYNTH_D468_PARK,), "approach_ways": ("183423974",), "ped_ways": (SYNTH_D468_PARK, "183423974")},
     "D7_9": {"polygons": ("839899598",), "moto_ways": ("1106598504", "1106598502"), "approach_ways": ("36730545",), "ped_ways": ("1106598503", "1106598505", "1106598502")},
@@ -115,6 +112,41 @@ EXTERNAL_MOTO_EXCLUDED_WAYS = (
     | ALL_YELLOW_WAYS
 )
 KTX_FOCUS_WAYS = KTX_PATHS | {"708550654", "1106598535", "1272194481"}
+CORE_OUTER_EXCLUDED_WAYS = frozenset({
+    "704626470", "704626468", "704626467", "709685353",  # Đại Cồ Việt
+    "838425491", "838425490", "37370973", "37370971", "962177672", "711379743", "711379742", "708964307", "708964308",  # Giải Phóng
+    "946030627", "946030639", "708533143", "704606544", "704606545", "946030659",  # Lê Thanh Nghị & TĐN đoạn xa
+    "838419179", "838419180", "838419181", "838419182", "838419183", "838419184", "838419185",  # TQB xa / LTN / Nguyễn Hiền
+    "38107924", "36730546", "1460717681", "28924692", "28924715", "28924719",  # Ngõ / nhánh ngoài
+    "163843398", "163843399", "953227384", "953227387", "702906185", "813363002", "947077277",  # Ngõ 106 / ĐCV xa
+    "179997645", "856290146", SYNTH_PARABOL_S_WALK,  # Nhánh tiếp giáp ĐCV / Giải Phóng
+})
+CORE_ALLOWED_472431976_EDGES = frozenset({
+    "472431976#2", "-472431976#2",
+    "472431976#3", "-472431976#3",
+    "472431976#4", "-472431976#4",
+})
+CORE_EXCLUDED_37731777_EDGES = frozenset({
+    "37731777#3", "-37731777#3",
+    "37731777#4", "-37731777#4",
+})
+
+
+def is_core_focus_route(route_edges):
+    """Return True iff every edge lies strictly inside the TĐN–HUST–KTX core zone."""
+    for eid in route_edges:
+        if eid.startswith(":") or eid.startswith("med_"):
+            continue
+        base_wid = source_id_str(eid)
+        if base_wid in CORE_OUTER_EXCLUDED_WAYS:
+            return False
+        if eid in CORE_EXCLUDED_37731777_EDGES:
+            return False
+        if base_wid == "472431976" and eid not in CORE_ALLOWED_472431976_EDGES:
+            return False
+    return True
+
+
 VALID_FLOW_DIRS = frozenset({"inbound", "outbound", "two_way", "external"})
 VALID_ROUTE_FOCUSES = frozenset({"campus_core", "ktx", "gate_surrounding", "perimeter"})
 HUST_RULES = "https://hust.edu.vn/vi/news/hoat-dong-chung/dai-hoc-bach-khoa-ha-noi-trien-khai-quy-dinh-giao-thong-moi-trong-khuon-vien-dai-hoc-655290.html"
@@ -122,7 +154,18 @@ HUST_RULES = "https://hust.edu.vn/vi/news/hoat-dong-chung/dai-hoc-bach-khoa-ha-n
 
 def save_json(path, value):
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(value, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    payload = json.dumps(value, ensure_ascii=False, separators=(",", ":"))
+    tmp_path = path.with_name(f"{path.name}.{os.getpid()}.tmp")
+    tmp_path.write_text(payload, encoding="utf-8")
+    for attempt in range(5):
+        try:
+            os.replace(tmp_path, path)
+            return
+        except OSError:
+            if attempt == 4:
+                tmp_path.unlink(missing_ok=True)
+                raise
+            time.sleep(0.15)
 
 
 def xml_write(path, root):
@@ -413,7 +456,7 @@ def _patch_plain_network(split_nodes, median_bridges):
     con_tree = ET.parse(ROOT / "sumo/pilot.plain.con.xml")
     plain_nodes = {n.attrib["id"]: n for n in nod_tree.getroot().findall("node")}
     for nid, n_elem in plain_nodes.items():
-        if nid in DEMOTE_TLS_NODES:
+        if nid not in ACTIVE_TLS_NODES and (nid in DEMOTE_TLS_NODES or "traffic_light" in n_elem.attrib.get("type", "")):
             n_elem.set("type", "priority")
             n_elem.attrib.pop("tl", None)
             n_elem.attrib.pop("tlType", None)
@@ -522,6 +565,8 @@ def _patch_plain_network(split_nodes, median_bridges):
         attrs = dict(child.attrib)
         if child.tag == "crossing":
             nid = attrs.get("node", "")
+            if nid == "6657854688":
+                continue
             existing_crossing_nodes.add(nid)
             node_edges = node_veh_edges.get(nid, set())
             fixed_edges = []
@@ -537,14 +582,10 @@ def _patch_plain_network(split_nodes, median_bridges):
             if fixed_edges != attrs.get("edges", "").split():
                 attrs["edges"] = " ".join(fixed_edges)
                 attrs.pop("outlineShape", None)
-            is_tls = "traffic_light" in plain_nodes.get(nid, ET.Element("node")).attrib.get("type", "")
-            suppress_set = CAMPUS_CROSSING_SUPPRESS_WAYS - ({"37731470"} if nid == "283127795" else set())
-            if nid in DEMOTE_TLS_NODES:
+            is_tls = nid in ACTIVE_TLS_NODES and "traffic_light" in plain_nodes.get(nid, ET.Element("node")).attrib.get("type", "")
+            suppress_set = CAMPUS_CROSSING_SUPPRESS_WAYS - ({"37731470", "856290137", "856290140"} if nid == "283127795" else set())
+            if nid not in ACTIVE_TLS_NODES or nid in DEMOTE_TLS_NODES:
                 attrs["priority"] = "false"
-                attrs.pop("linkIndex", None)
-                attrs.pop("linkIndex2", None)
-            elif nid in UPGRADE_TLS_NODES and not all(source_id_str(eid) in suppress_set for eid in fixed_edges):
-                attrs["priority"] = "true"
                 attrs.pop("linkIndex", None)
                 attrs.pop("linkIndex2", None)
             elif not is_tls and (nid in split_nodes or all(source_id_str(eid) in suppress_set for eid in fixed_edges)):
@@ -561,6 +602,9 @@ def _patch_plain_network(split_nodes, median_bridges):
             continue
         if attrs.get("allow") == "bicycle" and ("-472431975" in {f_id.split("#")[0], t_id.split("#")[0]}):
             attrs["allow"] = "bicycle motorcycle moped"
+        if t_id == "37731470#0":
+            # Prevent turning vehicles from waiting on internal junction 442572167 across exit crossing c2 when 37731470#0 queues.
+            attrs["contPos"] = "0"
         f_lane, t_lane = attrs.get("fromLane"), attrs.get("toLane")
         f_3, t_3 = f_id in three_lane_edges, t_id in three_lane_edges
         if f_lane is not None and t_lane is not None and not (f_lane == "0" and t_lane == "0"):
@@ -617,6 +661,14 @@ def _patch_plain_network(split_nodes, median_bridges):
         if leg_edges and key not in existing_crossing_keys:
             existing_crossing_keys.add(key)
             ET.SubElement(new_con_root, "crossing", node=nid, edges=" ".join(leg_edges), priority="false", width="3.5")
+    tdn_gate_edges = sorted(
+        eid for eid in node_veh_edges.get("283127795", set())
+        if source_id_str(eid) in {"856290137", "856290140"} and eid in has_sidewalk_edge
+    )
+    tdn_gate_key = ("283127795", tuple(tdn_gate_edges))
+    if tdn_gate_edges and tdn_gate_key not in existing_crossing_keys:
+        existing_crossing_keys.add(tdn_gate_key)
+        ET.SubElement(new_con_root, "crossing", node="283127795", edges=" ".join(tdn_gate_edges), priority="true", width="3.5")
 
     edge_vecs = {}
     edge_car_lanes = {}
@@ -686,11 +738,11 @@ def _patch_plain_network(split_nodes, median_bridges):
     tll_tree = ET.parse(ROOT / "sumo/pilot.plain.tll.xml")
     tll_root = tll_tree.getroot()
     for tl_elem in list(tll_root.findall("tlLogic")):
-        if tl_elem.attrib.get("id") in DEMOTE_TLS_NODES:
+        if tl_elem.attrib.get("id") not in ACTIVE_TLS_IDS:
             tll_root.remove(tl_elem)
     for tc in list(tll_root.findall("connection")):
         key = (tc.attrib.get("from", ""), tc.attrib.get("to", ""), tc.attrib.get("fromLane", ""), tc.attrib.get("toLane", ""))
-        if tc.attrib.get("tl") in DEMOTE_TLS_NODES or key not in surviving_cons:
+        if tc.attrib.get("tl") not in ACTIVE_TLS_IDS or key not in surviving_cons:
             tll_root.remove(tc)
     xml_write(ROOT / "sumo/pilot.plain.tll.xml", tll_root)
 
@@ -717,6 +769,9 @@ def _tune_tls_pedestrian_greens(net_path, min_ped_green=6):
 
     veh_conns_by_tl = {}
     ped_links_by_tl = {}
+    links_by_tl_arm = {}
+    arm_target_links = {}
+    link_dirs_by_tl = {}
     for conn in root.findall("connection"):
         tl_id = conn.attrib.get("tl")
         if not tl_id:
@@ -730,12 +785,16 @@ def _tune_tls_pedestrian_greens(net_path, min_ped_green=6):
             veh_conns_by_tl.setdefault(tl_id, []).append(
                 (li, street_tier(edge_names.get(f_id, "")))
             )
+            links_by_tl_arm.setdefault(tl_id, {}).setdefault(f_id, set()).add(li)
+            link_dirs_by_tl.setdefault(tl_id, {})[li] = conn.attrib.get("dir", "")
+            to_lane_key = (t_id, conn.attrib.get("toLane", "0"))
+            arm_target_links.setdefault((tl_id, f_id, to_lane_key), []).append(li)
 
     tls_offsets = {
-        "GS_283127795": "0",
-        "444504947": "10",
+        "444504947": "0",
+        "GS_283127795": "9",
         "cluster_10114776474_10114776475_642960803_9967217676": "18",
-        "426927892": "24",
+        "426927892": "16",
         "104792844": "14",
         "cluster_104792185_6601041475_6601072989_6601072990_#3more": "6",
     }
@@ -754,6 +813,73 @@ def _tune_tls_pedestrian_greens(net_path, min_ped_green=6):
         ped_set = set(ped_links)
         veh_links = [i for i in range(state_len) if i not in ped_set]
         veh_conns = veh_conns_by_tl.get(tl_id, [])
+
+        if tl_id == "GS_283127795":
+            arm_map = links_by_tl_arm.get(tl_id, {})
+            link_dirs = link_dirs_by_tl.get(tl_id, {})
+            for ph in list(phases):
+                tl_elem.remove(ph)
+            tl_elem.set("type", "static")
+
+            def _arm_minor_links(arm_edge):
+                minor = set()
+                for (t_tid, t_f, _), group_lis in arm_target_links.items():
+                    if t_tid == tl_id and t_f == arm_edge and len(group_lis) > 1:
+                        for extra_li in sorted(group_lis)[:-1]:
+                            minor.add(extra_li)
+                return minor
+
+            def _apply_arm(chars, arm_edge, ch="G", shared=False):
+                minor = _arm_minor_links(arm_edge)
+                for idx_g in sorted(arm_map.get(arm_edge, ())):
+                    if ch == "y":
+                        chars[idx_g] = "y"
+                    elif idx_g in minor:
+                        chars[idx_g] = "g"
+                    elif shared and link_dirs.get(idx_g) != "s":
+                        chars[idx_g] = "g"
+                    else:
+                        chars[idx_g] = ch
+
+            def _single_arm(arm_edge, dur_s, yellow_s=3):
+                c0 = ["r"] * state_len
+                _apply_arm(c0, arm_edge, "G", shared=False)
+                ET.SubElement(tl_elem, "phase", duration=str(dur_s), state="".join(c0))
+                cy = ["r"] * state_len
+                _apply_arm(cy, arm_edge, "y")
+                ET.SubElement(tl_elem, "phase", duration=str(yellow_s), state="".join(cy))
+
+            def _pair_phases(arm_a, arm_b, lead_dur, both_dur, lag_dur, yellow_s=3):
+                c0 = ["r"] * state_len
+                _apply_arm(c0, arm_a, "G", shared=False)
+                ET.SubElement(tl_elem, "phase", duration=str(lead_dur), state="".join(c0))
+                c1 = ["r"] * state_len
+                _apply_arm(c1, arm_a, "G", shared=True)
+                _apply_arm(c1, arm_b, "G", shared=True)
+                ET.SubElement(tl_elem, "phase", duration=str(both_dur), state="".join(c1))
+                c2 = ["r"] * state_len
+                _apply_arm(c2, arm_a, "y")
+                _apply_arm(c2, arm_b, "G", shared=False)
+                ET.SubElement(tl_elem, "phase", duration=str(yellow_s), state="".join(c2))
+                c3 = ["r"] * state_len
+                _apply_arm(c3, arm_b, "G", shared=False)
+                ET.SubElement(tl_elem, "phase", duration=str(lag_dur), state="".join(c3))
+                c4 = ["r"] * state_len
+                _apply_arm(c4, arm_b, "y")
+                ET.SubElement(tl_elem, "phase", duration=str(yellow_s), state="".join(c4))
+
+            # All 4 TDN arms run strictly protected single-arm greens so opposing left turns never stall mid-junction
+            _single_arm("1231582014#2", 14, yellow_s=3)
+            _single_arm("-37731777#0", 14, yellow_s=3)
+            _single_arm("856290140#3", 14, yellow_s=3)
+            _single_arm("37731470#4", 12, yellow_s=3)
+
+            ped_chars = ["r"] * state_len
+            for pidx in ped_links:
+                ped_chars[pidx] = "G"
+            ET.SubElement(tl_elem, "phase", duration=str(int(min_ped_green)), state="".join(ped_chars))
+            ET.SubElement(tl_elem, "phase", duration="1", state="r" * state_len)
+            continue
 
         main_phases = []
         for ph in phases:
@@ -780,7 +906,9 @@ def _tune_tls_pedestrian_greens(net_path, min_ped_green=6):
             max_t = max(t for t, _ in main_phases)
             min_t = min(t for t, _ in main_phases)
             for tier, ph in main_phases:
-                if max_t > min_t:
+                if tl_id == "444504947":
+                    ph.set("duration", "39" if tier == max_t else "12")
+                elif max_t > min_t:
                     ph.set("duration", "32" if tier == max_t else "16")
                 else:
                     ph.set("duration", "25")
@@ -1215,6 +1343,15 @@ def route_pools(net):
             return len(neighbors) == 1
 
         def way_edges(wid, ignore_sign=False):
+            if wid.startswith("="):
+                exact_id = wid[1:]
+                base_exact = exact_id.lstrip("-")
+                group = [
+                    e for e in edges
+                    if e.getID() == exact_id or (ignore_sign and e.getID().lstrip("-") == base_exact)
+                ]
+                assert group, f"No {category} exact edge for {wid}"
+                return group
             clean = wid.lstrip("~")
             raw = clean.lstrip("-")
             if wid.startswith("@"):
@@ -1366,6 +1503,17 @@ def route_pools(net):
             ok = add_via(waypoints, subkind="external", flowDir="external", flowRole="external", focus="gate_surrounding", gateHotspot=True, tdnHotspot=True, weight=4)
             if category != "pedestrian":
                 assert ok, f"Failed external hotspot {category} {waypoints}"
+        # Symmetric short core external routes focused directly at Cong Tran Dai Nghia (283127795)
+        for waypoints in (
+            ("=1226367640#0", "1231582014", "=37731777#2"),
+            ("=-37731777#2", "-1231582014", "=-1226367640#0"),
+            ("=1226367640#0", "1231582014", "-37731470", "=-472431976#4"),
+            ("=472431976#4", "37731470", "-1231582014", "=-1226367640#0"),
+            ("=-37731777#2", "-37731470", "=-472431976#4"),
+            ("=472431976#4", "37731470", "=37731777#2"),
+        ):
+            ok = add_via(waypoints, subkind="external", flowDir="external", flowRole="external", focus="gate_surrounding", gateHotspot=True, tdnHotspot=True, weight=5)
+            assert ok, f"Failed core external TDN {category} {waypoints}"
         for waypoints in (
             ("946030627", "-946030639", "38107924", "36730546", "-472431976", "709685353"),
             ("838419179", "163843398", "1231582014", "37731777", "-946030639", "38107924", "36730546", "472431976", "838419184"),
@@ -1459,6 +1607,19 @@ def route_pools(net):
                 ("outbound", "campus_core", ("856290140", "-1231582014")),
                 ("outbound", "campus_core", ("856290140", "-37731470", "472431976")),
                 ("two_way", "campus_core", ("37731470", "856290137", "-36730545")),
+                # Symmetric core-zone campus_transit pairs focused strictly on Cổng TĐN & ĐHBK
+                ("inbound", "campus_core", ("=1226367640#0", "1231582014", "856290137", "856290139")),
+                ("outbound", "campus_core", ("856290140", "-1231582014", "=-1226367640#0")),
+                ("inbound", "campus_core", ("=1226367640#0", "1231582014", "856290137", "856290139", "856290143", "1196399803", "856290141")),
+                ("outbound", "campus_core", ("-856290141", "856290142", "-856290139", "856290140", "-1231582014", "=-1226367640#0")),
+                ("inbound", "campus_core", ("=-37731777#2", "856290137", "856290139")),
+                ("outbound", "campus_core", ("856290140", "=37731777#2")),
+                ("inbound", "campus_core", ("=-37731777#2", "856290137", "856290139", "856290143", "1196399803", "856290141")),
+                ("outbound", "campus_core", ("-856290141", "856290142", "-856290139", "856290140", "=37731777#2")),
+                ("inbound", "campus_core", ("=472431976#4", "37731470", "856290137", "856290139")),
+                ("outbound", "campus_core", ("856290140", "-37731470", "=-472431976#4")),
+                ("inbound", "campus_core", ("=472431976#4", "37731470", "856290137", "-36730545")),
+                ("outbound", "campus_core", ("36730545", "856290140", "-37731470", "=-472431976#4")),
             )
             for flow_dir, focus, waypoints in moto_campus_transits:
                 assert add_via(waypoints, subkind="campus_transit", flowDir=flow_dir, flowRole="campus_transit", focus=focus, campusOnly=True, gateHotspot=True, weight=5), f"Failed moto campus transit {waypoints}"
@@ -1467,6 +1628,7 @@ def route_pools(net):
             for waypoints in (
                 ("-179997645", "-905363915", "1217463138", "1217463139", "905363915", "856290141"),
                 ("838425491", "704626470", "856290146", "-905363915", "1217463138", "1217463139", "905363915", "179997645"),
+                ("-905363915", "1217463138", "1217463139", "905363915", "856290141"),
             ):
                 assert add_via(waypoints, allow_reverse_pairs=True, subkind="campus_transit", flowDir="two_way", flowRole="campus_transit", focus="campus_core", campusOnly=True, gateHotspot=True, weight=4), f"Failed 1217463138 loop {waypoints}"
 
@@ -1537,9 +1699,48 @@ def route_pools(net):
                 ("B6", "to_parking", 4, ("-838419184", KTX_GARAGE_WEST)),
                 ("B6", "to_parking", 4, ("946030627", "-37731777", "-1231582014", KTX_GARAGE_WEST)),
                 ("B6", "to_parking", 4, ("163843398", "953227384", "1226367640", KTX_GARAGE_WEST)),
+                # Symmetric core-zone parking OD (strictly inside TĐN–HUST–KTX)
+                ("D4_6_8", "to_parking", 7, ("=1226367640#0", "1231582014", "856290137", "856290139", "856290143", "1196399803", "=856290141#0", "-905363915", "1217463138", "1217463139", "905363915", "=-856290141#0", "856290142", "-183423974", SYNTH_D468_PARK)),
+                ("D4_6_8", "from_parking", 7, (f"-{SYNTH_D468_PARK}", "183423974", "856290142", "-856290139", "856290140", "-1231582014", "=-1226367640#0")),
+                ("D4_6_8", "to_parking", 7, ("=-37731777#2", "856290137", "856290139", "856290143", "1196399803", "=856290141#0", "-905363915", "1217463138", "1217463139", "905363915", "=-856290141#0", "856290142", "-183423974", SYNTH_D468_PARK)),
+                ("D4_6_8", "from_parking", 7, (f"-{SYNTH_D468_PARK}", "183423974", "856290142", "-856290139", "856290140", "=37731777#2")),
+                ("D4_6_8", "to_parking", 7, ("=472431976#4", "37731470", "856290137", "856290139", "856290143", "1196399803", "=856290141#0", "-905363915", "1217463138", "1217463139", "905363915", "=-856290141#0", "856290142", "-183423974", SYNTH_D468_PARK)),
+                ("D4_6_8", "from_parking", 7, (f"-{SYNTH_D468_PARK}", "183423974", "856290142", "-856290139", "856290140", "-37731470", "=-472431976#4")),
+                ("D7_9", "to_parking", 7, ("=1226367640#0", "1231582014", "856290137", "-36730545", "-1106598502", "1106598504")),
+                ("D7_9", "from_parking", 7, ("-1106598504", "1106598502", "36730545", "856290140", "-1231582014", "=-1226367640#0")),
+                ("D7_9", "to_parking", 7, ("=-37731777#2", "856290137", "-36730545", "-1106598502", "1106598504")),
+                ("D7_9", "from_parking", 7, ("-1106598504", "1106598502", "36730545", "856290140", "=37731777#2")),
+                ("D7_9", "to_parking", 7, ("=472431976#4", "37731470", "856290137", "-36730545", "-1106598502", "1106598504")),
+                ("D7_9", "from_parking", 7, ("-1106598504", "1106598502", "36730545", "856290140", "-37731470", "=-472431976#4")),
+                ("D3_5", "to_parking", 6, ("=1226367640#0", "1231582014", "856290137", "856290140", "1106598528", "1196399806")),
+                ("D3_5", "from_parking", 6, ("-1196399806", "-1106598528", "856290140", "-1231582014", "=-1226367640#0")),
+                ("D3_5", "to_parking", 6, ("=-37731777#2", "856290137", "856290140", "1106598528", "1196399806")),
+                ("D3_5", "from_parking", 6, ("-1196399806", "-1106598528", "856290140", "=37731777#2")),
+                ("D3_5", "to_parking", 6, ("=472431976#4", "37731470", "856290137", "856290140", "1106598528", "1196399806")),
+                ("D3_5", "from_parking", 6, ("-1196399806", "-1106598528", "856290140", "-37731470", "=-472431976#4")),
+                ("B1", "to_parking", 7, ("=1226367640#0", "1231582014", "-37731470", "596802417", SYNTH_B1_SPUR)),
+                ("B1", "from_parking", 7, (f"-{SYNTH_B1_SPUR}", "-596802417", "37731470", "-1231582014", "=-1226367640#0")),
+                ("B1", "to_parking", 7, ("=-37731777#2", "-37731470", "596802417", SYNTH_B1_SPUR)),
+                ("B1", "from_parking", 7, (f"-{SYNTH_B1_SPUR}", "-596802417", "37731470", "=37731777#2")),
+                ("B1", "to_parking", 7, ("=472431976#4", "37731470", "596802417", SYNTH_B1_SPUR)),
+                ("B1", "from_parking", 7, (f"-{SYNTH_B1_SPUR}", "-596802417", "-37731470", "=-472431976#4")),
+                ("B13", "to_parking", 7, ("=1226367640#0", "1231582014", "-37731470", "596802431", "897520484", "708550654")),
+                ("B13", "from_parking", 7, ("-708550654", "-897520484", "-596802431", "37731470", "-1231582014", "=-1226367640#0")),
+                ("B13", "to_parking", 7, ("=-37731777#2", "-37731470", "596802431", "897520484", "708550654")),
+                ("B13", "from_parking", 7, ("-708550654", "-897520484", "-596802431", "37731470", "=37731777#2")),
+                ("B13", "to_parking", 7, ("=472431976#2", "708550654")),
+                ("B13", "from_parking", 7, ("-708550654", "=-472431976#2")),
+                ("B6", "to_parking", 5, ("=1226367640#0", "1231582014", "-37731470", "596802431", KTX_GARAGE_EAST)),
+                ("B6", "from_parking", 5, (f"-{KTX_GARAGE_EAST}", "-596802431", "37731470", "-1231582014", "=-1226367640#0")),
+                ("B6", "to_parking", 5, ("=-37731777#2", "-37731470", "596802431", KTX_GARAGE_EAST)),
+                ("B6", "from_parking", 5, (f"-{KTX_GARAGE_EAST}", "-596802431", "37731470", "=37731777#2")),
+                ("B6", "to_parking", 5, ("=472431976#2", "-897520484", "596802431", KTX_GARAGE_EAST)),
+                ("B6", "from_parking", 5, (f"-{KTX_GARAGE_EAST}", "-596802431", "897520484", "=-472431976#2")),
+                ("B6", "to_parking", 5, ("=1226367640#0", "-472431975", KTX_GARAGE_WEST)),
+                ("B6", "from_parking", 5, (f"-{KTX_GARAGE_WEST}", "472431975", "=-1226367640#0")),
             )
             for pid, subkind, weight, waypoints in parking_moto_routes:
-                allow_loop = (pid == "D3_5" and any(w in waypoints for w in ("1206943184", "1206943185", "-1445974102")))
+                allow_loop = any(w in waypoints for w in ("1206943184", "1206943185", "-1445974102", "1217463138"))
                 assert add_via(
                     waypoints,
                     allow_reverse_pairs=allow_loop,
@@ -1564,6 +1765,19 @@ def route_pools(net):
                 ("outbound", ("1222990805", "897520484", "838419184")),
                 ("inbound", ("163843398", "953227384", "1226367640", "1231582014", "-37731470", "596802431", "-1222990805")),
                 ("outbound", ("1222990805", "-596802431", "37731470", "-1231582014", "-1226367640", "-953227384", "163843399", "704626468", "709685353")),
+                # Core-zone symmetric KTX <-> Cong TDN & TQB/B13 pairs
+                ("inbound", ("=1226367640#0", "1231582014", "-37731470", "596802431", "-1222990805")),
+                ("outbound", ("1222990805", "-596802431", "37731470", "-1231582014", "=-1226367640#0")),
+                ("inbound", ("=-37731777#2", "-37731470", "596802431", "-1222990805")),
+                ("outbound", ("1222990805", "-596802431", "37731470", "=37731777#2")),
+                ("inbound", ("=472431976#2", "-897520484", "-1222990805")),
+                ("outbound", ("1222990805", "897520484", "=-472431976#2")),
+                ("inbound", ("1222990805", "-596802431", "37731470", "856290137", "856290139")),
+                ("outbound", ("856290140", "-37731470", "596802431", "-1222990805")),
+                ("inbound", ("=472431976#2", "-897520484", "-596802431", "37731470", "856290137", "856290139")),
+                ("outbound", ("856290140", "-37731470", "596802431", "897520484", "=-472431976#2")),
+                ("two_way", ("=-37731777#2", "-37731470", "596802431", "897520484", "=-472431976#2")),
+                ("two_way", ("=472431976#2", "-897520484", "-596802431", "37731470", "=37731777#2")),
             ):
                 assert add_via(
                     waypoints,
@@ -1657,6 +1871,14 @@ def route_pools(net):
                 ("~472431976", "897520484", "1222990805"),
                 ("838419181", "~472431976", "708550654"),
                 ("~838419184", "~472431976", "37731470", "9990000007", "1106598510", "9990000006", "1106598512", "9990000004", "1106598524", "1196399766"),
+                # Core-zone pinned approaches around Cổng Trần Đại Nghĩa & TQB/KTX
+                ("=1226367640#0", "1231582014", "856290137", "1217463137"),
+                ("=1226367640#0", "1231582014", "37731470", "9990000007", "1106598510", "596802417"),
+                ("=-37731777#2", "856290137", "1217463137", "1197061361"),
+                ("=-37731777#2", "37731470", "596802431", "1222990805"),
+                ("=472431976#4", "37731470", "856290137", "1217463137"),
+                ("=472431976#4", "897520484", "1222990805"),
+                ("=472431976#2", "708550654"),
             )
             for seq in gate_campus_pairs:
                 focus = _focus_for_ways((w.lstrip("~-") for w in seq), default="gate_surrounding")
@@ -1763,6 +1985,8 @@ def route_pools(net):
                 or len(used & tdn_ways) >= 2
             ):
                 route["tdnHotspot"] = True
+            route["inCoreFocus"] = is_core_focus_route(route["edges"])
+        assert any(r["inCoreFocus"] for r in routes), f"No inCoreFocus routes built for {category}"
         pools[category] = routes
     save_json(ROOT / "sumo/pilot.routes.json", pools)
     return {key: len(value) for key, value in pools.items()}
@@ -1925,7 +2149,7 @@ def is_campus_internal_crossing(edge, crossing_edges_map=None):
     if edge.getFunction() != "crossing":
         return False
     nid = _crossing_node_id(edge)
-    suppress_ways = CAMPUS_CROSSING_SUPPRESS_WAYS - ({"37731470"} if nid == "283127795" else set())
+    suppress_ways = CAMPUS_CROSSING_SUPPRESS_WAYS - ({"37731470", "856290137", "856290140"} if nid in ACTIVE_TLS_NODES else set())
     crossed_ids = _edge_crossing_targets(edge, crossing_edges_map)
     if crossed_ids:
         return all(source_id_str(cid) in suppress_ways for cid in crossed_ids)
@@ -2057,7 +2281,7 @@ def _select_visual_crosswalks(visual_net, sim_net, net_xml_path):
         if is_campus_internal_crossing(edge, visual_ce_map):
             continue
         nid = _crossing_node_id(edge)
-        if nid in DEMOTE_TLS_NODES or not visual_net.hasNode(nid):
+        if nid not in ACTIVE_TLS_NODES or nid in DEMOTE_TLS_NODES or not visual_net.hasNode(nid):
             continue
         node = visual_net.getNode(nid)
         pub_legs = len(_node_public_veh_legs(node))
@@ -2170,6 +2394,8 @@ def _build_signal_assemblies(net, net_xml_path, sim_to_visual, sim_crossings):
     assemblies = []
     for tl_elem in sorted(root.findall("tlLogic"), key=lambda el: el.attrib["id"]):
         tl_id = tl_elem.attrib["id"]
+        if tl_id not in ACTIVE_TLS_IDS:
+            continue
         tl_nodes = sorted(nid for nid in nodes_by_tl.get(tl_id, set()) if net.hasNode(nid))
         if not tl_nodes:
             continue
@@ -2315,6 +2541,16 @@ def build_visual_net():
             attrs = connection.attrib
             if attrs.get("allow") == "bicycle" and ("-472431975" in {attrs.get("from", "").split("#")[0], attrs.get("to", "").split("#")[0]}):
                 ET.SubElement(connection_patch, "connection", **{key: attrs[key] for key in ("from", "to", "fromLane", "toLane")}, allow="bicycle motorcycle moped")
+        if visual_imported.hasNode("283127795"):
+            v_tdn = visual_imported.getNode("283127795")
+            v_gate_edges = sorted(
+                {
+                    e.getID() for e in list(v_tdn.getIncoming()) + list(v_tdn.getOutgoing())
+                    if e.getFunction() == "" and source_id(e) in {"856290137", "856290140"}
+                }
+            )
+            if v_gate_edges:
+                ET.SubElement(connection_patch, "crossing", node="283127795", edges=" ".join(v_gate_edges), priority="true", width="3.5")
         xml_write(temp / "visual.access.con.xml", connection_patch)
         cmd2 = [
             binary, "--sumo-net-file", "visual.import.net.xml", "--edge-files", "visual.access.edg.xml",

@@ -28,26 +28,28 @@ SCENARIO_IDS = ("normal", "morning", "noon", "afternoon")
 SIM_SPEEDS = (1, 2, 4)
 DEFAULT_SIM_SPEED = 1
 TRANSITION_DURATION = 24.0
+FOCUS_CORE_ONLY = True
+
 SCENARIOS = {
     "normal": {
         "label": "Bình thường",
-        "demand": {"motorcycle": 3600, "car": 1200, "pedestrian": 4800},
+        "demand": {"motorcycle": 540, "car": 80, "pedestrian": 800},
         "dwellRatio": 0.35,
     },
     "morning": {
         "label": "Sáng",
-        "demand": {"motorcycle": 7200, "car": 1500, "pedestrian": 8400},
+        "demand": {"motorcycle": 1650, "car": 80, "pedestrian": 1300},
         "dwellRatio": 0.55,
     },
     "noon": {
         "label": "Trưa",
-        "demand": {"motorcycle": 9600, "car": 1500, "pedestrian": 9600},
+        "demand": {"motorcycle": 1250, "car": 80, "pedestrian": 1700},
         "dwellRatio": 1.00,
     },
     "afternoon": {
         "label": "Chiều",
-        "demand": {"motorcycle": 7200, "car": 1500, "pedestrian": 8400},
-        "dwellRatio": 0.50,
+        "demand": {"motorcycle": 1450, "car": 80, "pedestrian": 1350},
+        "dwellRatio": 0.40,
     },
 }
 STEP = 0.2
@@ -207,80 +209,104 @@ def _infer_focus(route):
 
 def _moto_route_weight(scenario, route, flow_dir, focus):
     subkind = route.get("subkind", "external")
-    is_ktx = (focus == "ktx") or (route.get("parkingId") in KTX_PARKING_IDS)
+    edges = route.get("edges", ())
+    start_edge = edges[0] if edges else ""
+    end_edge = edges[-1] if edges else ""
+    enters_cong_tdn = any(e.startswith("856290137") for e in edges)
+    exits_cong_tdn = any(e.startswith("856290140") for e in edges)
+    tdn_north_South_in = start_edge in ("1226367640#0", "-37731777#2")
+    tdn_north_South_out = end_edge in ("-1226367640#0", "37731777#2")
+    midblock_in = start_edge in ("1231582014#0", "37731470#0", "856290137#1", "-856290141#1")
+    midblock_out = end_edge in ("-1231582014#0", "-37731470#0")
     is_gate = bool(route.get("gateHotspot")) or (focus == "gate_surrounding")
     if scenario == "normal":
         if subkind == "external":
-            return 7 if is_gate else 5
+            return 4 if tdn_north_South_in else (3 if is_gate else 1)
         if subkind == "campus_transit":
-            return 4
+            if flow_dir == "two_way":
+                return 4
+            if (flow_dir == "inbound" and midblock_in) or (flow_dir == "outbound" and midblock_out):
+                return 1
+            return 3
         if subkind in ("to_parking", "from_parking"):
             return 3
-        return 4
+        return 3
     if scenario == "morning":
-        if subkind == "to_parking":
-            return 14 if is_ktx else 16
-        if subkind == "from_parking":
-            return 3 if is_ktx else 1
-        if subkind == "campus_transit":
-            return 5 if flow_dir == "inbound" else (1 if flow_dir == "outbound" else 3)
+        if flow_dir == "inbound":
+            if midblock_in:
+                return 1
+            if tdn_north_South_in:
+                return 28 if enters_cong_tdn else 8
+            # Phía KTX / TQB: ít hơn hai hướng Trần Đại Nghĩa nhưng vẫn đi vào rõ nét
+            return 12 if enters_cong_tdn else 5
         if subkind == "external":
-            return 6 if is_gate else 2
-        return 2
+            return 4 if tdn_north_South_in else 1
+        return 1
     if scenario == "noon":
-        if subkind == "to_parking":
-            return 8 if is_ktx else 7
-        if subkind == "from_parking":
+        if subkind in ("to_parking", "from_parking"):
             return 8
         if subkind == "campus_transit":
-            has_ktx_edge = any(_way_id(e) in KTX_WAYS for e in route.get("edges", ()))
-            if focus in ("ktx", "gate_surrounding") or ("focus" not in route and has_ktx_edge):
-                return 5
-            return 4 if "focus" not in route else 3
+            if flow_dir == "two_way":
+                return 4
+            if (flow_dir == "inbound" and midblock_in) or (flow_dir == "outbound" and midblock_out):
+                return 1
+            return 7 if (enters_cong_tdn or exits_cong_tdn or focus == "ktx") else 5
         if subkind == "external":
-            return 4 if is_gate else 2
+            return 4 if tdn_north_South_in else 2
         return 3
     # afternoon
-    if subkind == "from_parking":
-        return 16 if is_ktx else 18
-    if subkind == "to_parking":
-        return 3 if is_ktx else 1
-    if subkind == "campus_transit":
-        return 5 if flow_dir == "outbound" else (1 if flow_dir == "inbound" else 3)
+    if flow_dir == "outbound":
+        if midblock_out:
+            return 1
+        if tdn_north_South_out:
+            if subkind == "from_parking":
+                return 22 if exits_cong_tdn else 20
+            return 14 if exits_cong_tdn else 12
+        # Ra hướng TQB / KTX
+        return 10 if exits_cong_tdn else 9
     if subkind == "external":
-        return 6 if is_gate else 2
-    return 2
+        return 4 if tdn_north_South_in else 1
+    return 1
 
 
 def _ped_route_weight(scenario, route, flow_dir, focus):
     subkind = route.get("subkind", "external")
+    flow_role = route.get("flowRole", "")
     is_gate = bool(route.get("gateHotspot")) or (focus == "gate_surrounding")
     is_focus_boost = focus in ("ktx", "gate_surrounding")
     is_external = (flow_dir == "external") or (subkind == "external")
     if scenario == "normal":
         if is_external:
-            return 3 if is_gate else 2
+            return 3 if is_gate else 1
         if subkind == "campus_midblock_cross":
             return 1
         if flow_dir in ("inbound", "outbound"):
             return 3
-        return 6 if subkind == "campus_walk" else 5
+        return 6 if subkind == "campus_walk" else 4
     if scenario == "morning":
         if flow_dir == "inbound":
-            return 18 if is_focus_boost else 16
+            if flow_role == "ktx_to_campus":
+                return 14
+            return 22 if is_focus_boost else 18
         if flow_dir == "outbound":
-            return 2
-        return 1
+            return 1
+        if is_external:
+            return 3 if is_gate else 1
+        return 2
     if scenario == "noon":
         if flow_dir in ("inbound", "outbound"):
-            return 8 if is_focus_boost else 6
-        return 1 if is_external else 2
+            return 10 if is_focus_boost else 8
+        if subkind == "campus_midblock_cross":
+            return 1
+        return 2 if is_external else 3
     # afternoon
     if flow_dir == "outbound":
-        return 18 if is_focus_boost else 16
+        return 22 if is_focus_boost else 18
     if flow_dir == "inbound":
-        return 2
-    return 1
+        return 1
+    if is_external:
+        return 3 if is_gate else 1
+    return 2
 
 
 def _is_tdn_intersection_route(route) -> bool:
@@ -305,13 +331,13 @@ def scenario_route_weight(scenario, kind, route) -> int:
     is_tdn = _is_tdn_intersection_route(route)
     if kind == "car":
         is_gate = bool(route.get("gateHotspot")) or (focus == "gate_surrounding")
-        base = 2 if (scenario in ("morning", "afternoon") and is_gate) else 1
-        return base * 5 if is_tdn else base
+        base = 2 if is_gate else 1
+        return base * 3 if is_tdn else base
     if kind == "motorcycle":
         base = max(1, _moto_route_weight(scenario, route, flow_dir, focus))
-        return base * 4 if is_tdn else base
+        return base * 2 if is_tdn else base
     base = max(1, _ped_route_weight(scenario, route, flow_dir, focus))
-    return base * 4 if is_tdn else base
+    return base * 2 if is_tdn else base
 
 
 _scenario_route_weight = scenario_route_weight
@@ -408,10 +434,17 @@ class Simulation:
             return
         route_pools = {}
         origin_choices = {}
+        active_by_kind = {}
         for kind in KINDS:
+            raw_routes = sorted(self._all_routes[kind], key=lambda r: r["id"])
+            if FOCUS_CORE_ONLY and any(r.get("inCoreFocus") is True for r in raw_routes):
+                active_routes = [r for r in raw_routes if r.get("inCoreFocus") is True]
+            else:
+                active_routes = raw_routes
+            active_by_kind[kind] = active_routes
             kind_override = weights_override.get(kind, {}) if weights_override else {}
             origins = defaultdict(list)
-            for route in sorted(self._all_routes[kind], key=lambda r: r["id"]):
+            for route in active_routes:
                 if not route.get("edges"):
                     raise ValueError(f"Route rỗng: {route['id']}")
                 weight = kind_override.get(route["id"], scenario_route_weight(self.scenario, kind, route))
@@ -427,7 +460,7 @@ class Simulation:
         ped_override = weights_override.get("pedestrian", {}) if weights_override else {}
         campus_walks = [
             route
-            for route in sorted(self._all_routes["pedestrian"], key=lambda r: r["id"])
+            for route in active_by_kind["pedestrian"]
             if route.get("subkind") == "campus_walk"
             for _ in range(max(1, int(ped_override.get(route["id"], scenario_route_weight(self.scenario, "pedestrian", route)))))
         ]

@@ -9,6 +9,8 @@ from shapely.geometry import Point, Polygon
 from shapely.ops import unary_union
 
 from scripts.build_network import (
+    ACTIVE_TLS_IDS,
+    ACTIVE_TLS_NODES,
     ALL_YELLOW_WAYS,
     CAMPUS_BLUE_ROADS,
     CAMPUS_CROSSING_SUPPRESS_WAYS,
@@ -18,6 +20,9 @@ from scripts.build_network import (
     CLIPS,
     CLOSED_GATE_WAY,
     CONNECTORS,
+    CORE_ALLOWED_472431976_EDGES,
+    CORE_EXCLUDED_37731777_EDGES,
+    CORE_OUTER_EXCLUDED_WAYS,
     DEMOTE_TLS_NODES,
     EXTERNAL_MOTO_EXCLUDED_WAYS,
     EXTERNAL_PED_EXCLUDED_WAYS,
@@ -246,15 +251,20 @@ class NetworkCoverageTests(unittest.TestCase):
 
         _, visual_net = build_visual_net()
         visual_ce_map = getattr(visual_net, "_crossing_edges_map", {})
+        self.assertEqual(len(crosswalks), 4, [cw["id"] for cw in crosswalks])
         for cw in crosswalks:
             cid = cw["id"]
             nid = _crossing_node_id(cid)
+            self.assertIn(nid, ACTIVE_TLS_NODES, cid)
+            self.assertIn(cw["tlsId"], ACTIVE_TLS_IDS, cid)
             self.assertNotIn(nid, DEMOTE_TLS_NODES, cid)
             self.assertFalse(nid.startswith(("cross_", "med_")), cid)
             self.assertTrue(visual_net.hasEdge(cid), cid)
             edge = visual_net.getEdge(cid)
             self.assertFalse(is_campus_internal_crossing(edge, visual_ce_map), cid)
-            suppress_ways = CAMPUS_CROSSING_SUPPRESS_WAYS - ({"37731470"} if nid == "283127795" else set())
+            suppress_ways = CAMPUS_CROSSING_SUPPRESS_WAYS - (
+                {"37731470", "856290137", "856290140"} if nid in ACTIVE_TLS_NODES else set()
+            )
             crossed = visual_ce_map.get(cid, [])
             self.assertTrue(crossed, f"Missing crossingEdges metadata for {cid}")
             self.assertFalse(
@@ -262,19 +272,19 @@ class NetworkCoverageTests(unittest.TestCase):
                 f"Crosswalk {cid} crosses suppressed HUST/KTX/driveway way: {crossed}",
             )
 
-        # Ensure surfaces["crossing"] contains no stray polygons outside vetted crosswalks or over suppressed crossings.
+        # Ensure surfaces["crossing"] contains no stray polygons outside vetted crosswalks or outside Cong TDN.
         cw_union = unary_union([buffer_lane(cw["shape"], cw["width"]) for cw in crosswalks]).buffer(0.02)
         self.assertLess(crossing_polys.difference(cw_union).area, 1e-6)
         for net_obj, ce_map in ((self.net, self.crossing_edges_map), (visual_net, visual_ce_map)):
             for edge in net_obj.getEdges(withInternal=True):
                 if edge.getFunction() != "crossing":
                     continue
-                if is_campus_internal_crossing(edge, ce_map) or _crossing_node_id(edge) in DEMOTE_TLS_NODES:
+                if is_campus_internal_crossing(edge, ce_map) or _crossing_node_id(edge) not in ACTIVE_TLS_NODES:
                     pts = edge.getShape()
                     mid = pts[len(pts) // 2]
                     self.assertFalse(crossing_polys.contains(Point(mid)), f"Unexpected zebra crosswalk surface at {edge.getID()}")
 
-        # Cong TDN (283127795) must have exactly 3 deduplicated crosswalks within 45m and none from demoted neighbors.
+        # Cong TDN (283127795) must have all 4 deduplicated crosswalks within 45m and none elsewhere.
         tdn_x, tdn_y = self.net.getNode("283127795").getCoord()
         near_tdn = [
             cw for cw in crosswalks
@@ -283,7 +293,7 @@ class NetworkCoverageTests(unittest.TestCase):
                 (cw["shape"][0][1] + cw["shape"][-1][1]) * 0.5 - tdn_y,
             ) <= 45.0
         ]
-        self.assertEqual(len(near_tdn), 3, [cw["id"] for cw in near_tdn])
+        self.assertEqual(len(near_tdn), 4, [cw["id"] for cw in near_tdn])
         for cw in near_tdn:
             self.assertEqual(_crossing_node_id(cw["id"]), "283127795", cw["id"])
             self.assertEqual(cw["tlsId"], "GS_283127795", cw["id"])
@@ -309,6 +319,11 @@ class NetworkCoverageTests(unittest.TestCase):
 
         self.assertEqual(len(assemblies), len(tl_elems))
         self.assertEqual(set(asm_by_id), set(tl_elems))
+        self.assertEqual(set(asm_by_id), set(ACTIVE_TLS_IDS))
+        self.assertEqual(set(asm_by_id), {"GS_283127795"})
+        self.assertEqual(len(self.map.get("signals", [])), 1)
+        self.assertEqual(self.map["signals"][0]["id"], "GS_283127795")
+        self.assertEqual(UPGRADE_TLS_NODES, {})
 
         for demoted in DEMOTE_TLS_NODES:
             self.assertNotIn(demoted, tl_elems)
@@ -317,21 +332,10 @@ class NetworkCoverageTests(unittest.TestCase):
             if self.net.hasNode(demoted):
                 self.assertNotEqual(self.net.getNode(demoted).getType(), "traffic_light", demoted)
 
-        original_major_tls = {
-            "GS_283127795",
-            "cluster_10108025390_14074976839_14074976841_14074976845_#9more",
-            "cluster_10114776474_10114776475_642960803_9967217676",
-            "cluster_104792185_6601041475_6601072989_6601072990_#3more",
-        }
-        upgraded_major_tls = set(UPGRADE_TLS_NODES.values())
-        self.assertEqual(upgraded_major_tls, {"317969208", "104792844", "444504947", "426927892", "282921280", "150350260"})
-        major_tls_ids = original_major_tls | upgraded_major_tls
-        self.assertEqual(len(major_tls_ids), 10)
-        self.assertTrue(major_tls_ids <= set(asm_by_id))
-
-        for tl_id in major_tls_ids:
-            self.assertTrue(asm_by_id[tl_id]["vehicleHeads"], f"Major TLS {tl_id} missing vehicleHeads")
-            self.assertTrue(asm_by_id[tl_id]["pedHeads"], f"Major TLS {tl_id} missing pedHeads")
+        tdn_asm = asm_by_id["GS_283127795"]
+        self.assertEqual(tdn_asm["nodeId"], "283127795")
+        self.assertEqual(len(tdn_asm["vehicleHeads"]), 4)
+        self.assertEqual(len(tdn_asm["pedHeads"]), 8)
 
         for asm in assemblies:
             tl_id = asm["id"]
@@ -417,6 +421,42 @@ class NetworkCoverageTests(unittest.TestCase):
         for pid in PARKING_CLUSTERS:
             self.assertTrue(any(r.get("parkingId") == pid and r.get("flowRole") == "parking_to_hall" for r in ped_routes), pid)
             self.assertTrue(any(r.get("parkingId") == pid and r.get("flowRole") == "hall_to_parking" for r in ped_routes), pid)
+
+    def test_core_focus_routes_cover_tdn_campus_and_ktx(self):
+        for category, min_core in (("motorcycle", 60), ("car", 6), ("pedestrian", 120)):
+            routes = self.pools[category]
+            for route in routes:
+                self.assertIsInstance(route.get("inCoreFocus"), bool, route["id"])
+            core = [r for r in routes if r.get("inCoreFocus")]
+            self.assertGreaterEqual(len(core), min_core, category)
+            for route in core:
+                for eid in route["edges"]:
+                    wid = source_id(self.net.getEdge(eid))
+                    self.assertNotIn(wid, CORE_OUTER_EXCLUDED_WAYS, f"{route['id']} leaked onto {wid}")
+                    self.assertNotIn(eid, CORE_EXCLUDED_37731777_EDGES, f"{route['id']} leaked onto {eid}")
+                    if wid == "472431976":
+                        self.assertIn(eid, CORE_ALLOWED_472431976_EDGES, f"{route['id']} leaked onto {eid}")
+
+        core_moto = [r for r in self.pools["motorcycle"] if r.get("inCoreFocus")]
+        for pid in PARKING_CLUSTERS:
+            self.assertGreaterEqual(
+                sum(1 for r in core_moto if r.get("parkingId") == pid and r.get("subkind") == "to_parking"),
+                1,
+                pid,
+            )
+            self.assertGreaterEqual(
+                sum(1 for r in core_moto if r.get("parkingId") == pid and r.get("subkind") == "from_parking"),
+                1,
+                pid,
+            )
+        core_moto_edges = {eid for r in core_moto for eid in r["edges"]}
+        for expected_edge in ("1226367640#0", "1231582014#0", "37731777#2", "37731470#4", "596802431#1", "897520484", "1222990805"):
+            self.assertIn(expected_edge, core_moto_edges)
+
+        core_car = [r for r in self.pools["car"] if r.get("inCoreFocus")]
+        core_car_ways = {source_id(self.net.getEdge(eid)) for r in core_car for eid in r["edges"]}
+        self.assertTrue({"1226367640", "1231582014", "37731777", "37731470"} <= core_car_ways)
+        self.assertTrue(core_car_ways.isdisjoint(HUST_CORRIDOR | KTX_PATHS))
 
 
 if __name__ == "__main__":

@@ -23,7 +23,7 @@
   <node id="10126308972" x="512.90" y="235.10" type="priority" />
   <node id="10134947729" x="803.46" y="309.20" type="priority" />
   <node id="10134947765" x="901.49" y="414.43" type="priority" />
-  <node id="104792844" x="801.06" y="305.83" type="traffic_light" tl="104792844" tlType="static" />
+  <node id="104792844" x="801.06" y="305.83" type="priority" />
   <node id="11101880530" x="348.88" y="587.92" type="priority" />
   <node id="11101880531" x="258.65" y="587.42" type="dead_end" />
   <node id="11101880533" x="190.33" y="464.50" type="dead_end" />
@@ -86,25 +86,25 @@
   <node id="1494034249" x="25.17" y="438.61" type="priority" />
   <node id="1494034258" x="348.16" y="498.26" type="priority" />
   <node id="1495022752" x="8.57" y="827.17" type="priority" />
-  <node id="150350260" x="23.11" y="254.93" type="traffic_light" tl="150350260" tlType="static" />
+  <node id="150350260" x="23.11" y="254.93" type="priority" />
   <node id="1755146744" x="290.50" y="882.95" type="priority" />
   <node id="1755146855" x="384.43" y="932.80" type="priority" />
   <node id="1884778092" x="737.85" y="971.98" type="priority" />
   <node id="1884807231" x="21.79" y="139.93" type="dead_end" />
   <node id="1904409159" x="146.59" y="848.00" type="right_before_left" />
   <node id="2218557528" x="799.81" y="984.90" type="dead_end" />
-  <node id="282921280" x="641.55" y="950.03" type="traffic_light" tl="282921280" tlType="static" />
+  <node id="282921280" x="641.55" y="950.03" type="priority" />
   <node id="283127795" x="459.23" y="606.87" type="traffic_light" tl="GS_283127795" />
-  <node id="317969208" x="524.16" y="252.53" type="traffic_light" tl="317969208" tlType="static" />
+  <node id="317969208" x="524.16" y="252.53" type="priority" />
   <node id="421501422" x="678.19" y="979.55" type="dead_end" />
   <node id="422434376" x="299.76" y="898.32" type="priority" />
   <node id="426927764" x="438.18" y="343.46" type="priority" />
-  <node id="426927892" x="625.04" y="804.09" type="traffic_light" tl="426927892" tlType="static" />
+  <node id="426927892" x="625.04" y="804.09" type="priority" />
   <node id="442572167" x="595.54" y="594.89" type="priority" />
   <node id="442575424" x="287.80" y="869.62" type="priority" />
   <node id="442575425" x="264.66" y="893.66" type="priority" />
   <node id="443770467" x="145.58" y="882.03" type="priority" />
-  <node id="444504947" x="458.68" y="727.25" type="traffic_light" tl="444504947" tlType="static" />
+  <node id="444504947" x="458.68" y="727.25" type="priority" />
   <node id="448287793" x="514.62" y="261.05" type="priority" />
   <node id="4956604762" x="114.53" y="469.02" type="dead_end" />
   <node id="5519934728" x="500.66" y="946.75" type="priority" />
@@ -124,7 +124,7 @@
   <node id="6601172988" x="29.32" y="643.84" type="priority" />
   <node id="6601172989" x="6.16" y="643.98" type="priority" />
   <node id="6617022180" x="159.72" y="250.90" type="priority" />
-  <node id="6617022182" x="22.88" y="247.03" type="traffic_light" tl="150350260" tlType="static" />
+  <node id="6617022182" x="22.88" y="247.03" type="priority" />
   <node id="6617135436" x="623.95" y="965.82" type="priority" />
   <node id="6617135442" x="675.89" y="958.03" type="priority" />
   <node id="6617135443" x="642.25" y="941.32" type="priority" />
@@ -144,8 +144,8 @@
   <node id="6666357205" x="224.36" y="250.69" type="priority" />
   <node id="6666357206" x="53.67" y="247.08" type="priority" />
   <node id="6666493210" x="49.65" y="254.59" type="priority" />
-  <node id="6670526016" x="750.83" y="974.84" type="traffic_light" tl="6670526016" />
-  <node id="6685080138" x="722.24" y="968.25" type="traffic_light" tl="6685080138" />
+  <node id="6670526016" x="750.83" y="974.84" type="priority" />
+  <node id="6685080138" x="722.24" y="968.25" type="priority" />
   <node id="6688326498" x="5.16" y="567.27" type="priority" />
   <node id="7144648397" x="503.18" y="926.05" type="priority" />
   <node id="7364293050" x="186.71" y="606.97" type="priority" />
@@ -156,8 +156,8 @@
   <node id="7984241344" x="241.07" y="849.22" type="right_before_left" />
   <node id="8016235139" x="798.45" y="302.46" type="priority" />
   <node id="8016235174" x="902.19" y="417.92" type="priority" />
-  <node id="8130248890" x="487.01" y="923.54" type="traffic_light" tl="8130248890" />
-  <node id="8130248891" x="520.06" y="949.52" type="traffic_light" tl="8130248891" />
+  <node id="8130248890" x="487.01" y="923.54" type="priority" />
+  <node id="8130248891" x="520.06" y="949.52" type="priority" />
   <node id="8137323544" x="145.67" y="875.27" type="priority" />
   <node id="8137323548" x="240.74" y="882.08" type="priority" />
   <node id="8137323550" x="275.31" y="882.11" type="priority" />
@@ -170,11 +170,11 @@
   <node id="8757875255" x="444.46" y="0.00" type="dead_end" />
   <node id="8822946768" x="397.05" y="799.17" type="priority" />
   <node id="8830890231" x="468.64" y="143.90" type="priority" />
-  <node id="cluster_10108025390_14074976839_14074976841_14074976845_#9more" x="29.96" y="885.35" type="traffic_light" tl="cluster_10108025390_14074976839_14074976841_14074976845_#9more">
+  <node id="cluster_10108025390_14074976839_14074976841_14074976845_#9more" x="29.96" y="885.35" type="priority">
     <param key="origEdgeIds" value="1333362367 1333362368 1547484719#0 1547484719#1 1547484719#2 156006453#0 156006453#1 601455488#0 601455488#1 601455489 702919609#0 702919609#1 704626470#0 704626470#1 704626470#2 813363002#1" />
     <param key="origId" value="10108025390 14074976839 14074976841 14074976845 1755146736 1755146742 1755146754 1755146759 1755146784 1755146806 436170718 443770462 6601172987" />
   </node>
-  <node id="cluster_10114776474_10114776475_642960803_9967217676" x="389.38" y="254.01" type="traffic_light" tl="cluster_10114776474_10114776475_642960803_9967217676">
+  <node id="cluster_10114776474_10114776475_642960803_9967217676" x="389.38" y="254.01" type="priority">
     <param key="origEdgeIds" value="-37731777#5 -708533143#0 -946030639#1 37731777#5 708533143#0 946030639#1" />
     <param key="origId" value="10114776474 10114776475 642960803 9967217676" />
   </node>
@@ -198,7 +198,7 @@
     <param key="origEdgeIds" value="-708550654#0 708550654#0" />
     <param key="origId" value="10126209815 6658027045" />
   </node>
-  <node id="cluster_104792185_6601041475_6601072989_6601072990_#3more" x="704.89" y="408.56" type="traffic_light" tl="cluster_104792185_6601041475_6601072989_6601072990_#3more">
+  <node id="cluster_104792185_6601041475_6601072989_6601072990_#3more" x="704.89" y="408.56" type="priority">
     <param key="origEdgeIds" value="-472431976#8 -838419184#0 -953227388 28924692#1 472431976#8 702906185#0 838419184#0 953227387#2 953227388" />
     <param key="origId" value="104792185 6601041475 6601072989 6601072990 6601072992 6601072993 6601072994" />
   </node>
@@ -210,7 +210,7 @@
     <param key="origEdgeIds" value="856290140#2" />
     <param key="origId" value="11180381338 13818515207" />
   </node>
-  <node id="cluster_12045346369_436170722_6617184333" x="6.72" y="511.33" type="traffic_light" tl="cluster_12045346369_436170722_6617184333">
+  <node id="cluster_12045346369_436170722_6617184333" x="6.72" y="511.33" type="priority">
     <param key="origEdgeIds" value="1396499075#1 711379742#1" />
     <param key="origId" value="12045346369 436170722 6617184333" />
   </node>

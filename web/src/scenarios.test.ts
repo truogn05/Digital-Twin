@@ -31,10 +31,10 @@ test('all four scenarios define non-empty labels, time ranges, summaries, and po
 });
 
 test('scenario demand values match expected profiles', () => {
-  assert.deepEqual(SCENARIOS.normal.demand, { motorcycle: 1100, car: 360, pedestrian: 700 });
-  assert.deepEqual(SCENARIOS.morning.demand, { motorcycle: 3400, car: 660, pedestrian: 2600 });
-  assert.deepEqual(SCENARIOS.noon.demand, { motorcycle: 2600, car: 480, pedestrian: 2400 });
-  assert.deepEqual(SCENARIOS.afternoon.demand, { motorcycle: 3800, car: 780, pedestrian: 2500 });
+  assert.deepEqual(SCENARIOS.normal.demand, { motorcycle: 540, car: 80, pedestrian: 800 });
+  assert.deepEqual(SCENARIOS.morning.demand, { motorcycle: 1650, car: 80, pedestrian: 1300 });
+  assert.deepEqual(SCENARIOS.noon.demand, { motorcycle: 1250, car: 80, pedestrian: 1700 });
+  assert.deepEqual(SCENARIOS.afternoon.demand, { motorcycle: 1450, car: 80, pedestrian: 1350 });
 });
 
 test('formatTransitionText handles active, clamped, and inactive transitions', () => {

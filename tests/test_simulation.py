@@ -152,41 +152,81 @@ class DemandTests(unittest.TestCase):
                     self.assertIsInstance(weight, int)
                     self.assertGreaterEqual(weight, 1)
 
+        core_routes = {
+            kind: [r for r in routes[kind] if r.get("inCoreFocus")]
+            for kind in KINDS
+        }
+
         def moto_weight(scen, predicate):
-            return sum(scenario_route_weight(scen, "motorcycle", r) for r in routes["motorcycle"] if predicate(r))
+            return sum(scenario_route_weight(scen, "motorcycle", r) for r in core_routes["motorcycle"] if predicate(r))
 
         def ped_weight(scen, predicate):
-            return sum(scenario_route_weight(scen, "pedestrian", r) for r in routes["pedestrian"] if predicate(r))
+            return sum(scenario_route_weight(scen, "pedestrian", r) for r in core_routes["pedestrian"] if predicate(r))
 
         self.assertGreater(
+            moto_weight("morning", lambda r: r.get("flowDir") == "inbound"),
+            6 * moto_weight("morning", lambda r: r.get("flowDir") == "outbound"),
+        )
+        self.assertGreater(
             moto_weight("morning", lambda r: r.get("subkind") == "to_parking"),
-            4 * moto_weight("morning", lambda r: r.get("subkind") == "from_parking"),
+            6 * moto_weight("morning", lambda r: r.get("subkind") == "from_parking"),
         )
         self.assertGreater(
             ped_weight("morning", lambda r: r.get("flowDir") == "inbound"),
-            4 * ped_weight("morning", lambda r: r.get("flowDir") == "outbound"),
+            6 * ped_weight("morning", lambda r: r.get("flowDir") == "outbound"),
         )
 
         self.assertGreater(
+            moto_weight("afternoon", lambda r: r.get("flowDir") == "outbound"),
+            6 * moto_weight("afternoon", lambda r: r.get("flowDir") == "inbound"),
+        )
+        self.assertGreater(
             moto_weight("afternoon", lambda r: r.get("subkind") == "from_parking"),
-            4 * moto_weight("afternoon", lambda r: r.get("subkind") == "to_parking"),
+            6 * moto_weight("afternoon", lambda r: r.get("subkind") == "to_parking"),
         )
         self.assertGreater(
             ped_weight("afternoon", lambda r: r.get("flowDir") == "outbound"),
-            4 * ped_weight("afternoon", lambda r: r.get("flowDir") == "inbound"),
+            6 * ped_weight("afternoon", lambda r: r.get("flowDir") == "inbound"),
         )
+
+        noon_moto_in = moto_weight("noon", lambda r: r.get("flowDir") == "inbound")
+        noon_moto_out = moto_weight("noon", lambda r: r.get("flowDir") == "outbound")
+        self.assertLessEqual(max(noon_moto_in, noon_moto_out), 1.15 * min(noon_moto_in, noon_moto_out))
 
         noon_to = moto_weight("noon", lambda r: r.get("subkind") == "to_parking")
         noon_from = moto_weight("noon", lambda r: r.get("subkind") == "from_parking")
-        self.assertLessEqual(max(noon_to, noon_from), 1.5 * min(noon_to, noon_from))
+        self.assertLessEqual(max(noon_to, noon_from), 1.15 * min(noon_to, noon_from))
 
-        noon_in = ped_weight("noon", lambda r: r.get("flowDir") == "inbound")
-        noon_out = ped_weight("noon", lambda r: r.get("flowDir") == "outbound")
-        self.assertLessEqual(max(noon_in, noon_out), 1.25 * min(noon_in, noon_out))
+        noon_ped_in = ped_weight("noon", lambda r: r.get("flowDir") == "inbound")
+        noon_ped_out = ped_weight("noon", lambda r: r.get("flowDir") == "outbound")
+        self.assertLessEqual(max(noon_ped_in, noon_ped_out), 1.15 * min(noon_ped_in, noon_ped_out))
 
         ext_moto = moto_weight("normal", lambda r: r.get("subkind") == "external")
         total_moto = moto_weight("normal", lambda _: True)
-        self.assertGreaterEqual(ext_moto / total_moto, 0.35)
+        self.assertGreaterEqual(ext_moto / total_moto, 0.10)
+
+        morning_in_north = moto_weight("morning", lambda r: r.get("flowDir") == "inbound" and r["edges"][0] == "1226367640#0")
+        morning_in_south = moto_weight("morning", lambda r: r.get("flowDir") == "inbound" and r["edges"][0] == "-37731777#2")
+        self.assertGreaterEqual(morning_in_north / morning_in_south, 0.75)
+        self.assertLessEqual(morning_in_north / morning_in_south, 1.35)
+        ktx_in_origins = {"472431976#4", "472431976#2", "1222990805", "-12229908061", "-12229908062", "-708550654#1"}
+        morning_in_ktx = moto_weight("morning", lambda r: r.get("flowDir") == "inbound" and r["edges"][0] in ktx_in_origins)
+        morning_in_total = moto_weight("morning", lambda r: r.get("flowDir") == "inbound")
+        self.assertGreaterEqual(morning_in_ktx / morning_in_total, 0.10)
+        self.assertLessEqual(morning_in_ktx / morning_in_total, 0.35)
+
+        sim = Simulation()
+        sim._all_routes = routes
+        sim._rebuild_active_pools()
+        for kind in KINDS:
+            seen_ids = set()
+            for origin_pool in sim.route_pools[kind].values():
+                for r in origin_pool:
+                    if r["id"] not in seen_ids:
+                        seen_ids.add(r["id"])
+                        self.assertTrue(r.get("inCoreFocus"), f"Non-core route {r['id']} entered active {kind} pool")
+            self.assertEqual(seen_ids, {r["id"] for r in core_routes[kind]})
+        self.assertTrue(all(r.get("inCoreFocus") for r in sim._campus_walk_routes))
 
         for sid in SCENARIO_IDS:
             for kind in KINDS:
@@ -196,7 +236,7 @@ class DemandTests(unittest.TestCase):
                 self.assertTrue(non_tdn_weights, f"Missing non-TDN routes for {kind}")
                 self.assertGreater(
                     sum(tdn_weights) / len(tdn_weights),
-                    2.5 * (sum(non_tdn_weights) / len(non_tdn_weights)),
+                    1.5 * (sum(non_tdn_weights) / len(non_tdn_weights)),
                     f"TDN priority too low in {sid}/{kind}",
                 )
 
@@ -527,7 +567,7 @@ class SumoIntegrationTests(unittest.TestCase):
                 self.assertEqual(sim.snapshot()["networkId"], hashlib.sha256((sim.run_dir / "pilot.net.xml").read_bytes()).hexdigest())
                 for _ in range(300):
                     sim.step()
-                self.assertEqual(sim.issued, {"motorcycle": 18, "car": 6, "pedestrian": 11})
+                self.assertEqual(sim.issued, {"motorcycle": 9, "car": 1, "pedestrian": 13})
                 paused = sim.sim_time
                 sim.pause()
                 for _ in range(5):
@@ -538,7 +578,7 @@ class SumoIntegrationTests(unittest.TestCase):
                 self.assertEqual(sim.message, "Đang chạy")
                 for _ in range(300):
                     sim.step()
-                self.assertEqual(sim.issued, {"motorcycle": 418, "car": 106, "pedestrian": 211})
+                self.assertEqual(sim.issued, {"motorcycle": 409, "car": 101, "pedestrian": 213})
                 sim.set_demand(dict.fromkeys(KINDS, 0))
                 issued = sim.issued.copy()
                 for _ in range(50):
