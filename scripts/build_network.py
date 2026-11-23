@@ -560,6 +560,24 @@ def _patch_plain_network(split_nodes, median_bridges):
         if med_s in plain_nodes and med_n in plain_nodes:
             ET.SubElement(edg_root, "edge", id=bridge_id, **{"from": med_s, "to": med_n, "numLanes": "1", "speed": "1.6", "width": "3.2", "allow": "pedestrian", "priority": "-1"})
 
+    # Disable keepClear at mid-block / straight-through pedestrian crossing nodes (<= 2 vehicle legs)
+    # so queued vehicles stop continuously instead of leaving empty gaps across every crossing segment.
+    node_veh_neighbors = {
+        nid: {
+            (edge_endpoints[eid][0] if edge_endpoints[eid][1] == nid else edge_endpoints[eid][1])
+            for eid in eids
+            if eid in edge_endpoints
+        }
+        for nid, eids in node_veh_edges.items()
+    }
+    midblock_keep_clear_false_nodes = {
+        nid for nid, neighbors in node_veh_neighbors.items()
+        if len(neighbors) <= 2 and nid not in ACTIVE_TLS_NODES
+    }
+    for nid in midblock_keep_clear_false_nodes:
+        if nid in plain_nodes:
+            plain_nodes[nid].set("keepClear", "false")
+
     con_root = con_tree.getroot()
     new_con_root = ET.Element("connections")
     existing_crossing_nodes = set()
@@ -610,6 +628,8 @@ def _patch_plain_network(split_nodes, median_bridges):
             attrs["contPos"] = "0"
         if (f_id == "856290140#0.56" and t_id == "856290140#1") or (f_id == "856290140#1" and t_id == "856290140#3"):
             # Allow exiting campus motorcycles to queue smoothly across the two short micro-edges (2.3m + 1.4m) up to GS_283127795.
+            attrs["keepClear"] = "false"
+        if t_id and attrs.get("fromLane") is not None and attrs.get("toLane") is not None and edge_endpoints.get(f_id, ("", ""))[1] in midblock_keep_clear_false_nodes:
             attrs["keepClear"] = "false"
         f_lane, t_lane = attrs.get("fromLane"), attrs.get("toLane")
         f_3, t_3 = f_id in three_lane_edges, t_id in three_lane_edges
@@ -710,7 +730,7 @@ def _patch_plain_network(split_nodes, median_bridges):
             return ""
         dot = ux * vx + uy * vy
         cross = ux * vy - uy * vx
-        if dot > 0 and cross * cross < 0.2 * mag2:
+        if dot > 0 and cross * cross < 0.28 * mag2:
             return "s"
         if dot < 0 and cross * cross < 0.12 * mag2:
             return "t"
@@ -728,13 +748,15 @@ def _patch_plain_network(split_nodes, median_bridges):
         fl, tl_lane = c.attrib.get("fromLane", ""), c.attrib.get("toLane", "")
         if f_id in three_lane_edges and f_id in edges_with_s:
             turn = classify_turn(f_id, t_id)
-            if turn == "l" and fl == "1" and (f_id, t_id) in con_pairs_fl2:
+            if turn in ("l", "t") and fl == "1" and (f_id, t_id) in con_pairs_fl2:
                 new_con_root.remove(c)
             elif turn == "r" and fl == "2" and (f_id, t_id) in con_pairs_fl1:
                 f_cars = edge_car_lanes.get(f_id, set())
                 t_cars = edge_car_lanes.get(t_id, set())
                 needs_outer_for_car = ("2" in f_cars and "1" not in f_cars and tl_lane in t_cars)
-                if not needs_outer_for_car:
+                if needs_outer_for_car:
+                    c.set("allow", "passenger delivery")
+                else:
                     new_con_root.remove(c)
 
     surviving_cons = {
@@ -847,26 +869,35 @@ def _tune_tls_pedestrian_greens(net_path, min_ped_green=6):
                     else:
                         chars[idx_g] = ch
 
+            def _apply_right_on_red(chars):
+                for li, d in link_dirs.items():
+                    if d == "r" and chars[li] in ("r", "y"):
+                        chars[li] = "g"
+
             def _single_arm(arm_edge, dur_s, yellow_s=3):
                 c0 = ["r"] * state_len
                 _apply_arm(c0, arm_edge, "G", shared=False)
+                _apply_right_on_red(c0)
                 ET.SubElement(tl_elem, "phase", duration=str(dur_s), state="".join(c0))
                 cy = ["r"] * state_len
                 _apply_arm(cy, arm_edge, "y")
+                _apply_right_on_red(cy)
                 ET.SubElement(tl_elem, "phase", duration=str(yellow_s), state="".join(cy))
 
             def _dual_arm(arm_a, arm_b, dur_s, yellow_s=3):
                 c0 = ["r"] * state_len
                 _apply_arm(c0, arm_a, "G", shared=True)
                 _apply_arm(c0, arm_b, "G", shared=True)
+                _apply_right_on_red(c0)
                 ET.SubElement(tl_elem, "phase", duration=str(dur_s), state="".join(c0))
                 cy = ["r"] * state_len
                 _apply_arm(cy, arm_a, "y")
                 _apply_arm(cy, arm_b, "y")
+                _apply_right_on_red(cy)
                 ET.SubElement(tl_elem, "phase", duration=str(yellow_s), state="".join(cy))
 
-            # TDN main axis runs both directions simultaneously (24s green), cutting total cycle from 91s -> 70s
-            # and nearly doubling Cong DHBK exit capacity (20s / 70s = 28.6%) to prevent gate gridlock.
+            # TDN main axis runs both directions simultaneously (24s green), cutting total cycle
+            # and giving Cong DHBK exit high capacity while allowing yield right-turns on red.
             _dual_arm("1231582014#2", "-37731777#0", 24, yellow_s=3)
             _single_arm("856290140#3", 20, yellow_s=3)
             _single_arm("37731470#4", 10, yellow_s=3)
@@ -874,8 +905,11 @@ def _tune_tls_pedestrian_greens(net_path, min_ped_green=6):
             ped_chars = ["r"] * state_len
             for pidx in ped_links:
                 ped_chars[pidx] = "G"
+            _apply_right_on_red(ped_chars)
             ET.SubElement(tl_elem, "phase", duration=str(int(min_ped_green)), state="".join(ped_chars))
-            ET.SubElement(tl_elem, "phase", duration="1", state="r" * state_len)
+            clear_chars = ["r"] * state_len
+            _apply_right_on_red(clear_chars)
+            ET.SubElement(tl_elem, "phase", duration="5", state="".join(clear_chars))
             continue
 
         main_phases = []
@@ -2368,30 +2402,6 @@ def _select_visual_crosswalks(visual_net, sim_net, net_xml_path):
             kept.append(cand)
 
     kept.sort(key=lambda c: c["id"])
-    # Tuck Ngã tư Cổng Trần Đại Nghĩa crosswalks outward into each approaching arm with a slimmer belt.
-    for c in kept:
-        if c["nodeId"] != "283127795" or not visual_net.hasNode("283127795"):
-            continue
-        cx, cy = visual_net.getNode("283127795").getCoord()
-        pts = c["shape"]
-        p0, p1 = pts[0], pts[-1]
-        ux, uy = _unit_vec(p1[0] - p0[0], p1[1] - p0[1])
-        mx, my = (p0[0] + p1[0]) * 0.5, (p0[1] + p1[1]) * 0.5
-        n1, n2 = (-uy, ux), (uy, -ux)
-        nx, ny = n1 if ((mx - cx) * n1[0] + (my - cy) * n1[1] >= 0.0) else n2
-        if nx < -0.7:
-            shift = 3.0  # West arm (Cổng ĐHBK) sits closest to junction center
-        elif ny > 0.7:
-            shift = 2.3  # North arm (Trần Đại Nghĩa)
-        elif nx > 0.7:
-            shift = 2.2  # East arm (hướng Tạ Quang Bửu)
-        else:
-            shift = 1.8  # South arm (Trần Đại Nghĩa)
-        shifted = [(float(x) + nx * shift, float(y) + ny * shift) for x, y, *_ in pts]
-        c["shape"] = shifted
-        c["mid"] = ((shifted[0][0] + shifted[-1][0]) * 0.5, (shifted[0][1] + shifted[-1][1]) * 0.5)
-        c["width"] = 2.4
-
     active_ids = {c["id"] for c in kept}
     sim_to_visual = {c["simId"]: c for c in kept if c["simId"]}
     crosswalks = [
@@ -2411,6 +2421,7 @@ def _build_signal_assemblies(net, net_xml_path, sim_to_visual, sim_crossings):
     """Build vehicleHeads and pedHeads geometry/linkIndex mappings for every active TLS in pilot.net.xml."""
     root = ET.parse(net_xml_path).getroot()
     veh_conns_by_tl = {}
+    veh_main_conns_by_tl = {}
     nodes_by_tl = {}
     for conn in root.findall("connection"):
         tl_id = conn.attrib.get("tl")
@@ -2424,6 +2435,8 @@ def _build_signal_assemblies(net, net_xml_path, sim_to_visual, sim_crossings):
                 nodes_by_tl.setdefault(tl_id, set()).add(_crossing_node_id(t_id))
         else:
             veh_conns_by_tl.setdefault(tl_id, {}).setdefault(f_id, set()).add(li)
+            if conn.attrib.get("dir", "") != "r":
+                veh_main_conns_by_tl.setdefault(tl_id, {}).setdefault(f_id, set()).add(li)
             if net.hasEdge(f_id):
                 nodes_by_tl.setdefault(tl_id, set()).add(net.getEdge(f_id).getToNode().getID())
 
@@ -2476,13 +2489,14 @@ def _build_signal_assemblies(net, net_xml_path, sim_to_visual, sim_crossings):
             back = min(1.8, max(0.4, float(edge.getLength()) * 0.25))
             px = p_end[0] - back * dx + offset_right * right_x
             py = p_end[1] - back * dy + offset_right * right_y
+            head_indices = veh_main_conns_by_tl.get(tl_id, {}).get(f_id) or indices
             vehicle_heads.append({
                 "x": round(px, 2),
                 "y": round(py, 2),
                 "dir": [round(dx, 4), round(dy, 4)],
                 "roadWidth": road_width,
                 "cantilever": cantilever,
-                "linkIndices": sorted(indices),
+                "linkIndices": sorted(head_indices),
             })
 
         ped_heads = []

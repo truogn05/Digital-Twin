@@ -311,6 +311,54 @@ class NetworkCoverageTests(unittest.TestCase):
         self.assertGreaterEqual(len(midblock_routes), 20)
         self.assertTrue(all(r.get("crossings") for r in midblock_routes))
 
+    def test_midblock_crossings_allow_continuous_queueing_and_tdn_crosswalks_sync_with_sumo(self):
+        net_root = ET.parse(ROOT / "sumo/pilot.net.xml").getroot()
+        edges = {e.attrib["id"]: e for e in net_root.findall("edge")}
+        node_veh_legs = {}
+        for eid, e in edges.items():
+            if e.attrib.get("function", "") != "":
+                continue
+            lanes = e.findall("lane")
+            allows_veh = any(
+                (not l.attrib.get("allow") and "passenger" not in l.attrib.get("disallow", "").split())
+                or bool(set(l.attrib.get("allow", "").split()) - {"pedestrian"})
+                for l in lanes
+            )
+            if allows_veh:
+                u, v = e.attrib["from"], e.attrib["to"]
+                node_veh_legs.setdefault(u, set()).add(v)
+                node_veh_legs.setdefault(v, set()).add(u)
+        crossing_nodes = {
+            _crossing_node_id(eid)
+            for eid, e in edges.items()
+            if e.attrib.get("function") == "crossing"
+        }
+        checked = 0
+        for conn in net_root.findall("connection"):
+            f_id, t_id = conn.attrib.get("from", ""), conn.attrib.get("to", "")
+            if f_id.startswith(":") or t_id.startswith(":") or f_id not in edges:
+                continue
+            nid = edges[f_id].attrib["to"]
+            if nid in crossing_nodes and len(node_veh_legs.get(nid, set())) <= 2 and nid not in ACTIVE_TLS_NODES:
+                self.assertEqual(conn.attrib.get("keepClear"), "0", f"Midblock crossing {nid} connection {f_id}->{t_id} must allow continuous queueing")
+                checked += 1
+            elif nid in ACTIVE_TLS_NODES:
+                self.assertNotEqual(conn.attrib.get("keepClear"), "0", f"TLS intersection {nid} must keep clear")
+        self.assertGreaterEqual(checked, 100)
+
+        # Verify all 4 TDN crosswalks in map.json align tightly with SUMO pilot.net.xml crossings.
+        for cw in self.map.get("crosswalks", []):
+            cid = cw["id"]
+            self.assertTrue(self.net.hasEdge(cid), cid)
+            sim_lane = self.net.getEdge(cid).getLanes()[0]
+            sim_pts = sim_lane.getShape()
+            sim_mid = ((sim_pts[0][0] + sim_pts[-1][0]) * 0.5, (sim_pts[0][1] + sim_pts[-1][1]) * 0.5)
+            web_pts = cw["shape"]
+            web_mid = ((web_pts[0][0] + web_pts[-1][0]) * 0.5, (web_pts[0][1] + web_pts[-1][1]) * 0.5)
+            dist = math.hypot(web_mid[0] - sim_mid[0], web_mid[1] - sim_mid[1])
+            self.assertLess(dist, 0.8, f"Web crosswalk {cid} drifted {dist:.2f}m from SUMO crossing")
+            self.assertAlmostEqual(cw["width"], round(float(sim_lane.getWidth()), 2), places=2)
+
     def test_signal_assemblies_and_major_intersections_match_net(self):
         net_root = ET.parse(ROOT / "sumo/pilot.net.xml").getroot()
         tl_elems = {el.attrib["id"]: el for el in net_root.findall("tlLogic")}
@@ -354,6 +402,32 @@ class NetworkCoverageTests(unittest.TestCase):
                 self.assertLess(li, state_len, tl_id)
                 ped_green = sum(float(p.attrib["duration"]) for p in phases if p.attrib["state"][li] in ("G", "g"))
                 self.assertGreaterEqual(ped_green, 6.0, f"Ped link {li} at TLS {tl_id} green={ped_green}s < 6s")
+
+        # GS_283127795: no crossing lane turns on 856290140#3, free right-turn on red, and 3D heads still cycle R/Y/G.
+        tdn_conns = [c.attrib for c in net_root.findall("connection") if c.attrib.get("tl") == "GS_283127795"]
+        for c in tdn_conns:
+            if c.get("from") == "856290140#3":
+                if c.get("fromLane") == "1":
+                    self.assertNotIn(c.get("dir"), ("l", "L"), f"Right lane must not turn left: {c}")
+                elif c.get("fromLane") == "2":
+                    self.assertNotEqual(c.get("dir"), "r", f"Left lane must not turn right: {c}")
+        tdn_phases = tl_elems["GS_283127795"].findall("phase")
+        right_links = [int(c["linkIndex"]) for c in tdn_conns if not c["from"].startswith(":") and c.get("dir") == "r"]
+        self.assertTrue(right_links)
+        for li in right_links:
+            for ph in tdn_phases:
+                self.assertIn(ph.attrib["state"][li], ("G", "g"), f"Right-turn link {li} blocked on phase {ph.attrib['state']}")
+        for vh in tdn_asm["vehicleHeads"]:
+            aspects = set()
+            for ph in tdn_phases:
+                chars = [ph.attrib["state"][li] for li in vh["linkIndices"]]
+                if any(ch in ("G", "g") for ch in chars):
+                    aspects.add("green")
+                elif any(ch in ("Y", "y") for ch in chars):
+                    aspects.add("yellow")
+                else:
+                    aspects.add("red")
+            self.assertEqual(aspects, {"green", "yellow", "red"}, f"3D head {vh['linkIndices']} missing aspects: {aspects}")
 
     def test_campus_dwell_points_valid_and_present_in_map_and_manifest(self):
         manifest = json.loads((ROOT / "sumo/pilot.manifest.json").read_text(encoding="utf-8"))

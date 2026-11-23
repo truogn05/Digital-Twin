@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>net-build · SUMO Route Studio (Bách–Kinh–Xây)</title>
+<link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+<div class="app-shell">
+  <!-- TOP TOOLBAR -->
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-dot"></span>
+      <div>
+        <div class="brand-title">net-build · SUMO Route Studio</div>
+        <div class="brand-sub" id="syncBadge">Đang tải dữ liệu mạng…</div>
+      </div>
+    </div>
+
+    <div class="mode-group" role="toolbar" aria-label="Chế độ thao tác">
+      <button class="tbtn active" data-mode="select" title="Chọn &amp; xem/sửa (Phím 1)">
+        <span class="ic">🖱️</span><span>Chọn</span>
+      </button>
+      <button class="tbtn" data-mode="single" title="Bấm 1 đoạn đường để tạo nhanh route (Phím 2)">
+        <span class="ic">🛤️</span><span>+ 1 Đường</span>
+      </button>
+      <button class="tbtn" data-mode="build" title="Bấm nhiều điểm A→B→C để tạo route SUMO (Phím 3)">
+        <span class="ic">📍</span><span>Vẽ Route</span>
+      </button>
+      <button class="tbtn" data-mode="arrow" title="Vẽ hướng mũi tên tự do trên bản đồ (Phím 4)">
+        <span class="ic">➡️</span><span>Vẽ Mũi tên</span>
+      </button>
+      <button class="tbtn" data-mode="note" title="Cắm ghim ghi chú tại 1 điểm trên bản đồ (Phím 5)">
+        <span class="ic">📌</span><span>Gắn Note</span>
+      </button>
+    </div>
+
+    <div class="actor-group" title="Loại đối tượng khi tạo Route / Mũi tên mới">
+      <button class="abtn active" data-kind="motorcycle">🏍️ Xe máy</button>
+      <button class="abtn" data-kind="car">🚗 Ô tô</button>
+      <button class="abtn" data-kind="pedestrian">🚶 Đi bộ</button>
+    </div>
+
+    <div class="actions-group">
+      <button class="ibtn" id="btnUndo" title="Hoàn tác (Ctrl+Z)" disabled>↶</button>
+      <button class="ibtn" id="btnRedo" title="Làm lại (Ctrl+Y)" disabled>↷</button>
+      <button class="btn-sec" id="btnValidate" title="Kiểm tra tính hợp lệ toàn bộ route đang bật">✓ Kiểm tra</button>
+      <button class="btn-save" id="btnSave" title="Chỉ lưu vào net-build/custom_routes.xml &amp; history/, KHÔNG ảnh hưởng dự án gốc">💾 Save</button>
+      <button class="btn-apply" id="btnApply" title="Áp dụng trực tiếp vào dự án gốc sumo/pilot.routes.json &amp; manifest">🚀 Apply</button>
+      <button class="btn-sec" id="btnTools" title="Xuất/Nhập XML, Lịch sử &amp; Khôi phục bản gốc">☰ File</button>
+    </div>
+  </header>
+
+  <!-- MAIN WORKSPACE -->
+  <div class="workspace">
+    <!-- MAP CANVAS -->
+    <div class="map-wrap">
+      <svg id="map" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <marker id="arr-moto" viewBox="0 0 10 10" refX="7.5" refY="5" markerWidth="3.6" markerHeight="3.6" orient="auto-start-reverse">
+            <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#f59e0b" />
+          </marker>
+          <marker id="arr-car" viewBox="0 0 10 10" refX="7.5" refY="5" markerWidth="3.6" markerHeight="3.6" orient="auto-start-reverse">
+            <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#38bdf8" />
+          </marker>
+          <marker id="arr-ped" viewBox="0 0 10 10" refX="7.5" refY="5" markerWidth="3.6" markerHeight="3.6" orient="auto-start-reverse">
+            <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#34d399" />
+          </marker>
+          <marker id="arr-hi" viewBox="0 0 10 10" refX="7.5" refY="5" markerWidth="4.4" markerHeight="4.4" orient="auto-start-reverse">
+            <path d="M 1 1.2 L 9 5 L 1 8.8 z" fill="#ffffff" />
+          </marker>
+          <marker id="arr-draft" viewBox="0 0 10 10" refX="7.5" refY="5" markerWidth="4.4" markerHeight="4.4" orient="auto-start-reverse">
+            <path d="M 1 1.2 L 9 5 L 1 8.8 z" fill="#e879f9" />
+          </marker>
+          <marker id="arr-edge" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="3.5" markerHeight="3.5" orient="auto">
+            <path d="M 1 2 L 8 5 L 1 8 z" fill="#94a3b8" />
+          </marker>
+          <marker id="arr-sketch-rose" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5.2" markerHeight="5.2" orient="auto">
+            <path d="M 0.5 1.2 L 9 5 L 0.5 8.8 z" fill="#f43f5e" />
+          </marker>
+          <marker id="arr-sketch-amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5.2" markerHeight="5.2" orient="auto">
+            <path d="M 0.5 1.2 L 9 5 L 0.5 8.8 z" fill="#f59e0b" />
+          </marker>
+          <marker id="arr-sketch-sky" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5.2" markerHeight="5.2" orient="auto">
+            <path d="M 0.5 1.2 L 9 5 L 0.5 8.8 z" fill="#38bdf8" />
+          </marker>
+          <marker id="arr-sketch-emerald" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5.2" markerHeight="5.2" orient="auto">
+            <path d="M 0.5 1.2 L 9 5 L 0.5 8.8 z" fill="#34d399" />
+          </marker>
+          <marker id="arr-sketch-violet" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5.2" markerHeight="5.2" orient="auto">
+            <path d="M 0.5 1.2 L 9 5 L 0.5 8.8 z" fill="#c084fc" />
+          </marker>
+        </defs>
+        <g id="layer-buildings"></g>
+        <g id="layer-edges"></g>
+        <g id="layer-edge-dirs"></g>
+        <g id="layer-hit"></g>
+        <g id="layer-routes"></g>
+        <g id="layer-highlight"></g>
+        <g id="layer-draft"></g>
+        <g id="layer-arrows"></g>
+        <g id="layer-notes"></g>
+        <g id="layer-labels"></g>
+      </svg>
+
+      <!-- TOP-LEFT LAYER HUD -->
+      <div class="hud-layers">
+        <label class="chip"><input type="checkbox" id="lyBuildings" checked /> Tòa nhà</label>
+        <label class="chip"><input type="checkbox" id="lyEdgeDirs" checked /> Chiều đường</label>
+        <span class="sep"></span>
+        <label class="chip c-moto"><input type="checkbox" id="lyMoto" checked /> 🏍️ Xe máy</label>
+        <label class="chip c-car"><input type="checkbox" id="lyCar" checked /> 🚗 Ô tô</label>
+        <label class="chip c-ped"><input type="checkbox" id="lyPed" checked /> 🚶 Đi bộ</label>
+        <span class="sep"></span>
+        <label class="chip"><input type="checkbox" id="lyArrows" checked /> ➡️ Mũi tên</label>
+        <label class="chip"><input type="checkbox" id="lyNotes" checked /> 📌 Note</label>
+        <span class="sep"></span>
+        <label class="chip c-core" title="simulation.py đang bật FOCUS_CORE_ONLY = True"><input type="checkbox" id="lyCoreOnly" checked /> Chỉ vùng Core</label>
+      </div>
+
+      <!-- MODE CONTEXTUAL BAR (BOTTOM-LEFT) -->
+      <div class="mode-bar hidden" id="modeBar"></div>
+
+      <!-- HOVER TOOLTIP -->
+      <div class="tooltip hidden" id="tooltip"></div>
+
+      <!-- COORDS & ZOOM (BOTTOM-RIGHT) -->
+      <div class="coords-hud" id="coordsHud">SUMO XY: —</div>
+      <div class="zoom">
+        <button class="zbtn" id="zcore" title="Zoom vùng lõi Cổng TĐN – ĐHBK – KTX">🎯</button>
+        <button class="zbtn" id="zin" title="Phóng to">+</button>
+        <button class="zbtn" id="zout" title="Thu nhỏ">−</button>
+        <button class="zbtn" id="zfit" title="Vừa toàn mạng">⤢</button>
+      </div>
+    </div>
+
+    <!-- RIGHT SIDEBAR -->
+    <aside class="sidebar">
+      <div class="tabs">
+        <button class="tab active" data-tab="routes">Routes <span class="badge" id="tabCountRoutes">0</span></button>
+        <button class="tab" data-tab="ways">Ways <span class="badge" id="tabCountWays">0</span></button>
+        <button class="tab" data-tab="arrows">Mũi tên <span class="badge" id="tabCountArrows">0</span></button>
+        <button class="tab" data-tab="notes">Notes <span class="badge" id="tabCountNotes">0</span></button>
+      </div>
+
+      <!-- TAB: ROUTES -->
+      <section class="tab-pane active" id="pane-routes">
+        <div class="inspector" id="routeInspector">
+          <div class="empty-hint">Bấm vào một route trên bản đồ hoặc danh sách bên dưới để xem, đổi chiều, bật/tắt hoặc ghi chú.</div>
+        </div>
+        <div class="filter-bar">
+          <input id="routeSearch" type="search" placeholder="Tìm ID route, Way/Edge ID, ghi chú…" />
+          <div class="filter-row">
+            <select id="filterKind">
+              <option value="all">Tất cả đối tượng</option>
+              <option value="motorcycle">🏍️ Xe máy</option>
+              <option value="car">🚗 Ô tô</option>
+              <option value="pedestrian">🚶 Đi bộ</option>
+            </select>
+            <select id="filterScope">
+              <option value="core">Vùng Core</option>
+              <option value="all">Toàn mạng</option>
+              <option value="custom">Tự thêm / Đã sửa</option>
+              <option value="disabled">Đang tắt</option>
+            </select>
+            <select id="filterDir">
+              <option value="all">Mọi hướng</option>
+              <option value="inbound">Inbound (vào)</option>
+              <option value="outbound">Outbound (ra)</option>
+              <option value="two_way">Two-way (2 chiều)</option>
+              <option value="external">External (ngoài)</option>
+            </select>
+          </div>
+          <div class="filter-meta">
+            <span id="routeListCount">0 route</span>
+            <span id="wayFilterChip" class="pill-clear hidden"></span>
+          </div>
+        </div>
+        <div class="list" id="routeList"></div>
+      </section>
+
+      <!-- TAB: WAYS / EDGES -->
+      <section class="tab-pane" id="pane-ways">
+        <div class="inspector" id="wayInspector">
+          <div class="empty-hint">Bấm vào một đoạn đường trên bản đồ hoặc chọn trong danh sách để xem Way ID, chiều edge, ghi chú đường và các route đi qua.</div>
+        </div>
+        <div class="filter-bar">
+          <input id="waySearch" type="search" placeholder="Tìm tên đường, Way ID hoặc Edge ID…" />
+          <div class="filter-meta"><span id="wayListCount">0 way</span></div>
+        </div>
+        <div class="list" id="wayList"></div>
+      </section>
+
+      <!-- TAB: SKETCH ARROWS -->
+      <section class="tab-pane" id="pane-arrows">
+        <div class="inspector" id="arrowInspector">
+          <div class="empty-hint">Chọn chế độ <b>➡️ Vẽ Mũi tên</b> để vẽ hướng tùy ý bằng đường thẳng/gấp khúc, sau đó có thể bấm chuyển thành Route SUMO.</div>
+        </div>
+        <div class="list" id="arrowList"></div>
+      </section>
+
+      <!-- TAB: NOTES -->
+      <section class="tab-pane" id="pane-notes">
+        <div class="inspector" id="noteInspector">
+          <div class="empty-hint">Chọn chế độ <b>📌 Gắn Note</b> rồi bấm lên bản đồ để lưu ghi chú tại tọa độ SUMO, hoặc gắn ghi chú trực tiếp trên Way / Route.</div>
+        </div>
+        <div class="filter-bar">
+          <select id="filterNoteTag">
+            <option value="all">Tất cả thẻ ghi chú</option>
+            <option value="gate">Cổng / Nút giao</option>
+            <option value="parking">Bãi đỗ xe</option>
+            <option value="bottleneck">Điểm nghẽn</option>
+            <option value="idea">Ý tưởng luồng</option>
+            <option value="issue">Cần sửa mạng</option>
+            <option value="general">Ghi chú chung</option>
+          </select>
+        </div>
+        <div class="list" id="noteList"></div>
+      </section>
+    </aside>
+  </div>
+</div>
+
+<!-- MODAL: APPLY CONFIRMATION -->
+<div class="modal-backdrop hidden" id="applyModal">
+  <div class="modal">
+    <div class="modal-head">
+      <h3>🚀 Áp dụng (Apply) vào Dự án gốc</h3>
+      <button class="mclose" data-close="applyModal">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="warn-box">
+        <b>Lưu ý:</b> Nút <b>Save</b> chỉ lưu trong <code>net-build/</code>. Thao tác <b>Apply</b> sẽ ghi trực tiếp vào dự án gốc:
+        <ul>
+          <li><code>sumo/pilot.routes.json</code> (chỉ gồm các route đang bật)</li>
+          <li><code>sumo/pilot.manifest.json</code> (cập nhật <code>routesSha256</code>)</li>
+        </ul>
+        Bản gốc ban đầu sẽ được sao lưu tự động vào <code>net-build/backup_original/</code> để bạn khôi phục bất kỳ lúc nào.
+      </div>
+      <div id="applySummary" class="summary-grid"></div>
+      <label class="chk-row">
+        <input type="checkbox" id="applyRunSumo" />
+        Chạy kiểm định SUMO headless thật (3600s) trước khi ghi đè dự án gốc (mất vài giây, an toàn tuyệt đối)
+      </label>
+      <div id="applyErrors" class="err-box hidden"></div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn-sec" data-close="applyModal">Hủy</button>
+      <button class="btn-apply" id="confirmApplyBtn">Xác nhận Apply vào dự án gốc</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: FILES, HISTORY & RESTORE -->
+<div class="modal-backdrop hidden" id="toolsModal">
+  <div class="modal modal-wide">
+    <div class="modal-head">
+      <h3>☰ Quản lý File XML, Lịch sử &amp; Dự án</h3>
+      <button class="mclose" data-close="toolsModal">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="tools-grid">
+        <div class="tool-card">
+          <div class="k">Xuất / Nhập XML</div>
+          <div class="tool-btns">
+            <a class="btn-sec" href="/api/export-xml" download="custom_routes.xml">⬇ Tải custom_routes.xml</a>
+            <a class="btn-sec" href="/api/export-preview-rou" download="preview.rou.xml">⬇ Tải preview.rou.xml (SUMO)</a>
+            <label class="btn-sec file-lbl">
+              ⬆ Nhập file XML…
+              <input type="file" id="importXmlInput" accept=".xml,text/xml" hidden />
+            </label>
+          </div>
+          <p class="muted-sm">Nhập XML chỉ nạp vào trình soạn thảo, chưa sửa dự án gốc cho đến khi bạn bấm <b>Apply</b>.</p>
+        </div>
+        <div class="tool-card">
+          <div class="k">Đồng bộ &amp; Khôi phục</div>
+          <div class="tool-btns">
+            <button class="btn-sec" id="btnReloadProject">↻ Đọc lại route từ dự án gốc (giữ Notes &amp; Mũi tên)</button>
+            <button class="btn-danger" id="btnRestoreOriginal" disabled>⏪ Khôi phục bản gốc sumo/ từ backup</button>
+          </div>
+          <p class="muted-sm" id="backupStatusText"></p>
+        </div>
+      </div>
+
+      <div class="k" style="margin-top:14px;">Lịch sử đã Save trong <code>net-build/history/</code></div>
+      <div class="history-list" id="historyList"></div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn-sec" data-close="toolsModal">Đóng</button>
+    </div>
+  </div>
+</div>
+
+<!-- TOAST STACK -->
+<div class="toast-stack" id="toastStack"></div>
+
+<script src="/app.js"></script>
+</body>
+</html>

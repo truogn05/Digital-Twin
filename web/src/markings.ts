@@ -2,9 +2,9 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { CrosswalkSpec, XY } from './types.ts';
 
-/** Zebra crosswalk stripe proportions (meters). */
-export const ZEBRA_STRIPE_WIDTH = 0.36;
-export const ZEBRA_STRIPE_GAP = 0.36;
+/** QCVN 41:2019/BGTVT zebra crosswalk stripe proportions (meters). */
+export const ZEBRA_STRIPE_WIDTH = 0.45;
+export const ZEBRA_STRIPE_GAP = 0.45;
 export const CROSSWALK_Y = 0.115;
 
 export interface ZebraStripe {
@@ -51,7 +51,7 @@ export function computeZebraStripes(crosswalk: CrosswalkSpec): ZebraStripe[] {
   const shape = crosswalk.shape;
   if (!shape || shape.length < 2) return [];
 
-  const beltLen = Math.max(1.8, Math.min(2.6, (crosswalk.width || 2.4) - 0.15));
+  const beltLen = Math.max(2.6, Math.min(3.8, (crosswalk.width || 3.5) - 0.25));
   const pitch = ZEBRA_STRIPE_WIDTH + ZEBRA_STRIPE_GAP;
   const stripes: ZebraStripe[] = [];
 
