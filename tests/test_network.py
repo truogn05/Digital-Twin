@@ -472,7 +472,13 @@ class NetworkCoverageTests(unittest.TestCase):
             self.assertTrue(all(r["flowDir"] == "inbound" and r["flowRole"] == "to_parking" for r in inbound), pid)
             self.assertTrue(all(r["flowDir"] == "outbound" and r["flowRole"] == "from_parking" for r in outbound), pid)
             if pid != "B6":
-                self.assertTrue(all(self.net.getEdge(r["edges"][0]).getName() in CLIPS for r in inbound), pid)
+                self.assertTrue(
+                    all(
+                        self.net.getEdge(r["edges"][0]).getName() in CLIPS or r["edges"][0] == "-856290141#0"
+                        for r in inbound
+                    ),
+                    pid,
+                )
                 self.assertTrue(all(self.net.getEdge(r["edges"][-1]).getName() in CLIPS for r in outbound), pid)
         self.assertGreaterEqual(sum(1 for r in moto_routes if r.get("focus") == "ktx"), 20)
         self.assertGreaterEqual(sum(1 for r in moto_routes if r.get("subkind") == "campus_transit" and r.get("flowDir") == "inbound"), 6)

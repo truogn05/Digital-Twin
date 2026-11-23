@@ -24,9 +24,9 @@ export const SCENARIOS: Record<ScenarioId, ScenarioMetadata> = {
   morning: {
     id: 'morning',
     label: 'Sáng',
-    timeRange: '06:30–08:30  ',
-    summary: 'Sinh viên đi học',
-    demand: { motorcycle: 2222, car: 200, pedestrian: 2500 },
+    timeRange: '06:30–08:30',
+    summary: 'Cao điểm sinh viên vào trường, đổ về nhà xe D3–D5, D7–D9, C7 và các tòa giảng đường',
+    demand: { motorcycle: 4500, car: 450, pedestrian: 5000 },
   },
   noon: {
     id: 'noon',

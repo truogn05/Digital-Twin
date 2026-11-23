@@ -64,8 +64,10 @@ SYNTH_D35_TQB = "9990000004"
 SYNTH_PARABOL_S_WALK = "9990000005"
 SYNTH_TDN_S_WALK = "9990000006"
 SYNTH_B1_WALK = "9990000007"
-CAMPUS_BLUE_ROADS = {"183423974", "596802417", "1106598502", "1106598504", "1106598528", "1206943184", "1206943185", "1206943186", "1206943187", "1206943188", "1206943189", "1445974101", "1445974102", "1445974103", "1196399806", "708550654"}
-SYNTHETIC_BLUE_WAYS = {SYNTH_D468_PARK, SYNTH_B1_SPUR}
+SYNTH_TDN_WRONGWAY_D3 = "9990000008"
+C7_PARKING_WAY = "1208525181"
+CAMPUS_BLUE_ROADS = {"183423974", "596802417", "1106598502", "1106598504", "1106598528", "1206943184", "1206943185", "1206943186", "1206943187", "1206943188", "1206943189", "1445974101", "1445974102", "1445974103", "1196399806", "708550654", C7_PARKING_WAY}
+SYNTHETIC_BLUE_WAYS = {SYNTH_D468_PARK, SYNTH_B1_SPUR, SYNTH_TDN_WRONGWAY_D3}
 CAMPUS_BLUE_CORRIDORS = HUST_CORRIDOR | CAMPUS_VEHICLE_SPINES | {"183423974", "37731470"}
 CAMPUS_CROSSABLE_CORRIDOR = HUST_CORRIDOR | {"36730545", "183423974", "37731470"}
 CAMPUS_YELLOW_WAYS = {
@@ -74,8 +76,9 @@ CAMPUS_YELLOW_WAYS = {
     "787639813", "596802413", "596802481", "1445974105", "1207503723",
     "1206423369", "1207215781", "1207215782", "1206423374", "1196399767", "1206423371", "1196399766",
     "1106598524", "1206838359", "1206838360", "1106598510", "1106598503", "1106598505", "1272194481",
+    "1206943175",
 }
-CLIPPED_YELLOW_WAYS = {"1106598512": (0, 13), "1106598535": (7, 10)}
+CLIPPED_YELLOW_WAYS = {"1106598512": (0, 13), "1106598535": (7, 10), "1206943178": (2, 5)}
 SYNTHETIC_YELLOW_WAYS = {SYNTH_D8_SOUTH, SYNTH_D35_TQB, SYNTH_PARABOL_S_WALK, SYNTH_TDN_S_WALK, SYNTH_B1_WALK}
 ALL_YELLOW_WAYS = CAMPUS_YELLOW_WAYS | CAMPUS_PEDESTRIAN_SPINES | set(CLIPPED_YELLOW_WAYS) | SYNTHETIC_YELLOW_WAYS
 CAMPUS_PLAZA_WAYS = {"1196399763", "1206838358", "1219188529", "1219188528", "1207215772", "1207479209"}
@@ -96,7 +99,8 @@ TDN_APPROACH_END_OFFSETS = {
 PARKING_CLUSTERS = {
     "D4_6_8": {"polygons": ("1445974108",), "moto_ways": (SYNTH_D468_PARK,), "approach_ways": ("183423974",), "ped_ways": (SYNTH_D468_PARK, "183423974")},
     "D7_9": {"polygons": ("839899598",), "moto_ways": ("1106598504", "1106598502"), "approach_ways": ("36730545",), "ped_ways": ("1106598503", "1106598505", "1106598502")},
-    "D3_5": {"polygons": ("1206671085", "1206671087", "1219188530"), "moto_ways": ("1206943184", "1206943185", "1445974102", "1196399806"), "approach_ways": ("1106598528",), "ped_ways": ("1196399806", SYNTH_D35_TQB, "1106598528")},
+    "D3_5": {"polygons": ("1206671085", "1206671087", "1219188530"), "moto_ways": ("1206943184", "1206943185", "1445974102", "1196399806"), "approach_ways": ("1106598528", SYNTH_TDN_WRONGWAY_D3), "ped_ways": ("1196399806", SYNTH_D35_TQB, "1106598528")},
+    "C7": {"polygons": ("1184245749",), "moto_ways": (C7_PARKING_WAY,), "approach_ways": ("856290137",), "ped_ways": (C7_PARKING_WAY, "1206943175", "1217463137")},
     "B1": {"polygons": ("1267322209", "862423886"), "moto_ways": (SYNTH_B1_SPUR, "596802417"), "approach_ways": ("37731470",), "ped_ways": ("596802417", "1106598510")},
     "B6": {"polygons": ("1219506440",), "moto_ways": (KTX_GARAGE_EAST, KTX_GARAGE_WEST), "approach_ways": ("596802431", "1231582014"), "ped_ways": (KTX_GARAGE_EAST, KTX_GARAGE_WEST, "596802431")},
     "B13": {"polygons": ("1219506441",), "moto_ways": ("708550654",), "approach_ways": ("472431976",), "ped_ways": ("708550654", "1106598535")},
@@ -568,6 +572,29 @@ def _patch_plain_network(split_nodes, median_bridges, tdn_crosswalk_targets=None
         if med_s in plain_nodes and med_n in plain_nodes:
             ET.SubElement(edg_root, "edge", id=bridge_id, **{"from": med_s, "to": med_n, "numLanes": "1", "speed": "1.6", "width": "3.2", "allow": "pedestrian", "priority": "-1"})
 
+    # Short wrong-way motorcycle lane along the south carriageway at Cong TDN straight into D3-D5 parking (1106598528#1).
+    if "283127795" in plain_nodes and "cluster_10126209723_6658027063" in plain_nodes:
+        ET.SubElement(
+            edg_root,
+            "edge",
+            id=SYNTH_TDN_WRONGWAY_D3,
+            **{
+                "from": "283127795",
+                "to": "cluster_10126209723_6658027063",
+                "numLanes": "1",
+                "speed": "4.5",
+                "width": "1.6",
+                "allow": "motorcycle",
+                "spreadType": "center",
+                "priority": "-1",
+                "shape": "459.23,606.87 447.50,599.20 437.84,599.01",
+            },
+        )
+        edge_endpoints[SYNTH_TDN_WRONGWAY_D3] = ("283127795", "cluster_10126209723_6658027063")
+        edge_allows_veh[SYNTH_TDN_WRONGWAY_D3] = True
+        node_veh_edges.setdefault("283127795", set()).add(SYNTH_TDN_WRONGWAY_D3)
+        node_veh_edges.setdefault("cluster_10126209723_6658027063", set()).add(SYNTH_TDN_WRONGWAY_D3)
+
     # Disable keepClear at mid-block / straight-through pedestrian crossing nodes (<= 2 vehicle legs)
     # so queued vehicles stop continuously instead of leaving empty gaps across every crossing segment.
     node_veh_neighbors = {
@@ -661,6 +688,22 @@ def _patch_plain_network(split_nodes, median_bridges, tdn_crosswalk_targets=None
         for ln in ("1", "2"):
             ET.SubElement(new_con_root, "connection", **{"from": "1217463138", "to": "1217463139", "fromLane": ln, "toLane": ln})
 
+    # Wrong-way motorcycle shortcut from Cong TDN approaches straight into D3-D5 parking (1106598528#1).
+    if SYNTH_TDN_WRONGWAY_D3 in edge_endpoints:
+        for src_edge, src_lane in (("1231582014#2", "1"), ("-37731777#0", "1"), ("37731470#4", "2")):
+            if src_edge in edge_endpoints:
+                ET.SubElement(
+                    new_con_root,
+                    "connection",
+                    **{"from": src_edge, "to": SYNTH_TDN_WRONGWAY_D3, "fromLane": src_lane, "toLane": "0", "allow": "motorcycle"},
+                )
+        if "1106598528#1" in edge_endpoints:
+            ET.SubElement(
+                new_con_root,
+                "connection",
+                **{"from": SYNTH_TDN_WRONGWAY_D3, "to": "1106598528#1", "fromLane": "0", "toLane": "1", "allow": "motorcycle", "keepClear": "false"},
+            )
+
     for nid in sorted(split_nodes):
         edges_at_node = sorted(node_veh_edges.get(nid, set()))
         if edges_at_node and nid not in existing_crossing_nodes:
@@ -697,7 +740,8 @@ def _patch_plain_network(split_nodes, median_bridges, tdn_crosswalk_targets=None
             ET.SubElement(new_con_root, "crossing", node=nid, edges=" ".join(leg_edges), priority="false", width="3.5")
     tdn_gate_edges = sorted(
         eid for eid in node_veh_edges.get("283127795", set())
-        if source_id_str(eid) in {"856290137", "856290140"} and eid in has_sidewalk_edge
+        if (source_id_str(eid) in {"856290137", "856290140"} and eid in has_sidewalk_edge)
+        or eid == SYNTH_TDN_WRONGWAY_D3
     )
     tdn_gate_key = ("283127795", tuple(tdn_gate_edges))
     if tdn_gate_edges and tdn_gate_key not in existing_crossing_keys:
@@ -708,7 +752,7 @@ def _patch_plain_network(split_nodes, median_bridges, tdn_crosswalk_targets=None
         for c_elem in new_con_root.findall("crossing"):
             if c_elem.attrib.get("node") != "283127795":
                 continue
-            crossed_sids = frozenset(source_id_str(eid) for eid in c_elem.attrib.get("edges", "").split())
+            crossed_sids = frozenset(source_id_str(eid) for eid in c_elem.attrib.get("edges", "").split()) - {SYNTH_TDN_WRONGWAY_D3}
             target = tdn_crosswalk_targets.get(crossed_sids)
             if target is not None:
                 shifted_pts, width = target
@@ -1803,9 +1847,33 @@ def route_pools(net):
                 ("B6", "from_parking", 5, (f"-{KTX_GARAGE_EAST}", "-596802431", "897520484", "=-472431976#2")),
                 ("B6", "to_parking", 5, ("=1226367640#0", "-472431975", KTX_GARAGE_WEST)),
                 ("B6", "from_parking", 5, (f"-{KTX_GARAGE_WEST}", "472431975", "=-1226367640#0")),
+                # C7 underground garage (1208525181): perimeter + core-zone OD
+                ("C7", "to_parking", 8, ("946030627", "-37731777", "856290137", C7_PARKING_WAY)),
+                ("C7", "to_parking", 8, ("163843398", "953227384", "1226367640", "1231582014", "856290137", C7_PARKING_WAY)),
+                ("C7", "to_parking", 8, ("-838419184", "-472431976", "37731470", "856290137", C7_PARKING_WAY)),
+                ("C7", "to_parking", 8, ("28924692", "838419183", "946030639", "-37731777", "856290137", C7_PARKING_WAY)),
+                ("C7", "from_parking", 8, (f"-{C7_PARKING_WAY}", "856290137", "856290140", "37731777", "-946030627")),
+                ("C7", "from_parking", 8, (f"-{C7_PARKING_WAY}", "856290137", "856290140", "-1231582014", "-1226367640", "-953227384", "163843399", "704626468", "709685353")),
+                ("C7", "from_parking", 8, (f"-{C7_PARKING_WAY}", "856290137", "856290140", "-37731470", "472431976", "838419184")),
+                ("C7", "from_parking", 8, (f"-{C7_PARKING_WAY}", "856290137", "856290139", "856290143", "1196399803", "856290141", "838425491", "962177672", "711379743", "711379742", "37370971", "708964307")),
+                ("C7", "to_parking", 8, ("=1226367640#0", "1231582014", "856290137", C7_PARKING_WAY)),
+                ("C7", "from_parking", 8, (f"-{C7_PARKING_WAY}", "856290137", "856290140", "-1231582014", "=-1226367640#0")),
+                ("C7", "to_parking", 8, ("=-37731777#2", "856290137", C7_PARKING_WAY)),
+                ("C7", "from_parking", 8, (f"-{C7_PARKING_WAY}", "856290137", "856290140", "=37731777#2")),
+                ("C7", "to_parking", 8, ("=472431976#4", "37731470", "856290137", C7_PARKING_WAY)),
+                ("C7", "from_parking", 8, (f"-{C7_PARKING_WAY}", "856290137", "856290140", "-37731470", "=-472431976#4")),
+                # D7_9 core approach from west/Parabol corridor
+                ("D7_9", "to_parking", 7, ("=-856290141#0", "856290142", "-856290139", "-36730545", "-1106598502", "1106598504")),
+                # D3_5 core wrong-way shortcuts directly from Cong TDN into D3-D5 parking
+                ("D3_5", "to_parking", 6, ("=1226367640#0", "1231582014", SYNTH_TDN_WRONGWAY_D3, "1106598528", "1196399806")),
+                ("D3_5", "to_parking", 6, ("=-37731777#2", SYNTH_TDN_WRONGWAY_D3, "1106598528", "1445974103", "1445974101", "1445974102")),
+                ("D3_5", "to_parking", 6, ("=472431976#4", "37731470", SYNTH_TDN_WRONGWAY_D3, "1106598528", "-1206943188", "-1206943187", "-1206943184")),
+                # D3_5 core approach from west/Parabol corridor
+                ("D3_5", "to_parking", 6, ("=-856290141#0", "856290142", "-856290139", "856290140", "1106598528", "1196399806")),
             )
             for pid, subkind, weight, waypoints in parking_moto_routes:
                 allow_loop = any(w in waypoints for w in ("1206943184", "1206943185", "-1445974102", "1217463138"))
+                extra_flags = {"wrongWay": True} if SYNTH_TDN_WRONGWAY_D3 in waypoints else {}
                 assert add_via(
                     waypoints,
                     allow_reverse_pairs=allow_loop,
@@ -1818,6 +1886,7 @@ def route_pools(net):
                     campusOnly=True,
                     gateHotspot=True,
                     weight=weight,
+                    **extra_flags,
                 ), f"Failed parking {pid} {subkind} route {waypoints}"
 
             # Through-KTX courtyard (non-parking)
@@ -1906,6 +1975,17 @@ def route_pools(net):
                 ("B6", (KTX_GARAGE_WEST, "~472431975", "~1231582014", "856290137", "1217463137", "1197061361")),
                 ("B13", ("708550654", "897520484", "596802431", "37731470", "9990000007", "1106598510", "596802417")),
                 ("B13", ("708550654", "~472431976", "37731470", "856290137", "1217463137")),
+                # C7 garage <-> C7 / D3 / Library TQB / D7-D9
+                ("C7", (C7_PARKING_WAY, "856290137", "1217463137", "1206943178", "1206943175")),
+                ("C7", (C7_PARKING_WAY, "856290137", "1196399766", "1106598524")),
+                ("C7", (C7_PARKING_WAY, "856290137", "1196399766", "1206423371", "1196399767", "1206423374", "596802481", "787639813")),
+                ("C7", (C7_PARKING_WAY, "856290137", "36730545", "1106598503", "1106598505")),
+                # Direct D3_5 & D7_9 <-> D3, D9, Library TQB, C7
+                ("D3_5", ("1196399806", "1106598528", "1206838359", "1106598524")),
+                ("D3_5", ("1196399806", "1106598528", "1206838359", "1106598524", "1196399766", "1217463137", "1206943178", "1206943175")),
+                ("D3_5", ("1196399806", "9990000004", "1106598524", "1196399766", "1206423371")),
+                ("D7_9", ("1106598504", "1106598502", "36730545", "1106598524")),
+                ("D7_9", ("1106598504", "1106598502", "36730545", "1217463137", "1206943178", "1206943175")),
             )
             for pid, seq in parking_hall_pairs:
                 focus = "ktx" if pid in {"B6", "B13"} else "campus_core"
@@ -1951,6 +2031,19 @@ def route_pools(net):
                 ("=1231582014#0", "856290137", "1206838359"),
                 ("=-37731777#2", "856290137", "1206838359"),
                 ("=37731470#4", "856290137", "1206838359"),
+                # Direct Cong TDN -> D3, D9, Library TQB, C7 lecture hall morning rush routes
+                ("=1231582014#0", "856290137", "1206838359", "1106598524"),
+                ("=-37731777#2", "856290137", "1206838359", "1106598524"),
+                ("=37731470#4", "856290137", "1206838359", "1106598524"),
+                ("=1231582014#0", "856290137", "1217463137", "1206943178", "1206943175"),
+                ("=-37731777#2", "856290137", "1217463137", "1206943178", "1206943175"),
+                ("=37731470#4", "856290137", "1217463137", "1206943178", "1206943175"),
+                ("=1231582014#0", "856290137", "1196399766", "1206423371", "1196399767", "787639813"),
+                ("=-37731777#2", "856290137", "1196399766", "1206423371", "1196399767", "787639813"),
+                ("=37731470#4", "856290137", "1196399766", "1206423371", "1196399767", "787639813"),
+                ("=1231582014#0", "856290137", "36730545", "1106598503", "1106598505"),
+                ("=-37731777#2", "856290137", "36730545", "1106598503", "1106598505"),
+                ("=37731470#4", "856290137", "36730545", "1106598503", "1106598505"),
             )
             for seq in gate_campus_pairs:
                 focus = _focus_for_ways((w.lstrip("~-") for w in seq), default="gate_surrounding")
@@ -2004,6 +2097,11 @@ def route_pools(net):
                 ("b1_road", (SYNTH_B1_WALK, "@cross_37731470_0_1", "596802431")),
             )
             for cluster, seq in midblock_specs:
+                if any(
+                    w.startswith("@") and not any(nid.startswith(w[1:]) for nid in crossing_by_prefix)
+                    for w in seq
+                ):
+                    continue
                 focus = _focus_for_ways(seq, default="campus_core")
                 assert add_via(seq, subkind="campus_midblock_cross", flowDir="two_way", flowRole="noon_circulation", focus=focus, crossCluster=cluster, campusOnly=True, gateHotspot=True, weight=5), f"Failed midblock {cluster} {seq}"
                 assert add_via(tuple(reversed(seq)), subkind="campus_midblock_cross", flowDir="two_way", flowRole="noon_circulation", focus=focus, crossCluster=cluster, campusOnly=True, gateHotspot=True, weight=5), f"Failed reverse midblock {cluster} {seq}"
@@ -2028,7 +2126,7 @@ def route_pools(net):
             covered_ways = {source_id_str(e) for r in routes for e in r["edges"]}
             expected_ped = (
                 CONNECTORS | CAMPUS_SPINES | KTX_PATHS | (HUST_CORRIDOR - {"1196399802"})
-                | CAMPUS_BLUE_ROADS | SYNTHETIC_BLUE_WAYS | ALL_YELLOW_WAYS
+                | CAMPUS_BLUE_ROADS | (SYNTHETIC_BLUE_WAYS - {SYNTH_TDN_WRONGWAY_D3}) | ALL_YELLOW_WAYS
             )
             missing_ped = expected_ped - covered_ways
             assert not missing_ped, f"Missing pedestrian coverage: {sorted(missing_ped)}"
@@ -2327,7 +2425,7 @@ def _parse_sim_signalized_crossings(net, net_xml_path):
         if len(pts) < 2:
             continue
         u, mid = _shape_direction_and_mid(pts)
-        crossed_sids = frozenset(source_id_str(cid) for cid in ce_map.get(to_edge, []))
+        crossed_sids = frozenset(source_id_str(cid) for cid in ce_map.get(to_edge, [])) - {SYNTH_TDN_WRONGWAY_D3}
         records.append({
             "id": to_edge,
             "nodeId": _crossing_node_id(to_edge),

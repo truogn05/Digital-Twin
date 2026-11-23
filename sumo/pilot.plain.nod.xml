@@ -46,6 +46,8 @@
   <node id="11182952756" x="50.29" y="622.07" type="priority" keepClear="false" />
   <node id="11182952797" x="136.25" y="624.86" type="dead_end" />
   <node id="11182952812" x="230.54" y="626.45" type="dead_end" />
+  <node id="11183802121" x="364.24" y="617.67" type="dead_end" />
+  <node id="11183802135" x="362.62" y="622.68" type="dead_end" />
   <node id="11183804937" x="354.40" y="622.80" type="dead_end" />
   <node id="11183804962" x="359.07" y="562.07" type="dead_end" fringe="inner" keepClear="false">
     <param key="buffer_stop" value="true" />
@@ -67,6 +69,10 @@
   <node id="11186157317" x="189.70" y="601.49" type="dead_end" />
   <node id="11198039465" x="355.10" y="686.08" type="dead_end" />
   <node id="11198039468" x="354.72" y="650.42" type="dead_end" />
+  <node id="11198039560" x="377.61" y="621.92" type="dead_end" keepClear="false" />
+  <node id="11198039561" x="377.56" y="610.89" type="right_before_left" />
+  <node id="11198039568" x="377.59" y="617.00" type="priority" keepClear="false" />
+  <node id="11204383323" x="375.77" y="716.62" type="dead_end" />
   <node id="11280657890" x="324.75" y="820.17" type="priority" keepClear="false" />
   <node id="11296870864" x="189.49" y="614.84" type="priority" keepClear="false" />
   <node id="11296911383" x="621.31" y="543.16" type="priority" keepClear="false" />
@@ -241,13 +247,11 @@
   <node id="med_n_0" x="144.00" y="616.13" type="priority" keepClear="false" />
   <node id="med_n_1" x="164.00" y="616.00" type="priority" keepClear="false" />
   <node id="med_n_2" x="212.71" y="615.69" type="priority" keepClear="false" />
-  <node id="med_n_3" x="374.28" y="611.88" type="priority" keepClear="false" />
-  <node id="med_n_4" x="394.28" y="611.90" type="priority" keepClear="false" />
-  <node id="med_n_5" x="414.28" y="611.91" type="priority" keepClear="false" />
+  <node id="med_n_3" x="394.28" y="611.90" type="priority" keepClear="false" />
+  <node id="med_n_4" x="414.28" y="611.91" type="priority" keepClear="false" />
   <node id="med_s_0" x="137.32" y="606.27" type="priority" keepClear="false" />
   <node id="med_s_1" x="157.32" y="606.15" type="priority" keepClear="false" />
   <node id="med_s_2" x="203.86" y="605.79" type="priority" keepClear="false" />
-  <node id="med_s_3" x="368.84" y="600.61" type="priority" keepClear="false" />
-  <node id="med_s_4" x="388.84" y="600.54" type="priority" keepClear="false" />
-  <node id="med_s_5" x="408.84" y="600.47" type="priority" keepClear="false" />
+  <node id="med_s_3" x="388.84" y="600.54" type="priority" keepClear="false" />
+  <node id="med_s_4" x="408.84" y="600.47" type="priority" keepClear="false" />
 </nodes>

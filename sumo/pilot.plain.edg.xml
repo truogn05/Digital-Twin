@@ -138,6 +138,15 @@
   <edge id="-1206838360" from="10126209701" to="10126209720" name="Lối đi bộ nội khu Bách khoa" priority="1" type="highway.footway" numLanes="1" speed="2.0" shape="450.33,595.45 449.30,596.44 448.50,596.78 447.56,596.77 444.96,596.69" width="2.00">
     <lane index="0" allow="pedestrian" width="3.5" speed="2.0" />
   </edge>
+  <edge id="-1206943175#0" from="11183802135" to="11204383323" name="Lối đi bộ nội khu Bách khoa" priority="1" type="highway.footway" numLanes="1" speed="2.0" shape="362.62,622.68 362.68,650.38 362.78,686.02 362.85,716.62 375.77,716.62" width="2.00">
+    <lane index="0" allow="pedestrian" width="3.5" speed="2.0" />
+  </edge>
+  <edge id="-1206943175#1" from="11183802121" to="11183802135" name="Lối đi bộ nội khu Bách khoa" priority="1" type="highway.footway" numLanes="1" speed="2.0" shape="364.24,617.67 363.19,619.16 362.78,620.64 362.62,622.68" width="2.00">
+    <lane index="0" allow="pedestrian" width="3.5" speed="2.0" />
+  </edge>
+  <edge id="-1206943178" from="11183802135" to="11183804937" name="Lối đi bộ nội khu Bách khoa" priority="1" type="highway.footway" numLanes="1" speed="2.0" shape="362.62,622.68 358.67,622.76 354.40,622.80" width="2.00">
+    <lane index="0" allow="pedestrian" width="3.5" speed="2.0" />
+  </edge>
   <edge id="-1206943184" from="11183804963" to="11183804962" name="Đường nội bộ Bách khoa" priority="1" type="highway.service" routingType="narrow" numLanes="2" speed="4.17">
     <lane index="0" allow="pedestrian" width="1.8" speed="1.6" />
     <lane index="1" allow="motorcycle pedestrian" width="2.6" speed="4.17" />
@@ -182,6 +191,14 @@
   </edge>
   <edge id="-1207503723" from="5684339577" to="11101880533" name="Lối đi bộ nội khu Bách khoa" priority="1" type="highway.footway" numLanes="1" speed="2.0" shape="254.17,466.53 253.65,465.00 252.76,463.59 251.48,462.25 249.72,461.32 247.98,460.63 245.93,460.30 194.35,463.22 192.21,463.61 190.33,464.50" width="2.00">
     <lane index="0" allow="pedestrian" width="3.5" speed="2.0" />
+  </edge>
+  <edge id="-1208525181#0" from="11198039568" to="11198039561" name="Đường nội bộ Bách khoa" priority="1" type="highway.service" routingType="narrow" numLanes="2" speed="4.17">
+    <lane index="0" allow="pedestrian" width="1.8" speed="1.6" />
+    <lane index="1" allow="motorcycle pedestrian" width="2.6" speed="4.17" />
+  </edge>
+  <edge id="-1208525181#1" from="11198039560" to="11198039568" name="Đường nội bộ Bách khoa" priority="1" type="highway.service" routingType="narrow" numLanes="2" speed="4.17">
+    <lane index="0" allow="pedestrian" width="1.8" speed="1.6" />
+    <lane index="1" allow="motorcycle pedestrian" width="2.6" speed="4.17" />
   </edge>
   <edge id="-1217463137#0" from="11183804937" to="cluster_426927875_7222683784" name="Lối đi bộ nội khu Bách khoa" priority="1" type="highway.footway" numLanes="1" speed="2.0" shape="354.40,622.80 354.38,620.85 354.32,615.30 354.22,606.74" width="2.00">
     <param key="origTo" value="426927875" />
@@ -971,6 +988,15 @@
   <edge id="1206838360" from="10126209720" to="10126209701" name="Lối đi bộ nội khu Bách khoa" priority="1" type="highway.footway" numLanes="1" speed="2.0" shape="444.96,596.69 447.56,596.77 448.50,596.78 449.30,596.44 450.33,595.45" width="2.00">
     <lane index="0" allow="pedestrian" width="3.5" speed="2.0" />
   </edge>
+  <edge id="1206943175#0" from="11204383323" to="11183802135" name="Lối đi bộ nội khu Bách khoa" priority="1" type="highway.footway" numLanes="1" speed="2.0" shape="375.77,716.62 362.85,716.62 362.78,686.02 362.68,650.38 362.62,622.68" width="2.00">
+    <lane index="0" allow="pedestrian" width="3.5" speed="2.0" />
+  </edge>
+  <edge id="1206943175#1" from="11183802135" to="11183802121" name="Lối đi bộ nội khu Bách khoa" priority="1" type="highway.footway" numLanes="1" speed="2.0" shape="362.62,622.68 362.78,620.64 363.19,619.16 364.24,617.67" width="2.00">
+    <lane index="0" allow="pedestrian" width="3.5" speed="2.0" />
+  </edge>
+  <edge id="1206943178" from="11183804937" to="11183802135" name="Lối đi bộ nội khu Bách khoa" priority="1" type="highway.footway" numLanes="1" speed="2.0" shape="354.40,622.80 358.67,622.76 362.62,622.68" width="2.00">
+    <lane index="0" allow="pedestrian" width="3.5" speed="2.0" />
+  </edge>
   <edge id="1206943184" from="11183804962" to="11183804963" name="Đường nội bộ Bách khoa" priority="1" type="highway.service" routingType="narrow" numLanes="2" speed="4.17">
     <lane index="0" allow="pedestrian" width="1.8" speed="1.6" />
     <lane index="1" allow="motorcycle pedestrian" width="2.6" speed="4.17" />
@@ -1015,6 +1041,14 @@
   </edge>
   <edge id="1207503723" from="11101880533" to="5684339577" name="Lối đi bộ nội khu Bách khoa" priority="1" type="highway.footway" numLanes="1" speed="2.0" shape="190.33,464.50 192.21,463.61 194.35,463.22 245.93,460.30 247.98,460.63 249.72,461.32 251.48,462.25 252.76,463.59 253.65,465.00 254.17,466.53" width="2.00">
     <lane index="0" allow="pedestrian" width="3.5" speed="2.0" />
+  </edge>
+  <edge id="1208525181#0" from="11198039561" to="11198039568" name="Đường nội bộ Bách khoa" priority="1" type="highway.service" routingType="narrow" numLanes="2" speed="4.17">
+    <lane index="0" allow="pedestrian" width="1.8" speed="1.6" />
+    <lane index="1" allow="motorcycle pedestrian" width="2.6" speed="4.17" />
+  </edge>
+  <edge id="1208525181#1" from="11198039568" to="11198039560" name="Đường nội bộ Bách khoa" priority="1" type="highway.service" routingType="narrow" numLanes="2" speed="4.17">
+    <lane index="0" allow="pedestrian" width="1.8" speed="1.6" />
+    <lane index="1" allow="motorcycle pedestrian" width="2.6" speed="4.17" />
   </edge>
   <edge id="1217463137#0" from="cluster_426927875_7222683784" to="11183804937" name="Lối đi bộ nội khu Bách khoa" priority="1" type="highway.footway" numLanes="1" speed="2.0" shape="354.22,606.74 354.32,615.30 354.38,620.85 354.40,622.80" width="2.00">
     <param key="origFrom" value="426927875" />
@@ -2192,25 +2226,22 @@
     <lane index="1" allow="motorcycle pedestrian" width="1.8" speed="6.94" />
     <lane index="2" allow="motorcycle" width="2.0" speed="6.94" />
   </edge>
-  <edge id="856290137#1" from="11180381339" to="med_n_5" name="Đường nội bộ Bách khoa" priority="1" type="highway.service" numLanes="3" speed="6.94" shape="448.56,611.75 444.73,611.78 432.04,611.86 422.41,611.91 414.28,611.91" spreadType="center">
-    <param key="origTo" value="426927875" />
+  <edge id="856290137#1" from="11180381339" to="med_n_4" name="Đường nội bộ Bách khoa" priority="1" type="highway.service" numLanes="3" speed="6.94" shape="448.56,611.75 444.73,611.78 432.04,611.86 422.41,611.91 414.28,611.91" spreadType="center">
     <lane index="0" allow="pedestrian" width="2.2" speed="1.6" />
     <lane index="1" allow="motorcycle pedestrian" width="1.8" speed="6.94" />
     <lane index="2" allow="motorcycle" width="2.0" speed="6.94" />
   </edge>
-  <edge id="856290137#1.34" from="med_n_5" to="med_n_4" name="Đường nội bộ Bách khoa" priority="1" type="highway.service" numLanes="3" speed="6.94" spreadType="center">
-    <param key="origTo" value="426927875" />
+  <edge id="856290137#1.34" from="med_n_4" to="med_n_3" name="Đường nội bộ Bách khoa" priority="1" type="highway.service" numLanes="3" speed="6.94" spreadType="center">
     <lane index="0" allow="pedestrian" width="2.2" speed="1.6" />
     <lane index="1" allow="motorcycle pedestrian" width="1.8" speed="6.94" />
     <lane index="2" allow="motorcycle" width="2.0" speed="6.94" />
   </edge>
-  <edge id="856290137#1.54" from="med_n_4" to="med_n_3" name="Đường nội bộ Bách khoa" priority="1" type="highway.service" numLanes="3" speed="6.94" shape="394.28,611.90 377.56,611.89 374.28,611.88" spreadType="center">
-    <param key="origTo" value="426927875" />
+  <edge id="856290137#1.54" from="med_n_3" to="11198039561" name="Đường nội bộ Bách khoa" priority="1" type="highway.service" numLanes="3" speed="6.94" shape="394.28,611.90 377.56,611.89" spreadType="center">
     <lane index="0" allow="pedestrian" width="2.2" speed="1.6" />
     <lane index="1" allow="motorcycle pedestrian" width="1.8" speed="6.94" />
     <lane index="2" allow="motorcycle" width="2.0" speed="6.94" />
   </edge>
-  <edge id="856290137#1.74" from="med_n_3" to="cluster_426927875_7222683784" name="Đường nội bộ Bách khoa" priority="1" type="highway.service" numLanes="3" speed="6.94" shape="374.28,611.88 363.52,611.83 353.82,607.66" spreadType="center">
+  <edge id="856290137#2" from="11198039561" to="cluster_426927875_7222683784" name="Đường nội bộ Bách khoa" priority="1" type="highway.service" numLanes="3" speed="6.94" shape="377.55,611.89 363.52,611.83 353.82,607.66" spreadType="center">
     <param key="origTo" value="426927875" />
     <lane index="0" allow="pedestrian" width="2.2" speed="1.6" />
     <lane index="1" allow="motorcycle pedestrian" width="1.8" speed="6.94" />
@@ -2251,28 +2282,21 @@
     <lane index="1" allow="motorcycle pedestrian" width="1.8" speed="6.94" />
     <lane index="2" allow="motorcycle" width="2.0" speed="6.94" />
   </edge>
-  <edge id="856290140#0" from="cluster_426927875_7222683784" to="med_s_3" name="Đường nội bộ Bách khoa" priority="1" type="highway.service" numLanes="3" speed="6.94" shape="353.74,605.86 363.44,600.63 368.84,600.61" spreadType="center">
+  <edge id="856290140#0" from="cluster_426927875_7222683784" to="med_s_3" name="Đường nội bộ Bách khoa" priority="1" type="highway.service" numLanes="3" speed="6.94" shape="353.74,605.86 363.44,600.63 388.84,600.54" spreadType="center">
     <param key="origFrom" value="426927875" />
     <param key="origTo" value="6658027063" />
     <lane index="0" allow="pedestrian" width="2.2" speed="1.6" />
     <lane index="1" allow="motorcycle pedestrian" width="1.8" speed="6.94" />
     <lane index="2" allow="motorcycle" width="2.0" speed="6.94" />
   </edge>
-  <edge id="856290140#0.16" from="med_s_3" to="med_s_4" name="Đường nội bộ Bách khoa" priority="1" type="highway.service" numLanes="3" speed="6.94" spreadType="center">
+  <edge id="856290140#0.36" from="med_s_3" to="med_s_4" name="Đường nội bộ Bách khoa" priority="1" type="highway.service" numLanes="3" speed="6.94" spreadType="center">
     <param key="origFrom" value="426927875" />
     <param key="origTo" value="6658027063" />
     <lane index="0" allow="pedestrian" width="2.2" speed="1.6" />
     <lane index="1" allow="motorcycle pedestrian" width="1.8" speed="6.94" />
     <lane index="2" allow="motorcycle" width="2.0" speed="6.94" />
   </edge>
-  <edge id="856290140#0.36" from="med_s_4" to="med_s_5" name="Đường nội bộ Bách khoa" priority="1" type="highway.service" numLanes="3" speed="6.94" spreadType="center">
-    <param key="origFrom" value="426927875" />
-    <param key="origTo" value="6658027063" />
-    <lane index="0" allow="pedestrian" width="2.2" speed="1.6" />
-    <lane index="1" allow="motorcycle pedestrian" width="1.8" speed="6.94" />
-    <lane index="2" allow="motorcycle" width="2.0" speed="6.94" />
-  </edge>
-  <edge id="856290140#0.56" from="med_s_5" to="cluster_10126209723_6658027063" name="Đường nội bộ Bách khoa" priority="1" type="highway.service" numLanes="3" speed="6.94" shape="408.84,600.47 437.86,600.37" spreadType="center">
+  <edge id="856290140#0.56" from="med_s_4" to="cluster_10126209723_6658027063" name="Đường nội bộ Bách khoa" priority="1" type="highway.service" numLanes="3" speed="6.94" shape="408.84,600.47 437.86,600.37" spreadType="center">
     <param key="origFrom" value="426927875" />
     <param key="origTo" value="6658027063" />
     <lane index="0" allow="pedestrian" width="2.2" speed="1.6" />
@@ -2565,5 +2589,5 @@
   <edge id="med_2" from="med_s_2" to="med_n_2" numLanes="1" speed="1.6" width="3.2" allow="pedestrian" priority="-1" />
   <edge id="med_3" from="med_s_3" to="med_n_3" numLanes="1" speed="1.6" width="3.2" allow="pedestrian" priority="-1" />
   <edge id="med_4" from="med_s_4" to="med_n_4" numLanes="1" speed="1.6" width="3.2" allow="pedestrian" priority="-1" />
-  <edge id="med_5" from="med_s_5" to="med_n_5" numLanes="1" speed="1.6" width="3.2" allow="pedestrian" priority="-1" />
+  <edge id="9990000008" from="283127795" to="cluster_10126209723_6658027063" numLanes="1" speed="4.5" width="1.6" allow="motorcycle" spreadType="center" priority="-1" shape="459.23,606.87 447.50,599.20 437.84,599.01" />
 </edges>

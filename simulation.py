@@ -38,7 +38,7 @@ SCENARIOS = {
     },
     "morning": {
         "label": "Sáng",
-        "demand": {"motorcycle": 2000, "car": 200, "pedestrian": 1500},
+        "demand": {"motorcycle": 4500, "car": 450, "pedestrian": 5000},
         "dwellRatio": 0.55,
     },
     "noon": {
@@ -62,22 +62,31 @@ OUTBOUND_FLOW_ROLES = frozenset({"campus_to_ktx", "hall_to_parking", "campus_to_
 
 HUST_CORRIDOR_WAYS = frozenset({"856290137", "856290140", "856290142", "856290143"})
 TDN_CENTER = (459.23, 606.87)
-TDN_INTERSECTION_WAYS = frozenset({"1231582014", "37731777", "856290137", "856290140", "37731470"})
+TDN_INTERSECTION_WAYS = frozenset({"1231582014", "37731777", "856290137", "856290140", "37731470", "9990000008"})
 TDN_INTERSECTION_EDGES = frozenset({
     "1231582014#2", "-1231582014#2",
     "37731777#0", "-37731777#0",
     "856290137#0", "856290140#3",
     "37731470#4", "-37731470#4",
+    "9990000008",
+})
+MORNING_TARGET_PARKINGS = frozenset({"D3_5", "D7_9", "C7"})
+MORNING_TARGET_HALL_WAYS = frozenset({
+    "1106598524", "1206838359",  # D3 / D5
+    "1106598503", "1106598505", "9990000004", "1445974105",  # D7 / D9
+    "1206423371", "1196399767", "1206423374", "596802481", "787639813",  # Thư viện Tạ Quang Bửu
+    "1217463137", "1206943175", "1206943178", "1208525185", "1208525186",  # C7
 })
 CAMPUS_INTERNAL_WAYS = HUST_CORRIDOR_WAYS | frozenset({
     "905363915", "1217463137", "1217463138", "1217463139", "36730545", "179997645", "856290146",
-    "183423974", "596802417", "708550654", "1106598502", "1106598504", "1196399806",
-    "1206943184", "1206943185", "1445974102", "9990000001", "9990000002",
+    "183423974", "596802417", "708550654", "1106598502", "1106598504", "1196399806", "1208525181",
+    "1206943184", "1206943185", "1445974102", "9990000001", "9990000002", "9990000008",
     "596802413", "596802451", "596802481", "787639813", "824886232",
     "1106598510", "1106598512", "1106598524", "1106598535",
     "1196399741", "1196399742", "1196399743", "1196399756",
     "1206423369", "1206423371", "1206423374", "1206532587", "1206532588",
     "1206838360", "1207074263", "1207074264", "1207215781", "1207215785", "1207503723",
+    "1206943175", "1206943178", "1208525185", "1208525186",
     "9990000003", "9990000004", "9990000005", "9990000006", "9990000007",
     "596802431", "1222990805", "897520484", "12229908061", "12229908062",
 })
@@ -102,7 +111,7 @@ CAMPUS_COLLISION_COOLDOWN = 5.0
 CAMPUS_INCIDENT_DURATION = 1.2
 TDN_GATE_NO_BRAKE_RADIUS = 25.0
 TDN_GATE_NO_BRAKE_EDGES = frozenset({
-    "856290137#0", "856290140#0.56", "856290140#1", "856290140#3", "37731470#4", "-37731470#4",
+    "856290137#0", "856290140#0.56", "856290140#1", "856290140#3", "37731470#4", "-37731470#4", "9990000008",
 })
 
 
@@ -236,17 +245,30 @@ def _moto_route_weight(scenario, route, flow_dir, focus):
             return 3 if tdn_north_South_in else (2 if is_gate else 1)
         return 3
     if scenario == "morning":
+        parking_id = route.get("parkingId")
         if flow_dir == "inbound":
             if midblock_in:
                 return 1
+            if subkind == "to_parking" and parking_id in MORNING_TARGET_PARKINGS:
+                # Đôi khi xe đi ngược chiều đoạn ngắn ngay cổng TĐN vào thẳng bãi xe D3-D5 (~20% lưu lượng D3_5)
+                if route.get("wrongWay"):
+                    return 24 if tdn_north_South_in else 16
+                if tdn_north_South_in:
+                    return 95
+                if enters_cong_tdn:
+                    return 55
+                # Luồng từ phía Tây / Parabol rẽ vào bãi xe D7-D9 và D3-D5
+                return 55
+            if subkind == "to_parking":
+                return 10 if (tdn_north_South_in and enters_cong_tdn) else (6 if enters_cong_tdn else 3)
+            # Giảm tỷ lệ xe chỉ chạy xuyên qua không gửi xe vào buổi sáng
             if tdn_north_South_in:
-                return 45 if enters_cong_tdn else 3
-            # Phía KTX / TQB đi vào qua Cổng Trần Đại Nghĩa
-            return 22 if enters_cong_tdn else 2
+                return 8 if enters_cong_tdn else 2
+            return 5 if enters_cong_tdn else 2
         if flow_dir == "outbound":
             return 2 if (exits_cong_tdn and not midblock_out) else 1
         if subkind == "external":
-            return 2 if tdn_north_South_in else 1
+            return 6 if tdn_north_South_in else 2
         return 1
     if scenario == "noon":
         if (flow_dir == "inbound" and midblock_in) or (flow_dir == "outbound" and midblock_out):
@@ -295,11 +317,20 @@ def _ped_route_weight(scenario, route, flow_dir, focus):
         return 5 if subkind == "campus_walk" else 3
     if scenario == "morning":
         if flow_dir == "inbound":
+            ways = {_way_id(e) for e in edges}
+            hits_target_hall = bool(ways & MORNING_TARGET_HALL_WAYS)
+            from_target_parking = route.get("parkingId") in MORNING_TARGET_PARKINGS
+            if flow_role == "parking_to_hall" and from_target_parking and hits_target_hall:
+                return 65
+            if via_cong_tdn and hits_target_hall:
+                return 75
+            if flow_role == "ktx_to_campus" and hits_target_hall:
+                return 45
             if via_cong_tdn:
                 return 36
             if flow_role == "ktx_to_campus":
-                return 12
-            return 12 if is_focus_boost else 10
+                return 16
+            return 14 if is_focus_boost else 10
         if flow_dir == "outbound":
             return 1
         if is_external:
