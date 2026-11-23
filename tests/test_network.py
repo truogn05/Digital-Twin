@@ -356,7 +356,8 @@ class NetworkCoverageTests(unittest.TestCase):
             web_pts = cw["shape"]
             web_mid = ((web_pts[0][0] + web_pts[-1][0]) * 0.5, (web_pts[0][1] + web_pts[-1][1]) * 0.5)
             dist = math.hypot(web_mid[0] - sim_mid[0], web_mid[1] - sim_mid[1])
-            self.assertLess(dist, 0.8, f"Web crosswalk {cid} drifted {dist:.2f}m from SUMO crossing")
+            self.assertLess(dist, 0.05, f"SUMO crossing {cid} drifted {dist:.2f}m from web crosswalk")
+            self.assertAlmostEqual(cw["width"], 2.4, places=2)
             self.assertAlmostEqual(cw["width"], round(float(sim_lane.getWidth()), 2), places=2)
 
     def test_signal_assemblies_and_major_intersections_match_net(self):

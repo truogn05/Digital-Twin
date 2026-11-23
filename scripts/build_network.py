@@ -87,6 +87,12 @@ DEMOTE_TLS_NODES = {
 UPGRADE_TLS_NODES = {}
 ACTIVE_TLS_NODES = frozenset({"283127795"})
 ACTIVE_TLS_IDS = frozenset({"GS_283127795"})
+TDN_CROSSWALK_WIDTH = 2.4
+TDN_APPROACH_END_OFFSETS = {
+    "37731470#4": "1.8",
+    "1231582014#2": "1.5",
+    "-37731777#0": "0.9",
+}
 PARKING_CLUSTERS = {
     "D4_6_8": {"polygons": ("1445974108",), "moto_ways": (SYNTH_D468_PARK,), "approach_ways": ("183423974",), "ped_ways": (SYNTH_D468_PARK, "183423974")},
     "D7_9": {"polygons": ("839899598",), "moto_ways": ("1106598504", "1106598502"), "approach_ways": ("36730545",), "ped_ways": ("1106598503", "1106598505", "1106598502")},
@@ -452,7 +458,7 @@ def _build_split_definitions(imported):
     return split_nodes, median_bridges
 
 
-def _patch_plain_network(split_nodes, median_bridges):
+def _patch_plain_network(split_nodes, median_bridges, tdn_crosswalk_targets=None):
     """Apply 3-lane HUST layout, shared blue alleys, yellow walkways, median bridges and unmarked crossings."""
     nod_tree = ET.parse(ROOT / "sumo/pilot.plain.nod.xml")
     edg_tree = ET.parse(ROOT / "sumo/pilot.plain.edg.xml")
@@ -484,6 +490,8 @@ def _patch_plain_network(split_nodes, median_bridges):
     for edge_elem in list(edg_root.findall("edge")):
         eid = edge_elem.attrib["id"]
         sid = source_id_str(eid)
+        if eid in TDN_APPROACH_END_OFFSETS:
+            edge_elem.set("endOffset", TDN_APPROACH_END_OFFSETS[eid])
         edge_endpoints[eid] = (edge_elem.attrib["from"], edge_elem.attrib["to"])
         lanes = edge_elem.findall("lane")
         edge_allow = set(edge_elem.attrib.get("allow", "").split())
@@ -694,7 +702,19 @@ def _patch_plain_network(split_nodes, median_bridges):
     tdn_gate_key = ("283127795", tuple(tdn_gate_edges))
     if tdn_gate_edges and tdn_gate_key not in existing_crossing_keys:
         existing_crossing_keys.add(tdn_gate_key)
-        ET.SubElement(new_con_root, "crossing", node="283127795", edges=" ".join(tdn_gate_edges), priority="true", width="3.5")
+        ET.SubElement(new_con_root, "crossing", node="283127795", edges=" ".join(tdn_gate_edges), priority="true", width=f"{TDN_CROSSWALK_WIDTH:.1f}")
+
+    if tdn_crosswalk_targets:
+        for c_elem in new_con_root.findall("crossing"):
+            if c_elem.attrib.get("node") != "283127795":
+                continue
+            crossed_sids = frozenset(source_id_str(eid) for eid in c_elem.attrib.get("edges", "").split())
+            target = tdn_crosswalk_targets.get(crossed_sids)
+            if target is not None:
+                shifted_pts, width = target
+                c_elem.set("shape", " ".join(f"{x:.2f},{y:.2f}" for x, y in shifted_pts))
+                c_elem.set("width", f"{width:.1f}")
+                c_elem.attrib.pop("outlineShape", None)
 
     edge_vecs = {}
     edge_car_lanes = {}
@@ -999,7 +1019,9 @@ def convert():
     if proc.returncode:
         raise RuntimeError(proc.stderr)
 
-    _patch_plain_network(split_nodes, median_bridges)
+    _, visual_net = build_visual_net()
+    tdn_crosswalk_targets = _compute_tdn_crosswalk_targets(visual_net)
+    _patch_plain_network(split_nodes, median_bridges, tdn_crosswalk_targets=tdn_crosswalk_targets)
     patched = [binary, "--node-files", "pilot.plain.nod.xml", "--edge-files", "pilot.plain.edg.xml",
                "--connection-files", "pilot.plain.con.xml", "--tllogic-files", "pilot.plain.tll.xml",
                "--tls.rebuild", "true",
@@ -2320,6 +2342,43 @@ def _parse_sim_signalized_crossings(net, net_xml_path):
     return records
 
 
+def _tuck_tdn_crosswalk_shape(cx, cy, pts):
+    """Shift a Cong Tran Dai Nghia (283127795) crosswalk outward into its approaching arm."""
+    p0, p1 = pts[0], pts[-1]
+    ux, uy = _unit_vec(p1[0] - p0[0], p1[1] - p0[1])
+    mx, my = (p0[0] + p1[0]) * 0.5, (p0[1] + p1[1]) * 0.5
+    n1, n2 = (-uy, ux), (uy, -ux)
+    nx, ny = n1 if ((mx - cx) * n1[0] + (my - cy) * n1[1] >= 0.0) else n2
+    if nx < -0.7:
+        shift = 3.0  # West arm (Cổng ĐHBK) sits closest to junction center
+    elif ny > 0.7:
+        shift = 2.3  # North arm (Trần Đại Nghĩa)
+    elif nx > 0.7:
+        shift = 2.2  # East arm (hướng Tạ Quang Bửu)
+    else:
+        shift = 1.8  # South arm (Trần Đại Nghĩa)
+    return [(round(float(x) + nx * shift, 2), round(float(y) + ny * shift, 2)) for x, y, *_ in pts]
+
+
+def _compute_tdn_crosswalk_targets(visual_net):
+    """Return {frozenset(crossed_source_ids): (shifted_pts, width)} for 283127795 so SUMO matches web 1:1."""
+    if not visual_net.hasNode("283127795"):
+        return {}
+    cx, cy = visual_net.getNode("283127795").getCoord()
+    visual_ce_map = getattr(visual_net, "_crossing_edges_map", {})
+    targets = {}
+    for edge in sorted(visual_net.getEdges(withInternal=True), key=lambda e: e.getID()):
+        if edge.getFunction() != "crossing" or _crossing_node_id(edge) != "283127795":
+            continue
+        pts = edge.getLanes()[0].getShape()
+        if len(pts) < 2:
+            continue
+        sids = frozenset(source_id_str(cid) for cid in visual_ce_map.get(edge.getID(), []))
+        if sids:
+            targets[sids] = (_tuck_tdn_crosswalk_shape(cx, cy, pts), TDN_CROSSWALK_WIDTH)
+    return targets
+
+
 def _select_visual_crosswalks(visual_net, sim_net, net_xml_path):
     """Filter, deduplicate, and match visual crosswalks against signalized SUMO crossings."""
     visual_ce_map = getattr(visual_net, "_crossing_edges_map", {})
@@ -2341,6 +2400,11 @@ def _select_visual_crosswalks(visual_net, sim_net, net_xml_path):
         pts = lane.getShape()
         if len(pts) < 2:
             continue
+        width = round(float(lane.getWidth()), 2)
+        if nid == "283127795":
+            cx, cy = node.getCoord()
+            pts = _tuck_tdn_crosswalk_shape(cx, cy, pts)
+            width = TDN_CROSSWALK_WIDTH
         u, mid = _shape_direction_and_mid(pts)
         sids = frozenset(source_id_str(cid) for cid in visual_ce_map.get(edge.getID(), []))
         candidates.append({
@@ -2348,7 +2412,7 @@ def _select_visual_crosswalks(visual_net, sim_net, net_xml_path):
             "nodeId": nid,
             "pubLegs": pub_legs,
             "shape": pts,
-            "width": round(float(lane.getWidth()), 2),
+            "width": width,
             "u": u,
             "mid": mid,
             "sids": sids,
@@ -2730,6 +2794,7 @@ def export_map(net):
     surf_map = surface_geometries(visual_net, original_sidewalks, suppress_internal_crossings=True, active_crossing_ids=active_crossing_ids)
     if crosswalks:
         surf_map["crossing"] = unary_union([buffer_lane(cw["shape"], cw["width"]) for cw in crosswalks])
+        surf_map["road"] = unary_union([surf_map["road"], surf_map["crossing"].difference(surf_map["sidewalk"])])
     for kind, geometry in surf_map.items():
         for rings in polygons(set_precision(geometry, .000001), minimum_area=1e-9, precision=6):
             data["surfaces"].append({"kind": kind, "polygons": rings})

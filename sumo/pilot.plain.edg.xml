@@ -468,7 +468,7 @@
     <lane index="1" allow="motorcycle pedestrian" width="1.8" speed="8.33" />
     <lane index="2" allow="motorcycle passenger delivery" width="2.0" speed="8.33" />
   </edge>
-  <edge id="-37731777#0" from="13818515204" to="283127795" name="Phố Trần Đại Nghĩa" priority="10" type="highway.tertiary" numLanes="2" speed="13.89">
+  <edge id="-37731777#0" from="13818515204" to="283127795" name="Phố Trần Đại Nghĩa" priority="10" type="highway.tertiary" numLanes="2" speed="13.89" endOffset="0.9">
     <lane index="0" allow="pedestrian" width="2.00">
       <param key="origId" value="37731777" />
     </lane>
@@ -1083,7 +1083,7 @@
       <param key="origId" value="1231582014" />
     </lane>
   </edge>
-  <edge id="1231582014#2" from="6657854688" to="283127795" name="Phố Trần Đại Nghĩa" priority="10" type="highway.tertiary" numLanes="2" speed="13.89">
+  <edge id="1231582014#2" from="6657854688" to="283127795" name="Phố Trần Đại Nghĩa" priority="10" type="highway.tertiary" numLanes="2" speed="13.89" endOffset="1.5">
     <lane index="0" allow="pedestrian" width="2.00">
       <param key="origId" value="1231582014" />
     </lane>
@@ -1439,7 +1439,7 @@
     <lane index="1" allow="motorcycle pedestrian" width="1.8" speed="8.33" />
     <lane index="2" allow="motorcycle passenger delivery" width="2.0" speed="8.33" />
   </edge>
-  <edge id="37731470#4" from="cluster_10126209728_13818515206" to="283127795" name="Đường nối cổng Trần Đại Nghĩa – Tạ Quang Bửu" priority="1" type="highway.service" numLanes="3" speed="8.33" shape="474.22,606.78 459.23,606.87">
+  <edge id="37731470#4" from="cluster_10126209728_13818515206" to="283127795" name="Đường nối cổng Trần Đại Nghĩa – Tạ Quang Bửu" priority="1" type="highway.service" numLanes="3" speed="8.33" shape="474.22,606.78 459.23,606.87" endOffset="1.8">
     <param key="origFrom" value="10126209728" />
     <lane index="0" allow="pedestrian" width="2.2" speed="1.6" />
     <lane index="1" allow="motorcycle pedestrian" width="1.8" speed="8.33" />

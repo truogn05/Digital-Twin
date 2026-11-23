@@ -67,6 +67,9 @@ class SurfaceTests(unittest.TestCase):
             for lane in edge.getLanes():
                 if edge.getFunction() == "walkingarea":
                     continue
+                if edge.getFunction() == "crossing" and edge.getID() in self.active_crossing_ids:
+                    # Active crosswalks use the synced outward-tucked geometry verified in test_active_crosswalks_sit_on_continuous_road_asphalt.
+                    continue
                 if edge.getFunction() == "internal":
                     if not (lane.allows("passenger") or lane.allows("motorcycle")):
                         continue
