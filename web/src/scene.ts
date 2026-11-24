@@ -2,7 +2,11 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Entity, Footprint, Kind, MapData, State, XY } from './types.ts';
 import { bodyPosition, interpolateEntity } from './spatial.ts';
-import { computeChaoticPoses } from './chaosTraffic.ts';
+import {
+  computeChaoticPoses,
+  RoadSurfaceMask,
+  type ChaosAgentState,
+} from './chaosTraffic.ts';
 import { MapCameraController, type WorldBounds } from './camera.ts';
 import {
   buildBuildingsLayer,
@@ -28,8 +32,11 @@ export class TrafficScene {
   private pointerDownPos = { x: 0, y: 0, time: 0 };
   private trafficLights?: TrafficLightLayer;
   private agents = new AgentRenderer();
+  private roadMask?: RoadSurfaceMask;
+  private chaosState = new Map<string, ChaosAgentState>();
   private current: Entity[] = [];
   private previous = new Map<string, Entity>();
+  private lastSimTime = -1;
   private receivedAt = 0;
   private interval = 200;
   private connected = false;
@@ -162,6 +169,7 @@ export class TrafficScene {
 
   load(data: MapData) {
     this.map = data;
+    this.roadMask = new RoadSurfaceMask(data);
     const origin = data.origin;
     if (data.bounds) {
       const span = Math.max(data.bounds[2] - data.bounds[0], data.bounds[3] - data.bounds[1]);
@@ -348,6 +356,8 @@ export class TrafficScene {
   clearTraffic() {
     this.current = [];
     this.previous.clear();
+    this.chaosState.clear();
+    this.lastSimTime = -1;
     this.frozen = undefined;
     this.trafficDirty = true;
   }
@@ -362,11 +372,21 @@ export class TrafficScene {
 
   update(state: State) {
     const now = performance.now();
-    if (state.simTime === 0 || state.status === 'idle') this.previous.clear();
-    else this.previous = new Map(this.current.map((entity) => [entity.id, entity]));
-    this.interval = Math.max(50, Math.min(1000, now - this.receivedAt || 200));
+    if (state.simTime === 0 || state.status === 'idle') {
+      this.previous.clear();
+      this.chaosState.clear();
+      this.lastSimTime = state.simTime;
+      this.receivedAt = now;
+    } else if (state.simTime !== this.lastSimTime) {
+      this.previous = new Map(this.current.map((entity) => [entity.id, entity]));
+      const expectedMs = (state.simSpeed ?? 1) >= 2 ? 100 : 200;
+      const measuredMs = now - this.receivedAt || expectedMs;
+      const clampedMs = Math.max(expectedMs * 0.75, Math.min(expectedMs * 1.8, measuredMs));
+      this.interval = this.receivedAt > 0 ? this.interval * 0.65 + clampedMs * 0.35 : expectedMs;
+      this.receivedAt = now;
+      this.lastSimTime = state.simTime;
+    }
     this.current = state.entities;
-    this.receivedAt = now;
     this.paused = state.status !== 'running';
     this.frozen = undefined;
     this.trafficDirty = true;
@@ -384,7 +404,9 @@ export class TrafficScene {
     const fraction = this.paused ? 1 : (performance.now() - this.receivedAt) / this.interval;
     return this.current.map((entity) => {
       const old = this.previous.get(entity.id);
-      return old ? interpolateEntity(old, entity, fraction) : entity;
+      if (!old) return entity;
+      if (Math.hypot(entity.x - old.x, entity.y - old.y) > 22) return entity;
+      return interpolateEntity(old, entity, fraction);
     });
   }
 
@@ -392,13 +414,17 @@ export class TrafficScene {
     if (!this.map) return;
     const nowMs = performance.now();
     let dt = 0;
-    if (!this.paused) {
+    if (!this.paused && !this.frozen) {
       dt = Math.min(0.1, Math.max(0, (nowMs - this.lastFrameMs) * 0.001));
       this.chaosTimeSec += dt;
     }
     this.lastFrameMs = nowMs;
     const posedEntities = this.poses();
-    const chaoticPoses = computeChaoticPoses(posedEntities, this.map.origin, this.chaosTimeSec);
+    const chaoticPoses = computeChaoticPoses(posedEntities, this.map.origin, this.chaosTimeSec, {
+      dtSec: dt,
+      state: this.chaosState,
+      roadMask: this.roadMask,
+    });
     const origin = this.map.origin;
     const agentPoses: AgentPose[] = posedEntities.map((entity) => {
       const pose = chaoticPoses.get(entity.id);

@@ -86,9 +86,9 @@
   <connection from="-37731470#0.13" to="472431976#5" fromLane="1" toLane="1" />
   <connection from="-37731470#0.13" to="472431976#5" fromLane="2" toLane="1" />
   <connection from="-37731470#0.13" to="-472431976#4" fromLane="2" toLane="1" />
-  <connection from="-37731470#1" to="-37731470#0" fromLane="1" toLane="1" />
-  <connection from="-37731470#1" to="-37731470#0" fromLane="2" toLane="2" />
-  <connection from="-37731470#1" to="596802431#0" fromLane="2" toLane="1" />
+  <connection from="-37731470#1" to="-37731470#0" fromLane="1" toLane="1" contPos="0" />
+  <connection from="-37731470#1" to="-37731470#0" fromLane="2" toLane="2" contPos="0" />
+  <connection from="-37731470#1" to="596802431#0" fromLane="2" toLane="1" contPos="0" />
   <connection from="-37731470#2" to="-37731470#2.15" fromLane="1" toLane="1" keepClear="false" />
   <connection from="-37731470#2" to="-37731470#2.15" fromLane="2" toLane="2" keepClear="false" />
   <connection from="-37731470#2.15" to="-37731470#2.31" fromLane="1" toLane="1" keepClear="false" />
@@ -98,11 +98,10 @@
   <connection from="-37731470#2.31" to="-37731470#1" fromLane="2" toLane="2" />
   <connection from="-37731470#4" to="-37731470#2" fromLane="1" toLane="1" keepClear="false" />
   <connection from="-37731470#4" to="-37731470#2" fromLane="2" toLane="2" keepClear="false" />
-  <connection from="-37731777#0" to="-37731470#4" fromLane="1" toLane="1" />
-  <connection from="-37731777#0" to="-37731470#4" fromLane="1" toLane="2" />
-  <connection from="-37731777#0" to="-1231582014#2" fromLane="1" toLane="1" />
-  <connection from="-37731777#0" to="856290137#0" fromLane="1" toLane="1" />
-  <connection from="-37731777#0" to="856290137#0" fromLane="1" toLane="2" />
+  <connection from="-37731777#0" to="-37731470#4" fromLane="1" toLane="1" contPos="0" />
+  <connection from="-37731777#0" to="-37731470#4" fromLane="1" toLane="2" contPos="0" allow="passenger delivery" />
+  <connection from="-37731777#0" to="-1231582014#2" fromLane="1" toLane="1" contPos="0" />
+  <connection from="-37731777#0" to="856290137#0" fromLane="1" toLane="2" contPos="0" />
   <connection from="-37731777#1" to="-37731777#0" fromLane="1" toLane="1" keepClear="false" />
   <connection from="-37731777#2" to="-37731777#1" fromLane="1" toLane="1" keepClear="false" />
   <connection from="-37731777#3" to="-37731777#2" fromLane="1" toLane="1" keepClear="false" />
@@ -134,10 +133,10 @@
   <connection from="-596802417#1" to="-37731470#1" fromLane="1" toLane="2" />
   <connection from="-596802417#1" to="37731470#2" fromLane="1" toLane="1" />
   <connection from="-596802417#1" to="37731470#2" fromLane="1" toLane="2" />
-  <connection from="-596802431#0" to="37731470#1" fromLane="1" toLane="1" />
-  <connection from="-596802431#0" to="37731470#1" fromLane="1" toLane="2" />
-  <connection from="-596802431#0" to="-37731470#0" fromLane="1" toLane="1" />
-  <connection from="-596802431#0" to="-37731470#0" fromLane="1" toLane="2" />
+  <connection from="-596802431#0" to="37731470#1" fromLane="1" toLane="1" contPos="0" />
+  <connection from="-596802431#0" to="37731470#1" fromLane="1" toLane="2" contPos="0" />
+  <connection from="-596802431#0" to="-37731470#0" fromLane="1" toLane="1" contPos="0" />
+  <connection from="-596802431#0" to="-37731470#0" fromLane="1" toLane="2" contPos="0" />
   <connection from="-596802431#1" to="-596802431#0" fromLane="1" toLane="1" keepClear="false" />
   <connection from="-596802431#2" to="-1222990805" fromLane="1" toLane="1" />
   <connection from="-596802431#2" to="-596802431#1" fromLane="1" toLane="1" />
@@ -238,11 +237,9 @@
   <connection from="1226367640#1" to="-1226367640#1" fromLane="1" toLane="1" />
   <connection from="1231582014#0" to="1231582014#1" fromLane="1" toLane="1" keepClear="false" />
   <connection from="1231582014#1" to="1231582014#2" fromLane="1" toLane="1" keepClear="false" />
-  <connection from="1231582014#2" to="856290137#0" fromLane="1" toLane="1" />
-  <connection from="1231582014#2" to="856290137#0" fromLane="1" toLane="2" />
-  <connection from="1231582014#2" to="37731777#0" fromLane="1" toLane="1" />
-  <connection from="1231582014#2" to="-37731470#4" fromLane="1" toLane="1" />
-  <connection from="1231582014#2" to="-37731470#4" fromLane="1" toLane="2" />
+  <connection from="1231582014#2" to="856290137#0" fromLane="1" toLane="1" contPos="0" />
+  <connection from="1231582014#2" to="37731777#0" fromLane="1" toLane="1" contPos="0" />
+  <connection from="1231582014#2" to="-37731470#4" fromLane="1" toLane="2" contPos="0" />
   <connection from="1396499075#0" />
   <connection from="1445974101" to="1445974102" fromLane="1" toLane="1" keepClear="false" />
   <connection from="1445974102" />
@@ -324,9 +321,9 @@
   <connection from="37370973#2" to="838425490" fromLane="4" toLane="4" keepClear="false" />
   <connection from="37731470#0" to="37731470#0.15" fromLane="1" toLane="1" keepClear="false" />
   <connection from="37731470#0" to="37731470#0.15" fromLane="2" toLane="2" keepClear="false" />
-  <connection from="37731470#0.15" to="596802431#0" fromLane="1" toLane="1" />
-  <connection from="37731470#0.15" to="37731470#1" fromLane="1" toLane="1" />
-  <connection from="37731470#0.15" to="37731470#1" fromLane="2" toLane="2" />
+  <connection from="37731470#0.15" to="596802431#0" fromLane="1" toLane="1" contPos="0" />
+  <connection from="37731470#0.15" to="37731470#1" fromLane="1" toLane="1" contPos="0" />
+  <connection from="37731470#0.15" to="37731470#1" fromLane="2" toLane="2" contPos="0" />
   <connection from="37731470#1" to="37731470#2" fromLane="1" toLane="1" />
   <connection from="37731470#1" to="37731470#2" fromLane="2" toLane="2" />
   <connection from="37731470#1" to="596802417#1" fromLane="2" toLane="1" />
@@ -336,11 +333,11 @@
   <connection from="37731470#2.15" to="37731470#2.31" fromLane="2" toLane="2" keepClear="false" />
   <connection from="37731470#2.31" to="37731470#4" fromLane="1" toLane="1" keepClear="false" />
   <connection from="37731470#2.31" to="37731470#4" fromLane="2" toLane="2" keepClear="false" />
-  <connection from="37731470#4" to="-1231582014#2" fromLane="1" toLane="1" />
-  <connection from="37731470#4" to="-1231582014#2" fromLane="2" toLane="1" allow="passenger delivery" />
-  <connection from="37731470#4" to="856290137#0" fromLane="1" toLane="1" />
-  <connection from="37731470#4" to="856290137#0" fromLane="2" toLane="2" />
-  <connection from="37731470#4" to="37731777#0" fromLane="2" toLane="1" />
+  <connection from="37731470#4" to="-1231582014#2" fromLane="1" toLane="1" contPos="0" />
+  <connection from="37731470#4" to="-1231582014#2" fromLane="2" toLane="1" contPos="0" allow="passenger delivery" />
+  <connection from="37731470#4" to="856290137#0" fromLane="1" toLane="1" contPos="0" />
+  <connection from="37731470#4" to="856290137#0" fromLane="2" toLane="2" contPos="0" />
+  <connection from="37731470#4" to="37731777#0" fromLane="2" toLane="1" contPos="0" />
   <connection from="37731777#0" to="37731777#1" fromLane="1" toLane="1" keepClear="false" />
   <connection from="37731777#1" to="37731777#2" fromLane="1" toLane="1" keepClear="false" />
   <connection from="37731777#2" to="37731777#3" fromLane="1" toLane="1" keepClear="false" />
@@ -539,11 +536,11 @@
   <connection from="856290140#0.56" to="856290140#1" fromLane="2" toLane="2" keepClear="false" />
   <connection from="856290140#1" to="856290140#3" fromLane="1" toLane="1" keepClear="false" />
   <connection from="856290140#1" to="856290140#3" fromLane="2" toLane="2" keepClear="false" />
-  <connection from="856290140#3" to="37731777#0" fromLane="1" toLane="1" />
-  <connection from="856290140#3" to="-37731470#4" fromLane="1" toLane="1" />
-  <connection from="856290140#3" to="-37731470#4" fromLane="2" toLane="2" />
-  <connection from="856290140#3" to="-1231582014#2" fromLane="2" toLane="1" />
-  <connection from="856290140#3" to="856290137#0" fromLane="2" toLane="2" />
+  <connection from="856290140#3" to="37731777#0" fromLane="1" toLane="1" contPos="0" />
+  <connection from="856290140#3" to="-37731470#4" fromLane="1" toLane="1" contPos="0" />
+  <connection from="856290140#3" to="-37731470#4" fromLane="2" toLane="2" contPos="0" />
+  <connection from="856290140#3" to="-1231582014#2" fromLane="2" toLane="1" contPos="0" />
+  <connection from="856290140#3" to="856290137#0" fromLane="2" toLane="2" contPos="0" />
   <connection from="856290141#0" to="-905363915#3" fromLane="1" toLane="1" />
   <connection from="856290141#0" to="856290141#1" fromLane="1" toLane="1" />
   <connection from="856290141#0" to="856290141#1" fromLane="2" toLane="2" />
@@ -750,9 +747,9 @@
   <crossing node="cluster_5684339550_7984241325" edges="856290143#0" priority="false" width="4.00" outlineShape="241.54,609.96 240.30,607.01 243.98,605.46 240.30,607.01 240.59,609.15 241.21,609.17 243.98,605.46 245.23,608.40 244.24,606.07 240.69,605.95" />
   <connection from="1217463138" to="1217463139" fromLane="1" toLane="1" />
   <connection from="1217463138" to="1217463139" fromLane="2" toLane="2" />
-  <connection from="1231582014#2" to="9990000008" fromLane="1" toLane="0" allow="motorcycle" />
-  <connection from="-37731777#0" to="9990000008" fromLane="1" toLane="0" allow="motorcycle" />
-  <connection from="37731470#4" to="9990000008" fromLane="2" toLane="0" allow="motorcycle" />
+  <connection from="1231582014#2" to="9990000008" fromLane="1" toLane="0" allow="motorcycle" contPos="0" />
+  <connection from="-37731777#0" to="9990000008" fromLane="1" toLane="0" allow="motorcycle" contPos="0" />
+  <connection from="37731470#4" to="9990000008" fromLane="2" toLane="0" allow="motorcycle" contPos="0" />
   <connection from="9990000008" to="1106598528#1" fromLane="0" toLane="1" allow="motorcycle" keepClear="false" />
   <crossing node="cross_183423974_0_1" edges="-183423974#0.15 183423974#0" priority="false" width="3.5" />
   <crossing node="cross_183423974_1_1" edges="-183423974#1.69 183423974#1" priority="false" width="3.5" />

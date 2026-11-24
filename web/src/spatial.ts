@@ -10,6 +10,12 @@ export function bodyPosition(entity: Entity, origin: XY): [number, number] {
 export function interpolateEntity(previous: Entity, current: Entity, fraction: number): Entity {
   const t = Math.max(0, Math.min(1, fraction));
   const turn = ((current.angle - previous.angle + 540) % 360) - 180;
-  return { ...current, x: previous.x + (current.x - previous.x) * t,
-    y: previous.y + (current.y - previous.y) * t, angle: previous.angle + turn * t };
+  const speed = previous.speed + (current.speed - previous.speed) * t;
+  return {
+    ...current,
+    x: previous.x + (current.x - previous.x) * t,
+    y: previous.y + (current.y - previous.y) * t,
+    angle: previous.angle + turn * t,
+    speed,
+  };
 }

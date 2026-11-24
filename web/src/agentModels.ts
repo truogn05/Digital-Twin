@@ -27,8 +27,9 @@ const TAILLIGHT = 0xe53935;
 const SITTING_TINT = 0x2b9e86;
 const INCIDENT_TINT = 0xdc2626;
 
-const GROUND_Y = 0.2;
-const SIT_GROUND_Y = 0.12;
+const VEHICLE_GROUND_Y = 0.09;
+const PED_GROUND_Y = 0.145;
+const SIT_GROUND_Y = 0.045;
 const STRIDE_LENGTH = 1.4; // metres per full walk cycle (two steps)
 const HIP_Y = 0.8;
 
@@ -293,7 +294,7 @@ export class AgentRenderer {
       const state = this.state(entity.id);
       const speed = Math.max(0, entity.speed || 0);
       const sitting = kind === 'pedestrian' && entity.pose === 'sit';
-      const scale = kind === 'pedestrian' ? 1 : clamp((entity.length || model.nominalLength) / model.nominalLength, 0.85, 1.2);
+      const scale = kind === 'pedestrian' ? 1 : clamp((entity.length || model.nominalLength) / model.nominalLength, 0.8, 1.15);
       let amp: number;
       let bob: number;
       if (kind === 'pedestrian') {
@@ -306,7 +307,8 @@ export class AgentRenderer {
         bob = Math.sin(this.time * 9 + state.seed * Math.PI * 2) * (kind === 'car' ? 0.012 : 0.01) * amp;
       }
 
-      this.pos.set(pose.x, (sitting ? SIT_GROUND_Y : GROUND_Y) + bob, pose.z);
+      const baseGroundY = sitting ? SIT_GROUND_Y : kind === 'pedestrian' ? PED_GROUND_Y : VEHICLE_GROUND_Y;
+      this.pos.set(pose.x, baseGroundY + bob, pose.z);
       this.quat.setFromAxisAngle(this.yAxis, pose.yaw);
       this.scl.setScalar(scale);
       this.base.compose(this.pos, this.quat, this.scl);

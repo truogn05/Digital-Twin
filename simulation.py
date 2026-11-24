@@ -1448,7 +1448,9 @@ class Simulation:
                 if self.connection:
                     try:
                         base_speed = self._ped_base_speeds.get(pid, 1.35)
-                        self.connection.person.setSpeed(pid, 0.05)
+                        ped_road = ped_roads.get(pid, "")
+                        react_speed = min(2.1, base_speed * 1.35) if ped_road.startswith(":") else 0.05
+                        self.connection.person.setSpeed(pid, react_speed)
                         self._paused_peds[pid] = (inc_until, base_speed)
                     except traci.exceptions.TraCIException:
                         pass

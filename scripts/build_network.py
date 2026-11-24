@@ -543,7 +543,12 @@ def _patch_plain_network(split_nodes, median_bridges, tdn_crosswalk_targets=None
             edge_elem.set("speed", "4.17")
             edge_elem.attrib.pop("allow", None)
             edge_elem.attrib.pop("disallow", None)
-            if has_sidewalk:
+            if has_sidewalk and sid in KTX_PATHS:
+                set_lanes(edge_elem, [
+                    {"allow": "pedestrian", "width": "2.0", "speed": "1.6"},
+                    {"allow": "motorcycle pedestrian", "width": "3.2", "speed": "4.17"},
+                ])
+            elif has_sidewalk:
                 set_lanes(edge_elem, [
                     {"allow": "pedestrian", "width": "1.8", "speed": "1.6"},
                     {"allow": "motorcycle pedestrian", "width": "2.6", "speed": "4.17"},
@@ -555,14 +560,16 @@ def _patch_plain_network(split_nodes, median_bridges, tdn_crosswalk_targets=None
         elif sid in CAMPUS_BLUE_CORRIDORS and (has_veh or len(lanes) >= 2):
             three_lane_edges.add(eid)
             outer_allow = "motorcycle passenger delivery" if sid == CLOSED_GATE_WAY else "motorcycle"
+            inner_w = "1.55" if sid == CLOSED_GATE_WAY else "1.6"
+            outer_w = "1.65" if sid == CLOSED_GATE_WAY else "1.6"
             spd = "8.33" if sid == CLOSED_GATE_WAY else "6.94"
             edge_elem.set("speed", spd)
             edge_elem.attrib.pop("allow", None)
             edge_elem.attrib.pop("disallow", None)
             set_lanes(edge_elem, [
-                {"allow": "pedestrian", "width": "2.2", "speed": "1.6"},
-                {"allow": "motorcycle pedestrian", "width": "1.8", "speed": spd},
-                {"allow": outer_allow, "width": "2.0", "speed": spd},
+                {"allow": "pedestrian", "width": "2.0", "speed": "1.6"},
+                {"allow": "motorcycle pedestrian", "width": inner_w, "speed": spd},
+                {"allow": outer_allow, "width": outer_w, "speed": spd},
             ])
             has_veh = True
             has_sidewalk = True
@@ -593,7 +600,7 @@ def _patch_plain_network(split_nodes, median_bridges, tdn_crosswalk_targets=None
                 "allow": "motorcycle",
                 "spreadType": "center",
                 "priority": "-1",
-                "shape": "459.23,606.87 447.50,599.20 437.84,599.01",
+                "shape": "459.23,606.87 448.50,601.15 440.50,600.85 437.84,599.01",
             },
         )
         edge_endpoints[SYNTH_TDN_WRONGWAY_D3] = ("283127795", "cluster_10126209723_6658027063")
@@ -664,8 +671,8 @@ def _patch_plain_network(split_nodes, median_bridges, tdn_crosswalk_targets=None
             continue
         if attrs.get("allow") == "bicycle" and ("-472431975" in {f_id.split("#")[0], t_id.split("#")[0]}):
             attrs["allow"] = "bicycle motorcycle moped"
-        if t_id == "37731470#0":
-            # Prevent turning vehicles from waiting on internal junction 442572167 across exit crossing c2 when 37731470#0 queues.
+        if t_id == "37731470#0" or (t_id and edge_endpoints.get(f_id, ("", ""))[1] in {"283127795", "5684339526"}):
+            # Prevent turning vehicles from stopping inside narrow junctions across conflicting straight streams or crosswalks.
             attrs["contPos"] = "0"
         if (f_id == "856290140#0.56" and t_id == "856290140#1") or (f_id == "856290140#1" and t_id == "856290140#3"):
             # Allow exiting campus motorcycles to queue smoothly across the two short micro-edges (2.3m + 1.4m) up to GS_283127795.
@@ -701,7 +708,7 @@ def _patch_plain_network(split_nodes, median_bridges, tdn_crosswalk_targets=None
                 ET.SubElement(
                     new_con_root,
                     "connection",
-                    **{"from": src_edge, "to": SYNTH_TDN_WRONGWAY_D3, "fromLane": src_lane, "toLane": "0", "allow": "motorcycle"},
+                    **{"from": src_edge, "to": SYNTH_TDN_WRONGWAY_D3, "fromLane": src_lane, "toLane": "0", "allow": "motorcycle", "contPos": "0"},
                 )
         if "1106598528#1" in edge_endpoints:
             ET.SubElement(
@@ -828,6 +835,15 @@ def _patch_plain_network(split_nodes, median_bridges, tdn_crosswalk_targets=None
                     c.set("allow", "passenger delivery")
                 else:
                     new_con_root.remove(c)
+        # Separate opposing turns at Cong TDN (283127795) into non-conflicting target lanes to prevent junction collisions.
+        elif (f_id, t_id, fl, tl_lane) in {
+            ("1231582014#2", "856290137#0", "1", "2"),
+            ("-37731777#0", "856290137#0", "1", "1"),
+            ("1231582014#2", "-37731470#4", "1", "1"),
+        }:
+            new_con_root.remove(c)
+        elif (f_id, t_id, fl, tl_lane) == ("-37731777#0", "-37731470#4", "1", "2"):
+            c.set("allow", "passenger delivery")
 
     surviving_cons = {
         (c.attrib.get("from", ""), c.attrib.get("to", ""), c.attrib.get("fromLane", ""), c.attrib.get("toLane", ""))
@@ -870,6 +886,7 @@ def _tune_tls_pedestrian_greens(net_path, min_ped_green=6):
     links_by_tl_arm = {}
     arm_target_links = {}
     link_dirs_by_tl = {}
+    link_targets_by_tl = {}
     for conn in root.findall("connection"):
         tl_id = conn.attrib.get("tl")
         if not tl_id:
@@ -885,6 +902,7 @@ def _tune_tls_pedestrian_greens(net_path, min_ped_green=6):
             )
             links_by_tl_arm.setdefault(tl_id, {}).setdefault(f_id, set()).add(li)
             link_dirs_by_tl.setdefault(tl_id, {})[li] = conn.attrib.get("dir", "")
+            link_targets_by_tl.setdefault(tl_id, {})[li] = t_id
             to_lane_key = (t_id, conn.attrib.get("toLane", "0"))
             arm_target_links.setdefault((tl_id, f_id, to_lane_key), []).append(li)
 
@@ -915,6 +933,7 @@ def _tune_tls_pedestrian_greens(net_path, min_ped_green=6):
         if tl_id == "GS_283127795":
             arm_map = links_by_tl_arm.get(tl_id, {})
             link_dirs = link_dirs_by_tl.get(tl_id, {})
+            link_targets = link_targets_by_tl.get(tl_id, {})
             for ph in list(phases):
                 tl_elem.remove(ph)
             tl_elem.set("type", "static")
@@ -932,7 +951,9 @@ def _tune_tls_pedestrian_greens(net_path, min_ped_green=6):
                 for idx_g in sorted(arm_map.get(arm_edge, ())):
                     if ch == "y":
                         chars[idx_g] = "y"
-                    elif idx_g in minor:
+                    elif idx_g in minor or link_targets.get(idx_g) == SYNTH_TDN_WRONGWAY_D3:
+                        chars[idx_g] = "g"
+                    elif link_dirs.get(idx_g) in ("r", "R"):
                         chars[idx_g] = "g"
                     elif shared and link_dirs.get(idx_g) in ("l", "L"):
                         chars[idx_g] = "g"
@@ -1099,41 +1120,45 @@ def write_config():
     types = ET.Element("routes")
     ET.SubElement(
         types, "vType", id="car", vClass="passenger", color="0,160,255",
-        length="3.8", width="1.52", minGap="0.65", tau="0.75",
-        accel="2.8", decel="4.5", sigma="0.30", maxSpeed="13.5", speedDev="0.16",
+        length="3.8", width="1.52", minGap="0.75", tau="0.90",
+        accel="2.4", decel="4.5", sigma="0.25", maxSpeed="11.5", speedDev="0.12",
+        lcSpeedGain="1.4", lcCooperative="0.7", jmTimegapMinor="1.8",
     )
     ET.SubElement(
         types, "vType", id="motorcycle", vClass="motorcycle", color="255,185,35",
-        length="1.6", width="0.56", minGap="0.35", tau="0.45",
-        accel="3.8", decel="5.0", sigma="0.35", maxSpeed="14.8", speedDev="0.24",
-        lcSpeedGain="3.0", lcCooperative="0.3", lcKeepRight="0.0",
+        length="1.6", width="0.56", minGap="0.40", tau="0.65",
+        accel="3.0", decel="4.8", sigma="0.28", maxSpeed="11.5", speedDev="0.15",
+        lcSpeedGain="1.8", lcCooperative="0.6", lcKeepRight="0.0", jmTimegapMinor="1.8",
     )
     ET.SubElement(
         types, "vType", id="moto_fast", vClass="motorcycle", color="255,185,35",
-        length="1.6", width="0.56", minGap="0.35", tau="0.40",
-        accel="4.4", decel="5.5", sigma="0.30", maxSpeed="17.5", speedDev="0.18",
-        lcSpeedGain="4.5", lcCooperative="0.2", lcKeepRight="0.0",
+        length="1.6", width="0.56", minGap="0.40", tau="0.60",
+        accel="3.4", decel="5.0", sigma="0.25", maxSpeed="13.2", speedDev="0.14",
+        lcSpeedGain="2.4", lcCooperative="0.5", lcKeepRight="0.0", jmTimegapMinor="1.8",
     )
     ET.SubElement(
         types, "vType", id="moto_slow", vClass="motorcycle", color="255,185,35",
-        length="1.6", width="0.56", minGap="0.45", tau="0.55",
-        accel="2.6", decel="4.5", sigma="0.45", maxSpeed="10.2", speedDev="0.14",
+        length="1.6", width="0.56", minGap="0.50", tau="0.75",
+        accel="2.2", decel="4.2", sigma="0.32", maxSpeed="8.8", speedDev="0.12",
+        lcCooperative="0.7", jmTimegapMinor="1.8",
     )
     ET.SubElement(types, "vType", id="pedestrian", vClass="pedestrian", color="70,210,160", maxSpeed="1.4")
     ET.SubElement(types, "vType", id="ped_normal", vClass="pedestrian", color="70,210,160", maxSpeed="1.35", speedDev="0.12")
     ET.SubElement(types, "vType", id="ped_fast", vClass="pedestrian", color="70,210,160", maxSpeed="1.65", speedDev="0.15")
     ET.SubElement(types, "vType", id="ped_slow", vClass="pedestrian", color="70,210,160", maxSpeed="1.05", speedDev="0.10")
-    ET.SubElement(types, "vType", id="ped_jaywalker", vClass="pedestrian", color="70,210,160", maxSpeed="1.45", speedDev="0.12", jmIgnoreFoeProb="0.35", jmIgnoreKeepClearTime="1.0")
-    ET.SubElement(types, "vType", id="ped_rash", vClass="pedestrian", color="70,210,160", maxSpeed="1.6", speedDev="0.12", jmIgnoreFoeProb="0.7", jmIgnoreKeepClearTime="0.5")
+    ET.SubElement(types, "vType", id="ped_jaywalker", vClass="pedestrian", color="70,210,160", maxSpeed="1.45", speedDev="0.12", jmTimegapMinor="1.1")
+    ET.SubElement(types, "vType", id="ped_rash", vClass="pedestrian", color="70,210,160", maxSpeed="1.6", speedDev="0.12", jmTimegapMinor="0.75")
     xml_write(ROOT / "sumo/pilot.types.rou.xml", types)
     config = ET.Element("configuration")
     for section, values in {
         "input": {"net-file": "pilot.net.xml", "route-files": "pilot.types.rou.xml"},
         "time": {"step-length": "0.2"},
         "processing": {
+            "lanechange.duration": "1.4",
             "pedestrian.model": "striping",
-            "pedestrian.striping.dawdling": "0.9",
-            "pedestrian.striping.jamtime": "120",
+            "pedestrian.striping.stripe-width": "0.55",
+            "pedestrian.striping.dawdling": "0.2",
+            "pedestrian.striping.jamtime": "60",
             "collision.action": "warn",
             "collision.check-junctions": "true",
             "collision.mingap-factor": "0",
@@ -3119,6 +3144,11 @@ def export_map(net):
                 footway_parts.append(buffer_lane(list(seg.coords), 4.0))
             elif hw in {"footway", "path", "steps", "cycleway"}:
                 footway_parts.append(buffer_lane(list(seg.coords), 2.0))
+    for edge in net.getEdges():
+        if edge.getFunction() == "" and source_id(edge) in (SYNTHETIC_BLUE_WAYS | CAMPUS_BLUE_ROADS):
+            for lane in edge.getLanes():
+                if lane.allows("motorcycle"):
+                    service_parts.append(buffer_lane(lane.getShape(), max(3.6, float(lane.getWidth()) + 0.8)))
     data["campusPaths"] = []
     service_union = unary_union(service_parts).intersection(context).difference(all_buildings_union).difference(sumo_surfaces) if service_parts else Polygon()
     footway_union = unary_union(footway_parts).intersection(context).difference(all_buildings_union).difference(sumo_surfaces).difference(service_union) if footway_parts else Polygon()

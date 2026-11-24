@@ -8,9 +8,11 @@
     <step-length value="0.2" />
   </time>
   <processing>
+    <lanechange.duration value="1.4" />
     <pedestrian.model value="striping" />
-    <pedestrian.striping.dawdling value="0.9" />
-    <pedestrian.striping.jamtime value="120" />
+    <pedestrian.striping.stripe-width value="0.55" />
+    <pedestrian.striping.dawdling value="0.2" />
+    <pedestrian.striping.jamtime value="60" />
     <collision.action value="warn" />
     <collision.check-junctions value="true" />
     <collision.mingap-factor value="0" />

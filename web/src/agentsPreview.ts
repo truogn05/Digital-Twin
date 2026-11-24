@@ -19,7 +19,7 @@ scene.add(sun);
 
 const road = new THREE.Mesh(new THREE.PlaneGeometry(40, 9), new THREE.MeshStandardMaterial({ color: 0xb9c0c7, roughness: 1 }));
 road.rotation.x = -Math.PI / 2;
-road.position.y = 0.19;
+road.position.y = 0.08;
 scene.add(road);
 
 const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 500);

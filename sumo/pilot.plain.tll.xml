@@ -12,10 +12,8 @@
   </tlLogic>
   <connection from="-37731777#0" to="-37731470#4" fromLane="1" toLane="1" tl="GS_283127795" linkIndex="3" />
   <connection from="-37731777#0" to="-1231582014#2" fromLane="1" toLane="1" tl="GS_283127795" linkIndex="4" />
-  <connection from="-37731777#0" to="856290137#0" fromLane="1" toLane="1" tl="GS_283127795" linkIndex="5" />
   <connection from="1231582014#2" to="856290137#0" fromLane="1" toLane="1" tl="GS_283127795" linkIndex="10" />
   <connection from="1231582014#2" to="37731777#0" fromLane="1" toLane="1" tl="GS_283127795" linkIndex="11" />
-  <connection from="1231582014#2" to="-37731470#4" fromLane="1" toLane="1" tl="GS_283127795" linkIndex="12" />
   <connection from="37731470#4" to="-1231582014#2" fromLane="1" toLane="1" tl="GS_283127795" linkIndex="0" />
   <connection from="37731470#4" to="856290137#0" fromLane="1" toLane="1" tl="GS_283127795" linkIndex="1" />
   <connection from="856290140#3" to="37731777#0" fromLane="1" toLane="1" tl="GS_283127795" linkIndex="6" />
