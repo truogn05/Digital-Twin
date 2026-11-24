@@ -185,6 +185,135 @@ def compute_spawn_throttle(entities, pending: int = 0, tdn_center=TDN_CENTER) ->
     }
 
 
+# Traffic light controller for Cong Tran Dai Nghia (GS_283127795)
+TLS_ID = "GS_283127795"
+TLS_MODES = ("fixed", "adaptive", "manual")
+TLS_GROUPS = ("tdn", "campus", "ktx", "ped")
+TLS_GROUP_LABELS = {
+    "tdn": "Trục TĐN (B–N)",
+    "campus": "Cổng ĐHBK ra",
+    "ktx": "Nhánh KTX vào",
+    "ped": "Đi bộ 4 hướng",
+}
+TLS_GROUP_TO_PHASE = {"tdn": 0, "campus": 2, "ktx": 4, "ped": 6}
+TLS_PHASE_TO_GROUP = {0: "tdn", 1: "tdn", 2: "campus", 3: "campus", 4: "ktx", 5: "ktx", 6: "ped", 7: "ped"}
+TLS_TRANSITION_DURATIONS = {1: 3.0, 3: 3.0, 5: 3.0, 7: 5.0}
+TLS_DEFAULT_DURATIONS = {"tdn": 24, "campus": 18, "ktx": 10, "ped": 10}
+TLS_DURATION_BOUNDS = {"tdn": (6, 60), "campus": (6, 60), "ktx": (6, 60), "ped": (6, 30)}
+TLS_ADAPTIVE_MIN_GREEN = {"tdn": 8.0, "campus": 8.0, "ktx": 6.0, "ped": 7.0}
+TLS_ADAPTIVE_MAX_GREEN = {"tdn": 36.0, "campus": 32.0, "ktx": 20.0, "ped": 12.0}
+TLS_APPROACH_QUEUE_RADIUS = 115.0
+TLS_PED_QUEUE_RADIUS = 38.0
+TLS_APPROACH_SIGNED_WAYS = {
+    "tdn": frozenset({"1231582014", "1226367640", "-37731777"}),
+    "campus": frozenset({"856290140", "-1106598528", "-856290139"}),
+    "ktx": frozenset({"37731470"}),
+}
+
+
+def _signed_way_id(edge_id: str) -> str:
+    return edge_id.split("#")[0].split(".")[0]
+
+
+def validate_tls_mode(mode):
+    if not isinstance(mode, str) or mode not in TLS_MODES:
+        raise ValueError("Chế độ đèn phải là fixed, adaptive hoặc manual.")
+    return mode
+
+
+def validate_tls_phase(phase):
+    if not isinstance(phase, str) or (phase not in TLS_GROUPS and phase != "next"):
+        raise ValueError("Pha đèn phải là tdn, campus, ktx, ped hoặc next.")
+    return phase
+
+
+def validate_tls_durations(durations, base=None):
+    if not isinstance(durations, dict) or not durations:
+        raise ValueError("Thời lượng đèn phải là object gồm các pha tdn, campus, ktx, ped.")
+    unknown = set(durations) - set(TLS_GROUPS)
+    if unknown:
+        raise ValueError(f"Tên pha đèn không hợp lệ: {', '.join(sorted(unknown))}.")
+    result = dict(base if base is not None else TLS_DEFAULT_DURATIONS)
+    for group, raw in durations.items():
+        if isinstance(raw, bool) or not isinstance(raw, (int, float)) or not math.isfinite(raw):
+            raise ValueError(f"Thời lượng pha {group} phải là số giây hợp lệ.")
+        lo, hi = TLS_DURATION_BOUNDS[group]
+        val = int(round(raw))
+        if not lo <= val <= hi:
+            raise ValueError(f"Thời lượng pha {group} phải từ {lo} đến {hi} giây.")
+        result[group] = val
+    return result
+
+
+def compute_tdn_approach_queues(entities, veh_roads, tdn_center=TDN_CENTER) -> dict[str, int]:
+    """Count slow/waiting vehicles on each TDN approach and waiting pedestrians near corners."""
+    tx, ty = tdn_center
+    veh_r2 = TLS_APPROACH_QUEUE_RADIUS * TLS_APPROACH_QUEUE_RADIUS
+    ped_r2 = TLS_PED_QUEUE_RADIUS * TLS_PED_QUEUE_RADIUS
+    queues = {g: 0 for g in TLS_GROUPS}
+    for entity in entities:
+        if entity.get("pose") == "sit":
+            continue
+        dx = entity["x"] - tx
+        dy = entity["y"] - ty
+        d2 = dx * dx + dy * dy
+        if entity["type"] == "pedestrian":
+            if d2 <= ped_r2 and entity["speed"] < 0.25:
+                queues["ped"] += 1
+            continue
+        if d2 > veh_r2 or entity["speed"] >= 2.2:
+            continue
+        road_id = veh_roads.get(entity["id"], "")
+        if not road_id or road_id.startswith(":"):
+            continue
+        swid = _signed_way_id(road_id)
+        for group, ways in TLS_APPROACH_SIGNED_WAYS.items():
+            if swid in ways:
+                queues[group] += 1
+                break
+    return queues
+
+
+def select_adaptive_next_group(active_group, elapsed, queues, wait_times, *, min_green=None, max_green=None):
+    """Choose next TDN green group using max-pressure + anti-starvation logic, or None to hold."""
+    min_g = min_green or TLS_ADAPTIVE_MIN_GREEN
+    max_g = max_green or TLS_ADAPTIVE_MAX_GREEN
+    if elapsed < min_g[active_group]:
+        return None
+    pressures = {}
+    for g in TLS_GROUPS:
+        q = float(queues.get(g, 0))
+        w = max(0.0, float(wait_times.get(g, 0.0)))
+        if g == "ped":
+            # Avoid stopping all 3 vehicle arms too often for only a few waiting pedestrians
+            if q < 8 and w < 35.0:
+                pressures[g] = 0.0
+            else:
+                eff_q = q * 0.28
+                pressures[g] = eff_q * (1.0 + w / 40.0) + (w * 0.08 if q > 0 else 0.0)
+        else:
+            pressures[g] = q * (1.0 + w / 30.0) + (w * 0.14 if q > 0 else 0.0)
+    others = [g for g in TLS_GROUPS if g != active_group]
+    best_other = max(others, key=lambda g: (pressures[g], wait_times.get(g, 0.0), -TLS_GROUPS.index(g)))
+    best_q = queues.get(best_other, 0)
+    active_q = queues.get(active_group, 0)
+    best_wait = wait_times.get(best_other, 0.0)
+
+    # 1. Early gap-out: current approach is clear while another has waiting traffic
+    if active_q == 0 and pressures[best_other] > 0:
+        return best_other
+    # 2. Max green reached: yield to waiting approach (or long-waiting group)
+    if elapsed >= max_g[active_group] and (pressures[best_other] > 0 or best_wait >= 35.0):
+        return best_other
+    # 3. Anti-starvation or strong queue imbalance after min_green + 4s
+    if elapsed >= min_g[active_group] + 4.0:
+        if best_wait >= 48.0 and pressures[best_other] > 0:
+            return best_other
+        if active_q <= 2 and pressures[best_other] >= max(6.0, pressures[active_group] * 2.5):
+            return best_other
+    return None
+
+
 def _way_id(edge_id: str) -> str:
     return edge_id.lstrip("-").split("#")[0].split(".")[0]
 
@@ -557,6 +686,9 @@ class Simulation:
         network = ROOT / "sumo" / "pilot.net.xml"
         self.network_id = hashlib.sha256(network.read_bytes()).hexdigest() if network.exists() else ""
         self.dimensions = {"motorcycle": (1.6, 0.56), "car": (3.8, 1.52), "pedestrian": (0.5, 0.5)}
+        self.tls_mode = "fixed"
+        self.tls_durations = dict(TLS_DEFAULT_DURATIONS)
+        self._tls_manual_target = None
         self._reset_counters()
 
     def _reset_counters(self):
@@ -599,6 +731,13 @@ class Simulation:
         self._incident_until = {}
         self._transition = None
         self._effective_dwell_ratio = SCENARIOS[self.scenario]["dwellRatio"]
+        self._tls_phase = 0
+        self._tls_phase_entered_at = 0.0
+        self._tls_pending_group = None
+        self._tls_wait_since = {g: 0.0 for g in TLS_GROUPS}
+        self._tls_queues = {g: 0 for g in TLS_GROUPS}
+        self._tls_remaining = float(self.tls_durations["tdn"])
+        self._tls_base_logic = None
         self.rngs = {kind: random.Random(self.seed + i) for i, kind in enumerate(KINDS)}
 
     def _rebuild_active_pools(self, weights_override=None):
@@ -709,6 +848,7 @@ class Simulation:
             ]
             for eid in self._campus_corridor_edges:
                 self.connection.edge.subscribe(eid, [tc.LAST_STEP_VEHICLE_NUMBER, tc.LAST_STEP_MEAN_SPEED])
+            self._init_tls_controller()
             self._refresh_dwell_entities()
             self.signals = self._read_signals(self.connection)
             version = self.connection.getVersion()
@@ -918,6 +1058,270 @@ class Simulation:
 
     def set_sim_speed(self, speed):
         self.sim_speed = validate_sim_speed(speed)
+
+    def _has_tdn_tls(self) -> bool:
+        if not self.connection:
+            return False
+        try:
+            return TLS_ID in set(self.connection.trafficlight.getIDList())
+        except Exception:
+            return False
+
+    def _init_tls_controller(self):
+        if not self._has_tdn_tls():
+            return
+        c = self.connection
+        try:
+            logics = c.trafficlight.getAllProgramLogics(TLS_ID)
+            if isinstance(logics, (list, tuple)) and logics:
+                base = logics[0]
+                if hasattr(base, "phases") and len(base.phases) == 8:
+                    self._tls_base_logic = base
+            self._apply_fixed_tls_logic(preserve_phase=False)
+            cur = c.trafficlight.getPhase(TLS_ID)
+            if isinstance(cur, int) and 0 <= cur <= 7:
+                self._tls_phase = cur
+            self._tls_phase_entered_at = self.sim_time
+            if self.tls_mode == "manual":
+                target = self._tls_manual_target or TLS_PHASE_TO_GROUP.get(self._tls_phase, "tdn")
+                self._tls_manual_target = target
+                target_phase = TLS_GROUP_TO_PHASE[target]
+                c.trafficlight.setPhase(TLS_ID, target_phase)
+                c.trafficlight.setPhaseDuration(TLS_ID, 999.0)
+                self._tls_phase = target_phase
+                self._tls_remaining = 999.0
+            elif self.tls_mode == "adaptive":
+                c.trafficlight.setPhaseDuration(TLS_ID, 60.0)
+                self._tls_remaining = 60.0
+            else:
+                self._tls_remaining = float(self.tls_durations[TLS_PHASE_TO_GROUP.get(self._tls_phase, "tdn")])
+        except Exception:
+            self._tls_base_logic = None
+
+    def _apply_fixed_tls_logic(self, *, preserve_phase=True):
+        if not self._has_tdn_tls() or self._tls_base_logic is None:
+            return
+        c = self.connection
+        cur_phase = self._tls_phase
+        if preserve_phase:
+            try:
+                raw_phase = c.trafficlight.getPhase(TLS_ID)
+                if isinstance(raw_phase, int) and 0 <= raw_phase <= 7:
+                    cur_phase = raw_phase
+            except Exception:
+                pass
+        phase_to_dur = {
+            0: float(self.tls_durations["tdn"]),
+            1: TLS_TRANSITION_DURATIONS[1],
+            2: float(self.tls_durations["campus"]),
+            3: TLS_TRANSITION_DURATIONS[3],
+            4: float(self.tls_durations["ktx"]),
+            5: TLS_TRANSITION_DURATIONS[5],
+            6: float(self.tls_durations["ped"]),
+            7: TLS_TRANSITION_DURATIONS[7],
+        }
+        new_phases = [
+            traci.trafficlight.Phase(
+                phase_to_dur[idx],
+                ph.state,
+                phase_to_dur[idx],
+                phase_to_dur[idx],
+            )
+            for idx, ph in enumerate(self._tls_base_logic.phases)
+        ]
+        updated = traci.trafficlight.Logic(
+            self._tls_base_logic.programID,
+            self._tls_base_logic.type,
+            cur_phase if preserve_phase else 0,
+            new_phases,
+            self._tls_base_logic.subParameter,
+        )
+        c.trafficlight.setProgramLogic(TLS_ID, updated)
+        if preserve_phase:
+            c.trafficlight.setPhase(TLS_ID, cur_phase)
+            if self.tls_mode == "fixed":
+                elapsed = max(0.0, self.sim_time - self._tls_phase_entered_at)
+                rem = max(2.0, phase_to_dur[cur_phase] - elapsed) if cur_phase in (0, 2, 4, 6) else phase_to_dur[cur_phase]
+                c.trafficlight.setPhaseDuration(TLS_ID, rem)
+                self._tls_remaining = rem
+        else:
+            c.trafficlight.setPhase(TLS_ID, 0)
+            c.trafficlight.setPhaseDuration(TLS_ID, phase_to_dur[0])
+            self._tls_phase = 0
+            self._tls_remaining = phase_to_dur[0]
+
+    def _start_tls_transition(self, target_group: str):
+        """Safely transition to target_group via the active phase's yellow/clear interval."""
+        if not self._has_tdn_tls():
+            self._tls_phase = TLS_GROUP_TO_PHASE[target_group]
+            self._tls_pending_group = None
+            return
+        c = self.connection
+        try:
+            raw_phase = c.trafficlight.getPhase(TLS_ID)
+            if isinstance(raw_phase, int) and 0 <= raw_phase <= 7:
+                self._tls_phase = raw_phase
+        except Exception:
+            pass
+        cur = self._tls_phase
+        target_phase = TLS_GROUP_TO_PHASE[target_group]
+        if cur == target_phase:
+            self._tls_pending_group = None
+            if self.tls_mode == "manual":
+                c.trafficlight.setPhaseDuration(TLS_ID, 999.0)
+                self._tls_remaining = 999.0
+            return
+        self._tls_pending_group = target_group
+        if cur in (0, 2, 4, 6):
+            trans_phase = cur + 1
+            trans_dur = TLS_TRANSITION_DURATIONS[trans_phase]
+            c.trafficlight.setPhase(TLS_ID, trans_phase)
+            c.trafficlight.setPhaseDuration(TLS_ID, trans_dur)
+            self._tls_phase = trans_phase
+            self._tls_phase_entered_at = self.sim_time
+            self._tls_remaining = trans_dur
+            self.signals = self._read_signals(c)
+
+    def set_tls(self, *, mode=None, phase=None, durations=None):
+        """Configure TDN intersection traffic light mode, phase hold/switch, or green durations."""
+        validated_mode = validate_tls_mode(mode) if mode is not None else None
+        validated_phase = validate_tls_phase(phase) if phase is not None else None
+        validated_durations = validate_tls_durations(durations, base=self.tls_durations) if durations is not None else None
+
+        if validated_durations is not None:
+            self.tls_durations = validated_durations
+            if self._has_tdn_tls() and self._tls_base_logic is not None:
+                self._apply_fixed_tls_logic(preserve_phase=True)
+
+        if validated_mode is not None:
+            self.tls_mode = validated_mode
+        elif validated_phase in TLS_GROUPS:
+            self.tls_mode = "manual"
+
+        active_group = TLS_PHASE_TO_GROUP.get(self._tls_phase, "tdn")
+        if validated_phase == "next":
+            ref_group = self._tls_pending_group or active_group
+            next_group = TLS_GROUPS[(TLS_GROUPS.index(ref_group) + 1) % len(TLS_GROUPS)]
+            if self.tls_mode == "manual":
+                self._tls_manual_target = next_group
+            self._start_tls_transition(next_group)
+            self.message = f"Đèn TĐN chuyển sang pha {TLS_GROUP_LABELS[next_group]}."
+            return
+
+        if validated_phase in TLS_GROUPS:
+            self._tls_manual_target = validated_phase
+            self._start_tls_transition(validated_phase)
+            self.message = f"Đèn TĐN (Thủ công): ưu tiên {TLS_GROUP_LABELS[validated_phase]}."
+            return
+
+        if validated_mode == "manual":
+            target = self._tls_pending_group or active_group
+            self._tls_manual_target = target
+            if self._has_tdn_tls() and self._tls_phase in (0, 2, 4, 6):
+                self.connection.trafficlight.setPhaseDuration(TLS_ID, 999.0)
+                self._tls_remaining = 999.0
+            self.message = f"Đèn TĐN chuyển sang Thủ công — giữ xanh {TLS_GROUP_LABELS[target]}."
+        elif validated_mode == "adaptive":
+            self._tls_manual_target = None
+            if self._has_tdn_tls() and self._tls_phase in (0, 2, 4, 6):
+                self.connection.trafficlight.setPhaseDuration(TLS_ID, 60.0)
+                self._tls_remaining = 60.0
+            self.message = "Đèn TĐN bật chế độ Thông minh — tự phân luồng chống tắc theo hàng chờ."
+        elif validated_mode == "fixed":
+            self._tls_manual_target = None
+            self._tls_pending_group = None
+            if self._has_tdn_tls():
+                if self._tls_base_logic is not None:
+                    self._apply_fixed_tls_logic(preserve_phase=True)
+                elif self._tls_phase in (0, 2, 4, 6):
+                    dur = float(self.tls_durations[active_group])
+                    self.connection.trafficlight.setPhaseDuration(TLS_ID, dur)
+                    self._tls_remaining = dur
+            self.message = "Đèn TĐN chạy chu kỳ Tự động cố định."
+        elif validated_durations is not None:
+            self.message = "Đã cập nhật thời lượng pha xanh đèn TĐN."
+
+    def _step_tls_control(self, moving_entities, veh_roads):
+        self._tls_queues = compute_tdn_approach_queues(moving_entities, veh_roads)
+        if not self._has_tdn_tls():
+            return
+        c = self.connection
+        try:
+            raw_phase = c.trafficlight.getPhase(TLS_ID)
+            raw_next = c.trafficlight.getNextSwitch(TLS_ID)
+        except Exception:
+            return
+        if not isinstance(raw_phase, int) or not (0 <= raw_phase <= 7):
+            return
+        if raw_phase != self._tls_phase:
+            self._tls_phase = raw_phase
+            self._tls_phase_entered_at = self.sim_time
+        remaining = max(0.0, float(raw_next) - self.sim_time) if isinstance(raw_next, (int, float)) else 0.0
+        self._tls_remaining = remaining
+
+        cur = self._tls_phase
+        active_group = TLS_PHASE_TO_GROUP[cur]
+        if cur in (0, 2, 4, 6):
+            self._tls_wait_since[active_group] = self.sim_time
+        elapsed = max(0.0, self.sim_time - self._tls_phase_entered_at)
+
+        # Complete pending safe yellow/clear transition into target green phase
+        if self._tls_pending_group is not None:
+            target_phase = TLS_GROUP_TO_PHASE[self._tls_pending_group]
+            if cur == target_phase:
+                self._tls_pending_group = None
+            elif cur in (1, 3, 5, 7):
+                if remaining <= STEP + 1e-6:
+                    c.trafficlight.setPhase(TLS_ID, target_phase)
+                    if self.tls_mode == "manual":
+                        dur = 999.0
+                    elif self.tls_mode == "adaptive":
+                        dur = 60.0
+                    else:
+                        dur = float(self.tls_durations[self._tls_pending_group])
+                    c.trafficlight.setPhaseDuration(TLS_ID, dur)
+                    self._tls_phase = target_phase
+                    self._tls_phase_entered_at = self.sim_time
+                    self._tls_wait_since[self._tls_pending_group] = self.sim_time
+                    self._tls_remaining = dur
+                    self._tls_pending_group = None
+                return
+            else:
+                self._start_tls_transition(self._tls_pending_group)
+                return
+
+        if self.tls_mode == "manual":
+            if cur in (0, 2, 4, 6) and remaining < 60.0:
+                c.trafficlight.setPhaseDuration(TLS_ID, 999.0)
+                self._tls_remaining = 999.0
+            return
+
+        if self.tls_mode == "adaptive" and cur in (0, 2, 4, 6):
+            wait_times = {g: max(0.0, self.sim_time - self._tls_wait_since[g]) for g in TLS_GROUPS}
+            next_group = select_adaptive_next_group(active_group, elapsed, self._tls_queues, wait_times)
+            if next_group is not None:
+                self._start_tls_transition(next_group)
+            elif remaining < 5.0:
+                c.trafficlight.setPhaseDuration(TLS_ID, 30.0)
+                self._tls_remaining = 30.0
+
+    def _tls_snapshot(self):
+        cur = self._tls_phase if 0 <= self._tls_phase <= 7 else 0
+        is_trans = cur in (1, 3, 5, 7)
+        elapsed = max(0.0, self.sim_time - self._tls_phase_entered_at) if self.connection else 0.0
+        rem = round(self._tls_remaining, 1) if (self.connection and (self.tls_mode == "fixed" or is_trans)) else None
+        return {
+            "id": TLS_ID,
+            "mode": self.tls_mode,
+            "phase": cur,
+            "activeGroup": TLS_PHASE_TO_GROUP[cur],
+            "isTransition": is_trans,
+            "pendingGroup": self._tls_pending_group,
+            "remaining": rem,
+            "elapsed": round(elapsed, 1),
+            "durations": dict(self.tls_durations),
+            "queues": dict(self._tls_queues),
+        }
 
     def pause(self):
         if self.connection:
@@ -1131,6 +1535,7 @@ class Simulation:
         self._release_paused_pedestrians()
         moving_entities = []
         moto_roads = {}
+        veh_roads = {}
         ped_roads = {}
         person_results = c.person.getAllSubscriptionResults()
         for pid in list(self._tracked_midblock_peds):
@@ -1160,8 +1565,10 @@ class Simulation:
                 road_id = values.get(tc.VAR_ROAD_ID, "")
                 if pedestrian:
                     ped_roads[object_id] = road_id
-                elif kind == "motorcycle":
-                    moto_roads[object_id] = road_id
+                else:
+                    veh_roads[object_id] = road_id
+                    if kind == "motorcycle":
+                        moto_roads[object_id] = road_id
                 moving_entities.append({
                     "id": object_id,
                     "type": kind,
@@ -1173,6 +1580,7 @@ class Simulation:
                     "width": width,
                 })
         self._resolve_campus_collisions(moving_entities, ped_roads, moto_roads)
+        self._step_tls_control(moving_entities, veh_roads)
         for entity in moving_entities:
             if self.sim_time < self._incident_until.get(entity["id"], -1.0):
                 entity["incident"] = True
@@ -1222,7 +1630,8 @@ class Simulation:
                 "networkId": self.network_id, "runId": self.run_dir.name if self.connection else None,
                 "scenario": self.scenario, "simSpeed": self.sim_speed, "transition": transition,
                 "demand": self.demand.copy(), "seed": self.seed, "entities": self.entities,
-                "metrics": metrics, "signals": self.signals, "message": self.message}
+                "metrics": metrics, "signals": self.signals, "trafficLight": self._tls_snapshot(),
+                "message": self.message}
 
     def close(self):
         if self.connection:

@@ -539,6 +539,36 @@ class NetworkCoverageTests(unittest.TestCase):
         self.assertTrue({"1226367640", "1231582014", "37731777", "37731470"} <= core_car_ways)
         self.assertTrue(core_car_ways.isdisjoint(HUST_CORRIDOR | KTX_PATHS))
 
+    def test_library_three_direction_pedestrian_flows_dwell_and_tdn_ped_green(self):
+        library_ways = {"1207082387", "1206423373", "1206423372", "1207082388", "596802483"}
+        for wid in library_ways:
+            edges = [e for e in self.net.getEdges() if e.getFunction() == "" and source_id(e) == wid]
+            self.assertTrue(edges, f"Missing library walkway {wid}")
+            for edge in edges:
+                self.assertTrue(edge.allows("pedestrian"), edge.getID())
+                self.assertFalse(edge.allows("motorcycle"), edge.getID())
+                self.assertFalse(edge.allows("passenger"), edge.getID())
+
+        core_ped = [r for r in self.pools["pedestrian"] if r.get("inCoreFocus")]
+        lib_door_routes = [r for r in core_ped if any(source_id_str(e) == "1207082388" for e in r["edges"])]
+        self.assertGreaterEqual(len(lib_door_routes), 18)
+        for approach_wid in ("1207082387", "1206423373", "1206423372", "596802483"):
+            matched = [r for r in lib_door_routes if any(source_id_str(e) == approach_wid for e in r["edges"])]
+            self.assertGreaterEqual(len(matched), 4, f"Missing library door routes via {approach_wid}")
+
+        lib_dwell = [pt for pt in self.map.get("dwellPoints", []) if pt.get("zone") == "1196399763"]
+        self.assertGreaterEqual(len(lib_dwell), 24)
+        self.assertLessEqual(len(lib_dwell), 36)
+
+        net_root = ET.parse(ROOT / "sumo/pilot.net.xml").getroot()
+        tl_tdn = next(el for el in net_root.findall("tlLogic") if el.attrib["id"] == "GS_283127795")
+        phases = tl_tdn.findall("phase")
+        tdn_asm = next(asm for asm in self.map["signalAssemblies"] if asm["id"] == "GS_283127795")
+        for ph in tdn_asm["pedHeads"]:
+            li = ph["linkIndex"]
+            ped_green = sum(float(p.attrib["duration"]) for p in phases if p.attrib["state"][li] in ("G", "g"))
+            self.assertGreaterEqual(ped_green, 10.0, f"TDN ped link {li} green={ped_green}s < 10s")
+
 
 if __name__ == "__main__":
     unittest.main()

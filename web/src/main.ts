@@ -9,7 +9,7 @@ import {
 } from './scenarios.ts';
 import { TrafficScene } from './scene.ts';
 import { networksMatch, Startup } from './startup.ts';
-import type { Demand, Kind, MapData, ScenarioId, SimSpeed, State, TransitionState } from './types.ts';
+import type { Demand, Kind, MapData, ScenarioId, SimSpeed, State, TlsGroup, TlsMode, TrafficLightState, TransitionState } from './types.ts';
 
 document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
   <header class="topbar">
@@ -53,6 +53,39 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
         </form>
       </details>
       <details class="settings"><summary>Tùy chọn tái lập</summary><label class="seed-field" for="seed">Seed <input id="seed" type="number" min="0" max="2147483647" step="1" value="42" required /></label><p class="field-help">Đổi trước khi bắt đầu hoặc đặt lại phiên. Cùng seed và thao tác điều khiển cho kết quả lặp lại.</p></details>
+      <div class="divider"></div>
+      <h2>Đèn giao thông ngã tư TĐN</h2>
+      <p class="section-help">Chọn chế độ điều phối hoặc bấm chọn trực tiếp hướng ưu tiên đèn xanh.</p>
+      <div class="tls-modes" role="group" aria-label="Chế độ đèn ngã tư TĐN">
+        <button type="button" data-tls-mode="fixed" class="selected">Tự động</button>
+        <button type="button" data-tls-mode="adaptive" title="Tự cân chỉnh thời lượng xanh theo hàng chờ thực tế để giảm tắc">Thông minh</button>
+        <button type="button" data-tls-mode="manual" title="Giữ xanh thủ công theo hướng bạn chọn">Thủ công</button>
+      </div>
+      <div class="tls-status" id="tls-status" role="status" aria-live="polite">
+        <span class="tls-status-main"><i class="tls-dot" id="tls-dot"></i><strong id="tls-active-label">Trục TĐN (B–N)</strong></span>
+        <span class="tls-timer" id="tls-timer">Chu kỳ 62s</span>
+      </div>
+      <div class="tls-phases" role="group" aria-label="Ưu tiên pha xanh tại ngã tư TĐN">
+        <button type="button" class="tls-phase-btn" data-tls-phase="tdn"><span class="tls-phase-name">Trục TĐN (B–N)</span><span class="tls-phase-queue" id="tls-q-tdn">Chờ: 0 xe</span></button>
+        <button type="button" class="tls-phase-btn" data-tls-phase="campus"><span class="tls-phase-name">Cổng ĐHBK ra</span><span class="tls-phase-queue" id="tls-q-campus">Chờ: 0 xe</span></button>
+        <button type="button" class="tls-phase-btn" data-tls-phase="ktx"><span class="tls-phase-name">Nhánh KTX vào</span><span class="tls-phase-queue" id="tls-q-ktx">Chờ: 0 xe</span></button>
+        <button type="button" class="tls-phase-btn" data-tls-phase="ped"><span class="tls-phase-name">Đi bộ 4 hướng</span><span class="tls-phase-queue" id="tls-q-ped">Chờ: 0 ng</span></button>
+      </div>
+      <button type="button" id="tls-next" class="tls-next-btn">Chuyển sang pha tiếp theo →</button>
+      <details class="settings" id="tls-timing-details">
+        <summary>Tùy chỉnh thời lượng đèn xanh</summary>
+        <form id="tls-timing-form">
+          <label class="demand-field"><span>Trục TĐN (B–N) <small>giây</small></span><input id="tls-dur-tdn" type="number" min="6" max="60" step="1" value="24" required inputmode="numeric" /></label>
+          <label class="demand-field"><span>Cổng ĐHBK ra <small>giây</small></span><input id="tls-dur-campus" type="number" min="6" max="60" step="1" value="18" required inputmode="numeric" /></label>
+          <label class="demand-field"><span>Nhánh KTX vào <small>giây</small></span><input id="tls-dur-ktx" type="number" min="6" max="60" step="1" value="10" required inputmode="numeric" /></label>
+          <label class="demand-field"><span>Đi bộ 4 hướng <small>giây</small></span><input id="tls-dur-ped" type="number" min="6" max="30" step="1" value="10" required inputmode="numeric" /></label>
+          <div class="tls-timing-actions">
+            <button type="submit" id="tls-apply-timing" class="apply-button">Áp dụng chu kỳ</button>
+            <button type="button" id="tls-reset-timing">Mặc định</button>
+          </div>
+          <p class="field-help">Áp dụng ngay cho đèn TĐN mà không cần đặt lại mô phỏng (đèn chuyển qua pha vàng an toàn 3s).</p>
+        </form>
+      </details>
       <div class="divider"></div>
       <h2>Đang hoạt động</h2>
       <div class="active-metrics"><div><span><i class="legend-dot motorcycle"></i>Xe máy</span><strong id="active-motorcycle">0</strong></div><div><span><i class="legend-dot car"></i>Ô tô</span><strong id="active-car">0</strong></div><div><span><i class="legend-dot pedestrian"></i>Đi bộ</span><strong id="active-pedestrian">0</strong></div></div>
@@ -99,8 +132,18 @@ let mismatchMessage = '';
 let connected = false;
 let demandDirty = false;
 let seedDirty = false;
+let tlsTimingDirty = false;
 let activeScenario: ScenarioId = DEFAULT_SCENARIO;
 let activeSpeed: SimSpeed = DEFAULT_SIM_SPEED;
+let activeTlsMode: TlsMode = 'fixed';
+const TLS_GROUPS: TlsGroup[] = ['tdn', 'campus', 'ktx', 'ped'];
+const TLS_DEFAULT_DURATIONS: Record<TlsGroup, number> = { tdn: 24, campus: 18, ktx: 10, ped: 10 };
+const TLS_LABELS: Record<TlsGroup, string> = {
+  tdn: 'Trục TĐN (B–N)',
+  campus: 'Cổng ĐHBK ra',
+  ktx: 'Nhánh KTX vào',
+  ped: 'Đi bộ 4 hướng',
+};
 let pendingScenario: { id: ScenarioId; since: number } | null = null;
 let pendingSpeed: { speed: SimSpeed; since: number } | null = null;
 let messageTimer = 0;
@@ -131,6 +174,59 @@ function renderScenarioUi() {
 function renderSpeedUi() {
   document.querySelectorAll<HTMLButtonElement>('[data-speed]').forEach((button) => {
     button.classList.toggle('selected', Number(button.dataset.speed) === activeSpeed);
+  });
+}
+
+function renderTrafficLightUi(tls: TrafficLightState | undefined) {
+  if (tls) {
+    activeTlsMode = tls.mode;
+  }
+  document.querySelectorAll<HTMLButtonElement>('[data-tls-mode]').forEach((button) => {
+    button.classList.toggle('selected', button.dataset.tlsMode === activeTlsMode);
+  });
+  const dot = el('tls-dot');
+  const labelEl = el('tls-active-label');
+  const timerEl = el('tls-timer');
+  if (!tls) {
+    dot.classList.remove('yellow');
+    labelEl.textContent = TLS_LABELS.tdn;
+    timerEl.textContent = activeTlsMode === 'adaptive' ? 'Thông minh' : activeTlsMode === 'manual' ? 'Thủ công' : 'Tự động';
+    return;
+  }
+  dot.classList.toggle('yellow', tls.isTransition);
+  if (tls.isTransition && tls.pendingGroup) {
+    labelEl.textContent = `Vàng → ${TLS_LABELS[tls.pendingGroup]}`;
+  } else if (tls.isTransition) {
+    labelEl.textContent = `${TLS_LABELS[tls.activeGroup]} (chuyển)`;
+  } else {
+    labelEl.textContent = TLS_LABELS[tls.activeGroup];
+  }
+  if (tls.isTransition && tls.remaining !== null) {
+    timerEl.textContent = `Chuyển ${Math.ceil(tls.remaining)}s`;
+  } else if (tls.mode === 'manual') {
+    timerEl.textContent = `Giữ xanh · ${Math.floor(tls.elapsed)}s`;
+  } else if (tls.mode === 'adaptive') {
+    timerEl.textContent = `Thông minh · ${Math.floor(tls.elapsed)}s`;
+  } else if (tls.remaining !== null) {
+    timerEl.textContent = `Còn ${Math.ceil(tls.remaining)}s`;
+  } else {
+    timerEl.textContent = 'Chu kỳ cố định';
+  }
+  TLS_GROUPS.forEach((group) => {
+    const q = tls.queues[group] ?? 0;
+    el(`tls-q-${group}`).textContent = group === 'ped' ? `Chờ: ${format.format(q)} ng` : `Chờ: ${format.format(q)} xe`;
+    const btn = document.querySelector<HTMLButtonElement>(`[data-tls-phase="${group}"]`);
+    if (btn) {
+      btn.classList.toggle('active-green', !tls.isTransition && tls.activeGroup === group);
+      btn.classList.toggle('active-yellow', tls.isTransition && tls.activeGroup === group);
+      btn.classList.toggle('pending-target', tls.pendingGroup === group && tls.activeGroup !== group);
+    }
+    if (!tlsTimingDirty) {
+      const input = el<HTMLInputElement>(`tls-dur-${group}`);
+      if (document.activeElement !== input) {
+        input.value = String(Math.round(tls.durations[group] ?? TLS_DEFAULT_DURATIONS[group]));
+      }
+    }
   });
 }
 
@@ -175,6 +271,12 @@ function refreshControls() {
   el<HTMLButtonElement>('pause').disabled = !connected || busy || !['running', 'paused'].includes(status) || (status === 'paused' && !compatible);
   el<HTMLButtonElement>('reset').disabled = blocked || status === 'idle';
   el<HTMLButtonElement>('apply').disabled = blocked;
+  el<HTMLButtonElement>('tls-apply-timing').disabled = blocked;
+  el<HTMLButtonElement>('tls-reset-timing').disabled = blocked;
+  el<HTMLButtonElement>('tls-next').disabled = blocked || status === 'idle';
+  document.querySelectorAll<HTMLButtonElement>('[data-tls-mode], [data-tls-phase]').forEach((btn) => {
+    btn.disabled = blocked;
+  });
   el<HTMLButtonElement>('find-entity').disabled = !compatible || !currentEntity() || busy;
   el<HTMLButtonElement>('start').textContent = startup.pending?.command === 'start' ? 'Đang khởi động…' : 'Bắt đầu';
   el<HTMLButtonElement>('reset').textContent = startup.pending?.command === 'reset' ? 'Đang đặt lại…' : 'Về lúc bắt đầu';
@@ -265,6 +367,7 @@ function renderState(state: State) {
     }
   }
   renderTransition(state.transition);
+  renderTrafficLightUi(state.trafficLight);
 
   if (!demandDirty && !pendingScenario) {
     kinds.forEach((kind) => { el<HTMLInputElement>(kind).value = String(Math.round(state.demand[kind])); });
@@ -353,6 +456,72 @@ el('demand-form').addEventListener('submit', (event) => {
     startup.error = '';
     refreshControls();
     showMessage('Đã gửi lưu lượng. Mức mới có hiệu lực từ bước mô phỏng tiếp theo.');
+  }
+});
+
+document.querySelectorAll<HTMLButtonElement>('[data-tls-mode]').forEach((button) => button.addEventListener('click', () => {
+  const mode = button.dataset.tlsMode as TlsMode;
+  if (!mode || startup.pending) return;
+  activeTlsMode = mode;
+  renderTrafficLightUi(latest?.trafficLight ? { ...latest.trafficLight, mode } : undefined);
+  if (isSocketCompatible() && send('set_tls', { mode })) {
+    const label = mode === 'adaptive' ? 'Thông minh (chống tắc)' : mode === 'manual' ? 'Thủ công' : 'Tự động';
+    showMessage(`Đèn ngã tư TĐN: chế độ ${label}.`);
+  }
+}));
+
+document.querySelectorAll<HTMLButtonElement>('[data-tls-phase]').forEach((button) => button.addEventListener('click', () => {
+  const phase = button.dataset.tlsPhase as TlsGroup;
+  if (!phase || startup.pending) return;
+  activeTlsMode = 'manual';
+  if (isSocketCompatible() && send('set_tls', { mode: 'manual', phase })) {
+    showMessage(`Đèn TĐN ưu tiên xanh: ${TLS_LABELS[phase]}.`);
+  }
+}));
+
+el('tls-next').addEventListener('click', () => {
+  if (startup.pending) return;
+  if (isSocketCompatible() && send('set_tls', { phase: 'next' })) {
+    showMessage('Đèn TĐN đang chuyển sang pha tiếp theo.');
+  }
+});
+
+TLS_GROUPS.forEach((group) => {
+  el(`tls-dur-${group}`).addEventListener('input', () => { tlsTimingDirty = true; });
+});
+
+el('tls-timing-form').addEventListener('submit', (event) => {
+  event.preventDefault();
+  if (startup.pending) return;
+  const durations = {} as Record<TlsGroup, number>;
+  for (const group of TLS_GROUPS) {
+    const raw = el<HTMLInputElement>(`tls-dur-${group}`).value.trim();
+    const val = Number(raw);
+    const maxVal = group === 'ped' ? 30 : 60;
+    if (!raw || !Number.isFinite(val) || val < 6 || val > maxVal) {
+      showError(`Thời lượng pha ${TLS_LABELS[group]} phải từ 6 đến ${maxVal} giây.`);
+      return;
+    }
+    durations[group] = Math.round(val);
+  }
+  if (send('set_tls', { mode: 'fixed', durations })) {
+    tlsTimingDirty = false;
+    activeTlsMode = 'fixed';
+    startup.error = '';
+    refreshControls();
+    showMessage('Đã cập nhật chu kỳ đèn xanh ngã tư TĐN.');
+  }
+});
+
+el('tls-reset-timing').addEventListener('click', () => {
+  if (startup.pending) return;
+  TLS_GROUPS.forEach((group) => {
+    el<HTMLInputElement>(`tls-dur-${group}`).value = String(TLS_DEFAULT_DURATIONS[group]);
+  });
+  if (isSocketCompatible() && send('set_tls', { mode: 'fixed', durations: { ...TLS_DEFAULT_DURATIONS } })) {
+    tlsTimingDirty = false;
+    activeTlsMode = 'fixed';
+    showMessage('Đã khôi phục thời lượng đèn TĐN mặc định (24/18/10/10s).');
   }
 });
 function readStartParams() {

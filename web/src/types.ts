@@ -2,6 +2,20 @@ export type Kind = 'motorcycle' | 'car' | 'pedestrian';
 export type Demand = Record<Kind, number>;
 export type ScenarioId = 'normal' | 'morning' | 'noon' | 'afternoon';
 export type SimSpeed = 1 | 2 | 4;
+export type TlsMode = 'fixed' | 'adaptive' | 'manual';
+export type TlsGroup = 'tdn' | 'campus' | 'ktx' | 'ped';
+export interface TrafficLightState {
+  id: string;
+  mode: TlsMode;
+  phase: number;
+  activeGroup: TlsGroup;
+  isTransition: boolean;
+  pendingGroup: TlsGroup | null;
+  remaining: number | null;
+  elapsed: number;
+  durations: Record<TlsGroup, number>;
+  queues: Record<TlsGroup, number>;
+}
 export interface TransitionState {
   from: ScenarioId;
   to: ScenarioId;
@@ -25,7 +39,9 @@ export interface State {
     active: Demand; pending: number; insertedLast60: number; halting: number;
     meanSpeed: number; issued: Demand; campusCollisions?: number;
   };
-  signals: { id: string; state: string }[]; message?: string;
+  signals: { id: string; state: string }[];
+  trafficLight?: TrafficLightState;
+  message?: string;
 }
 export interface BuildingPart {
   id: string;

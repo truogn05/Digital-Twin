@@ -8,27 +8,46 @@ import unittest
 from unittest.mock import MagicMock, patch
 
 from simulation import (
+    ACTIVE_PED_HARD,
+    ACTIVE_VEH_HARD,
     DEFAULT_SCENARIO,
     DEFAULT_SIM_SPEED,
     KINDS,
     MAX_ACTIVE_MIDBLOCK_CROSSERS,
     PED_VTYPES_CAMPUS,
     PED_VTYPES_JAYWALK,
+    PENDING_VEH_HARD,
     ROOT,
     SCENARIO_IDS,
     SCENARIOS,
     SIM_SPEEDS,
+    TDN_CENTER,
+    TDN_PED_HARD,
+    TDN_PED_SOFT,
+    TDN_VEH_HARD,
+    TDN_VEH_SOFT,
+    TLS_DEFAULT_DURATIONS,
+    TLS_GROUPS,
+    TLS_ID,
+    TLS_MODES,
+    TOTAL_MOVING_HARD,
     TRANSITION_DURATION,
     Simulation,
     _is_tdn_intersection_route,
     _transition_blend,
     advance_demand,
+    compute_spawn_throttle,
+    compute_tdn_approach_queues,
     scenario_route_weight,
+    select_adaptive_next_group,
     select_dwell_entities,
     validate_demand,
     validate_scenario,
     validate_seed,
     validate_sim_speed,
+    validate_tls_durations,
+    validate_tls_mode,
+    validate_tls_phase,
 )
 from run import handle_command
 
@@ -484,6 +503,109 @@ class DemandTests(unittest.TestCase):
         self.assertEqual(snap["metrics"]["issued"]["pedestrian"], 0)
         self.assertEqual(snap["metrics"]["active"]["pedestrian"], len(expected))
         self.assertEqual(snap["metrics"]["campusCollisions"], 0)
+
+    def test_adaptive_spawn_throttle_bounds_tdn_and_network_density(self):
+        tx, ty = TDN_CENTER
+        self.assertEqual(compute_spawn_throttle([], pending=0), {"motorcycle": 1.0, "car": 1.0, "pedestrian": 1.0})
+
+        # Sitting dwell entities near TDN must never throttle moving spawns
+        sitting = [{"id": f"dwell_{i}", "type": "pedestrian", "x": tx, "y": ty, "pose": "sit"} for i in range(120)]
+        self.assertEqual(compute_spawn_throttle(sitting, pending=0), {"motorcycle": 1.0, "car": 1.0, "pedestrian": 1.0})
+
+        # Mid-range TDN crowd tapers smoothly in (0, 1)
+        mid_veh = [{"id": f"m_{i}", "type": "motorcycle", "x": tx + 10.0, "y": ty} for i in range((TDN_VEH_SOFT + TDN_VEH_HARD) // 2)]
+        mid_ped = [{"id": f"p_{i}", "type": "pedestrian", "x": tx + 5.0, "y": ty} for i in range((TDN_PED_SOFT + TDN_PED_HARD) // 2)]
+        mid_scale = compute_spawn_throttle(mid_veh + mid_ped, pending=0)
+        self.assertGreater(mid_scale["motorcycle"], 0.0)
+        self.assertLess(mid_scale["motorcycle"], 1.0)
+        self.assertAlmostEqual(mid_scale["motorcycle"], mid_scale["car"], places=6)
+        self.assertGreater(mid_scale["pedestrian"], 0.0)
+        self.assertLess(mid_scale["pedestrian"], 1.0)
+
+        # Hard near-TDN thresholds stop respective spawns completely
+        hard_veh = [{"id": f"m_{i}", "type": "motorcycle", "x": tx + 10.0, "y": ty} for i in range(TDN_VEH_HARD)]
+        self.assertEqual(compute_spawn_throttle(hard_veh, pending=0)["motorcycle"], 0.0)
+        self.assertEqual(compute_spawn_throttle(hard_veh, pending=0)["pedestrian"], 1.0)
+
+        hard_ped = [{"id": f"p_{i}", "type": "pedestrian", "x": tx + 5.0, "y": ty} for i in range(TDN_PED_HARD)]
+        self.assertEqual(compute_spawn_throttle(hard_ped, pending=0)["pedestrian"], 0.0)
+        self.assertEqual(compute_spawn_throttle(hard_ped, pending=0)["motorcycle"], 1.0)
+
+        # High pending buffer stops vehicle spawns even with empty network
+        self.assertEqual(compute_spawn_throttle([], pending=PENDING_VEH_HARD)["motorcycle"], 0.0)
+
+        # Global total moving cap stops all kinds
+        far_entities = (
+            [{"id": f"m_{i}", "type": "motorcycle", "x": 100.0, "y": 100.0} for i in range(ACTIVE_VEH_HARD - 10)]
+            + [{"id": f"p_{i}", "type": "pedestrian", "x": 100.0, "y": 100.0} for i in range(TOTAL_MOVING_HARD - (ACTIVE_VEH_HARD - 10))]
+        )
+        self.assertEqual(compute_spawn_throttle(far_entities, pending=0), {"motorcycle": 0.0, "car": 0.0, "pedestrian": 0.0})
+        self.assertEqual(compute_spawn_throttle([{"id": f"p_{i}", "type": "pedestrian", "x": 100.0, "y": 100.0} for i in range(ACTIVE_PED_HARD)], pending=0)["pedestrian"], 0.0)
+
+    def test_tls_controller_validation_queues_adaptive_and_command(self):
+        for mode in TLS_MODES:
+            self.assertEqual(validate_tls_mode(mode), mode)
+        for bad in ("", "auto", None, 1):
+            with self.assertRaises(ValueError):
+                validate_tls_mode(bad)
+
+        for ph in (*TLS_GROUPS, "next"):
+            self.assertEqual(validate_tls_phase(ph), ph)
+        for bad in ("", "north", 0, None):
+            with self.assertRaises(ValueError):
+                validate_tls_phase(bad)
+
+        durs = validate_tls_durations({"tdn": 30, "ped": 12})
+        self.assertEqual(durs, {"tdn": 30, "campus": TLS_DEFAULT_DURATIONS["campus"], "ktx": TLS_DEFAULT_DURATIONS["ktx"], "ped": 12})
+        for bad in ({}, {"tdn": 2}, {"ped": 40}, {"unknown": 10}, {"tdn": True}):
+            with self.assertRaises(ValueError):
+                validate_tls_durations(bad)
+
+        tx, ty = TDN_CENTER
+        entities = [
+            {"id": "v1", "type": "motorcycle", "x": tx, "y": ty + 15.0, "speed": 0.0},
+            {"id": "v2", "type": "car", "x": tx, "y": ty - 20.0, "speed": 1.0},
+            {"id": "v3", "type": "motorcycle", "x": tx - 15.0, "y": ty, "speed": 0.5},
+            {"id": "v4", "type": "motorcycle", "x": tx + 20.0, "y": ty, "speed": 0.0},
+            {"id": "v_fast", "type": "motorcycle", "x": tx, "y": ty + 10.0, "speed": 7.0},
+            {"id": "p1", "type": "pedestrian", "x": tx + 5.0, "y": ty + 5.0, "speed": 0.0},
+            {"id": "p_sit", "type": "pedestrian", "x": tx + 5.0, "y": ty + 5.0, "speed": 0.0, "pose": "sit"},
+        ]
+        veh_roads = {
+            "v1": "1231582014#0",
+            "v2": "-37731777#2",
+            "v3": "856290140#0.56",
+            "v4": "37731470#2.31",
+            "v_fast": "1231582014#0",
+        }
+        self.assertEqual(compute_tdn_approach_queues(entities, veh_roads), {"tdn": 2, "campus": 1, "ktx": 1, "ped": 1})
+
+        # Adaptive: never switch before min_green
+        self.assertIsNone(select_adaptive_next_group("tdn", 5.0, {"tdn": 0, "campus": 20, "ktx": 0, "ped": 0}, {"tdn": 0, "campus": 20, "ktx": 0, "ped": 0}))
+        # Adaptive: early gap-out when active queue clears after min_green
+        self.assertEqual(select_adaptive_next_group("tdn", 9.0, {"tdn": 0, "campus": 12, "ktx": 3, "ped": 2}, {"tdn": 0, "campus": 15, "ktx": 10, "ped": 5}), "campus")
+        # Adaptive: hold green when active still busy and below max_green without starvation
+        self.assertIsNone(select_adaptive_next_group("tdn", 15.0, {"tdn": 14, "campus": 6, "ktx": 4, "ped": 4}, {"tdn": 0, "campus": 15, "ktx": 10, "ped": 10}))
+        # Adaptive: switch at max_green to highest pressure direction
+        self.assertEqual(select_adaptive_next_group("tdn", 39.0, {"tdn": 10, "campus": 5, "ktx": 14, "ped": 4}, {"tdn": 0, "campus": 20, "ktx": 30, "ped": 15}), "ktx")
+
+        # handle_command("set_tls") validates atomically and updates snapshot
+        sim = Simulation()
+        self.assertEqual(sim.snapshot()["trafficLight"]["id"], TLS_ID)
+        self.assertEqual(sim.snapshot()["trafficLight"]["mode"], "fixed")
+        handle_command(sim, {"command": "set_tls", "mode": "adaptive"})
+        self.assertEqual(sim.snapshot()["trafficLight"]["mode"], "adaptive")
+        handle_command(sim, {"command": "set_tls", "phase": "campus"})
+        self.assertEqual(sim.snapshot()["trafficLight"]["mode"], "manual")
+        self.assertEqual(sim.snapshot()["trafficLight"]["activeGroup"], "campus")
+        handle_command(sim, {"command": "set_tls", "mode": "fixed", "durations": {"tdn": 28, "campus": 22, "ktx": 12, "ped": 10}})
+        self.assertEqual(sim.snapshot()["trafficLight"]["mode"], "fixed")
+        self.assertEqual(sim.snapshot()["trafficLight"]["durations"], {"tdn": 28, "campus": 22, "ktx": 12, "ped": 10})
+        with self.assertRaises(ValueError):
+            handle_command(sim, {"command": "set_tls"})
+        with self.assertRaises(ValueError):
+            handle_command(sim, {"command": "set_tls", "mode": "adaptive", "durations": {"tdn": 999}})
+        self.assertEqual(sim.snapshot()["trafficLight"]["mode"], "fixed")
 
     def test_signals_populated_on_start_and_refreshed_every_step(self):
         map_data = json.loads((ROOT / "web/public/map.json").read_text(encoding="utf-8"))

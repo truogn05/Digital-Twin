@@ -30,6 +30,9 @@ from simulation import (
     validate_scenario,
     validate_seed,
     validate_sim_speed,
+    validate_tls_durations,
+    validate_tls_mode,
+    validate_tls_phase,
 )
 
 SPEED_PACING = {1: (1, STEP), 2: (1, STEP / 2), 4: (2, STEP / 2)}
@@ -199,7 +202,7 @@ def handle_command(sim, data):
     if not isinstance(data, dict):
         raise ValueError("Lệnh phải là một JSON object.")
     command = data.get("command")
-    if command not in ("start", "pause", "resume", "reset", "set_demand", "set_scenario", "set_speed"):
+    if command not in ("start", "pause", "resume", "reset", "set_demand", "set_scenario", "set_speed", "set_tls"):
         raise ValueError("Lệnh không được hỗ trợ.")
     # Validate the entire command before applying any of it.
     scenario = validate_scenario(data["scenario"]) if "scenario" in data else None
@@ -214,12 +217,18 @@ def handle_command(sim, data):
         if sim_speed is None:
             sim_speed = alt_speed
 
+    tls_mode = validate_tls_mode(data["mode"]) if "mode" in data else None
+    tls_phase = validate_tls_phase(data["phase"]) if "phase" in data else None
+    tls_durations = validate_tls_durations(data["durations"], base=sim.tls_durations) if "durations" in data else None
+
     if command == "set_demand" and demand is None:
         raise ValueError("Thiếu demand.")
     if command == "set_scenario" and scenario is None:
         raise ValueError("Thiếu scenario.")
     if command == "set_speed" and not has_speed:
         raise ValueError("Thiếu simSpeed.")
+    if command == "set_tls" and tls_mode is None and tls_phase is None and tls_durations is None:
+        raise ValueError("Thiếu tham số điều khiển đèn giao thông.")
     if command == "start" and sim.connection and seed != sim.seed:
         raise ValueError("Đổi seed bằng nút Về lúc bắt đầu.")
     if command == "resume" and not sim.connection:
@@ -228,6 +237,9 @@ def handle_command(sim, data):
     if sim_speed is not None:
         sim.set_sim_speed(sim_speed)
     if command == "set_speed":
+        return
+    if command == "set_tls":
+        sim.set_tls(mode=tls_mode, phase=tls_phase, durations=tls_durations)
         return
     if command == "set_scenario":
         sim.set_scenario(scenario, demand=demand, smooth=True)
