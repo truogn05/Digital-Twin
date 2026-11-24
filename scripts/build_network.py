@@ -75,10 +75,12 @@ CAMPUS_YELLOW_WAYS = {
     "1196399741", "1196399742", "1196399743", "596802451", "1207074263", "1207074264", "1197061361",
     "787639813", "596802413", "596802481", "1445974105", "1207503723",
     "1206423369", "1207215781", "1207215782", "1206423374", "1196399767", "1206423371", "1196399766",
+    "1207082387", "1206423373", "1206423372", "1207082388",
     "1106598524", "1206838359", "1206838360", "1106598510", "1106598503", "1106598505", "1272194481",
     "1206943175",
 }
-CLIPPED_YELLOW_WAYS = {"1106598512": (0, 13), "1106598535": (7, 10), "1206943178": (2, 5)}
+CLIPPED_YELLOW_WAYS = {"1106598512": (0, 13), "1106598535": (7, 10), "1206943178": (2, 5), "596802483": (2, 4)}
+LIBRARY_PLAZA_FOOTWAYS = {"1207082387", "1206423373", "1206423372", "1207082388", "596802483"}
 SYNTHETIC_YELLOW_WAYS = {SYNTH_D8_SOUTH, SYNTH_D35_TQB, SYNTH_PARABOL_S_WALK, SYNTH_TDN_S_WALK, SYNTH_B1_WALK}
 ALL_YELLOW_WAYS = CAMPUS_YELLOW_WAYS | CAMPUS_PEDESTRIAN_SPINES | set(CLIPPED_YELLOW_WAYS) | SYNTHETIC_YELLOW_WAYS
 CAMPUS_PLAZA_WAYS = {"1196399763", "1206838358", "1219188529", "1219188528", "1207215772", "1207479209"}
@@ -331,7 +333,7 @@ def filtered_osm(visual_only=False, output_path=None):
             if yellow_way:
                 adjusted["highway"] = "footway"
                 adjusted["name"] = "Lối đi bộ nội khu Bách khoa"
-                adjusted["oneway"] = "no"
+                adjusted["oneway"] = "yes" if wid in LIBRARY_PLAZA_FOOTWAYS else "no"
                 adjusted["foot"] = "yes"
                 adjusted["sidewalk"] = "no"
                 for strip_key in ("motorcar", "motorcycle", "access", "lanes", "maxspeed", "crossing", "crossing:markings", "footway"):
@@ -526,7 +528,11 @@ def _patch_plain_network(split_nodes, median_bridges, tdn_crosswalk_targets=None
                 lane_el.attrib.pop("disallow", None)
                 lane_el.set("allow", " ".join(sorted(perms)))
         elif sid in ALL_YELLOW_WAYS:
-            width = "4.0" if sid in {"1217463137", "1196399741", "1196399742", "1196399743", "596802451", "824886232", "1196399756"} else "3.5"
+            if sid in LIBRARY_PLAZA_FOOTWAYS:
+                width = "2.4"
+                edge_elem.set("spreadType", "center")
+            else:
+                width = "4.0" if sid in {"1217463137", "1196399741", "1196399742", "1196399743", "596802451", "824886232", "1196399756"} else "3.5"
             edge_elem.set("speed", "2.0")
             edge_elem.attrib.pop("allow", None)
             edge_elem.attrib.pop("disallow", None)
@@ -963,7 +969,7 @@ def _tune_tls_pedestrian_greens(net_path, min_ped_green=6):
             # TDN main axis runs both directions simultaneously (24s green), cutting total cycle
             # and giving Cong DHBK exit high capacity while allowing yield right-turns on red.
             _dual_arm("1231582014#2", "-37731777#0", 24, yellow_s=3)
-            _single_arm("856290140#3", 20, yellow_s=3)
+            _single_arm("856290140#3", 18, yellow_s=3)
             _single_arm("37731470#4", 10, yellow_s=3)
 
             ped_chars = ["r"] * state_len
@@ -1077,7 +1083,7 @@ def convert():
         log.write(proc.stdout + proc.stderr)
     if proc.returncode:
         raise RuntimeError(proc.stderr)
-    _tune_tls_pedestrian_greens(ROOT / "sumo/pilot.net.xml", min_ped_green=6)
+    _tune_tls_pedestrian_greens(ROOT / "sumo/pilot.net.xml", min_ped_green=10)
     return command
 
 
@@ -1986,6 +1992,14 @@ def route_pools(net):
                 ("D3_5", ("1196399806", "9990000004", "1106598524", "1196399766", "1206423371")),
                 ("D7_9", ("1106598504", "1106598502", "36730545", "1106598524")),
                 ("D7_9", ("1106598504", "1106598502", "36730545", "1217463137", "1206943178", "1206943175")),
+                # Direct 3-direction approaches into Thư viện Tạ Quang Bửu main entrance (1207082388)
+                ("D3_5", ("1196399806", "9990000004", "1106598524", "1196399766", "1206423371", "1207082387", "1207082388")),
+                ("D3_5", ("1196399806", "1106598528", "1206838359", "1106598524", "1196399766", "1206423371", "1206423373", "1207082388")),
+                ("D7_9", ("1106598504", "1106598502", "36730545", "1196399766", "1206423371", "1207082387", "1207082388")),
+                ("C7", (C7_PARKING_WAY, "856290137", "1196399766", "1206423371", "1207082387", "1207082388")),
+                ("C7", (C7_PARKING_WAY, "856290137", "1196399766", "1206423371", "1206423373", "1207082388")),
+                ("C7", (C7_PARKING_WAY, "856290137", "856290139", "596802483", "1196399767", "1206423371", "1206423372", "1207082388")),
+                ("D4_6_8", (SYNTH_D468_PARK, "183423974", "1206423369", "1207215781", "1206423374", "1196399767", "1206423371", "1206423372", "1207082388")),
             )
             for pid, seq in parking_hall_pairs:
                 focus = "ktx" if pid in {"B6", "B13"} else "campus_core"
@@ -2044,6 +2058,15 @@ def route_pools(net):
                 ("=1231582014#0", "856290137", "36730545", "1106598503", "1106598505"),
                 ("=-37731777#2", "856290137", "36730545", "1106598503", "1106598505"),
                 ("=37731470#4", "856290137", "36730545", "1106598503", "1106598505"),
+                # Direct Cong TDN -> Thư viện Tạ Quang Bửu main entrance (1207082388) from all 3 directions
+                ("=1231582014#0", "856290137", "1196399766", "1206423371", "1207082387", "1207082388"),
+                ("=-37731777#2", "856290137", "1196399766", "1206423371", "1207082387", "1207082388"),
+                ("=37731470#4", "856290137", "1196399766", "1206423371", "1207082387", "1207082388"),
+                ("=1231582014#0", "856290137", "1196399766", "1206423371", "1206423373", "1207082388"),
+                ("=-37731777#2", "856290137", "1196399766", "1206423371", "1206423373", "1207082388"),
+                ("=37731470#4", "856290137", "1196399766", "1206423371", "1206423373", "1207082388"),
+                ("=1231582014#0", "856290137", "856290139", "596802483", "1196399767", "1206423371", "1206423372", "1207082388"),
+                ("=-37731777#2", "856290137", "856290139", "596802483", "1196399767", "1206423371", "1206423372", "1207082388"),
             )
             for seq in gate_campus_pairs:
                 focus = _focus_for_ways((w.lstrip("~-") for w in seq), default="gate_surrounding")
@@ -2073,6 +2096,13 @@ def route_pools(net):
                 ("12229908061", "596802431", "37731470", "9990000007", "1106598510", "9990000006", "1106598512", "9990000004", "1106598528"),
                 # KTX B6 Garage 2 <-> B13
                 ("12229908062", "472431975", "897520484", "1272194481", "1106598535", "708550654"),
+                # Internal campus walks directly into/out of Thư viện Tạ Quang Bửu from all 3 directions
+                ("1106598524", "1196399766", "1206423371", "1207082387", "1207082388"),
+                ("1217463137", "36730545", "1196399766", "1206423371", "1206423373", "1207082388"),
+                ("1206532587", "856290139", "596802483", "1196399767", "1206423371", "1206423372", "1207082388"),
+                ("1206423374", "1196399767", "1206423371", "1206423372", "1207082388"),
+                ("1206423374", "1196399767", "1206423371", "1206423373", "1207082388"),
+                ("1106598505", "1106598503", "36730545", "1196399766", "1206423371", "1207082387", "1207082388"),
             )
             for seq in campus_walk_vias:
                 focus = _focus_for_ways(seq, default="campus_core")
@@ -2786,7 +2816,7 @@ def _sample_dwell_points(plaza_polys, context, blocked_geom):
     rng = random.Random(20261113)
     placed = []
     targets = {
-        "1196399763": 28,  # Quang truong Ta Quang Buu
+        "1196399763": 32,  # Quang truong Ta Quang Buu (~18 sang, ~32 trua, ~11-13 chieu/binh thuong)
         "1219188529": 22,  # Quang truong C1
         "1219188528": 14,  # Quang truong nga 5
         "1206838358": 12,  # San truoc giang duong / TQB
@@ -2802,25 +2832,28 @@ def _sample_dwell_points(plaza_polys, context, blocked_geom):
         if not pieces:
             continue
         goal = targets.get(wid, 10)
+        is_library_plaza = wid == "1196399763"
+        anchor_gap = 4.2 if is_library_plaza else 5.5
         anchors = []
         candidates = []
         for piece in pieces:
             minx, miny, maxx, maxy = piece.bounds
-            step = max(3.5, min(7.0, math.sqrt(piece.area / max(4, goal))))
+            min_step = 2.6 if is_library_plaza else 3.5
+            step = max(min_step, min(7.0, math.sqrt(piece.area / max(4, goal))))
             x = minx + step * 0.5
             while x <= maxx:
                 y = miny + step * 0.5
                 while y <= maxy:
                     pt = Point(x + rng.uniform(-0.8, 0.8), y + rng.uniform(-0.8, 0.8))
-                    if piece.contains(pt) and piece.exterior.distance(pt) >= 1.2:
+                    if piece.contains(pt) and piece.exterior.distance(pt) >= (0.9 if is_library_plaza else 1.2):
                         candidates.append(pt)
                     y += step
                 x += step
         rng.shuffle(candidates)
         for pt in candidates:
-            if all(pt.distance(a) >= 5.5 for a in anchors):
+            if all(pt.distance(a) >= anchor_gap for a in anchors):
                 anchors.append(pt)
-            if len(anchors) * 4 >= goal + 8:
+            if len(anchors) * (3 if is_library_plaza else 4) >= goal + 10:
                 break
         if not anchors:
             for piece in pieces[:3]:
@@ -2831,7 +2864,7 @@ def _sample_dwell_points(plaza_polys, context, blocked_geom):
         for anchor in anchors:
             if zone_count >= goal:
                 break
-            group_size = rng.randint(3, 5)
+            group_size = rng.randint(2, 4) if is_library_plaza else rng.randint(3, 5)
             base_ang = rng.uniform(0.0, math.tau)
             for idx in range(group_size * 3):
                 if zone_count >= goal:

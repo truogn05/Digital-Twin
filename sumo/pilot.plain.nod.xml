@@ -36,6 +36,11 @@
   <node id="11179121097" x="263.02" y="556.24" type="dead_end" />
   <node id="11179121105" x="343.04" y="588.14" type="dead_end" />
   <node id="11179121106" x="342.12" y="551.78" type="dead_end" />
+  <node id="11179121112" x="263.36" y="573.48" type="dead_end" />
+  <node id="11179121113" x="342.65" y="572.71" type="dead_end" />
+  <node id="11179121114" x="304.50" y="594.76" type="dead_end" />
+  <node id="11179121115" x="304.18" y="565.60" type="dead_end" />
+  <node id="11179121116" x="304.26" y="573.08" type="dead_end" />
   <node id="11179121123" x="251.71" y="541.03" type="dead_end" />
   <node id="11179121124" x="186.72" y="601.54" type="dead_end" />
   <node id="11179121126" x="252.71" y="587.47" type="dead_end" />
@@ -123,6 +128,7 @@
   <node id="5684339562" x="162.14" y="797.22" type="dead_end" />
   <node id="5684339574" x="257.77" y="540.24" type="dead_end" />
   <node id="5684339575" x="186.99" y="537.20" type="dead_end" />
+  <node id="5684339576" x="258.89" y="607.81" type="priority" keepClear="false" />
   <node id="5684339577" x="254.17" y="466.53" type="dead_end" />
   <node id="5686502528" x="23.28" y="277.04" type="priority" keepClear="false" />
   <node id="642960807" x="400.93" y="228.87" type="priority" keepClear="false" />
@@ -225,7 +231,7 @@
     <param key="origId" value="426927875 7222683784" />
   </node>
   <node id="cluster_5684339550_7984241325" x="241.85" y="607.91" type="priority">
-    <param key="origEdgeIds" value="-856290139#2 856290139#2" />
+    <param key="origEdgeIds" value="-856290139#3 856290139#3" />
     <param key="origId" value="5684339550 7984241325" />
   </node>
   <node id="cross_183423974_0_1" x="114.66" y="491.16" type="priority" keepClear="false" />
@@ -240,10 +246,10 @@
   <node id="cross_37731470_0_1" x="561.39" y="605.14" type="priority" keepClear="false" />
   <node id="cross_37731470_2_1" x="506.14" y="606.56" type="priority" keepClear="false" />
   <node id="cross_37731470_2_2" x="490.51" y="606.67" type="priority" keepClear="false" />
-  <node id="cross_856290139_1_1" x="321.83" y="607.03" type="priority" keepClear="false" />
-  <node id="cross_856290139_1_2" x="302.18" y="607.22" type="priority" keepClear="false" />
-  <node id="cross_856290139_1_3" x="282.54" y="607.40" type="priority" keepClear="false" />
-  <node id="cross_856290139_1_4" x="262.89" y="607.71" type="priority" keepClear="false" />
+  <node id="cross_856290139_1_1" x="323.23" y="607.02" type="priority" keepClear="false" />
+  <node id="cross_856290139_1_2" x="307.17" y="607.17" type="priority" keepClear="false" />
+  <node id="cross_856290139_1_3" x="291.11" y="607.32" type="priority" keepClear="false" />
+  <node id="cross_856290139_1_4" x="275.05" y="607.47" type="priority" keepClear="false" />
   <node id="med_n_0" x="144.00" y="616.13" type="priority" keepClear="false" />
   <node id="med_n_1" x="164.00" y="616.00" type="priority" keepClear="false" />
   <node id="med_n_2" x="212.71" y="615.69" type="priority" keepClear="false" />

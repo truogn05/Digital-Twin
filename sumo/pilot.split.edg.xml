@@ -23,10 +23,10 @@
     <split id="cross_37731470_2_1" pos="31.24" />
   </edge>
   <edge id="-856290139#1">
-    <split id="cross_856290139_1_4" pos="19.63" />
-    <split id="cross_856290139_1_3" pos="39.28" />
-    <split id="cross_856290139_1_2" pos="58.93" />
-    <split id="cross_856290139_1_1" pos="78.58" />
+    <split id="cross_856290139_1_4" pos="16.16" />
+    <split id="cross_856290139_1_3" pos="32.22" />
+    <split id="cross_856290139_1_2" pos="48.29" />
+    <split id="cross_856290139_1_1" pos="64.35" />
   </edge>
   <edge id="183423974#0">
     <split id="cross_183423974_0_1" pos="15.38" />
@@ -55,10 +55,10 @@
     <split id="med_n_3" pos="54.28" />
   </edge>
   <edge id="856290139#1">
-    <split id="cross_856290139_1_1" pos="19.65" />
-    <split id="cross_856290139_1_2" pos="39.30" />
-    <split id="cross_856290139_1_3" pos="58.95" />
-    <split id="cross_856290139_1_4" pos="78.60" />
+    <split id="cross_856290139_1_1" pos="16.06" />
+    <split id="cross_856290139_1_2" pos="32.12" />
+    <split id="cross_856290139_1_3" pos="48.19" />
+    <split id="cross_856290139_1_4" pos="64.25" />
   </edge>
   <edge id="856290140#0">
     <split id="med_s_3" pos="36.42" />

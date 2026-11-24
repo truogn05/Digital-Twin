@@ -25,11 +25,11 @@ Warning: Invalid pedestrian topology: crossing ':11101880530_c1' across [-367305
 Warning: Invalid pedestrian topology: crossing ':1494034258_c0' across [36730545#0 -36730545#0] has no target.
 Warning: Invalid pedestrian topology: crossing ':442572167_c2' across [37731470#0 -37731470#0] has no target.
 Warning: Invalid pedestrian topology: crossing ':5684339526_c2' across [-37731470#0 37731470#0] has no target.
-Warning: Invalid pedestrian topology: crossing ':7702519729_c2' across [856290143#1] has no target.
+Warning: Invalid pedestrian topology: crossing ':5684339576_c0' across [-856290139#1 856290139#1] has no target.
 Warning: Discarding invalid crossing ':8340918656_c2' at junction '8340918656' with edges [-183423974#0 183423974#0] (no walkingarea found).
 Warning: Speed of straight connection '-953227384_1->163843399#0_1' reduced by 5.48 due to turning radius of 17.45 (length=10.36, angle=50.65).
 Warning: Speed of straight connection '-953227384_1->163843399#0_2' reduced by 5.05 due to turning radius of 19.04 (length=11.03, angle=49.66).
-Warning: 11 total messages of type: Invalid pedestrian topology: crossing '%' across [%] has no target.
+Warning: 12 total messages of type: Invalid pedestrian topology: crossing '%' across [%] has no target.
 Success.
 Warning: Lane '-1106598504_1' is not connected from any incoming edge at junction '10126205550'.
 Warning: Lane '-1196399802_1' is not connected from any incoming edge at junction '7702519729'.

@@ -33,22 +33,22 @@ FOCUS_CORE_ONLY = True
 SCENARIOS = {
     "normal": {
         "label": "Bình thường",
-        "demand": {"motorcycle": 1500, "car": 100, "pedestrian": 1000},
+        "demand": {"motorcycle": 1200, "car": 100, "pedestrian": 1000},
         "dwellRatio": 0.35,
     },
     "morning": {
         "label": "Sáng",
-        "demand": {"motorcycle": 4500, "car": 450, "pedestrian": 5000},
+        "demand": {"motorcycle": 3200, "car": 280, "pedestrian": 2600},
         "dwellRatio": 0.55,
     },
     "noon": {
         "label": "Trưa",
-        "demand": {"motorcycle": 2250, "car": 250, "pedestrian": 1750},
+        "demand": {"motorcycle": 3400, "car": 300, "pedestrian": 2800},
         "dwellRatio": 1.00,
     },
     "afternoon": {
         "label": "Chiều",
-        "demand": {"motorcycle": 2000, "car": 200, "pedestrian": 1500},
+        "demand": {"motorcycle": 3200, "car": 280, "pedestrian": 2600},
         "dwellRatio": 0.40,
     },
 }
@@ -71,13 +71,16 @@ TDN_INTERSECTION_EDGES = frozenset({
     "9990000008",
 })
 MORNING_TARGET_PARKINGS = frozenset({"D3_5", "D7_9", "C7"})
+LIBRARY_ENTRANCE_WAY = "1207082388"
+LIBRARY_APPROACH_WAYS = frozenset({"1207082387", "1206423373", "1206423372", LIBRARY_ENTRANCE_WAY, "596802483"})
 MORNING_TARGET_HALL_WAYS = frozenset({
     "1106598524", "1206838359",  # D3 / D5
     "1106598503", "1106598505", "9990000004", "1445974105",  # D7 / D9
     "1206423371", "1196399767", "1206423374", "596802481", "787639813",  # Thư viện Tạ Quang Bửu
+    "1207082387", "1206423373", "1206423372", LIBRARY_ENTRANCE_WAY, "596802483",
     "1217463137", "1206943175", "1206943178", "1208525185", "1208525186",  # C7
 })
-CAMPUS_INTERNAL_WAYS = HUST_CORRIDOR_WAYS | frozenset({
+CAMPUS_INTERNAL_WAYS = HUST_CORRIDOR_WAYS | LIBRARY_APPROACH_WAYS | frozenset({
     "905363915", "1217463137", "1217463138", "1217463139", "36730545", "179997645", "856290146",
     "183423974", "596802417", "708550654", "1106598502", "1106598504", "1196399806", "1208525181",
     "1206943184", "1206943185", "1445974102", "9990000001", "9990000002", "9990000008",
@@ -113,6 +116,73 @@ TDN_GATE_NO_BRAKE_RADIUS = 25.0
 TDN_GATE_NO_BRAKE_EDGES = frozenset({
     "856290137#0", "856290140#0.56", "856290140#1", "856290140#3", "37731470#4", "-37731470#4", "9990000008",
 })
+
+# Adaptive intersection-crowd spawn throttling thresholds
+TDN_CROWD_VEH_RADIUS = 70.0
+TDN_CROWD_PED_RADIUS = 50.0
+TDN_VEH_SOFT = 45
+TDN_VEH_HARD = 75
+TDN_PED_SOFT = 50
+TDN_PED_HARD = 90
+PENDING_VEH_SOFT = 18
+PENDING_VEH_HARD = 45
+ACTIVE_VEH_SOFT = 160
+ACTIVE_VEH_HARD = 230
+ACTIVE_PED_SOFT = 190
+ACTIVE_PED_HARD = 280
+TOTAL_MOVING_SOFT = 330
+TOTAL_MOVING_HARD = 440
+
+
+def _crowd_scale(count: float, soft: float, hard: float) -> float:
+    if count <= soft:
+        return 1.0
+    if count >= hard:
+        return 0.0
+    return (hard - count) / (hard - soft)
+
+
+def compute_spawn_throttle(entities, pending: int = 0, tdn_center=TDN_CENTER) -> dict[str, float]:
+    """Return smooth deterministic [0.0, 1.0] spawn multipliers based on TĐN crowd and network load."""
+    tx, ty = tdn_center
+    veh_r2 = TDN_CROWD_VEH_RADIUS * TDN_CROWD_VEH_RADIUS
+    ped_r2 = TDN_CROWD_PED_RADIUS * TDN_CROWD_PED_RADIUS
+    active_veh = 0
+    active_ped = 0
+    near_tdn_veh = 0
+    near_tdn_ped = 0
+    for entity in entities:
+        if entity.get("pose") == "sit":
+            continue
+        dx = entity["x"] - tx
+        dy = entity["y"] - ty
+        d2 = dx * dx + dy * dy
+        if entity["type"] == "pedestrian":
+            active_ped += 1
+            if d2 <= ped_r2:
+                near_tdn_ped += 1
+        else:
+            active_veh += 1
+            if d2 <= veh_r2:
+                near_tdn_veh += 1
+    total_moving = active_veh + active_ped
+    total_scale = _crowd_scale(total_moving, TOTAL_MOVING_SOFT, TOTAL_MOVING_HARD)
+    veh_scale = min(
+        _crowd_scale(near_tdn_veh, TDN_VEH_SOFT, TDN_VEH_HARD),
+        _crowd_scale(pending, PENDING_VEH_SOFT, PENDING_VEH_HARD),
+        _crowd_scale(active_veh, ACTIVE_VEH_SOFT, ACTIVE_VEH_HARD),
+        total_scale,
+    )
+    ped_scale = min(
+        _crowd_scale(near_tdn_ped, TDN_PED_SOFT, TDN_PED_HARD),
+        _crowd_scale(active_ped, ACTIVE_PED_SOFT, ACTIVE_PED_HARD),
+        total_scale,
+    )
+    return {
+        "motorcycle": veh_scale,
+        "car": veh_scale,
+        "pedestrian": ped_scale,
+    }
 
 
 def _way_id(edge_id: str) -> str:
@@ -271,31 +341,52 @@ def _moto_route_weight(scenario, route, flow_dir, focus):
             return 6 if tdn_north_South_in else 2
         return 1
     if scenario == "noon":
+        parking_id = route.get("parkingId")
         if (flow_dir == "inbound" and midblock_in) or (flow_dir == "outbound" and midblock_out):
             return 1
         if flow_dir == "inbound":
-            if enters_cong_tdn:
-                return 24 if tdn_north_South_in else 14
-            return 2
+            if subkind == "to_parking" and parking_id in MORNING_TARGET_PARKINGS:
+                if route.get("wrongWay"):
+                    return 14 if tdn_north_South_in else 10
+                if tdn_north_South_in:
+                    return 52
+                return 34
+            if subkind == "to_parking":
+                return 8 if (tdn_north_South_in and enters_cong_tdn) else (5 if enters_cong_tdn else 3)
+            if tdn_north_South_in:
+                return 6 if enters_cong_tdn else 2
+            return 4 if enters_cong_tdn else 2
         if flow_dir == "outbound":
-            if exits_cong_tdn:
-                return 24 if tdn_north_South_out else 14
-            return 2
+            if subkind == "from_parking" and parking_id in MORNING_TARGET_PARKINGS:
+                if tdn_north_South_out:
+                    return 64
+                return 42 if exits_cong_tdn else 28
+            if subkind == "from_parking":
+                return 8 if (tdn_north_South_out and exits_cong_tdn) else (5 if exits_cong_tdn else 3)
+            if tdn_north_South_out:
+                return 6 if exits_cong_tdn else 2
+            return 4 if exits_cong_tdn else 2
         if subkind == "external":
-            return 2 if tdn_north_South_in else 1
+            return 6 if tdn_north_South_in else 2
         return 2
-    # afternoon
+    # afternoon: ngược lại buổi sáng — xe chủ yếu đổ ra từ 3 bãi đỗ D3-D5, D7-D9, C7 qua Cổng TĐN
+    parking_id = route.get("parkingId")
     if flow_dir == "outbound":
         if midblock_out:
             return 1
+        if subkind == "from_parking" and parking_id in MORNING_TARGET_PARKINGS:
+            if tdn_north_South_out:
+                return 105
+            return 65 if exits_cong_tdn else 45
+        if subkind == "from_parking":
+            return 12 if (tdn_north_South_out and exits_cong_tdn) else (8 if exits_cong_tdn else 4)
         if tdn_north_South_out:
-            return 45 if exits_cong_tdn else 3
-        # Ra từ Cổng Trần Đại Nghĩa về hướng TQB / KTX
-        return 22 if exits_cong_tdn else 2
+            return 8 if exits_cong_tdn else 2
+        return 5 if exits_cong_tdn else 2
     if flow_dir == "inbound":
         return 2 if (enters_cong_tdn and not midblock_in) else 1
     if subkind == "external":
-        return 2 if tdn_north_South_in else 1
+        return 6 if tdn_north_South_in else 2
     return 1
 
 
@@ -307,19 +398,24 @@ def _ped_route_weight(scenario, route, flow_dir, focus):
     is_gate = bool(route.get("gateHotspot")) or (focus == "gate_surrounding")
     is_focus_boost = focus in ("ktx", "gate_surrounding")
     is_external = (flow_dir == "external") or (subkind == "external")
+    ways = {_way_id(e) for e in edges}
+    hits_library_door = LIBRARY_ENTRANCE_WAY in ways
     if scenario == "normal":
         if is_external:
             return 2 if is_gate else 1
         if subkind == "campus_midblock_cross":
             return 1
+        if hits_library_door:
+            return 14 if via_cong_tdn else 10
         if flow_dir in ("inbound", "outbound"):
             return 10 if via_cong_tdn else 3
         return 5 if subkind == "campus_walk" else 3
     if scenario == "morning":
         if flow_dir == "inbound":
-            ways = {_way_id(e) for e in edges}
             hits_target_hall = bool(ways & MORNING_TARGET_HALL_WAYS)
             from_target_parking = route.get("parkingId") in MORNING_TARGET_PARKINGS
+            if hits_library_door:
+                return 85 if via_cong_tdn else 75
             if flow_role == "parking_to_hall" and from_target_parking and hits_target_hall:
                 return 65
             if via_cong_tdn and hits_target_hall:
@@ -335,23 +431,51 @@ def _ped_route_weight(scenario, route, flow_dir, focus):
             return 1
         if is_external:
             return 2 if is_gate else 1
-        return 2
+        return 12 if hits_library_door else 2
     if scenario == "noon":
         if flow_dir in ("inbound", "outbound"):
-            return 24 if via_cong_tdn else (4 if is_focus_boost else 3)
+            hits_target_hall = bool(ways & MORNING_TARGET_HALL_WAYS)
+            uses_target_parking = route.get("parkingId") in MORNING_TARGET_PARKINGS
+            if hits_library_door:
+                return 70 if via_cong_tdn else 62
+            if flow_role in ("parking_to_hall", "hall_to_parking") and uses_target_parking and hits_target_hall:
+                return 55
+            if via_cong_tdn and hits_target_hall:
+                return 60
+            if flow_role in ("ktx_to_campus", "campus_to_ktx") and hits_target_hall:
+                return 38
+            if via_cong_tdn:
+                return 30
+            if flow_role in ("ktx_to_campus", "campus_to_ktx"):
+                return 14
+            return 12 if is_focus_boost else 8
         if subkind == "campus_midblock_cross":
-            return 1
-        return 2 if is_external else 3
-    # afternoon
+            return 2
+        if is_external:
+            return 2 if is_gate else 1
+        return 24 if hits_library_door else 10
+    # afternoon: ngược lại buổi sáng — sinh viên từ D3, D9, Thư viện, C7 ùa ra bãi xe, KTX và cổng TĐN
     if flow_dir == "outbound":
+        hits_target_hall = bool(ways & MORNING_TARGET_HALL_WAYS)
+        to_target_parking = route.get("parkingId") in MORNING_TARGET_PARKINGS
+        if hits_library_door:
+            return 85 if via_cong_tdn else 75
+        if flow_role == "hall_to_parking" and to_target_parking and hits_target_hall:
+            return 65
+        if via_cong_tdn and hits_target_hall:
+            return 75
+        if flow_role == "campus_to_ktx" and hits_target_hall:
+            return 45
         if via_cong_tdn:
             return 36
-        return 10 if is_focus_boost else 8
+        if flow_role == "campus_to_ktx":
+            return 16
+        return 14 if is_focus_boost else 10
     if flow_dir == "inbound":
         return 1
     if is_external:
         return 2 if is_gate else 1
-    return 2
+    return 12 if hits_library_door else 2
 
 
 def _is_tdn_intersection_route(route) -> bool:
@@ -457,6 +581,9 @@ class Simulation:
         self.route_pools = {}
         self.origin_choices = {}
         self._campus_walk_routes = []
+        self._non_tdn_campus_walk_routes = []
+        self._spawn_scale = dict.fromkeys(KINDS, 1.0)
+        self._near_tdn_peds = 0
         self._campus_corridor_edges = []
         self._corridor_congested = False
         self._available_ped_vtypes = set()
@@ -509,9 +636,16 @@ class Simulation:
             if route.get("subkind") == "campus_walk"
             for _ in range(max(1, int(ped_override.get(route["id"], scenario_route_weight(self.scenario, "pedestrian", route)))))
         ]
+        non_tdn_campus_walks = [
+            route
+            for route in active_by_kind["pedestrian"]
+            if route.get("subkind") == "campus_walk" and not _is_tdn_intersection_route(route)
+            for _ in range(max(1, int(ped_override.get(route["id"], scenario_route_weight(self.scenario, "pedestrian", route)))))
+        ]
         self.route_pools = route_pools
         self.origin_choices = origin_choices
         self._campus_walk_routes = campus_walks
+        self._non_tdn_campus_walk_routes = non_tdn_campus_walks
 
     def start(self):
         if self.connection:
@@ -820,6 +954,14 @@ class Simulation:
             route = rng.choice(self._campus_walk_routes)
             subkind = route.get("subkind", "campus_walk")
             self.throttled_crossings += 1
+        if (
+            self._near_tdn_peds >= TDN_PED_SOFT
+            and _is_tdn_intersection_route(route)
+            and self._non_tdn_campus_walk_routes
+            and rng.random() < 0.55
+        ):
+            route = rng.choice(self._non_tdn_campus_walk_routes)
+            subkind = route.get("subkind", "campus_walk")
         return route, self._choose_ped_vtype(subkind, rng)
 
     def _update_corridor_congestion(self):
@@ -916,7 +1058,18 @@ class Simulation:
             return
         c = self.connection
         self._step_transition()
-        counts = advance_demand(self.credits, self._current_demand(), STEP)
+        tx, ty = TDN_CENTER
+        ped_r2 = TDN_CROWD_PED_RADIUS * TDN_CROWD_PED_RADIUS
+        self._near_tdn_peds = sum(
+            1 for e in self.entities
+            if e["type"] == "pedestrian"
+            and e.get("pose") != "sit"
+            and (e["x"] - tx) * (e["x"] - tx) + (e["y"] - ty) * (e["y"] - ty) <= ped_r2
+        )
+        self._spawn_scale = compute_spawn_throttle(self.entities, self.pending)
+        cur_demand = self._current_demand()
+        effective_demand = {kind: cur_demand[kind] * self._spawn_scale[kind] for kind in KINDS}
+        counts = advance_demand(self.credits, effective_demand, STEP)
         for kind, count in counts.items():
             for _ in range(count):
                 rng = self.rngs[kind]
@@ -1056,7 +1209,8 @@ class Simulation:
                    "meanSpeed": sum(e["speed"] for e in vehicles) / len(vehicles) if vehicles else 0,
                    "issued": self.issued.copy(), "insertedTotal": self.inserted_total,
                    "arrivedTotal": self.arrived_total, "teleports": self.teleports,
-                   "collisions": self.collisions, "campusCollisions": self.campus_collisions}
+                   "collisions": self.collisions, "campusCollisions": self.campus_collisions,
+                   "spawnScale": {k: round(v, 3) for k, v in self._spawn_scale.items()}}
         transition = None
         if self._transition:
             transition = {

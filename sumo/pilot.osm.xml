@@ -765,6 +765,12 @@
   <node id="11179121112" visible="true" version="1" changeset="141034155" timestamp="2023-09-09T17:41:20Z" user="ItsLouisAnderson" uid="11691953" lat="21.0047408" lon="105.8437640" />
   <node id="11179121113" visible="true" version="1" changeset="141034155" timestamp="2023-09-09T17:41:20Z" user="ItsLouisAnderson" uid="11691953" lat="21.0047301" lon="105.8445268" />
   <node id="11179121114" visible="true" version="1" changeset="141034155" timestamp="2023-09-09T17:41:20Z" user="ItsLouisAnderson" uid="11691953" lat="21.0049311" lon="105.8441609" />
+  <node id="11179121115" visible="true" version="2" changeset="141145926" timestamp="2023-09-12T06:36:59Z" user="ItsLouisAnderson" uid="11691953" lat="21.0046677" lon="105.8441563">
+    <tag k="door" v="automatic" />
+    <tag k="entrance" v="main" />
+    <tag k="level" v="0" />
+  </node>
+  <node id="11179121116" visible="true" version="1" changeset="141034155" timestamp="2023-09-09T17:41:20Z" user="ItsLouisAnderson" uid="11691953" lat="21.0047353" lon="105.8441575" />
   <node id="11179121117" visible="true" version="1" changeset="141034155" timestamp="2023-09-09T17:41:20Z" user="ItsLouisAnderson" uid="11691953" lat="21.0049871" lon="105.8435533" />
   <node id="11179121118" visible="true" version="1" changeset="141034155" timestamp="2023-09-09T17:41:20Z" user="ItsLouisAnderson" uid="11691953" lat="21.0049771" lon="105.8435887" />
   <node id="11179121119" visible="true" version="1" changeset="141034155" timestamp="2023-09-09T17:41:20Z" user="ItsLouisAnderson" uid="11691953" lat="21.0049611" lon="105.8436177" />
@@ -1494,6 +1500,15 @@
     <tag k="sidewalk" v="no" />
     <tag k="name" v="Lối đi bộ nội khu Bách khoa" />
     <tag k="oneway" v="no" />
+    <tag k="foot" v="yes" />
+  </way>
+  <way id="596802483" version="1">
+    <nd ref="11101880531" />
+    <nd ref="5684339576" />
+    <tag k="highway" v="footway" />
+    <tag k="sidewalk" v="no" />
+    <tag k="name" v="Lối đi bộ nội khu Bách khoa" />
+    <tag k="oneway" v="yes" />
     <tag k="foot" v="yes" />
   </way>
   <way id="601455488" version="1">
@@ -2693,6 +2708,24 @@
     <tag k="oneway" v="no" />
     <tag k="foot" v="yes" />
   </way>
+  <way id="1206423372" version="1">
+    <nd ref="11179121112" />
+    <nd ref="11179121116" />
+    <tag k="highway" v="footway" />
+    <tag k="sidewalk" v="no" />
+    <tag k="name" v="Lối đi bộ nội khu Bách khoa" />
+    <tag k="oneway" v="yes" />
+    <tag k="foot" v="yes" />
+  </way>
+  <way id="1206423373" version="1">
+    <nd ref="11179121114" />
+    <nd ref="11179121116" />
+    <tag k="highway" v="footway" />
+    <tag k="sidewalk" v="no" />
+    <tag k="name" v="Lối đi bộ nội khu Bách khoa" />
+    <tag k="oneway" v="yes" />
+    <tag k="foot" v="yes" />
+  </way>
   <way id="1206423374" version="1">
     <nd ref="11186157317" />
     <nd ref="11179121117" />
@@ -2883,6 +2916,24 @@
     <tag k="sidewalk" v="no" />
     <tag k="name" v="Lối đi bộ nội khu Bách khoa" />
     <tag k="oneway" v="no" />
+  </way>
+  <way id="1207082387" version="1">
+    <nd ref="11179121116" />
+    <nd ref="11179121113" />
+    <tag k="highway" v="footway" />
+    <tag k="sidewalk" v="no" />
+    <tag k="name" v="Lối đi bộ nội khu Bách khoa" />
+    <tag k="oneway" v="yes" />
+    <tag k="foot" v="yes" />
+  </way>
+  <way id="1207082388" version="1">
+    <nd ref="11179121116" />
+    <nd ref="11179121115" />
+    <tag k="highway" v="footway" />
+    <tag k="sidewalk" v="no" />
+    <tag k="name" v="Lối đi bộ nội khu Bách khoa" />
+    <tag k="oneway" v="yes" />
+    <tag k="foot" v="yes" />
   </way>
   <way id="1207215781" version="1">
     <nd ref="11179121094" />
