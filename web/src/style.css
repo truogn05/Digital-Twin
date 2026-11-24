@@ -131,9 +131,9 @@ h2 { font-size: 15px; font-weight: 600; }
 .demand-field > span { display: flex; align-items: center; gap: 7px; }
 .demand-field small { color: var(--muted); font-size: 12px; }
 .legend-dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; flex: 0 0 auto; }
-.legend-dot.motorcycle { background: #c48513; }
-.legend-dot.car { background: #277fb4; }
-.legend-dot.pedestrian { background: #39834d; }
+.legend-dot.motorcycle { background: #f6c90e; }
+.legend-dot.car { background: #3f9fea; }
+.legend-dot.pedestrian { background: #58cf55; }
 input[type=number] { width: 88px; padding: 7px 8px; min-height: 36px; text-align: right; color: #25303b; background: #fff; border: 1px solid #bec7d1; border-radius: 4px; font-variant-numeric: tabular-nums; }
 .apply-button { width: 100%; margin-top: 9px; background: #f5f7fa; }
 .field-help { margin-top: 10px; }

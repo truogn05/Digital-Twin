@@ -12,10 +12,7 @@ import {
 } from './buildings.ts';
 import { buildCrosswalksMesh } from './markings.ts';
 import { TrafficLightLayer } from './trafficLights.ts';
-
-const COLORS = { motorcycle: 0xc48513, car: 0x277fb4, pedestrian: 0x39834d };
-const SITTING_COLOR = 0x2b6e5f;
-const INCIDENT_COLOR = 0xdc2626;
+import { AgentRenderer, type AgentPose } from './agentModels.ts';
 
 export class TrafficScene {
   private scene = new THREE.Scene();
@@ -30,15 +27,13 @@ export class TrafficScene {
   private raycaster = new THREE.Raycaster();
   private pointerDownPos = { x: 0, y: 0, time: 0 };
   private trafficLights?: TrafficLightLayer;
-  private batches = new Map<Kind, THREE.InstancedMesh>();
+  private agents = new AgentRenderer();
   private current: Entity[] = [];
   private previous = new Map<string, Entity>();
   private receivedAt = 0;
   private interval = 200;
   private connected = false;
   private paused = true;
-  private object = new THREE.Object3D();
-  private instanceColor = new THREE.Color();
   private frozen?: Entity[];
   private lastHeading = Number.NaN;
   private trafficDirty = true;
@@ -72,7 +67,7 @@ export class TrafficScene {
     this.scene.add(new THREE.HemisphereLight(0xffffff, 0x9ba3ab, 1.8));
     const sunlight = new THREE.DirectionalLight(0xffffff, 2.1);
     sunlight.position.set(-300, 650, 250);
-    this.scene.add(sunlight, this.buildingGroup, this.selectionGroup, this.labelGroup);
+    this.scene.add(sunlight, this.buildingGroup, this.selectionGroup, this.labelGroup, this.agents.group);
     this.renderer.domElement.addEventListener('pointerdown', (e) => {
       if (e.button === 0 && !e.shiftKey) {
         this.pointerDownPos = { x: e.clientX, y: e.clientY, time: performance.now() };
@@ -396,51 +391,22 @@ export class TrafficScene {
   private drawTraffic() {
     if (!this.map) return;
     const nowMs = performance.now();
+    let dt = 0;
     if (!this.paused) {
-      this.chaosTimeSec += Math.min(0.1, Math.max(0, (nowMs - this.lastFrameMs) * 0.001));
+      dt = Math.min(0.1, Math.max(0, (nowMs - this.lastFrameMs) * 0.001));
+      this.chaosTimeSec += dt;
     }
     this.lastFrameMs = nowMs;
     const posedEntities = this.poses();
     const chaoticPoses = computeChaoticPoses(posedEntities, this.map.origin, this.chaosTimeSec);
-    const grouped: Record<Kind, Entity[]> = { car: [], motorcycle: [], pedestrian: [] };
-    posedEntities.forEach((entity) => grouped[entity.type]?.push(entity));
-    for (const kind of ['car', 'motorcycle', 'pedestrian'] as Kind[]) {
-      const entities = grouped[kind];
-      let mesh = this.batches.get(kind);
-      if (!mesh || mesh.instanceMatrix.count < entities.length) {
-        if (mesh) { this.scene.remove(mesh); mesh.geometry.dispose(); (mesh.material as THREE.Material).dispose(); }
-        const geometry = kind === 'pedestrian' ? new THREE.CylinderGeometry(.5, .5, 1, 6) : new THREE.BoxGeometry(1, 1, 1);
-        mesh = new THREE.InstancedMesh(geometry, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .5 }), Math.max(128, 2 ** Math.ceil(Math.log2(entities.length || 1))));
-        mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-        mesh.frustumCulled = false;
-        this.batches.set(kind, mesh); this.scene.add(mesh);
-      }
-      mesh.count = entities.length;
-      entities.forEach((entity, i) => {
-        const pose = chaoticPoses.get(entity.id);
-        let x: number;
-        let z: number;
-        let yaw: number;
-        if (pose) {
-          x = pose.x;
-          z = pose.z;
-          yaw = pose.yaw;
-        } else {
-          [x, z] = bodyPosition(entity, this.map!.origin);
-          yaw = -entity.angle * Math.PI / 180;
-        }
-        const sitting = kind === 'pedestrian' && entity.pose === 'sit';
-        const height = sitting ? 0.98 : kind === 'pedestrian' ? 1.48 : kind === 'car' ? 1.24 : 0.88;
-        this.object.position.set(x, height / 2 + (sitting ? 0.12 : 0.2), z);
-        this.object.rotation.set(0, yaw, 0);
-        this.object.scale.set(sitting ? entity.width * 1.18 : entity.width, height, sitting ? entity.length * 1.18 : entity.length);
-        this.object.updateMatrix(); mesh!.setMatrixAt(i, this.object.matrix);
-        this.instanceColor.setHex(entity.incident ? INCIDENT_COLOR : sitting ? SITTING_COLOR : COLORS[kind]);
-        mesh!.setColorAt(i, this.instanceColor);
-      });
-      mesh.instanceMatrix.needsUpdate = true;
-      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-    }
+    const origin = this.map.origin;
+    const agentPoses: AgentPose[] = posedEntities.map((entity) => {
+      const pose = chaoticPoses.get(entity.id);
+      if (pose) return { entity, x: pose.x, z: pose.z, yaw: pose.yaw };
+      const [x, z] = bodyPosition(entity, origin);
+      return { entity, x, z, yaw: -entity.angle * Math.PI / 180 };
+    });
+    this.agents.update(agentPoses, this.frozen ? 0 : dt);
   }
 
   dispose() {
@@ -448,6 +414,7 @@ export class TrafficScene {
     this.resizeObserver.disconnect();
     this.buildingsLayer?.dispose();
     this.trafficLights?.dispose();
+    this.agents.dispose();
     this.scene.traverse((obj) => {
       const mesh = obj as THREE.Mesh | THREE.Sprite;
       if ('geometry' in mesh && mesh.geometry) mesh.geometry.dispose();

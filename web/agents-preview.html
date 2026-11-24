@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Xem trước mô hình 3D: người đi bộ, xe máy, ô tô</title>
+    <style>
+      html, body { margin: 0; height: 100%; background: #f2f4f6; font-family: system-ui, sans-serif; }
+      #view { position: fixed; inset: 0; }
+      #hud { position: fixed; left: 12px; top: 12px; background: #fffd; padding: 8px 12px; border-radius: 6px; font-size: 13px; color: #25303b; }
+    </style>
+  </head>
+  <body>
+    <div id="view"></div>
+    <div id="hud">Chuột trái: xoay · Chuột phải: kéo · Cuộn: phóng to · <label><input id="sit" type="checkbox" /> Người ngồi</label> <label><input id="incident" type="checkbox" /> Sự cố</label></div>
+    <script type="module" src="/src/agentsPreview.ts"></script>
+  </body>
+</html>
