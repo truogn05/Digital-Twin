@@ -15,6 +15,19 @@
 
 ---
 
+## [2026-11-25 22:37] Dựng lại model người 3D liền khối (người đi bộ, ngồi ghế đá & người lái xe máy)
+- **Yêu cầu / Nguyên nhân**: Model người cũ ghép từ các khối capsule/sphere rời nhau, để lộ khe hở ở cổ, vai–nách, hông và khuỷu/đầu gối; cần dựng lại thành hình khối liền mạch.
+- **Files & Vùng đã sửa**:
+  - `web/src/agentModels.ts` (`lathe`, `curvedLimb`, `buildSeamlessTorsoHead`, `buildPedestrian`, `buildMotorcycle`, `AgentRenderer.drawKind` L109-310 & L486)
+  - `web/src/agentModels.test.ts` *(tạo mới)* — kiểm tra độ liên tục geometry, chiều rộng vai che kín khớp tay và tọa độ hữu hạn cho cả 4 loại tác tử.
+- **Thay đổi chính**:
+  - Thay thân trụ + đầu rời bằng khối điêu khắc `LatheGeometry` liền mạch từ hông → eo → ngực → cầu vai → cổ → đầu (`buildSeamlessTorsoHead`), bổ sung cầu vai ôm trọn đầu khớp tay (`pivot ±0.165` lồng trong vai rộng `±0.24`, góc khép tay `-0.04`).
+  - Dựng tay và chân đứng thuôn mượt (`LatheGeometry`) kèm bàn chân bo tròn lồng sâu trong khớp vai/hông; dựng chân ngồi ghế đá và tay/chân người lái xe máy bằng ống cong liên tục `TubeGeometry` (`curvedLimb`) không còn gãy khúc tại đầu gối/khuỷu tay.
+- **Kiểm chứng**:
+  - `node --experimental-strip-types --test web/src/agentModels.test.ts` → PASS (1/1).
+  - `npm --prefix web run build` → PASS (`tsc --noEmit && vite build`).
+- **Ảnh hưởng / Lưu ý cho phiên sau**: Không.
+
 ## [2026-11-25 18:30] Bật SUMO Sublane + Gap-Seeking cho xe máy/người đi bộ & Thay ngồi đất bằng ghế đá 3 chỗ
 - **Yêu cầu / Nguyên nhân**: (1) Xe máy xếp hàng dọc sau ô tô thiếu thực tế khi vẫn còn chỗ trống; cần xe máy & người đi bộ chủ động đi vào chỗ trống, lộn xộn tự nhiên hơn. (2) Chuyển toàn bộ người ngồi từ ngồi đất sang ngồi trên ghế đá dài 3 chỗ, sắp xếp đối xứng và đều tại Quảng trường Thư viện Tạ Quang Bửu.
 - **Files & Vùng đã sửa**:

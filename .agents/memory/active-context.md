@@ -2,13 +2,12 @@
 
 > **Đọc file này đầu tiên ở mọi phiên làm việc** (giữ ngắn < 80 dòng). Cập nhật sau mỗi lần hoàn thành sửa đổi bằng skill `context-sync`.
 
-- **Cập nhật lần cuối**: 2026-11-25 18:30 (+07:00)
+- **Cập nhật lần cuối**: 2026-11-25 22:37 (+07:00)
 - **Nhánh / Commit gần nhất trước phiên này**: `84ccec2` (`2026-11-24`: *sửa logic giao thông trong sumo*)
 
 ## 1. Lần cuối đã làm gì
-- Bật **SUMO Sublane Model (SL2015)** (`lateral-resolution="0.64"`, `lanechange.overtake-right="true"`, thêm `moto_filter`) kết hợp **gap-seeking** cho xe máy và người đi bộ đang đi trong `web/src/chaosTraffic.ts` để xe máy dàn hàng ngang, lách vào khoảng trống cạnh ô tô/vạch dừng và giao thông tự nhiên, lộn xộn hơn (0 collisions, 0 teleports ở mọi kịch bản + quá tải).
-- Thay thế toàn bộ điểm ngồi đất bằng **30 chiếc ghế đá dài 3 chỗ (`2.2m`, 90 chỗ ngồi)** — trong đó **12 ghế đá (36 chỗ) tại Quảng trường Thư viện Tạ Quang Bửu đối xứng gương tuyệt đối** qua trục lối chính `x = 304.35`.
-- Tạo module `web/src/benches.ts` (`InstancedMesh` ghế đá 3D có tựa lưng) và nâng cấp `web/src/agentModels.ts` với tư thế ngồi ghế gập đầu gối (`seatedLeg`), hông khớp mặt ghế đá (`BENCH_SEAT_TOP_Y`).
+- Dựng lại model người 3D liền khối trong `web/src/agentModels.ts` (`buildSeamlessTorsoHead`, `lathe`, `curvedLimb`) cho người đi bộ, người ngồi ghế đá và người lái xe máy — bỏ hoàn toàn khe hở ở cổ, vai, hông và khớp khuỷu/đầu gối; thêm `web/src/agentModels.test.ts` và build sạch `web/dist/`.
+- Trước đó trong cùng ngày: bật SUMO Sublane SL2015 (`lateral-resolution="0.64"`) + gap-seeking 3D (`chaosTraffic.ts`) và thay toàn bộ điểm ngồi đất bằng 30 ghế đá 3 chỗ (`web/src/benches.ts`, 12 ghế đối xứng tại Thư viện Tạ Quang Bửu).
 
 ## 2. Trạng thái hiện tại của dự án
 - **Backend (`simulation.py`, `run.py`, `scripts/build_network.py`)**: 4 kịch bản (`normal`, `morning`, `noon`, `afternoon`), chuyển tiếp mượt 24s, điều tiết phát sinh xe TĐN, điều khiển đèn TĐN 3 chế độ (`fixed`, `adaptive`, `manual`), SUMO SL2015 sublane (`lateral-resolution="0.64"`), 30 ghế đá / 90 `dwellPoints` khớp `map.json` & `pilot.manifest.json`.

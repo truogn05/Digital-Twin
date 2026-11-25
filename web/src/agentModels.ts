@@ -106,6 +106,72 @@ function limb(a: V3, b: V3, radius: number, color: number): THREE.BufferGeometry
   return paint(g, color);
 }
 
+/** Smooth axisymmetric sculpted solid from [radius, y] profile points (closed caps). */
+function lathe(profile: [number, number][], color: number, segments = 14, scaleZ = 1): THREE.BufferGeometry {
+  const pts = profile.map(([r, y]) => new THREE.Vector2(Math.max(0, r), y));
+  const g = new THREE.LatheGeometry(pts, segments);
+  if (scaleZ !== 1) {
+    g.scale(1, 1, scaleZ);
+    g.computeVertexNormals();
+  }
+  return paint(g, color);
+}
+
+/** Smooth continuous curved tube limb with rounded end caps (seamless elbow/knee bends). */
+function curvedLimb(points: V3[], radius: number, color: number, tubularSegments = 12, radialSegments = 10): THREE.BufferGeometry {
+  const curve = new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p)));
+  const tube = paint(new THREE.TubeGeometry(curve, tubularSegments, radius, radialSegments, false), color);
+  const startCap = ball(radius, points[0], color);
+  const endCap = ball(radius, points[points.length - 1], color);
+  return merge([tube, startCap, endCap]);
+}
+
+/**
+ * Unified, seamless human head + neck + shoulders + torso + pelvis solid
+ * centred around hip height (y = HIP_Y = 0.80) so arms and legs tuck cleanly
+ * inside shoulder and hip sockets with zero visible gaps.
+ */
+function buildSeamlessTorsoHead(color: number): THREE.BufferGeometry {
+  const torso = lathe(
+    [
+      [0.0, 0.71],
+      [0.105, 0.73],
+      [0.155, 0.80],
+      [0.152, 0.89],
+      [0.132, 1.03],
+      [0.156, 1.16],
+      [0.196, 1.26],
+      [0.176, 1.325],
+      [0.095, 1.365],
+      [0.0, 1.385],
+    ],
+    color,
+    16,
+    0.68,
+  );
+  const headAndNeck = lathe(
+    [
+      [0.0, 1.30],
+      [0.088, 1.325],
+      [0.064, 1.375],
+      [0.068, 1.425],
+      [0.114, 1.465],
+      [0.146, 1.525],
+      [0.148, 1.585],
+      [0.124, 1.64],
+      [0.072, 1.68],
+      [0.0, 1.695],
+    ],
+    color,
+    16,
+    1.0,
+  );
+  // Blended shoulder caps bridge the torso cleanly into the arm sockets
+  const shoulderL = ball(0.078, [-0.162, 1.265, 0], color);
+  const shoulderR = ball(0.078, [0.162, 1.265, 0], color);
+  return merge([torso, headAndNeck, shoulderL, shoulderR]);
+}
+
 /** Wheel centred at origin, axle along X: dark tyre, white rim, cross spokes (to make spinning visible). */
 function wheel(radius: number, width: number): THREE.BufferGeometry {
   const tyre = new THREE.CylinderGeometry(radius, radius, width, 18);
@@ -123,25 +189,69 @@ const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 
 function buildPedestrian(): KindModel {
   const c = AGENT_COLORS.pedestrian;
-  const body = merge([
-    ball(0.15, [0, 1.53, 0], c),
-    limb([0, 0.86, 0], [0, 1.3, 0], 0.12, c),
-  ]);
-  const leg = limb([0, 0, 0], [0, -0.72, 0], 0.075, c);
-  // Bent bench-sitting leg: thigh horizontal forward (-Z) on seat + lower leg down to plaza ground
+  const body = buildSeamlessTorsoHead(c);
+  // Tapered seamless leg tucked inside the pelvis socket (pivot at HIP_Y = 0.80)
+  const legShaft = lathe(
+    [
+      [0.0, -0.79],
+      [0.056, -0.78],
+      [0.052, -0.70],
+      [0.062, -0.44],
+      [0.068, -0.32],
+      [0.078, -0.06],
+      [0.076, 0.02],
+      [0.052, 0.068],
+      [0.0, 0.08],
+    ],
+    c,
+    12,
+    1.0,
+  );
+  const foot = roundBox([0.11, 0.075, 0.18], 0.03, [0, -0.76, -0.045], c);
+  const leg = merge([legShaft, foot]);
+
+  // Smooth bent bench-sitting leg (continuous curved thigh -> knee -> shin -> foot)
   const seatedLeg = merge([
-    limb([0, 0, 0], [0, -0.02, -0.34], 0.072, c),
-    limb([0, -0.02, -0.34], [0, -0.45, -0.36], 0.068, c),
+    curvedLimb(
+      [
+        [0, 0.01, 0.02],
+        [0, -0.01, -0.18],
+        [0, -0.045, -0.33],
+        [0, -0.23, -0.36],
+        [0, -0.45, -0.36],
+      ],
+      0.068,
+      c,
+      14,
+      10,
+    ),
+    roundBox([0.11, 0.072, 0.18], 0.028, [0, -0.48, -0.41], c),
   ]);
-  const arm = limb([0, 0, 0], [0, -0.55, 0], 0.062, c);
+
+  // Tapered seamless arm tucked inside the shoulder cap (pivot at ±0.165, 1.265, 0)
+  const arm = lathe(
+    [
+      [0.0, -0.555],
+      [0.046, -0.54],
+      [0.044, -0.46],
+      [0.052, -0.26],
+      [0.064, -0.04],
+      [0.066, 0.015],
+      [0.046, 0.058],
+      [0.0, 0.07],
+    ],
+    c,
+    12,
+    1.0,
+  );
   return {
     nominalLength: 0.5,
     wheelRadius: 1,
     parts: [
       { geometry: body, pivots: [v(0, 0, 0)], anim: 'static' },
-      { geometry: leg, pivots: [v(-0.085, HIP_Y, 0), v(0.085, HIP_Y, 0)], anim: 'leg' },
-      { geometry: seatedLeg, pivots: [v(-0.095, HIP_Y, 0), v(0.095, HIP_Y, 0)], anim: 'seatedLeg' },
-      { geometry: arm, pivots: [v(-0.2, 1.3, 0), v(0.2, 1.3, 0)], anim: 'arm' },
+      { geometry: leg, pivots: [v(-0.082, HIP_Y, 0), v(0.082, HIP_Y, 0)], anim: 'leg' },
+      { geometry: seatedLeg, pivots: [v(-0.088, HIP_Y, 0), v(0.088, HIP_Y, 0)], anim: 'seatedLeg' },
+      { geometry: arm, pivots: [v(-0.165, 1.265, 0), v(0.165, 1.265, 0)], anim: 'arm' },
     ],
   };
 }
@@ -150,6 +260,12 @@ function buildMotorcycle(): KindModel {
   const y = AGENT_COLORS.motorcycle;
   const g = AGENT_COLORS.pedestrian;
   const r = 0.25;
+  // Seamless sculpted rider tilted gently forward toward the handlebars
+  const riderTorso = buildSeamlessTorsoHead(g);
+  riderTorso.translate(0, -HIP_Y, 0);
+  riderTorso.rotateX(-0.22);
+  riderTorso.translate(0, 0.94, 0.28);
+
   const chassis = merge([
     // scooter body
     box([0.34, 0.1, 0.75], [0, 0.33, -0.02], y),
@@ -161,14 +277,34 @@ function buildMotorcycle(): KindModel {
     limb([-0.31, 1.14, -0.43], [0.31, 1.14, -0.43], 0.026, DARK),
     ball(0.075, [0, 0.98, -0.56], HEADLIGHT),
     box([0.2, 0.06, 0.04], [0, 0.62, 0.78], TAILLIGHT),
-    // rider
-    ball(0.15, [0, 1.66, 0.12], g),
-    limb([0, 0.95, 0.3], [0, 1.42, 0.18], 0.14, g),
+    // seamless rider
+    riderTorso,
     ...[-1, 1].flatMap((s) => [
-      limb([0.12 * s, 0.92, 0.28], [0.16 * s, 0.98, -0.1], 0.075, g),
-      limb([0.16 * s, 0.98, -0.1], [0.16 * s, 0.42, -0.18], 0.07, g),
-      limb([0.19 * s, 1.36, 0.2], [0.24 * s, 1.18, -0.08], 0.06, g),
-      limb([0.24 * s, 1.18, -0.08], [0.27 * s, 1.14, -0.4], 0.055, g),
+      curvedLimb(
+        [
+          [0.095 * s, 0.93, 0.27],
+          [0.145 * s, 0.96, 0.06],
+          [0.16 * s, 0.94, -0.10],
+          [0.16 * s, 0.68, -0.15],
+          [0.16 * s, 0.42, -0.18],
+        ],
+        0.068,
+        g,
+        14,
+        10,
+      ),
+      curvedLimb(
+        [
+          [0.16 * s, 1.38, 0.18],
+          [0.21 * s, 1.26, 0.03],
+          [0.24 * s, 1.18, -0.09],
+          [0.27 * s, 1.14, -0.40],
+        ],
+        0.056,
+        g,
+        12,
+        10,
+      ),
     ]),
   ]);
   return {
@@ -347,7 +483,7 @@ export class AgentRenderer {
             case 'wheel': this.euler.set(state.wheel, 0, 0); break;
             case 'leg': this.euler.set(Math.sin(state.phase) * 0.55 * amp * swing, 0, 0); break;
             case 'seatedLeg': this.euler.set(0, 0, 0); break;
-            case 'arm': this.euler.set(sitting ? 0.55 : -Math.sin(state.phase) * 0.5 * amp * swing, 0, sitting ? -0.08 * swing : -0.12 * swing); break;
+            case 'arm': this.euler.set(sitting ? 0.55 : -Math.sin(state.phase) * 0.45 * amp * swing, 0, sitting ? -0.05 * swing : -0.04 * swing); break;
             default: this.euler.set(0, 0, 0);
           }
           this.local.makeRotationFromEuler(this.euler).setPosition(pivot);
