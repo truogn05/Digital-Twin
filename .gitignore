@@ -8,7 +8,9 @@ web/dist/
 .history/
 docs/
 .workbuddy-ai/
-.agents/
 .specify/
 
+# Ghi chú: .agents/ và graphify-out/ được theo dõi (tracked) trong Git để giữ ngữ cảnh & đồ thị mã nguồn.
+graphify-out/cache/
+graphify-out/.graphify_root
 scripts/script.py

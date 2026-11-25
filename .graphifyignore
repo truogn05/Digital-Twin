@@ -1,0 +1,23 @@
+# Exclude bulky generated/data/vendor files from Graphify indexing
+map/
+sumo/
+runs/
+docs/
+web/dist/
+web/public/map.json
+web/package-lock.json
+node_modules/
+.venv/
+__pycache__/
+.history/
+.specify/
+.workbuddy-ai/
+net-build/data/
+net-build/history/
+net-build/backup_original/
+net-build/preview.rou.xml
+net-build/pilot.routes.preview.json
+net-build/custom_routes.xml
+way-id-map.html
+network-temp.html
+scripts/script.py
