@@ -236,5 +236,84 @@ test('RoadSurfaceMask loads real map.json and separates Tran Dai Nghia asphalt f
   // Tran Dai Nghia southbound lane 1231582014#2_1 at (457.62, 616.0) is asphalt; sidewalk 1231582014#2_0 at (455.02, 616.0) is sidewalk
   assert.equal(mask.isDrivableWorld(457.62 - ox, -(616.0 - oy)), true, 'Expected TDN carriageway to be drivable');
   assert.equal(mask.isDrivableWorld(455.02 - ox, -(616.0 - oy)), false, 'Expected TDN sidewalk to be non-drivable');
+  assert.equal(mask.isWalkableWorld(455.02 - ox, -(616.0 - oy)), true, 'Expected TDN sidewalk to be walkable');
+});
+
+test('approaching motorcycle proactively steers into open lateral gap beside a stopped car ahead', () => {
+  const carAhead: Entity = {
+    id: 'car_stopped_ahead',
+    type: 'car',
+    x: 100.0,
+    y: 204.0,
+    angle: 0,
+    length: 3.8,
+    width: 1.52,
+    speed: 0.0,
+  };
+  const bikeBehind: Entity = {
+    id: 'motorcycle_gap_seeker',
+    type: 'motorcycle',
+    x: 100.0,
+    y: 200.0,
+    angle: 0,
+    length: 1.6,
+    width: 0.56,
+    speed: 4.5,
+  };
+
+  const poses = computeChaoticPoses([carAhead, bikeBehind], ORIGIN, 0.5);
+  const carPose = poses.get(carAhead.id)!;
+  const bikePose = poses.get(bikeBehind.id)!;
+  assert.ok(
+    Math.abs(bikePose.x - carPose.x) > 0.65,
+    `Expected approaching motorcycle to shift into open gap beside stopped car, got dx=${Math.abs(bikePose.x - carPose.x).toFixed(2)}m`,
+  );
+});
+
+test('walking pedestrians spread and dodge oncoming walkers while sitting bench pedestrians stay anchored', () => {
+  const walkerNorth: Entity = {
+    id: 'ped_walk_n',
+    type: 'pedestrian',
+    x: 100.0,
+    y: 200.0,
+    angle: 0,
+    length: 0.42,
+    width: 0.42,
+    speed: 1.35,
+  };
+  const walkerSouth: Entity = {
+    id: 'ped_walk_s',
+    type: 'pedestrian',
+    x: 100.0,
+    y: 201.5,
+    angle: 180,
+    length: 0.42,
+    width: 0.42,
+    speed: 1.35,
+  };
+  const sitter: Entity = {
+    id: 'dwell_001',
+    type: 'pedestrian',
+    x: 105.0,
+    y: 205.0,
+    angle: 180,
+    length: 0.42,
+    width: 0.42,
+    speed: 0.0,
+    pose: 'sit',
+  };
+
+  const poses = computeChaoticPoses([walkerNorth, walkerSouth, sitter], ORIGIN, 1.0);
+  const pN = poses.get(walkerNorth.id)!;
+  const pS = poses.get(walkerSouth.id)!;
+  assert.ok(
+    Math.abs(pN.x - pS.x) > 0.25,
+    `Expected oncoming pedestrians to step laterally into open space, got dx=${Math.abs(pN.x - pS.x).toFixed(2)}m`,
+  );
+
+  const pSit = poses.get(sitter.id)!;
+  assert.equal(pSit.x, 5.0);
+  assert.equal(pSit.z, -5.0);
+  assert.ok(Math.abs(pSit.yaw - (-Math.PI)) < 1e-6);
 });
 

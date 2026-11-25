@@ -1122,42 +1122,67 @@ def write_config():
         types, "vType", id="car", vClass="passenger", color="0,160,255",
         length="3.8", width="1.52", minGap="0.75", tau="0.90",
         accel="2.4", decel="4.5", sigma="0.25", maxSpeed="11.5", speedDev="0.12",
-        lcSpeedGain="1.4", lcCooperative="0.7", jmTimegapMinor="1.8",
+        latAlignment="center", minGapLat="0.30", maxSpeedLat="0.8",
+        lcSpeedGain="1.4", lcCooperative="0.7", lcSublane="0.5", lcPushy="0.0",
+        lcStrategic="2.5", jmTimegapMinor="1.8", jmCrossingGap="3.0",
     )
     ET.SubElement(
         types, "vType", id="motorcycle", vClass="motorcycle", color="255,185,35",
-        length="1.6", width="0.56", minGap="0.40", tau="0.65",
-        accel="3.0", decel="4.8", sigma="0.28", maxSpeed="11.5", speedDev="0.15",
-        lcSpeedGain="1.8", lcCooperative="0.6", lcKeepRight="0.0", jmTimegapMinor="1.8",
+        length="1.6", width="0.56", minGap="0.40", tau="0.68",
+        accel="3.0", decel="4.8", sigma="0.32", maxSpeed="11.5", speedDev="0.16",
+        latAlignment="nice", minGapLat="0.38", maxSpeedLat="1.2",
+        lcSpeedGain="3.0", lcCooperative="0.7", lcKeepRight="0.0",
+        lcSublane="1.8", lcPushy="0.0", lcAssertive="1.0",
+        lcStrategic="3.0", lcOvertakeRight="1.0",
+        jmTimegapMinor="1.8", jmCrossingGap="3.0",
     )
     ET.SubElement(
         types, "vType", id="moto_fast", vClass="motorcycle", color="255,185,35",
-        length="1.6", width="0.56", minGap="0.40", tau="0.60",
-        accel="3.4", decel="5.0", sigma="0.25", maxSpeed="13.2", speedDev="0.14",
-        lcSpeedGain="2.4", lcCooperative="0.5", lcKeepRight="0.0", jmTimegapMinor="1.8",
+        length="1.6", width="0.56", minGap="0.40", tau="0.68",
+        accel="3.4", decel="4.8", sigma="0.30", maxSpeed="13.2", speedDev="0.16",
+        latAlignment="nice", minGapLat="0.38", maxSpeedLat="1.2",
+        lcSpeedGain="3.8", lcCooperative="0.7", lcKeepRight="0.0",
+        lcSublane="1.8", lcPushy="0.0", lcAssertive="1.0",
+        lcStrategic="3.0", lcOvertakeRight="1.0",
+        jmTimegapMinor="1.8", jmCrossingGap="3.0",
+    )
+    ET.SubElement(
+        types, "vType", id="moto_filter", vClass="motorcycle", color="255,185,35",
+        length="1.6", width="0.56", minGap="0.40", tau="0.68",
+        accel="3.2", decel="4.8", sigma="0.34", maxSpeed="12.0", speedDev="0.16",
+        latAlignment="compact", minGapLat="0.38", maxSpeedLat="1.2",
+        lcSpeedGain="3.5", lcCooperative="0.7", lcKeepRight="0.0",
+        lcSublane="1.8", lcPushy="0.0", lcAssertive="1.0",
+        lcStrategic="3.0", lcOvertakeRight="1.0",
+        jmTimegapMinor="1.8", jmCrossingGap="3.0",
     )
     ET.SubElement(
         types, "vType", id="moto_slow", vClass="motorcycle", color="255,185,35",
-        length="1.6", width="0.56", minGap="0.50", tau="0.75",
-        accel="2.2", decel="4.2", sigma="0.32", maxSpeed="8.8", speedDev="0.12",
-        lcCooperative="0.7", jmTimegapMinor="1.8",
+        length="1.6", width="0.56", minGap="0.40", tau="0.68",
+        accel="2.3", decel="4.8", sigma="0.36", maxSpeed="8.8", speedDev="0.16",
+        latAlignment="right", minGapLat="0.38", maxSpeedLat="1.2",
+        lcSpeedGain="1.6", lcCooperative="0.7", lcKeepRight="0.0",
+        lcSublane="1.8", lcPushy="0.0", lcAssertive="1.0",
+        lcStrategic="3.0", lcOvertakeRight="1.0",
+        jmTimegapMinor="1.8", jmCrossingGap="3.0",
     )
-    ET.SubElement(types, "vType", id="pedestrian", vClass="pedestrian", color="70,210,160", maxSpeed="1.4")
-    ET.SubElement(types, "vType", id="ped_normal", vClass="pedestrian", color="70,210,160", maxSpeed="1.35", speedDev="0.12")
-    ET.SubElement(types, "vType", id="ped_fast", vClass="pedestrian", color="70,210,160", maxSpeed="1.65", speedDev="0.15")
-    ET.SubElement(types, "vType", id="ped_slow", vClass="pedestrian", color="70,210,160", maxSpeed="1.05", speedDev="0.10")
-    ET.SubElement(types, "vType", id="ped_jaywalker", vClass="pedestrian", color="70,210,160", maxSpeed="1.45", speedDev="0.12", jmTimegapMinor="1.1")
-    ET.SubElement(types, "vType", id="ped_rash", vClass="pedestrian", color="70,210,160", maxSpeed="1.6", speedDev="0.12", jmTimegapMinor="0.75")
+    ET.SubElement(types, "vType", id="pedestrian", vClass="pedestrian", color="70,210,160", maxSpeed="1.4", width="0.44", minGap="0.25")
+    ET.SubElement(types, "vType", id="ped_normal", vClass="pedestrian", color="70,210,160", maxSpeed="1.35", speedDev="0.14", width="0.44", minGap="0.25")
+    ET.SubElement(types, "vType", id="ped_fast", vClass="pedestrian", color="70,210,160", maxSpeed="1.65", speedDev="0.16", width="0.44", minGap="0.24")
+    ET.SubElement(types, "vType", id="ped_slow", vClass="pedestrian", color="70,210,160", maxSpeed="1.05", speedDev="0.12", width="0.44", minGap="0.28")
+    ET.SubElement(types, "vType", id="ped_jaywalker", vClass="pedestrian", color="70,210,160", maxSpeed="1.45", speedDev="0.12", width="0.44", minGap="0.24", jmTimegapMinor="1.1")
+    ET.SubElement(types, "vType", id="ped_rash", vClass="pedestrian", color="70,210,160", maxSpeed="1.6", speedDev="0.12", width="0.44", minGap="0.24", jmTimegapMinor="0.75")
     xml_write(ROOT / "sumo/pilot.types.rou.xml", types)
     config = ET.Element("configuration")
     for section, values in {
         "input": {"net-file": "pilot.net.xml", "route-files": "pilot.types.rou.xml"},
         "time": {"step-length": "0.2"},
         "processing": {
-            "lanechange.duration": "1.4",
+            "lateral-resolution": "0.64",
+            "lanechange.overtake-right": "true",
             "pedestrian.model": "striping",
-            "pedestrian.striping.stripe-width": "0.55",
-            "pedestrian.striping.dawdling": "0.2",
+            "pedestrian.striping.stripe-width": "0.52",
+            "pedestrian.striping.dawdling": "0.28",
             "pedestrian.striping.jamtime": "60",
             "collision.action": "warn",
             "collision.check-junctions": "true",
@@ -2836,77 +2861,131 @@ def build_visual_net():
         return visual_imported, visual_net
 
 
-def _sample_dwell_points(plaza_polys, context, blocked_geom):
-    """Sample deterministic clustered sitting coordinates inside HUST courtyard plazas."""
-    rng = random.Random(20261113)
-    placed = []
-    targets = {
-        "1196399763": 32,  # Quang truong Ta Quang Buu (~18 sang, ~32 trua, ~11-13 chieu/binh thuong)
-        "1219188529": 22,  # Quang truong C1
-        "1219188528": 14,  # Quang truong nga 5
-        "1206838358": 12,  # San truoc giang duong / TQB
-        "1207215772": 10,
-        "1207479209": 10,
+BENCH_LENGTH = 2.2
+BENCH_DEPTH = 0.56
+BENCH_SEAT_OFFSETS = (-0.68, 0.0, 0.68)
+BENCH_SEAT_FORWARD = 0.04
+
+
+def _bench_footprint(bx, by, angle_deg, length=BENCH_LENGTH, depth=BENCH_DEPTH, pad=0.16):
+    rad = math.radians(angle_deg)
+    fx, fy = math.sin(rad), math.cos(rad)
+    rx, ry = math.cos(rad), -math.sin(rad)
+    hl = length * 0.5 + pad
+    hd = depth * 0.5 + pad
+    return Polygon([
+        (bx - rx * hl - fx * hd, by - ry * hl - fy * hd),
+        (bx + rx * hl - fx * hd, by + ry * hl - fy * hd),
+        (bx + rx * hl + fx * hd, by + ry * hl + fy * hd),
+        (bx - rx * hl + fx * hd, by - ry * hl + fy * hd),
+    ])
+
+
+def _bench_seat_points(bench):
+    bx, by = bench["x"], bench["y"]
+    ang = bench["angle"]
+    rad = math.radians(ang)
+    fx, fy = math.sin(rad), math.cos(rad)
+    rx, ry = math.cos(rad), -math.sin(rad)
+    seats = []
+    for seat_idx, offset in enumerate(BENCH_SEAT_OFFSETS):
+        sx = bx + rx * offset + fx * BENCH_SEAT_FORWARD
+        sy = by + ry * offset + fy * BENCH_SEAT_FORWARD
+        seats.append({
+            "x": round(sx, 2),
+            "y": round(sy, 2),
+            "angle": round(ang, 1),
+            "zone": bench["zone"],
+            "benchId": bench["id"],
+            "seatIndex": seat_idx,
+        })
+    return seats
+
+
+def _build_plaza_benches_and_dwell_points(plaza_polys, context, blocked_geom):
+    """Place symmetric, evenly spaced 3-seat stone benches across campus plazas and derive all sitting points from them."""
+    benches = []
+    dwell_points = []
+    lib_cx = 304.35
+    # Symmetric paired specs guarantee mirror balance across the main plaza axes.
+    symmetric_pair_specs = {
+        # Quang truong Thu vien Ta Quang Buu: 12 benches (36 seats) strictly symmetric about the main entrance axis x=304.35
+        "1196399763": [
+            # Front promenade row facing South (180 deg) toward central cross walkway & library facade
+            ((lib_cx - 7.5, 577.3, 180.0), (lib_cx + 7.5, 577.3, 180.0)),
+            ((lib_cx - 14.5, 577.3, 180.0), (lib_cx + 14.5, 577.3, 180.0)),
+            ((lib_cx - 21.5, 577.3, 180.0), (lib_cx + 21.5, 577.3, 180.0)),
+            # Back lawn row facing South (180 deg), symmetrically staggered
+            ((lib_cx - 11.0, 587.4, 180.0), (lib_cx + 11.0, 587.4, 180.0)),
+            ((lib_cx - 18.0, 587.4, 180.0), (lib_cx + 18.0, 587.4, 180.0)),
+            # Central promenade pair flanking the main north-south walkway facing inward
+            ((lib_cx - 4.4, 582.5, 90.0), (lib_cx + 4.4, 582.5, 270.0)),
+        ],
+        # Quang truong C1: 8 benches (24 seats) in two symmetric rows facing inward
+        "1219188529": [
+            ((184.0, 718.0, 90.0), (208.0, 718.0, 270.0)),
+            ((184.0, 736.0, 90.0), (208.0, 736.0, 270.0)),
+            ((184.0, 754.0, 90.0), (208.0, 754.0, 270.0)),
+            ((184.0, 772.0, 90.0), (208.0, 772.0, 270.0)),
+        ],
+        # Quang truong nga 5: 4 benches (12 seats) facing inward symmetrically
+        "1219188528": [
+            ((190.5, 650.0, 90.0), (202.5, 650.0, 270.0)),
+            ((190.5, 658.0, 90.0), (202.5, 658.0, 270.0)),
+        ],
     }
+    # Evenly spaced linear row specs for narrower strip plazas
+    linear_row_specs = {
+        "1206838358": [
+            (372.0, 588.2, 180.0), (384.0, 588.2, 180.0),
+            (396.0, 588.2, 180.0), (408.0, 588.2, 180.0),
+        ],
+        "1207215772": [
+            (128.0, 573.2, 0.0), (138.0, 573.2, 0.0), (148.0, 573.2, 0.0),
+        ],
+        "1207479209": [
+            (114.0, 679.2, 0.0), (128.0, 679.2, 0.0), (142.0, 679.2, 0.0),
+        ],
+    }
+
+    def add_bench(wid, zone_idx, bx, by, ang):
+        bench = {
+            "id": f"bench_{wid}_{zone_idx:02d}",
+            "x": round(bx, 2),
+            "y": round(by, 2),
+            "angle": round(ang % 360.0, 1),
+            "length": BENCH_LENGTH,
+            "seats": len(BENCH_SEAT_OFFSETS),
+            "zone": wid,
+        }
+        benches.append(bench)
+        dwell_points.extend(_bench_seat_points(bench))
+
     for wid, raw_poly in sorted(plaza_polys):
         safe = raw_poly.intersection(context).difference(blocked_geom)
         if safe.is_empty or safe.area < 8.0:
             continue
-        pieces = [safe] if safe.geom_type == "Polygon" else [g for g in getattr(safe, "geoms", []) if g.geom_type == "Polygon"]
-        pieces = sorted((p for p in pieces if p.area >= 8.0), key=lambda p: p.area, reverse=True)
-        if not pieces:
-            continue
-        goal = targets.get(wid, 10)
-        is_library_plaza = wid == "1196399763"
-        anchor_gap = 4.2 if is_library_plaza else 5.5
-        anchors = []
-        candidates = []
-        for piece in pieces:
-            minx, miny, maxx, maxy = piece.bounds
-            min_step = 2.6 if is_library_plaza else 3.5
-            step = max(min_step, min(7.0, math.sqrt(piece.area / max(4, goal))))
-            x = minx + step * 0.5
-            while x <= maxx:
-                y = miny + step * 0.5
-                while y <= maxy:
-                    pt = Point(x + rng.uniform(-0.8, 0.8), y + rng.uniform(-0.8, 0.8))
-                    if piece.contains(pt) and piece.exterior.distance(pt) >= (0.9 if is_library_plaza else 1.2):
-                        candidates.append(pt)
-                    y += step
-                x += step
-        rng.shuffle(candidates)
-        for pt in candidates:
-            if all(pt.distance(a) >= anchor_gap for a in anchors):
-                anchors.append(pt)
-            if len(anchors) * (3 if is_library_plaza else 4) >= goal + 10:
-                break
-        if not anchors:
-            for piece in pieces[:3]:
-                rp = piece.representative_point()
-                if piece.contains(rp):
-                    anchors.append(rp)
-        zone_count = 0
-        for anchor in anchors:
-            if zone_count >= goal:
-                break
-            group_size = rng.randint(2, 4) if is_library_plaza else rng.randint(3, 5)
-            base_ang = rng.uniform(0.0, math.tau)
-            for idx in range(group_size * 3):
-                if zone_count >= goal:
-                    break
-                ang = base_ang + (idx * math.tau / group_size) + rng.uniform(-0.28, 0.28)
-                rad = rng.uniform(0.95, 2.05)
-                px = anchor.x + math.cos(ang) * rad
-                py = anchor.y + math.sin(ang) * rad
-                cand = Point(px, py)
-                if not safe.contains(cand):
-                    continue
-                if any(math.hypot(px - q["x"], py - q["y"]) < 0.88 for q in placed):
-                    continue
-                face_deg = round(math.degrees(math.atan2(anchor.y - py, anchor.x - px)) % 360.0, 1)
-                placed.append({"x": round(px, 2), "y": round(py, 2), "angle": face_deg, "zone": wid})
-                zone_count += 1
-    return placed
+        zone_idx = 0
+        if wid in symmetric_pair_specs:
+            for left_spec, right_spec in symmetric_pair_specs[wid]:
+                l_fp = _bench_footprint(*left_spec)
+                r_fp = _bench_footprint(*right_spec)
+                if safe.covers(l_fp) and safe.covers(r_fp):
+                    add_bench(wid, zone_idx, *left_spec)
+                    zone_idx += 1
+                    add_bench(wid, zone_idx, *right_spec)
+                    zone_idx += 1
+        elif wid in linear_row_specs:
+            for spec in linear_row_specs[wid]:
+                if safe.covers(_bench_footprint(*spec)):
+                    add_bench(wid, zone_idx, *spec)
+                    zone_idx += 1
+    return benches, dwell_points
+
+
+def _sample_dwell_points(plaza_polys, context, blocked_geom):
+    _, dwell_points = _build_plaza_benches_and_dwell_points(plaza_polys, context, blocked_geom)
+    return dwell_points
 
 
 def export_map(net):
@@ -3175,7 +3254,7 @@ def export_map(net):
         parking_union.buffer(1.5),
         *[Point(tx, ty).buffer(0.9) for tx, ty in tree_pts],
     ])
-    data["dwellPoints"] = _sample_dwell_points(campus_plaza_polys, context, dwell_blocked)
+    data["benches"], data["dwellPoints"] = _build_plaza_benches_and_dwell_points(campus_plaza_polys, context, dwell_blocked)
     px, py = net.convertLonLat2XY(105.841615, 21.005055)
     data["parabol"] = {"x": round(px, 2), "y": round(py, 2), "span": 21.5, "angle": 0}
     for text, lon, lat in [("Đại học Bách khoa Hà Nội",105.8431,21.0055), ("Đại học Xây dựng Hà Nội",105.8436,21.0028), ("Trần Đại Nghĩa",105.84565,21.0058), ("Tạ Quang Bửu",105.8473,21.006), ("Lê Thanh Nghị",105.8442,21.00181), ("Đại Cồ Việt",105.8459,21.00805), ("Giải Phóng",105.8414,21.0033)]:
@@ -3193,7 +3272,7 @@ def export_map(net):
     save_json(ROOT / "web/public/map.json", data)
     if (ROOT / "web/dist").exists():
         save_json(ROOT / "web/dist/map.json", data)
-    return {key: len(data[key]) for key in ("roads", "surfaces", "barriers", "junctions", "buildings", "water", "land", "signals", "crosswalks", "signalAssemblies", "dwellPoints")}
+    return {key: len(data[key]) for key in ("roads", "surfaces", "barriers", "junctions", "buildings", "water", "land", "signals", "crosswalks", "signalAssemblies", "benches", "dwellPoints")}
 
 
 def main():

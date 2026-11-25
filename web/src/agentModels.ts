@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { BENCH_SEAT_TOP_Y } from './benches.ts';
 import type { Entity, Kind } from './types.ts';
 
 /**
@@ -8,7 +9,7 @@ import type { Entity, Kind } from './types.ts';
  * (green stick figure, yellow scooter with a green rider, blue sedan) plus
  * simple procedural animation:
  *  - pedestrians swing arms/legs proportional to walking speed and bob slightly,
- *    sitting pedestrians sit on the ground with legs stretched forward;
+ *    sitting pedestrians sit upright on stone plaza benches with bent knees;
  *  - scooters and cars roll their wheels according to speed and have a subtle
  *    suspension bob.
  *
@@ -29,11 +30,12 @@ const INCIDENT_TINT = 0xdc2626;
 
 const VEHICLE_GROUND_Y = 0.09;
 const PED_GROUND_Y = 0.145;
-const SIT_GROUND_Y = 0.045;
 const STRIDE_LENGTH = 1.4; // metres per full walk cycle (two steps)
 const HIP_Y = 0.8;
+// Hip centre rests right on top of the stone bench seat (thigh radius 0.07m)
+const SIT_HIP_WORLD_Y = BENCH_SEAT_TOP_Y + 0.068;
 
-type Anim = 'static' | 'wheel' | 'leg' | 'arm';
+type Anim = 'static' | 'wheel' | 'leg' | 'seatedLeg' | 'arm';
 type V3 = [number, number, number];
 
 export interface AgentPose { entity: Entity; x: number; z: number; yaw: number }
@@ -126,6 +128,11 @@ function buildPedestrian(): KindModel {
     limb([0, 0.86, 0], [0, 1.3, 0], 0.12, c),
   ]);
   const leg = limb([0, 0, 0], [0, -0.72, 0], 0.075, c);
+  // Bent bench-sitting leg: thigh horizontal forward (-Z) on seat + lower leg down to plaza ground
+  const seatedLeg = merge([
+    limb([0, 0, 0], [0, -0.02, -0.34], 0.072, c),
+    limb([0, -0.02, -0.34], [0, -0.45, -0.36], 0.068, c),
+  ]);
   const arm = limb([0, 0, 0], [0, -0.55, 0], 0.062, c);
   return {
     nominalLength: 0.5,
@@ -133,6 +140,7 @@ function buildPedestrian(): KindModel {
     parts: [
       { geometry: body, pivots: [v(0, 0, 0)], anim: 'static' },
       { geometry: leg, pivots: [v(-0.085, HIP_Y, 0), v(0.085, HIP_Y, 0)], anim: 'leg' },
+      { geometry: seatedLeg, pivots: [v(-0.095, HIP_Y, 0), v(0.095, HIP_Y, 0)], anim: 'seatedLeg' },
       { geometry: arm, pivots: [v(-0.2, 1.3, 0), v(0.2, 1.3, 0)], anim: 'arm' },
     ],
   };
@@ -300,14 +308,18 @@ export class AgentRenderer {
       if (kind === 'pedestrian') {
         amp = sitting ? 0 : clamp(speed / 0.5, 0, 1);
         if (!sitting) state.phase += speed * dt * (Math.PI * 2 / STRIDE_LENGTH);
-        bob = sitting ? -(HIP_Y - 0.1) : Math.abs(Math.cos(state.phase)) * 0.035 * amp;
+        bob = sitting ? 0 : Math.abs(Math.cos(state.phase)) * 0.035 * amp;
       } else {
         amp = clamp(speed / 4, 0, 1);
         state.wheel -= speed * dt / (model.wheelRadius * scale);
         bob = Math.sin(this.time * 9 + state.seed * Math.PI * 2) * (kind === 'car' ? 0.012 : 0.01) * amp;
       }
 
-      const baseGroundY = sitting ? SIT_GROUND_Y : kind === 'pedestrian' ? PED_GROUND_Y : VEHICLE_GROUND_Y;
+      const baseGroundY = sitting
+        ? SIT_HIP_WORLD_Y - HIP_Y
+        : kind === 'pedestrian'
+          ? PED_GROUND_Y
+          : VEHICLE_GROUND_Y;
       this.pos.set(pose.x, baseGroundY + bob, pose.z);
       this.quat.setFromAxisAngle(this.yAxis, pose.yaw);
       this.scl.setScalar(scale);
@@ -319,17 +331,27 @@ export class AgentRenderer {
       for (const part of model.parts) {
         const mesh = part.mesh!;
         const tint = part.tint!;
+        const hidePart =
+          (part.anim === 'leg' && sitting) ||
+          (part.anim === 'seatedLeg' && !sitting);
         part.pivots.forEach((pivot, j) => {
+          const index = i * part.pivots.length + j;
+          if (hidePart) {
+            this.world.makeScale(0, 0, 0);
+            mesh.setMatrixAt(index, this.world);
+            tint.setXYZW(index, 0, 0, 0, 0);
+            return;
+          }
           const swing = j === 0 ? 1 : -1; // left / right in anti-phase
           switch (part.anim) {
             case 'wheel': this.euler.set(state.wheel, 0, 0); break;
-            case 'leg': this.euler.set(sitting ? Math.PI / 2 : Math.sin(state.phase) * 0.55 * amp * swing, 0, 0); break;
-            case 'arm': this.euler.set(sitting ? -0.4 : -Math.sin(state.phase) * 0.5 * amp * swing, 0, -0.12 * swing); break;
+            case 'leg': this.euler.set(Math.sin(state.phase) * 0.55 * amp * swing, 0, 0); break;
+            case 'seatedLeg': this.euler.set(0, 0, 0); break;
+            case 'arm': this.euler.set(sitting ? 0.55 : -Math.sin(state.phase) * 0.5 * amp * swing, 0, sitting ? -0.08 * swing : -0.12 * swing); break;
             default: this.euler.set(0, 0, 0);
           }
           this.local.makeRotationFromEuler(this.euler).setPosition(pivot);
           this.world.multiplyMatrices(this.base, this.local);
-          const index = i * part.pivots.length + j;
           mesh.setMatrixAt(index, this.world);
           if (tintColor) tint.setXYZW(index, tintColor.r, tintColor.g, tintColor.b, tintMix);
           else tint.setXYZW(index, 0, 0, 0, 0);

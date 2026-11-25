@@ -432,15 +432,37 @@ class NetworkCoverageTests(unittest.TestCase):
 
     def test_campus_dwell_points_valid_and_present_in_map_and_manifest(self):
         manifest = json.loads((ROOT / "sumo/pilot.manifest.json").read_text(encoding="utf-8"))
+        benches = self.map.get("benches", [])
         dwell = self.map.get("dwellPoints", [])
-        self.assertGreaterEqual(len(dwell), 50)
+        self.assertGreaterEqual(len(benches), 25)
+        self.assertGreaterEqual(len(dwell), 75)
         self.assertEqual(dwell, manifest.get("dwellPoints", []))
+        bench_by_id = {b["id"]: b for b in benches}
+        self.assertEqual(len(bench_by_id), len(benches))
+        for b in benches:
+            self.assertEqual(b.get("seats"), 3)
+            self.assertAlmostEqual(b.get("length", 0.0), 2.2, places=2)
         buildings = unary_union([Polygon(b["polygons"][0], b["polygons"][1:]) for b in self.map["buildings"] if b.get("polygons")])
         for pt in dwell:
             self.assertIn("x", pt)
             self.assertIn("y", pt)
             self.assertIn("angle", pt)
+            self.assertIn("benchId", pt, f"Ground sitting point without bench: {pt}")
+            self.assertIn(pt["benchId"], bench_by_id, f"Unknown benchId: {pt}")
+            bench = bench_by_id[pt["benchId"]]
+            self.assertLessEqual(math.hypot(pt["x"] - bench["x"], pt["y"] - bench["y"]), bench["length"] * 0.5)
             self.assertFalse(buildings.contains(Point(pt["x"], pt["y"])), f"Dwell point inside building: {pt}")
+
+        lib_benches = [b for b in benches if b.get("zone") == "1196399763"]
+        self.assertGreaterEqual(len(lib_benches), 10)
+        self.assertEqual(len(lib_benches) % 2, 0, "Library benches must be arranged in symmetric pairs")
+        axis_x = sum(b["x"] for b in lib_benches) / len(lib_benches)
+        for b in lib_benches:
+            mirror_x = 2 * axis_x - b["x"]
+            self.assertTrue(
+                any(abs(o["x"] - mirror_x) < 0.05 and abs(o["y"] - b["y"]) < 0.05 for o in lib_benches if o["id"] != b["id"]),
+                f"Library bench {b} has no mirror counterpart across x={axis_x:.2f}",
+            )
 
     def test_every_route_has_valid_directional_metadata_and_external_isolation(self):
         for category, routes in self.pools.items():

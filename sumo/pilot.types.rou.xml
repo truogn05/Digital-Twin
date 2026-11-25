@@ -1,13 +1,14 @@
 <?xml version='1.0' encoding='utf-8'?>
 <routes>
-  <vType id="car" vClass="passenger" color="0,160,255" length="3.8" width="1.52" minGap="0.75" tau="0.90" accel="2.4" decel="4.5" sigma="0.25" maxSpeed="11.5" speedDev="0.12" lcSpeedGain="1.4" lcCooperative="0.7" jmTimegapMinor="1.8" />
-  <vType id="motorcycle" vClass="motorcycle" color="255,185,35" length="1.6" width="0.56" minGap="0.40" tau="0.65" accel="3.0" decel="4.8" sigma="0.28" maxSpeed="11.5" speedDev="0.15" lcSpeedGain="1.8" lcCooperative="0.6" lcKeepRight="0.0" jmTimegapMinor="1.8" />
-  <vType id="moto_fast" vClass="motorcycle" color="255,185,35" length="1.6" width="0.56" minGap="0.40" tau="0.60" accel="3.4" decel="5.0" sigma="0.25" maxSpeed="13.2" speedDev="0.14" lcSpeedGain="2.4" lcCooperative="0.5" lcKeepRight="0.0" jmTimegapMinor="1.8" />
-  <vType id="moto_slow" vClass="motorcycle" color="255,185,35" length="1.6" width="0.56" minGap="0.50" tau="0.75" accel="2.2" decel="4.2" sigma="0.32" maxSpeed="8.8" speedDev="0.12" lcCooperative="0.7" jmTimegapMinor="1.8" />
-  <vType id="pedestrian" vClass="pedestrian" color="70,210,160" maxSpeed="1.4" />
-  <vType id="ped_normal" vClass="pedestrian" color="70,210,160" maxSpeed="1.35" speedDev="0.12" />
-  <vType id="ped_fast" vClass="pedestrian" color="70,210,160" maxSpeed="1.65" speedDev="0.15" />
-  <vType id="ped_slow" vClass="pedestrian" color="70,210,160" maxSpeed="1.05" speedDev="0.10" />
-  <vType id="ped_jaywalker" vClass="pedestrian" color="70,210,160" maxSpeed="1.45" speedDev="0.12" jmTimegapMinor="1.1" />
-  <vType id="ped_rash" vClass="pedestrian" color="70,210,160" maxSpeed="1.6" speedDev="0.12" jmTimegapMinor="0.75" />
+  <vType id="car" vClass="passenger" color="0,160,255" length="3.8" width="1.52" minGap="0.75" tau="0.90" accel="2.4" decel="4.5" sigma="0.25" maxSpeed="11.5" speedDev="0.12" latAlignment="center" minGapLat="0.30" maxSpeedLat="0.8" lcSpeedGain="1.4" lcCooperative="0.7" lcSublane="0.5" lcPushy="0.0" lcStrategic="2.5" jmTimegapMinor="1.8" jmCrossingGap="3.0" />
+  <vType id="motorcycle" vClass="motorcycle" color="255,185,35" length="1.6" width="0.56" minGap="0.40" tau="0.68" accel="3.0" decel="4.8" sigma="0.32" maxSpeed="11.5" speedDev="0.16" latAlignment="nice" minGapLat="0.38" maxSpeedLat="1.2" lcSpeedGain="3.0" lcCooperative="0.7" lcKeepRight="0.0" lcSublane="1.8" lcPushy="0.0" lcAssertive="1.0" lcStrategic="3.0" lcOvertakeRight="1.0" jmTimegapMinor="1.8" jmCrossingGap="3.0" />
+  <vType id="moto_fast" vClass="motorcycle" color="255,185,35" length="1.6" width="0.56" minGap="0.40" tau="0.68" accel="3.4" decel="4.8" sigma="0.30" maxSpeed="13.2" speedDev="0.16" latAlignment="nice" minGapLat="0.38" maxSpeedLat="1.2" lcSpeedGain="3.8" lcCooperative="0.7" lcKeepRight="0.0" lcSublane="1.8" lcPushy="0.0" lcAssertive="1.0" lcStrategic="3.0" lcOvertakeRight="1.0" jmTimegapMinor="1.8" jmCrossingGap="3.0" />
+  <vType id="moto_filter" vClass="motorcycle" color="255,185,35" length="1.6" width="0.56" minGap="0.40" tau="0.68" accel="3.2" decel="4.8" sigma="0.34" maxSpeed="12.0" speedDev="0.16" latAlignment="compact" minGapLat="0.38" maxSpeedLat="1.2" lcSpeedGain="3.5" lcCooperative="0.7" lcKeepRight="0.0" lcSublane="1.8" lcPushy="0.0" lcAssertive="1.0" lcStrategic="3.0" lcOvertakeRight="1.0" jmTimegapMinor="1.8" jmCrossingGap="3.0" />
+  <vType id="moto_slow" vClass="motorcycle" color="255,185,35" length="1.6" width="0.56" minGap="0.40" tau="0.68" accel="2.3" decel="4.8" sigma="0.36" maxSpeed="8.8" speedDev="0.16" latAlignment="right" minGapLat="0.38" maxSpeedLat="1.2" lcSpeedGain="1.6" lcCooperative="0.7" lcKeepRight="0.0" lcSublane="1.8" lcPushy="0.0" lcAssertive="1.0" lcStrategic="3.0" lcOvertakeRight="1.0" jmTimegapMinor="1.8" jmCrossingGap="3.0" />
+  <vType id="pedestrian" vClass="pedestrian" color="70,210,160" maxSpeed="1.4" width="0.44" minGap="0.25" />
+  <vType id="ped_normal" vClass="pedestrian" color="70,210,160" maxSpeed="1.35" speedDev="0.14" width="0.44" minGap="0.25" />
+  <vType id="ped_fast" vClass="pedestrian" color="70,210,160" maxSpeed="1.65" speedDev="0.16" width="0.44" minGap="0.24" />
+  <vType id="ped_slow" vClass="pedestrian" color="70,210,160" maxSpeed="1.05" speedDev="0.12" width="0.44" minGap="0.28" />
+  <vType id="ped_jaywalker" vClass="pedestrian" color="70,210,160" maxSpeed="1.45" speedDev="0.12" width="0.44" minGap="0.24" jmTimegapMinor="1.1" />
+  <vType id="ped_rash" vClass="pedestrian" color="70,210,160" maxSpeed="1.6" speedDev="0.12" width="0.44" minGap="0.24" jmTimegapMinor="0.75" />
 </routes>

@@ -15,6 +15,32 @@
 
 ---
 
+## [2026-11-25 18:30] Bật SUMO Sublane + Gap-Seeking cho xe máy/người đi bộ & Thay ngồi đất bằng ghế đá 3 chỗ
+- **Yêu cầu / Nguyên nhân**: (1) Xe máy xếp hàng dọc sau ô tô thiếu thực tế khi vẫn còn chỗ trống; cần xe máy & người đi bộ chủ động đi vào chỗ trống, lộn xộn tự nhiên hơn. (2) Chuyển toàn bộ người ngồi từ ngồi đất sang ngồi trên ghế đá dài 3 chỗ, sắp xếp đối xứng và đều tại Quảng trường Thư viện Tạ Quang Bửu.
+- **Files & Vùng đã sửa**:
+  - `scripts/build_network.py` (`write_config` L1119-1195; `_build_plaza_benches_and_dwell_points` & `_bench_*` L2860-2985; `export_map` L3253-3271)
+  - `simulation.py` (`Simulation.step` L1500-1522 — thêm biến thể `moto_filter`)
+  - `web/src/benches.ts` *(tạo mới)* (`buildBenchesMesh`, `BENCH_SEAT_TOP_Y`)
+  - `web/src/types.ts` (`BenchSpec`, `MapData.benches`)
+  - `web/src/scene.ts` (`TrafficScene.load` nạp `buildBenchesMesh`)
+  - `web/src/agentModels.ts` (`buildPedestrian`, `AgentRenderer.drawKind` — tư thế ngồi ghế gập đầu gối `seatedLeg`, đặt hông khớp `BENCH_SEAT_TOP_Y`)
+  - `web/src/chaosTraffic.ts` (`RoadSurfaceMask` thêm `WALKABLE_BIT`/`isWalkableWorld`/`clampPedestrianLateral`; `computeChaoticPoses` thêm Pass 0 gap-seeking xe máy & Pass 3–4 gap-seeking/tránh nhau người đi bộ, khóa nguyên vị trí người ngồi ghế)
+  - `tests/test_network.py`, `web/src/chaosTraffic.test.ts` (bổ sung unit tests cho ghế đá đối xứng & gap-seeking)
+  - Tái tạo `sumo/pilot.sumocfg`, `sumo/pilot.types.rou.xml`, `sumo/pilot.manifest.json`, `web/public/map.json`, `web/dist/*`.
+- **Thay đổi chính**:
+  - Bật mô hình sublane SL2015 trong SUMO (`lateral-resolution="0.64"`, `lanechange.overtake-right="true"`, `latAlignment="nice"/"compact"/"right"`, `minGapLat="0.38"`, `lcSublane="1.8"`, `lcSpeedGain="3.0-3.8"`, `jmCrossingGap="3.0"`), cùng tinh chỉnh pedestrian striping (`stripe-width="0.52"`, `dawdling="0.28"`).
+  - Thêm Pass 0 chủ động tìm khoảng trống ngang (gap-seeking) cho xe máy khi gặp xe chậm/ô tô phía trước và Pass 3–4 tản ngang/tránh nhau cho người đi bộ đang đi trên vùng đi bộ hợp lệ; giữ nguyên tọa độ tuyệt đối cho người ngồi ghế (`pose === 'sit'`).
+  - Thay thế toàn bộ điểm ngồi đất bằng 30 chiếc ghế đá dài 2.2m × 3 chỗ (90 chỗ ngồi), trong đó Quảng trường Thư viện Tạ Quang Bửu có 12 ghế (36 chỗ) đối xứng gương tuyệt đối qua trục lối vào chính `x = 304.35`; dựng model ghế đá 3D dạng `InstancedMesh` và tư thế người ngồi gập gối chân chạm mặt sân.
+- **Kiểm chứng**:
+  - `python scripts/build_network.py` → PASS (validate 246 moto, 46 car, 333 ped; 30 benches, 90 dwellPoints).
+  - `python -m unittest discover -s tests -p "test_surfaces.py" -v` → PASS (7/7).
+  - `$env:SUMO_INTEGRATION='1'; python -m unittest discover -s tests -p "test_simulation.py" -v` → PASS cho toàn bộ test liên quan (`test_all_four_scenarios_and_live_smooth_transition`, `test_campus_plaza_sitting_and_zero_sumo_faults`, `test_overload_is_pending_and_zero_only_stops_new_demand`, `test_signals_populated_on_start_and_synced_every_step_with_sumo`: **0 collisions, 0 teleports**; 3 lỗi còn lại là pre-existing từ commit `84ccec2`).
+  - `node --experimental-strip-types --test web/src/chaosTraffic.test.ts` → PASS (8/8).
+  - `npm --prefix web run build` → PASS (`tsc --noEmit && vite build`).
+- **Ảnh hưởng / Lưu ý cho phiên sau**:
+  - Trong SUMO SL2015, không dùng `latAlignment="arbitrary"` trên mạng này vì nhánh nội bộ HUST rộng `1.6m` dễ kẹt ở cuối internal junction lane; giữ `nice`/`compact`/`right` với `lateral-resolution="0.64"`, `minGapLat="0.38"`, `jmCrossingGap="3.0"` để đạt 0 collisions và 0 teleports.
+  - TraCI `vehicle.add()` không hỗ trợ keyword `departPosLat`.
+
 ## [2026-11-24 16:40] Thiết lập hệ thống Context Engineering, Memory Bank, Skills & Graphify
 - **Yêu cầu / Nguyên nhân**: Tránh việc AI agent phải đọc lại toàn bộ dự án mỗi khi sửa tính năng nhỏ; bổ sung quy trình ghi log bắt buộc, bảng định tuyến "sửa gì → ở đâu" và đồ thị mã nguồn Graphify.
 - **Files & Vùng đã sửa**:

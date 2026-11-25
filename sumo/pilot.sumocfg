@@ -8,10 +8,11 @@
     <step-length value="0.2" />
   </time>
   <processing>
-    <lanechange.duration value="1.4" />
+    <lateral-resolution value="0.64" />
+    <lanechange.overtake-right value="true" />
     <pedestrian.model value="striping" />
-    <pedestrian.striping.stripe-width value="0.55" />
-    <pedestrian.striping.dawdling value="0.2" />
+    <pedestrian.striping.stripe-width value="0.52" />
+    <pedestrian.striping.dawdling value="0.28" />
     <pedestrian.striping.jamtime value="60" />
     <collision.action value="warn" />
     <collision.check-junctions value="true" />

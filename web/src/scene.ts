@@ -15,6 +15,7 @@ import {
   type BuildingsLayerResult,
 } from './buildings.ts';
 import { buildCrosswalksMesh } from './markings.ts';
+import { buildBenchesMesh } from './benches.ts';
 import { TrafficLightLayer } from './trafficLights.ts';
 import { AgentRenderer, type AgentPose } from './agentModels.ts';
 
@@ -249,6 +250,9 @@ export class TrafficScene {
 
     const crosswalksMesh = buildCrosswalksMesh(data.crosswalks ?? [], origin);
     if (crosswalksMesh) this.scene.add(crosswalksMesh);
+
+    const benchesMesh = buildBenchesMesh(data.benches ?? [], origin);
+    if (benchesMesh) this.scene.add(benchesMesh);
 
     this.buildingsLayer = buildBuildingsLayer(data.buildings, origin);
     this.buildingGroup.add(this.buildingsLayer.visualGroup);

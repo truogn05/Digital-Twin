@@ -1500,12 +1500,22 @@ class Simulation:
                     if kind == "motorcycle":
                         moto_idx = self.issued["motorcycle"]
                         if "moto_fast" in self._available_ped_vtypes and "moto_slow" in self._available_ped_vtypes:
-                            vtype = ("moto_fast", "motorcycle", "moto_fast", "moto_slow", "motorcycle")[moto_idx % 5]
+                            if "moto_filter" in self._available_ped_vtypes:
+                                vtype = ("moto_fast", "motorcycle", "moto_filter", "moto_slow", "motorcycle")[moto_idx % 5]
+                            else:
+                                vtype = ("moto_fast", "motorcycle", "moto_fast", "moto_slow", "motorcycle")[moto_idx % 5]
                         else:
                             vtype = "motorcycle"
                     else:
                         vtype = kind
-                    c.vehicle.add(object_id, route["id"], typeID=vtype, departLane="best", departPos="free", departSpeed="max")
+                    c.vehicle.add(
+                        object_id,
+                        route["id"],
+                        typeID=vtype,
+                        departLane="best",
+                        departPos="free",
+                        departSpeed="max",
+                    )
                     if kind == "motorcycle":
                         self._moto_route_dir[object_id] = _infer_flow_dir("motorcycle", route)
                         self._moto_subkinds[object_id] = route.get("subkind", "external")

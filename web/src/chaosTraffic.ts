@@ -25,10 +25,12 @@ export interface ChaosOptions {
 const ROAD_BIT = 1;
 const SIDEWALK_BIT = 2;
 const SERVICE_ROAD_BIT = 4;
+const WALKABLE_BIT = 8;
 
 /**
- * Lightweight 2D raster mask of drivable asphalt surfaces vs sidewalks built once from MapData.
- * Used in O(1) time per vehicle to guarantee lateral offsets never push vehicles onto sidewalks or off-road.
+ * Lightweight 2D raster mask of drivable asphalt surfaces vs walkable sidewalks/plazas
+ * built once from MapData. Used in O(1) time per agent to keep motorcycles on asphalt
+ * and walking pedestrians inside valid walkable surfaces while seeking open gaps.
  */
 export class RoadSurfaceMask {
   private readonly minX: number;
@@ -50,17 +52,22 @@ export class RoadSurfaceMask {
     this.grid = new Uint8Array(this.cols * this.rows);
 
     for (const surface of map.surfaces) {
-      const bit =
-        surface.kind === 'road' || surface.kind === 'crossing'
-          ? ROAD_BIT
-          : surface.kind === 'sidewalk'
-            ? SIDEWALK_BIT
-            : 0;
+      let bit = 0;
+      if (surface.kind === 'road') bit = ROAD_BIT;
+      else if (surface.kind === 'crossing') bit = ROAD_BIT | WALKABLE_BIT;
+      else if (surface.kind === 'sidewalk') bit = SIDEWALK_BIT | WALKABLE_BIT;
       if (bit) this.rasterizePolygonWithHoles(surface.polygons, cellSize, bit);
     }
     for (const path of map.campusPaths ?? []) {
       if (path.kind === 'service_road') {
-        this.rasterizePolygonWithHoles(path.polygons, cellSize, SERVICE_ROAD_BIT);
+        this.rasterizePolygonWithHoles(path.polygons, cellSize, SERVICE_ROAD_BIT | WALKABLE_BIT);
+      } else if (path.kind === 'footway') {
+        this.rasterizePolygonWithHoles(path.polygons, cellSize, WALKABLE_BIT);
+      }
+    }
+    for (const zone of map.campusZones ?? []) {
+      if (zone.kind === 'plaza') {
+        this.rasterizePolygonWithHoles(zone.polygons, cellSize, WALKABLE_BIT);
       }
     }
   }
@@ -106,16 +113,28 @@ export class RoadSurfaceMask {
     }
   }
 
-  /** True if Three.js world coordinate (wx, wz) lies on drivable road/service_road and not on a sidewalk. */
-  isDrivableWorld(wx: number, wz: number): boolean {
+  private sampleBits(wx: number, wz: number): number | null {
     const sx = wx + this.origin[0];
     const sy = this.origin[1] - wz;
     const gx = Math.floor((sx - this.minX) * this.invCell);
     const gy = Math.floor((sy - this.minY) * this.invCell);
-    if (gx < 0 || gx >= this.cols || gy < 0 || gy >= this.rows) return true;
-    const bits = this.grid[gy * this.cols + gx];
+    if (gx < 0 || gx >= this.cols || gy < 0 || gy >= this.rows) return null;
+    return this.grid[gy * this.cols + gx];
+  }
+
+  /** True if Three.js world coordinate (wx, wz) lies on drivable road/service_road and not on a sidewalk. */
+  isDrivableWorld(wx: number, wz: number): boolean {
+    const bits = this.sampleBits(wx, wz);
+    if (bits === null) return true;
     if ((bits & SERVICE_ROAD_BIT) !== 0) return true;
     return (bits & ROAD_BIT) !== 0 && (bits & SIDEWALK_BIT) === 0;
+  }
+
+  /** True if Three.js world coordinate (wx, wz) lies on a walkable sidewalk, crossing, footway, or plaza. */
+  isWalkableWorld(wx: number, wz: number): boolean {
+    const bits = this.sampleBits(wx, wz);
+    if (bits === null) return true;
+    return (bits & WALKABLE_BIT) !== 0;
   }
 
   /** True if vehicle body half-width centred at (wx, wz) stays completely on drivable asphalt. */
@@ -125,6 +144,16 @@ export class RoadSurfaceMask {
     return (
       this.isDrivableWorld(wx - rx * pad, wz - rz * pad) &&
       this.isDrivableWorld(wx + rx * pad, wz + rz * pad)
+    );
+  }
+
+  /** True if walking pedestrian fits cleanly inside walkable surface. */
+  fitsPedestrian(wx: number, wz: number, rx: number, rz: number, halfWidth = 0.2): boolean {
+    if (!this.isWalkableWorld(wx, wz)) return false;
+    const pad = Math.max(0.14, halfWidth);
+    return (
+      this.isWalkableWorld(wx - rx * pad, wz - rz * pad) &&
+      this.isWalkableWorld(wx + rx * pad, wz + rz * pad)
     );
   }
 
@@ -155,7 +184,6 @@ export class RoadSurfaceMask {
       }
       return lo;
     }
-    // Even lat = 0 grazes a curb corner (e.g. tight campus turn): nudge slightly onto clean asphalt if nearby.
     for (const step of [0.22, -0.22, 0.45, -0.45, 0.7, -0.7]) {
       if (this.fitsVehicle(baseX + rx * step, baseZ + rz * step, rx, rz, halfWidth)) {
         return step;
@@ -163,11 +191,48 @@ export class RoadSurfaceMask {
     }
     return 0;
   }
+
+  /**
+   * Clamp desired lateral offset for a walking pedestrian so they stay inside sidewalks/footways/crossings
+   * when already on a walkable surface, or only shift conservatively when midblock-crossing asphalt.
+   */
+  clampPedestrianLateral(
+    baseX: number,
+    baseZ: number,
+    rx: number,
+    rz: number,
+    desiredLat: number,
+    halfWidth = 0.2,
+  ): number {
+    if (!this.isWalkableWorld(baseX, baseZ)) {
+      // Midblock jaywalker on asphalt: keep lateral drift subtle and valid on asphalt/walkable
+      const conservative = clamp(desiredLat, -0.32, 0.32);
+      const tx = baseX + rx * conservative;
+      const tz = baseZ + rz * conservative;
+      if (this.isDrivableWorld(tx, tz) || this.isWalkableWorld(tx, tz)) return conservative;
+      return 0;
+    }
+    if (this.fitsPedestrian(baseX + rx * desiredLat, baseZ + rz * desiredLat, rx, rz, halfWidth)) {
+      return desiredLat;
+    }
+    let lo = 0;
+    let hi = desiredLat;
+    for (let iter = 0; iter < 5; iter++) {
+      const mid = (lo + hi) * 0.5;
+      if (this.fitsPedestrian(baseX + rx * mid, baseZ + rz * mid, rx, rz, halfWidth)) {
+        lo = mid;
+      } else {
+        hi = mid;
+      }
+    }
+    return lo;
+  }
 }
 
 interface RiderTraits {
   hash: number;
   baseSlot: number;
+  pedSlot: number;
   aggressiveness: number;
   weaveFreq: number;
   spatialFreq: number;
@@ -181,6 +246,7 @@ interface RiderTraits {
 interface InternalPose {
   entity: Entity;
   kind: Kind;
+  sitting: boolean;
   baseX: number;
   baseZ: number;
   x: number;
@@ -212,13 +278,14 @@ function getRiderTraits(id: string): RiderTraits {
   const u2 = (((h >>> 10) ^ h) & 0x3ff) / 1023;
   const u3 = (((h >>> 20) ^ h) & 0x3ff) / 1023;
   const slotIdx = ((h >>> 5) & 3) - 1.5; // -1.5, -0.5, +0.5, +1.5 (4 abreast bands)
-  const baseSlot = clamp(slotIdx * 0.62 + (u2 - 0.5) * 0.32, -1.02, 1.02);
-  const aggressiveness = u1 - 0.45; // in [-0.45, +0.55]
-  const weaveFreq = 0.65 + (h % 7) * 0.1;
-  const spatialFreq = 0.14 + (h % 7) * 0.022;
-  const weaveAmp = 0.24 + ((h >>> 4) % 5) * 0.055;
+  const baseSlot = clamp(slotIdx * 0.58 + (u2 - 0.5) * 0.34, -1.04, 1.04);
+  const pedSlot = (u2 - 0.5) * 0.56; // [-0.28, +0.28] organic lateral spread for walkers
+  const aggressiveness = u1 - 0.42; // in [-0.42, +0.58]
+  const weaveFreq = 0.68 + (h % 7) * 0.11;
+  const spatialFreq = 0.15 + (h % 7) * 0.024;
+  const weaveAmp = 0.24 + ((h >>> 4) % 5) * 0.06;
   const phase0 = ((h >>> 8) % 628) * 0.01;
-  return { hash: h, baseSlot, aggressiveness, weaveFreq, spatialFreq, weaveAmp, phase0, u1, u2, u3 };
+  return { hash: h, baseSlot, pedSlot, aggressiveness, weaveFreq, spatialFreq, weaveAmp, phase0, u1, u2, u3 };
 }
 
 function clamp(v: number, min: number, max: number): number {
@@ -235,13 +302,17 @@ function moveToward(current: number, target: number, maxDelta: number): number {
   return current + Math.sign(target - current) * maxDelta;
 }
 
+const MOTO_GAP_CANDIDATES = [-1.1, -0.74, -0.38, 0, 0.38, 0.74, 1.1];
+const PED_GAP_CANDIDATES = [-0.62, -0.34, 0, 0.34, 0.62];
+
 let frameCounter = 0;
 
 /**
- * Compute smooth, curb-contained 3D traffic poses for all entities:
- * - Spreads motorcycles across 3-4 abreast tracks with velocity-proportional weaving & overtaking
- * - Eliminates sideways snaps when stopping: stopped vehicles latch in place with zero lateral velocity
- * - Clamps all lateral offsets against drivable road surfaces so vehicles never jump onto sidewalks
+ * Compute smooth, curb-contained 3D traffic poses with active gap-seeking:
+ * - Motorcycles actively scan ahead for open lateral gaps beside slower/stopped cars & bikes,
+ *   weave organically, stagger longitudinally, and latch motionless once stopped
+ * - Walking pedestrians spread naturally and steer into open gaps around slower or oncoming walkers
+ * - Sitting pedestrians (`pose === 'sit'`) keep exact bench seat coordinates and facing angle
  */
 export function computeChaoticPoses(
   entities: Entity[],
@@ -258,6 +329,7 @@ export function computeChaoticPoses(
   const items: InternalPose[] = [];
   const motorcycles: InternalPose[] = [];
   const cars: InternalPose[] = [];
+  const walkers: InternalPose[] = [];
 
   for (const entity of entities) {
     const [baseX, baseZ] = bodyPosition(entity, origin);
@@ -268,30 +340,77 @@ export function computeChaoticPoses(
     const rz = Math.sin(headingRad);
     const baseYaw = -headingRad;
     const speed = Math.max(0, entity.speed || 0);
+    const traits = getRiderTraits(entity.id);
 
     if (entity.type === 'pedestrian') {
-      items.push({
+      const sitting = entity.pose === 'sit';
+      if (sitting) {
+        items.push({
+          entity,
+          kind: 'pedestrian',
+          sitting: true,
+          baseX,
+          baseZ,
+          x: baseX,
+          z: baseZ,
+          fx,
+          fz,
+          rx,
+          rz,
+          baseYaw,
+          yaw: baseYaw,
+          lat: 0,
+          along: 0,
+          moveFactor: 0,
+          traits,
+        });
+        continue;
+      }
+
+      const moveFactor = smoothstep(0.05, 0.7, speed);
+      const agentState = stateMap?.get(entity.id);
+      let phase: number;
+      if (stateMap) {
+        if (agentState) {
+          agentState.phase += speed * dt * 0.45;
+          agentState.frame = curFrame;
+          phase = agentState.phase;
+        } else {
+          phase = traits.phase0;
+        }
+      } else {
+        phase = t * 0.55 + traits.phase0;
+      }
+
+      let lat = traits.pedSlot + Math.sin(phase) * 0.08 * moveFactor;
+      const along = (traits.u1 - 0.5) * 0.24 * moveFactor;
+      if (roadMask) {
+        lat = roadMask.clampPedestrianLateral(baseX, baseZ, rx, rz, lat, 0.2);
+      }
+      const walkerItem: InternalPose = {
         entity,
         kind: 'pedestrian',
+        sitting: false,
         baseX,
         baseZ,
-        x: baseX,
-        z: baseZ,
+        x: baseX + fx * along + rx * lat,
+        z: baseZ + fz * along + rz * lat,
         fx,
         fz,
         rx,
         rz,
         baseYaw,
         yaw: baseYaw,
-        lat: 0,
-        along: 0,
-        moveFactor: 0,
-        traits: getRiderTraits(entity.id),
-      });
+        lat,
+        along,
+        moveFactor,
+        traits,
+      };
+      items.push(walkerItem);
+      walkers.push(walkerItem);
       continue;
     }
 
-    const traits = getRiderTraits(entity.id);
     const moveFactor = smoothstep(0.12, 2.2, speed);
     let along = 0;
     let lat = 0;
@@ -314,34 +433,34 @@ export function computeChaoticPoses(
 
       const latWave =
         traits.weaveAmp * Math.sin(phase) +
-        0.12 * Math.cos(phase * 1.6 + traits.phase0 * 1.1);
+        0.13 * Math.cos(phase * 1.65 + traits.phase0 * 1.1);
 
       if (agentState && agentState.initialized && speed <= 0.12) {
-        // Completely stopped: hold exact current lateral/longitudinal offset with zero twitch.
         lat = agentState.lat;
         along = agentState.along;
         steerYaw = agentState.steerYaw;
       } else {
-        lat = clamp(traits.baseSlot + latWave * (stateMap ? 1 : moveFactor), -1.12, 1.12);
-        const overtakeOsc = Math.sin(phase * 0.62 + traits.phase0 * 0.5);
+        lat = clamp(traits.baseSlot + latWave * (stateMap ? 1 : moveFactor), -1.18, 1.18);
+        const overtakeOsc = Math.sin(phase * 0.65 + traits.phase0 * 0.5);
         along =
           moveFactor *
-          (traits.aggressiveness * 0.95 +
-            overtakeOsc * (0.3 + Math.max(0, traits.aggressiveness) * 0.55));
+          (traits.aggressiveness * 1.05 +
+            overtakeOsc * (0.34 + Math.max(0, traits.aggressiveness) * 0.58));
         const dLatDs =
           (traits.weaveAmp * Math.cos(phase) -
-            0.192 * Math.sin(phase * 1.6 + traits.phase0 * 1.1)) *
+            0.214 * Math.sin(phase * 1.65 + traits.phase0 * 1.1)) *
           (stateMap ? traits.spatialFreq : traits.weaveFreq / Math.max(2.2, speed));
-        const restYaw = (traits.u3 - 0.5) * 0.05;
+        // Slight organic heading variation when stopped/creeping (real riders don't stop at 0.00 deg)
+        const restYaw = (traits.u3 - 0.5) * 0.11;
         steerYaw =
           restYaw * (1 - moveFactor) +
-          clamp(-Math.atan2(dLatDs, 1) * 0.8, -0.2, 0.2) * moveFactor;
+          clamp(-Math.atan2(dLatDs, 1) * 0.85, -0.24, 0.24) * moveFactor;
       }
     } else {
-      // Car: subtle lane-keeping imperfection only
-      along = (traits.u1 - 0.5) * 0.12 * moveFactor;
-      lat = (traits.u2 - 0.5) * 0.14;
-      steerYaw = (traits.u3 - 0.5) * 0.015 * moveFactor;
+      // Car: subtle lane-keeping imperfection
+      along = (traits.u1 - 0.5) * 0.14 * moveFactor;
+      lat = (traits.u2 - 0.5) * 0.18;
+      steerYaw = (traits.u3 - 0.5) * 0.02 * moveFactor;
     }
 
     if (roadMask) {
@@ -351,6 +470,7 @@ export function computeChaoticPoses(
     const item: InternalPose = {
       entity,
       kind: entity.type,
+      sitting: false,
       baseX,
       baseZ,
       x: baseX + fx * along + rx * lat,
@@ -371,8 +491,85 @@ export function computeChaoticPoses(
     else if (entity.type === 'car') cars.push(item);
   }
 
-  // Pass 1: Smooth, mobility-weighted motorcycle anti-overlap (stopped bikes stay anchored!)
-  for (let pass = 0; pass < 2; pass++) {
+  // Pass 0 (Motorcycles): Proactive forward gap-seeking into open lateral space beside slower/stopped traffic
+  const allVehicles: InternalPose[] = [...cars, ...motorcycles];
+  for (const moto of motorcycles) {
+    if (stateMap && moto.moveFactor <= 0.02) continue;
+    const motoSpeed = Math.max(0, moto.entity.speed || 0);
+    const blockers: { dAlong: number; dLat: number; halfW: number; weight: number }[] = [];
+
+    for (const other of allVehicles) {
+      if (other === moto) continue;
+      const dx = other.x - moto.x;
+      const dz = other.z - moto.z;
+      if (Math.abs(dx) > 7.5 || Math.abs(dz) > 7.5) continue;
+      if (moto.fx * other.fx + moto.fz * other.fz <= 0.45) continue;
+
+      const dAlong = dx * moto.fx + dz * moto.fz;
+      if (dAlong <= 0.2 || dAlong > 6.8) continue;
+      const dLat = dx * moto.rx + dz * moto.rz;
+      if (Math.abs(dLat) > 2.2) continue;
+
+      const otherSpeed = Math.max(0, other.entity.speed || 0);
+      const isBlocking = other.kind === 'car' || otherSpeed <= motoSpeed + 0.35;
+      if (!isBlocking) continue;
+
+      const distWeight = 1 - dAlong / 6.8;
+      const kindWeight = other.kind === 'car' ? 1.55 : 1.0;
+      blockers.push({
+        dAlong,
+        dLat,
+        halfW: other.entity.width * 0.5 + moto.entity.width * 0.5 + 0.16,
+        weight: distWeight * kindWeight,
+      });
+    }
+
+    if (!blockers.length) continue;
+
+    // Check whether straight ahead (shift = 0) is actually blocked
+    let directCost = 0;
+    for (const b of blockers) {
+      if (Math.abs(b.dLat) < b.halfW + 0.12) {
+        directCost += b.weight * (1 - Math.abs(b.dLat) / (b.halfW + 0.12));
+      }
+    }
+    if (directCost < 0.08) continue;
+
+    let bestShift = 0;
+    let bestScore = Infinity;
+    const prefBias = moto.traits.hash & 1 ? 0.02 : -0.02;
+    for (const candShift of MOTO_GAP_CANDIDATES) {
+      const targetLat = clamp(moto.lat + candShift, -1.24, 1.24);
+      const actualShift = targetLat - moto.lat;
+      if (roadMask) {
+        const cx = moto.baseX + moto.fx * moto.along + moto.rx * targetLat;
+        const cz = moto.baseZ + moto.fz * moto.along + moto.rz * targetLat;
+        if (!roadMask.fitsVehicle(cx, cz, moto.rx, moto.rz, moto.entity.width * 0.5)) continue;
+      }
+      let score = Math.abs(actualShift) * 0.18 + actualShift * prefBias;
+      for (const b of blockers) {
+        const clearance = Math.abs(b.dLat - actualShift);
+        if (clearance < b.halfW + 0.22) {
+          score += b.weight * 2.8 * (1 - clearance / (b.halfW + 0.22));
+        }
+      }
+      if (score < bestScore) {
+        bestScore = score;
+        bestShift = actualShift;
+      }
+    }
+
+    if (Math.abs(bestShift) > 0.04) {
+      const apply = bestShift * clamp(directCost * 0.9, 0.25, 0.85) * (stateMap ? moto.moveFactor : 1);
+      moto.lat = clamp(moto.lat + apply, -1.24, 1.24);
+      moto.x = moto.baseX + moto.fx * moto.along + moto.rx * moto.lat;
+      moto.z = moto.baseZ + moto.fz * moto.along + moto.rz * moto.lat;
+      moto.yaw = clamp(moto.yaw - Math.sign(apply) * Math.min(0.16, Math.abs(apply) * 0.18), -Math.PI * 2, Math.PI * 2);
+    }
+  }
+
+  // Pass 1 (Motorcycles): Smooth, mobility-weighted anti-overlap (stopped bikes stay anchored!)
+  for (let pass = 0; pass < 3; pass++) {
     for (let i = 0; i < motorcycles.length; i++) {
       const a = motorcycles[i];
       for (let j = i + 1; j < motorcycles.length; j++) {
@@ -384,8 +581,8 @@ export function computeChaoticPoses(
 
         const dAlong = dx * a.fx + dz * a.fz;
         const dLat = dx * a.rx + dz * a.rz;
-        const minLatSep = 0.58;
-        const maxAlongSep = 1.35;
+        const minLatSep = 0.62;
+        const maxAlongSep = 1.45;
         if (Math.abs(dAlong) < maxAlongSep && Math.abs(dLat) < minLatSep) {
           const wA = stateMap ? a.moveFactor : 1;
           const wB = stateMap ? b.moveFactor : 1;
@@ -394,12 +591,11 @@ export function computeChaoticPoses(
           const shareA = wA / wSum;
           const shareB = wB / wSum;
 
-          // Smooth longitudinal envelope -> 0 at |dAlong| == maxAlongSep (no boundary step jump!)
           const alongEnv = 1 - Math.abs(dAlong) / maxAlongSep;
           const sign =
             dLat >= 0.03 ? 1 : dLat <= -0.03 ? -1 : a.traits.hash < b.traits.hash ? 1 : -1;
-          const totalLatPush = (minLatSep - Math.abs(dLat)) * alongEnv * 0.9;
-          const totalAlongPush = 0.22 * alongEnv * (dAlong >= 0 ? 1 : -1);
+          const totalLatPush = (minLatSep - Math.abs(dLat)) * alongEnv * 0.96;
+          const totalAlongPush = 0.28 * alongEnv * (dAlong >= 0 ? 1 : -1);
 
           a.lat -= sign * totalLatPush * shareA;
           b.lat += sign * totalLatPush * shareB;
@@ -415,7 +611,7 @@ export function computeChaoticPoses(
     }
   }
 
-  // Pass 2: Smooth car-flank overtaking & repulsion (never shoves stopped bikes or onto sidewalks)
+  // Pass 2 (Motorcycles): Smooth car-flank overtaking & repulsion
   for (const moto of motorcycles) {
     if (stateMap && moto.moveFactor <= 0.01) continue;
     for (const car of cars) {
@@ -427,7 +623,7 @@ export function computeChaoticPoses(
       const dAlong = dx * car.fx + dz * car.fz;
       const dLat = dx * car.rx + dz * car.rz;
       const bodyAlong = car.entity.length * 0.5 + moto.entity.length * 0.5;
-      const outerAlong = bodyAlong + 0.55;
+      const outerAlong = bodyAlong + 0.65;
       if (Math.abs(dAlong) < outerAlong) {
         const minLat = car.entity.width * 0.5 + moto.entity.width * 0.5 + 0.14;
         if (Math.abs(dLat) < minLat) {
@@ -456,30 +652,117 @@ export function computeChaoticPoses(
           moto.z = moto.baseZ + moto.fz * moto.along + moto.rz * moto.lat;
           if (moto.entity.speed > 0.8) {
             const steerSign = dAlong < 0 ? -side : side * 0.5;
-            moto.yaw = clamp(moto.yaw + steerSign * 0.1 * env * moto.moveFactor, -Math.PI * 2, Math.PI * 2);
+            moto.yaw = clamp(moto.yaw + steerSign * 0.12 * env * moto.moveFactor, -Math.PI * 2, Math.PI * 2);
           }
         }
       }
     }
   }
 
-  // Final pass: Road-curb containment + non-holonomic kinematic slew-rate smoothing
+  // Pass 3 (Walking Pedestrians): Proactive gap-seeking around slower/oncoming walkers & anti-overlap
+  for (const ped of walkers) {
+    if (stateMap && ped.moveFactor <= 0.02) continue;
+    const pedSpeed = Math.max(0, ped.entity.speed || 0);
+    const obstacles: { dLat: number; weight: number }[] = [];
+
+    for (const other of walkers) {
+      if (other === ped) continue;
+      const dx = other.x - ped.x;
+      const dz = other.z - ped.z;
+      if (Math.abs(dx) > 3.6 || Math.abs(dz) > 3.6) continue;
+      const dAlong = dx * ped.fx + dz * ped.fz;
+      if (dAlong <= 0.1 || dAlong > 3.2) continue;
+      const dLat = dx * ped.rx + dz * ped.rz;
+      if (Math.abs(dLat) > 1.2) continue;
+
+      const dotDir = ped.fx * other.fx + ped.fz * other.fz;
+      const oncoming = dotDir < -0.35;
+      const slowerAhead = dotDir > 0.35 && (other.entity.speed || 0) <= pedSpeed + 0.15;
+      if (!oncoming && !slowerAhead) continue;
+
+      const weight = (1 - dAlong / 3.2) * (oncoming ? 1.35 : 1.0);
+      obstacles.push({ dLat, weight });
+    }
+
+    if (!obstacles.length) continue;
+
+    let blockedAhead = 0;
+    for (const ob of obstacles) {
+      if (Math.abs(ob.dLat) < 0.52) blockedAhead += ob.weight * (1 - Math.abs(ob.dLat) / 0.52);
+    }
+    if (blockedAhead < 0.08) continue;
+
+    let bestShift = 0;
+    let bestScore = Infinity;
+    for (const candShift of PED_GAP_CANDIDATES) {
+      const targetLat = clamp(ped.lat + candShift, -0.78, 0.78);
+      const actualShift = targetLat - ped.lat;
+      if (roadMask) {
+        const cx = ped.baseX + ped.fx * ped.along + ped.rx * targetLat;
+        const cz = ped.baseZ + ped.fz * ped.along + ped.rz * targetLat;
+        if (roadMask.isWalkableWorld(ped.baseX, ped.baseZ) && !roadMask.fitsPedestrian(cx, cz, ped.rx, ped.rz, 0.2)) {
+          continue;
+        }
+      }
+      // Mild right-hand pass preference when scores tie
+      let score = Math.abs(actualShift) * 0.22 - actualShift * 0.03;
+      for (const ob of obstacles) {
+        const clearance = Math.abs(ob.dLat - actualShift);
+        if (clearance < 0.56) score += ob.weight * 2.5 * (1 - clearance / 0.56);
+      }
+      if (score < bestScore) {
+        bestScore = score;
+        bestShift = actualShift;
+      }
+    }
+
+    if (Math.abs(bestShift) > 0.03) {
+      const apply = bestShift * clamp(blockedAhead * 0.85, 0.25, 0.85) * (stateMap ? ped.moveFactor : 1);
+      ped.lat = clamp(ped.lat + apply, -0.78, 0.78);
+      ped.x = ped.baseX + ped.fx * ped.along + ped.rx * ped.lat;
+      ped.z = ped.baseZ + ped.fz * ped.along + ped.rz * ped.lat;
+      ped.yaw = clamp(ped.yaw - Math.sign(apply) * Math.min(0.18, Math.abs(apply) * 0.26), -Math.PI * 2, Math.PI * 2);
+    }
+  }
+
+  // Pass 4 (Walking Pedestrians): Soft anti-overlap so walkers never fuse into each other
+  for (let i = 0; i < walkers.length; i++) {
+    const a = walkers[i];
+    for (let j = i + 1; j < walkers.length; j++) {
+      const b = walkers[j];
+      const dx = b.x - a.x;
+      const dz = b.z - a.z;
+      if (Math.abs(dx) > 0.8 || Math.abs(dz) > 0.8) continue;
+      const dist = Math.hypot(dx, dz);
+      const minSep = 0.44;
+      if (dist < minSep) {
+        const dLatA = dx * a.rx + dz * a.rz;
+        const sign = dLatA >= 0.02 ? 1 : dLatA <= -0.02 ? -1 : a.traits.hash < b.traits.hash ? 1 : -1;
+        const push = (minSep - dist) * 0.55;
+        a.lat -= sign * push;
+        b.lat += sign * push;
+        a.x = a.baseX + a.fx * a.along + a.rx * a.lat;
+        a.z = a.baseZ + a.fz * a.along + a.rz * a.lat;
+        b.x = b.baseX + b.fx * b.along + b.rx * b.lat;
+        b.z = b.baseZ + b.fz * b.along + b.rz * b.lat;
+      }
+    }
+  }
+
+  // Final pass: Surface containment + smooth kinematic slew-rate limiting
   const result = new Map<string, ChaoticPose>();
   for (const item of items) {
-    if (item.kind !== 'pedestrian') {
-      if (roadMask) {
-        item.lat = roadMask.clampLateral(
-          item.baseX,
-          item.baseZ,
-          item.rx,
-          item.rz,
-          item.lat,
-          item.entity.width * 0.5,
-        );
-      } else {
-        item.lat = clamp(item.lat, -1.28, 1.28);
-      }
+    if (item.sitting) {
+      result.set(item.entity.id, { x: item.baseX, z: item.baseZ, yaw: item.baseYaw });
+      continue;
+    }
 
+    if (item.kind === 'pedestrian') {
+      if (roadMask) {
+        item.lat = roadMask.clampPedestrianLateral(item.baseX, item.baseZ, item.rx, item.rz, item.lat, 0.2);
+      } else {
+        item.lat = clamp(item.lat, -0.82, 0.82);
+      }
       if (stateMap) {
         let st = stateMap.get(item.entity.id);
         const speed = Math.max(0, item.entity.speed || 0);
@@ -495,19 +778,16 @@ export function computeChaoticPoses(
           };
           stateMap.set(item.entity.id, st);
         } else if (dt > 0) {
-          if (speed <= 0.12) {
-            // Vehicle is stopped: zero lateral/longitudinal/yaw jump!
+          if (speed <= 0.05) {
             item.lat = st.lat;
             item.along = st.along;
             item.yaw = item.baseYaw + st.steerYaw;
           } else {
-            const maxDeltaLat = (speed * 0.45 + 0.05) * dt;
-            const maxDeltaAlong = (speed * 0.4 + 0.05) * dt;
-            const maxDeltaYaw = (1.8 * item.moveFactor + 0.2) * dt;
+            const maxDeltaLat = (speed * 0.65 + 0.15) * dt;
+            const maxDeltaAlong = (speed * 0.35 + 0.05) * dt;
+            const maxDeltaYaw = 2.2 * dt;
             st.lat = moveToward(st.lat, item.lat, maxDeltaLat);
-            // Prevent backward surge faster than forward speed during braking
-            const minAlong = st.along - speed * 0.55 * dt;
-            st.along = Math.max(minAlong, moveToward(st.along, item.along, maxDeltaAlong));
+            st.along = moveToward(st.along, item.along, maxDeltaAlong);
             st.steerYaw = moveToward(st.steerYaw, desiredSteer, maxDeltaYaw);
             item.lat = st.lat;
             item.along = st.along;
@@ -521,10 +801,67 @@ export function computeChaoticPoses(
           st.frame = curFrame;
         }
       }
-
       item.x = item.baseX + item.fx * item.along + item.rx * item.lat;
       item.z = item.baseZ + item.fz * item.along + item.rz * item.lat;
+      result.set(item.entity.id, { x: item.x, z: item.z, yaw: item.yaw });
+      continue;
     }
+
+    if (roadMask) {
+      item.lat = roadMask.clampLateral(
+        item.baseX,
+        item.baseZ,
+        item.rx,
+        item.rz,
+        item.lat,
+        item.entity.width * 0.5,
+      );
+    } else {
+      item.lat = clamp(item.lat, -1.28, 1.28);
+    }
+
+    if (stateMap) {
+      let st = stateMap.get(item.entity.id);
+      const speed = Math.max(0, item.entity.speed || 0);
+      const desiredSteer = item.yaw - item.baseYaw;
+      if (!st || !st.initialized) {
+        st = {
+          phase: st ? st.phase : item.traits.phase0,
+          lat: item.lat,
+          along: item.along,
+          steerYaw: desiredSteer,
+          initialized: true,
+          frame: curFrame,
+        };
+        stateMap.set(item.entity.id, st);
+      } else if (dt > 0) {
+        if (speed <= 0.12) {
+          item.lat = st.lat;
+          item.along = st.along;
+          item.yaw = item.baseYaw + st.steerYaw;
+        } else {
+          const maxDeltaLat = (speed * 0.48 + 0.06) * dt;
+          const maxDeltaAlong = (speed * 0.42 + 0.05) * dt;
+          const maxDeltaYaw = (1.9 * item.moveFactor + 0.2) * dt;
+          st.lat = moveToward(st.lat, item.lat, maxDeltaLat);
+          const minAlong = st.along - speed * 0.55 * dt;
+          st.along = Math.max(minAlong, moveToward(st.along, item.along, maxDeltaAlong));
+          st.steerYaw = moveToward(st.steerYaw, desiredSteer, maxDeltaYaw);
+          item.lat = st.lat;
+          item.along = st.along;
+          item.yaw = item.baseYaw + st.steerYaw;
+        }
+        st.frame = curFrame;
+      } else {
+        item.lat = st.lat;
+        item.along = st.along;
+        item.yaw = item.baseYaw + st.steerYaw;
+        st.frame = curFrame;
+      }
+    }
+
+    item.x = item.baseX + item.fx * item.along + item.rx * item.lat;
+    item.z = item.baseZ + item.fz * item.along + item.rz * item.lat;
     result.set(item.entity.id, { x: item.x, z: item.z, yaw: item.yaw });
   }
 

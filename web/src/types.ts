@@ -94,6 +94,16 @@ export interface SignalAssembly {
   pedHeads: PedSignalHead[];
 }
 
+export interface BenchSpec {
+  id: string;
+  x: number;
+  y: number;
+  angle: number;
+  length: number;
+  seats: number;
+  zone: string;
+}
+
 export interface MapData {
   networkId: string;
   bounds: [number, number, number, number]; origin: XY;
@@ -105,6 +115,7 @@ export interface MapData {
   signals: { id: string; x: number; y: number }[];
   crosswalks?: CrosswalkSpec[];
   signalAssemblies?: SignalAssembly[];
+  benches?: BenchSpec[];
   barriers?: { id: string; x: number; y: number; type: string; angle: number }[];
   campusZones?: { kind: 'lawn' | 'pitch' | 'parking' | 'plaza'; polygons: XY[][] }[];
   campusPaths?: { kind: 'service_road' | 'footway'; polygons: XY[][] }[];
