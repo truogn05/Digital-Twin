@@ -317,3 +317,85 @@ test('walking pedestrians spread and dodge oncoming walkers while sitting bench 
   assert.ok(Math.abs(pSit.yaw - (-Math.PI)) < 1e-6);
 });
 
+test('stopped queue of cars and motorcycles with RoadSurfaceMask has zero body overlaps and stays off sidewalks', () => {
+  // 3.2m northbound carriageway x in [98.4, 101.6], flanked by sidewalks
+  const mockMap: MapData = {
+    networkId: 'test',
+    bounds: [90, 180, 110, 220],
+    origin: ORIGIN,
+    surfaces: [
+      {
+        kind: 'road',
+        polygons: [[[98.4, 185], [101.6, 185], [101.6, 215], [98.4, 215], [98.4, 185]]],
+      },
+      {
+        kind: 'sidewalk',
+        polygons: [[[96.0, 185], [98.4, 185], [98.4, 215], [96.0, 215], [96.0, 185]]],
+      },
+      {
+        kind: 'sidewalk',
+        polygons: [[[101.6, 185], [104.0, 185], [104.0, 215], [101.6, 215], [101.6, 185]]],
+      },
+    ],
+    roads: [],
+    junctions: [],
+    buildings: [],
+    water: [],
+    land: [],
+    labels: [],
+    signals: [],
+  };
+  const roadMask = new RoadSurfaceMask(mockMap);
+  const state = new Map<string, ChaosAgentState>();
+
+  // Simulate tight stopped red-light queue mirroring user screenshot (2 cars + 4 bikes right around car flanks/bumper)
+  const entities: Entity[] = [
+    { id: 'car_q1', type: 'car', x: 100.0, y: 208.0, angle: 0, length: 3.8, width: 1.52, speed: 0 },
+    { id: 'car_q2', type: 'car', x: 100.0, y: 203.2, angle: 0, length: 3.8, width: 1.52, speed: 0 },
+    { id: 'moto_q1', type: 'motorcycle', x: 100.4, y: 207.2, angle: 0, length: 1.6, width: 0.56, speed: 0 },
+    { id: 'moto_q2', type: 'motorcycle', x: 99.6, y: 206.8, angle: 0, length: 1.6, width: 0.56, speed: 0 },
+    { id: 'moto_q3', type: 'motorcycle', x: 100.0, y: 205.3, angle: 0, length: 1.6, width: 0.56, speed: 0 },
+    { id: 'moto_q4', type: 'motorcycle', x: 100.1, y: 202.0, angle: 0, length: 1.6, width: 0.56, speed: 0 },
+  ];
+
+  const poses = computeChaoticPoses(entities, ORIGIN, 2.0, { dtSec: 0.05, state, roadMask });
+
+  // Verify zero car-motorcycle body overlap
+  const cars = entities.filter((e) => e.type === 'car');
+  const motos = entities.filter((e) => e.type === 'motorcycle');
+  for (const car of cars) {
+    const cp = poses.get(car.id)!;
+    for (const moto of motos) {
+      const mp = poses.get(moto.id)!;
+      const dx = Math.abs(mp.x - cp.x);
+      const dz = Math.abs(mp.z - cp.z);
+      const overlaps = dx < (1.52 + 0.56) * 0.5 + 0.05 && dz < (3.8 + 1.6) * 0.5 + 0.05;
+      assert.equal(
+        overlaps,
+        false,
+        `Motorcycle ${moto.id} overlapped car ${car.id} (dx=${dx.toFixed(2)}m, dz=${dz.toFixed(2)}m)`,
+      );
+      assert.ok(
+        roadMask.fitsVehicle(mp.x, mp.z, 1, 0, 0.28),
+        `Motorcycle ${moto.id} left drivable road at worldX=${mp.x.toFixed(2)}m`,
+      );
+    }
+  }
+
+  // Verify zero motorcycle-motorcycle body overlap
+  for (let i = 0; i < motos.length; i++) {
+    for (let j = i + 1; j < motos.length; j++) {
+      const a = poses.get(motos[i].id)!;
+      const b = poses.get(motos[j].id)!;
+      const dx = Math.abs(a.x - b.x);
+      const dz = Math.abs(a.z - b.z);
+      const overlaps = dx < 0.58 && dz < 1.6;
+      assert.equal(
+        overlaps,
+        false,
+        `Motorcycles ${motos[i].id} and ${motos[j].id} overlapped (dx=${dx.toFixed(2)}m, dz=${dz.toFixed(2)}m)`,
+      );
+    }
+  }
+});
+

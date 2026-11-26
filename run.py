@@ -87,7 +87,7 @@ def desktop(sim):
                     sim.reset(seed)
                 else:
                     if sim.connection and seed != sim.seed:
-                        raise ValueError("Đổi seed bằng nút Về lúc bắt đầu.")
+                        raise ValueError("Đổi seed bằng nút Đặt lại.")
                     if not sim.connection:
                         sim.seed = seed
                     if parsed != sim.demand:
@@ -144,7 +144,7 @@ def desktop(sim):
     ttk.Button(frame, text="Áp dụng lưu lượng", command=lambda: action("set_demand")).pack(fill="x", pady=10)
     buttons = ttk.Frame(frame)
     buttons.pack(fill="x")
-    for command, label in (("start", "Chạy / Tiếp tục"), ("pause", "Tạm dừng"), ("reset", "Về lúc bắt đầu")):
+    for command, label in (("start", "Chạy / Tiếp tục"), ("pause", "Tạm dừng"), ("reset", "Đặt lại")):
         ttk.Button(buttons, text=label, command=lambda command=command: action(command)).pack(side="left", expand=True, fill="x", padx=2)
     ttk.Separator(frame).pack(fill="x", pady=15)
     ttk.Label(frame, textvariable=stats, font=("Segoe UI", 11), justify="left").pack(anchor="w")
@@ -230,7 +230,7 @@ def handle_command(sim, data):
     if command == "set_tls" and tls_mode is None and tls_phase is None and tls_durations is None:
         raise ValueError("Thiếu tham số điều khiển đèn giao thông.")
     if command == "start" and sim.connection and seed != sim.seed:
-        raise ValueError("Đổi seed bằng nút Về lúc bắt đầu.")
+        raise ValueError("Đổi seed bằng nút Đặt lại.")
     if command == "resume" and not sim.connection:
         raise ValueError("Hãy bắt đầu mô phỏng trước.")
 

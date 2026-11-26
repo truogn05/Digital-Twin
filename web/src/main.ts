@@ -13,7 +13,7 @@ import type { Demand, Kind, MapData, ScenarioId, SimSpeed, State, TlsGroup, TlsM
 
 document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
   <header class="topbar">
-    <h1>Mô phỏng giao thông Bách–Kinh–Xây</h1>
+    <h1>Mô phỏng giao thông cổng TĐN Bách Khoa </h1>
     <span class="connection" id="connection" role="status"><i></i> Đang kết nối</span>
   </header>
   <main class="workspace">

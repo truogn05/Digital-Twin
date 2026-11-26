@@ -15,6 +15,20 @@
 
 ---
 
+## [2026-11-26 14:28] Sửa lỗi ô tô và xe máy chồng lên nhau trên 3D (Hard 2D Non-Overlap Solver)
+- **Yêu cầu / Nguyên nhân**: Khi kết hợp SUMO SL2015 sublane với `chaosTraffic.ts`, việc cộng thêm `baseSlot`/`along` lớn đè lên tọa độ sublane, bỏ qua Pass 2 lúc dừng đèn đỏ và `roadMask.clampLateral` ép ngược xe máy từ lề đường vào bụng ô tô gây chồng hình ô tô–xe máy.
+- **Files & Vùng đã sửa**:
+  - `web/src/chaosTraffic.ts` (`vehicleHalfDims`, `syncItemOffsets`, `computeChaoticPoses` — Pass 5–6 Hard 2D Non-Overlap Solver + chế độ `sublaneMode` gọn nhẹ khi có `roadMask`; nâng `minSep` người đi bộ lên `0.54m`)
+  - `web/src/chaosTraffic.test.ts` (thêm test hàng đợi dừng đèn đỏ 2 ô tô + 4 xe máy có `RoadSurfaceMask` kiểm tra 0 chồng hình và không leo vỉa hè)
+- **Thay đổi chính**:
+  - Giảm độ lệch thẩm mỹ `baseSlot`/`along` khi chạy cùng `roadMask` (SUMO SL2015 đã rải ngang sẵn) để không đẩy xe máy lấn ngược vào thân ô tô.
+  - Bổ sung Pass 6 giải ràng buộc chống chồng 2D lặp 5 vòng cho **tất cả** cặp `car–car`, `car–moto`, `moto–moto` (kể cả khi dừng `speed = 0`, mọi góc xoay tại ngã tư), hỗ trợ thoát ra hai bên hông hợp lệ hoặc lùi ra sau đuôi ô tô nếu hai bên hông chạm vỉa hè, đồng bộ ngược lại vào `stateMap`.
+- **Kiểm chứng**:
+  - `node --experimental-strip-types --test web/src/chaosTraffic.test.ts` → PASS (9/9).
+  - Kiểm tra thực chiến 100 frame SUMO thật (`morning`, 15.493 cặp `car–moto` trên `map.json`) → `carMotoOverlaps: 0`, `carCarOverlaps: 0`.
+  - `npm --prefix web run build` → PASS (`tsc --noEmit && vite build`).
+- **Ảnh hưởng / Lưu ý cho phiên sau**: Không.
+
 ## [2026-11-25 22:37] Dựng lại model người 3D liền khối (người đi bộ, ngồi ghế đá & người lái xe máy)
 - **Yêu cầu / Nguyên nhân**: Model người cũ ghép từ các khối capsule/sphere rời nhau, để lộ khe hở ở cổ, vai–nách, hông và khuỷu/đầu gối; cần dựng lại thành hình khối liền mạch.
 - **Files & Vùng đã sửa**:
