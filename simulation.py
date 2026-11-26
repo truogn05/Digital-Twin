@@ -33,22 +33,22 @@ FOCUS_CORE_ONLY = True
 SCENARIOS = {
     "normal": {
         "label": "Bình thường",
-        "demand": {"motorcycle": 1200, "car": 100, "pedestrian": 1000},
+        "demand": {"motorcycle": 1600, "car": 180, "pedestrian": 1500},
         "dwellRatio": 0.35,
     },
     "morning": {
         "label": "Sáng",
-        "demand": {"motorcycle": 3200, "car": 280, "pedestrian": 2600},
+        "demand": {"motorcycle": 3600, "car": 330, "pedestrian": 3000},
         "dwellRatio": 0.55,
     },
     "noon": {
         "label": "Trưa",
-        "demand": {"motorcycle": 3400, "car": 300, "pedestrian": 2800},
+        "demand": {"motorcycle": 4200, "car": 420, "pedestrian": 3300},
         "dwellRatio": 1.00,
     },
     "afternoon": {
         "label": "Chiều",
-        "demand": {"motorcycle": 3200, "car": 280, "pedestrian": 2600},
+        "demand": {"motorcycle": 3600, "car": 330, "pedestrian": 3000},
         "dwellRatio": 0.40,
     },
 }
@@ -190,10 +190,10 @@ TLS_ID = "GS_283127795"
 TLS_MODES = ("fixed", "adaptive", "manual")
 TLS_GROUPS = ("tdn", "campus", "ktx", "ped")
 TLS_GROUP_LABELS = {
-    "tdn": "Trục TĐN (B–N)",
-    "campus": "Cổng ĐHBK ra",
+    "tdn": "Trục TĐN ",
+    "campus": "Cổng TĐN",
     "ktx": "Nhánh KTX vào",
-    "ped": "Đi bộ 4 hướng",
+    "ped": "Đi bộ",
 }
 TLS_GROUP_TO_PHASE = {"tdn": 0, "campus": 2, "ktx": 4, "ped": 6}
 TLS_PHASE_TO_GROUP = {0: "tdn", 1: "tdn", 2: "campus", 3: "campus", 4: "ktx", 5: "ktx", 6: "ped", 7: "ped"}
