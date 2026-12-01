@@ -14,8 +14,9 @@ import {
   polygonShape as polygon,
   type BuildingsLayerResult,
 } from './buildings.ts';
-import { buildCrosswalksMesh } from './markings.ts';
+import { buildCrosswalksMesh, buildRoadMarkingsMesh } from './markings.ts';
 import { buildBenchesMesh } from './benches.ts';
+import { buildFencesMesh, buildGatesGroup } from './campusStructures.ts';
 import { TrafficLightLayer } from './trafficLights.ts';
 import { AgentRenderer, type AgentPose } from './agentModels.ts';
 
@@ -251,6 +252,15 @@ export class TrafficScene {
     const crosswalksMesh = buildCrosswalksMesh(data.crosswalks ?? [], origin);
     if (crosswalksMesh) this.scene.add(crosswalksMesh);
 
+    const roadMarkingsMesh = buildRoadMarkingsMesh(data.roadMarkings, origin);
+    if (roadMarkingsMesh) this.scene.add(roadMarkingsMesh);
+
+    const fencesMesh = buildFencesMesh(data.fences, origin);
+    if (fencesMesh) this.scene.add(fencesMesh);
+
+    const gatesGroup = buildGatesGroup(data.gates, origin);
+    if (gatesGroup) this.scene.add(gatesGroup);
+
     const benchesMesh = buildBenchesMesh(data.benches ?? [], origin);
     if (benchesMesh) this.scene.add(benchesMesh);
 
@@ -322,7 +332,7 @@ export class TrafficScene {
       crownMesh.instanceMatrix.needsUpdate = true;
       this.buildingGroup.add(trunkMesh, crownMesh);
     }
-    if (data.parabol) {
+    if (!data.gates?.length && data.parabol) {
       const parabolGroup = new THREE.Group();
       const archMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.4, metalness: 0.08 });
       const span = data.parabol.span || 21.5;

@@ -227,7 +227,7 @@ def _append_synthetic_campus_ways(nodes, used, ways, assumptions, provenance):
             used.add(nid)
             ET.SubElement(out, "nd", ref=nid)
         tags = (
-            {"highway": "service", "name": "Đường nội bộ Bách khoa", "oneway": "no", "motorcar": "no", "motorcycle": "yes", "foot": "yes", "lanes": "1", "maxspeed": "15", "sidewalk": "both"}
+            {"highway": "service", "name": "Đường nội bộ Bách khoa", "oneway": "no", "motorcar": "no", "motorcycle": "yes", "foot": "yes", "lanes": "1", "maxspeed": "30", "sidewalk": "both"}
             if kind == "blue"
             else {"highway": "footway", "name": "Lối đi bộ nội khu Bách khoa", "oneway": "no", "foot": "yes", "sidewalk": "no"}
         )
@@ -324,7 +324,7 @@ def filtered_osm(visual_only=False, output_path=None):
                 adjusted["motorcycle"] = "yes"
                 adjusted["foot"] = "yes"
                 assumptions.append({"way": wid, "property": "campus-blue-road", "value": "motorcycle/foot shared; motorcar=no", "reason": "Activated HUST campus parking spur / shared service lane"})
-            for key, value in (("lanes", "1" if (campus and tags.get("oneway") == "yes") or blue_way else "2"), ("maxspeed", "15" if blue_way else "20" if campus or ktx else "40")):
+            for key, value in (("lanes", "1" if (campus and tags.get("oneway") == "yes") or blue_way else "2"), ("maxspeed", "30" if blue_way else "35" if campus or ktx else "55")):
                 if key not in adjusted:
                     adjusted[key] = value
                     assumptions.append({"way": wid, "name": name, "property": key, "value": value, "reason": "missing OSM attribute; demo assumption"})
@@ -540,21 +540,21 @@ def _patch_plain_network(split_nodes, median_bridges, tdn_crosswalk_targets=None
             has_veh = False
             has_sidewalk = False
         elif sid in KTX_PATHS | (CAMPUS_BLUE_ROADS - {"183423974"}) | SYNTHETIC_BLUE_WAYS:
-            edge_elem.set("speed", "4.17")
+            edge_elem.set("speed", "7.5")
             edge_elem.attrib.pop("allow", None)
             edge_elem.attrib.pop("disallow", None)
             if has_sidewalk and sid in KTX_PATHS:
                 set_lanes(edge_elem, [
                     {"allow": "pedestrian", "width": "2.0", "speed": "1.6"},
-                    {"allow": "motorcycle pedestrian", "width": "3.2", "speed": "4.17"},
+                    {"allow": "motorcycle pedestrian", "width": "3.2", "speed": "7.5"},
                 ])
             elif has_sidewalk:
                 set_lanes(edge_elem, [
                     {"allow": "pedestrian", "width": "1.8", "speed": "1.6"},
-                    {"allow": "motorcycle pedestrian", "width": "2.6", "speed": "4.17"},
+                    {"allow": "motorcycle pedestrian", "width": "2.6", "speed": "7.5"},
                 ])
             else:
-                set_lanes(edge_elem, [{"allow": "motorcycle pedestrian", "width": "3.0", "speed": "4.17"}])
+                set_lanes(edge_elem, [{"allow": "motorcycle pedestrian", "width": "3.0", "speed": "7.5"}])
             has_veh = True
             has_sidewalk = False
         elif sid in CAMPUS_BLUE_CORRIDORS and (has_veh or len(lanes) >= 2):
@@ -562,7 +562,7 @@ def _patch_plain_network(split_nodes, median_bridges, tdn_crosswalk_targets=None
             outer_allow = "motorcycle passenger delivery" if sid == CLOSED_GATE_WAY else "motorcycle"
             inner_w = "1.55" if sid == CLOSED_GATE_WAY else "1.6"
             outer_w = "1.65" if sid == CLOSED_GATE_WAY else "1.6"
-            spd = "8.33" if sid == CLOSED_GATE_WAY else "6.94"
+            spd = "10.5" if sid == CLOSED_GATE_WAY else "10.0"
             edge_elem.set("speed", spd)
             edge_elem.attrib.pop("allow", None)
             edge_elem.attrib.pop("disallow", None)
@@ -1121,50 +1121,50 @@ def write_config():
     ET.SubElement(
         types, "vType", id="car", vClass="passenger", color="0,160,255",
         length="3.8", width="1.52", minGap="0.75", tau="0.90",
-        accel="2.4", decel="4.5", sigma="0.25", maxSpeed="11.5", speedDev="0.12",
-        latAlignment="center", minGapLat="0.30", maxSpeedLat="0.8",
+        accel="3.5", decel="4.5", sigma="0.25", maxSpeed="16.5", speedFactor="1.15", speedDev="0.12",
+        latAlignment="center", minGapLat="0.32", maxSpeedLat="0.9",
         lcSpeedGain="1.4", lcCooperative="0.7", lcSublane="0.5", lcPushy="0.0",
-        lcStrategic="2.5", jmTimegapMinor="1.8", jmCrossingGap="3.0",
+        lcStrategic="2.5", jmTimegapMinor="2.2", jmCrossingGap="3.0",
     )
     ET.SubElement(
         types, "vType", id="motorcycle", vClass="motorcycle", color="255,185,35",
-        length="1.6", width="0.56", minGap="0.40", tau="0.68",
-        accel="3.0", decel="4.8", sigma="0.32", maxSpeed="11.5", speedDev="0.16",
-        latAlignment="nice", minGapLat="0.38", maxSpeedLat="1.2",
+        length="1.6", width="0.56", minGap="0.40", tau="0.72",
+        accel="4.2", decel="4.8", sigma="0.30", maxSpeed="16.0", speedFactor="1.18", speedDev="0.14",
+        latAlignment="nice", minGapLat="0.42", maxSpeedLat="1.2",
         lcSpeedGain="3.0", lcCooperative="0.7", lcKeepRight="0.0",
         lcSublane="1.8", lcPushy="0.0", lcAssertive="1.0",
         lcStrategic="3.0", lcOvertakeRight="1.0",
-        jmTimegapMinor="1.8", jmCrossingGap="3.0",
+        jmTimegapMinor="2.2", jmCrossingGap="3.0",
     )
     ET.SubElement(
         types, "vType", id="moto_fast", vClass="motorcycle", color="255,185,35",
-        length="1.6", width="0.56", minGap="0.40", tau="0.68",
-        accel="3.4", decel="4.8", sigma="0.30", maxSpeed="13.2", speedDev="0.16",
-        latAlignment="nice", minGapLat="0.38", maxSpeedLat="1.2",
+        length="1.6", width="0.56", minGap="0.40", tau="0.72",
+        accel="4.8", decel="4.8", sigma="0.28", maxSpeed="18.5", speedFactor="1.25", speedDev="0.14",
+        latAlignment="nice", minGapLat="0.42", maxSpeedLat="1.2",
         lcSpeedGain="3.8", lcCooperative="0.7", lcKeepRight="0.0",
         lcSublane="1.8", lcPushy="0.0", lcAssertive="1.0",
         lcStrategic="3.0", lcOvertakeRight="1.0",
-        jmTimegapMinor="1.8", jmCrossingGap="3.0",
+        jmTimegapMinor="2.2", jmCrossingGap="3.0",
     )
     ET.SubElement(
         types, "vType", id="moto_filter", vClass="motorcycle", color="255,185,35",
-        length="1.6", width="0.56", minGap="0.40", tau="0.68",
-        accel="3.2", decel="4.8", sigma="0.34", maxSpeed="12.0", speedDev="0.16",
-        latAlignment="compact", minGapLat="0.38", maxSpeedLat="1.2",
+        length="1.6", width="0.56", minGap="0.40", tau="0.72",
+        accel="4.5", decel="4.8", sigma="0.32", maxSpeed="17.0", speedFactor="1.20", speedDev="0.14",
+        latAlignment="compact", minGapLat="0.42", maxSpeedLat="1.2",
         lcSpeedGain="3.5", lcCooperative="0.7", lcKeepRight="0.0",
         lcSublane="1.8", lcPushy="0.0", lcAssertive="1.0",
         lcStrategic="3.0", lcOvertakeRight="1.0",
-        jmTimegapMinor="1.8", jmCrossingGap="3.0",
+        jmTimegapMinor="2.2", jmCrossingGap="3.0",
     )
     ET.SubElement(
         types, "vType", id="moto_slow", vClass="motorcycle", color="255,185,35",
-        length="1.6", width="0.56", minGap="0.40", tau="0.68",
-        accel="2.3", decel="4.8", sigma="0.36", maxSpeed="8.8", speedDev="0.16",
-        latAlignment="right", minGapLat="0.38", maxSpeedLat="1.2",
+        length="1.6", width="0.56", minGap="0.40", tau="0.72",
+        accel="3.4", decel="4.8", sigma="0.34", maxSpeed="13.5", speedFactor="1.05", speedDev="0.14",
+        latAlignment="right", minGapLat="0.42", maxSpeedLat="1.2",
         lcSpeedGain="1.6", lcCooperative="0.7", lcKeepRight="0.0",
         lcSublane="1.8", lcPushy="0.0", lcAssertive="1.0",
         lcStrategic="3.0", lcOvertakeRight="1.0",
-        jmTimegapMinor="1.8", jmCrossingGap="3.0",
+        jmTimegapMinor="2.2", jmCrossingGap="3.0",
     )
     ET.SubElement(types, "vType", id="pedestrian", vClass="pedestrian", color="70,210,160", maxSpeed="1.4", width="0.44", minGap="0.25")
     ET.SubElement(types, "vType", id="ped_normal", vClass="pedestrian", color="70,210,160", maxSpeed="1.35", speedDev="0.14", width="0.44", minGap="0.25")
@@ -2988,6 +2988,400 @@ def _sample_dwell_points(plaza_polys, context, blocked_geom):
     return dwell_points
 
 
+def _offset_polyline(pts, offset):
+    """Offset a 2D polyline laterally (+offset = left of travel direction, -offset = right)."""
+    if len(pts) < 2:
+        return []
+    out = []
+    n = len(pts)
+    for i in range(n):
+        x, y = pts[i][0], pts[i][1]
+        if i == 0:
+            dx, dy = pts[1][0] - x, pts[1][1] - y
+            seg_len = math.hypot(dx, dy)
+            if seg_len < 1e-6:
+                continue
+            nx, ny = -dy / seg_len, dx / seg_len
+            out.append((x + nx * offset, y + ny * offset))
+        elif i == n - 1:
+            dx, dy = x - pts[i - 1][0], y - pts[i - 1][1]
+            seg_len = math.hypot(dx, dy)
+            if seg_len < 1e-6:
+                continue
+            nx, ny = -dy / seg_len, dx / seg_len
+            out.append((x + nx * offset, y + ny * offset))
+        else:
+            dx0, dy0 = x - pts[i - 1][0], y - pts[i - 1][1]
+            dx1, dy1 = pts[i + 1][0] - x, pts[i + 1][1] - y
+            l0, l1 = math.hypot(dx0, dy0), math.hypot(dx1, dy1)
+            if l0 < 1e-6 or l1 < 1e-6:
+                continue
+            n0x, n0y = -dy0 / l0, dx0 / l0
+            n1x, n1y = -dy1 / l1, dx1 / l1
+            bx, by = n0x + n1x, n0y + n1y
+            bl = math.hypot(bx, by)
+            if bl < 1e-6:
+                nx, ny = n0x, n0y
+                scale = 1.0
+            else:
+                nx, ny = bx / bl, by / bl
+                dot = nx * n0x + ny * n0y
+                scale = min(1.6, 1.0 / max(0.45, dot))
+            out.append((x + nx * offset * scale, y + ny * offset * scale))
+    return out
+
+
+def _trim_linestring(line, start_trim, end_trim):
+    """Return sub-LineString trimmed by start_trim and end_trim metres, or None if too short."""
+    total = line.length
+    if total <= start_trim + end_trim + 0.6:
+        return None
+    d0 = max(0.0, start_trim)
+    d1 = min(total, total - end_trim)
+    if d1 - d0 < 0.6:
+        return None
+    pts = [line.interpolate(d0).coords[0]]
+    cum = 0.0
+    coords = list(line.coords)
+    for p0, p1 in zip(coords, coords[1:]):
+        seg = math.hypot(p1[0] - p0[0], p1[1] - p0[1])
+        cum += seg
+        if d0 < cum < d1:
+            pts.append(p1)
+    pts.append(line.interpolate(d1).coords[0])
+    return LineString(pts) if len(pts) >= 2 else None
+
+
+def _extract_linestrings(geom, min_len=0.8):
+    if geom.is_empty:
+        return []
+    if geom.geom_type == "LineString":
+        return [geom] if geom.length >= min_len else []
+    res = []
+    for sub in getattr(geom, "geoms", []):
+        if sub.geom_type == "LineString" and sub.length >= min_len:
+            res.append(sub)
+    return res
+
+
+def _build_road_markings(visual_net, original_sidewalks, crosswalks):
+    """Generate QCVN 41:2019/BGTVT road markings (centerlines, lane dividers, stop lines, arrows)."""
+    lines = []
+    arrows = []
+    cw_union = unary_union([buffer_lane(cw["shape"], cw["width"] + 0.5) for cw in crosswalks]) if crosswalks else Polygon()
+    edge_map = {e.getID(): e for e in visual_net.getEdges() if e.getFunction() == ""}
+    major_names = {
+        "Đường Đại Cồ Việt",
+        "Đường Giải Phóng",
+        "Phố Trần Đại Nghĩa",
+        "Phố Tạ Quang Bửu",
+        "Phố Lê Thanh Nghị",
+    }
+
+    def rounded_xy(coords):
+        return [[round(float(x), 2), round(float(y), 2)] for x, y, *_ in coords]
+
+    def emit_line(kind, geom, width):
+        cleaned = geom.difference(cw_union) if not cw_union.is_empty else geom
+        for seg in _extract_linestrings(cleaned, min_len=0.9):
+            lines.append({"kind": kind, "shape": rounded_xy(seg.coords), "width": round(width, 2)})
+
+    def veh_lanes_of(edge):
+        return [
+            l for l in edge.getLanes()
+            if l.getID() not in original_sidewalks and (l.allows("passenger") or l.allows("motorcycle"))
+        ]
+
+    # 0. Exact stop lines & approach arrows for all 4 legs of signalized TDN intersection (GS_283127795)
+    tdn_cws = [cw for cw in crosswalks if cw.get("id", "").startswith(":283127795_")]
+    if tdn_cws:
+        cx = sum((cw["shape"][0][0] + cw["shape"][-1][0]) * 0.5 for cw in tdn_cws) / len(tdn_cws)
+        cy = sum((cw["shape"][0][1] + cw["shape"][-1][1]) * 0.5 for cw in tdn_cws) / len(tdn_cws)
+        for cw in tdn_cws:
+            p0, p1 = cw["shape"][0], cw["shape"][-1]
+            mx, my = (p0[0] + p1[0]) * 0.5, (p0[1] + p1[1]) * 0.5
+            cdx, cdy = p1[0] - p0[0], p1[1] - p0[1]
+            clen = math.hypot(cdx, cdy)
+            if clen < 2.0:
+                continue
+            tx, ty = cdx / clen, cdy / clen
+            # Outward unit normal pointing away from junction center
+            nx, ny = -ty, tx
+            if nx * (mx - cx) + ny * (my - cy) < 0:
+                nx, ny = -nx, -ny
+            # Approaching travel vector is (-nx, -ny); right-hand side of approaching travel is (-ny, nx)
+            rx, ry = -ny, nx
+            # Ensure tx, ty aligns with right-hand side vector (rx, ry)
+            if tx * rx + ty * ry < 0:
+                tx, ty = -tx, -ty
+            stop_dist = float(cw.get("width", 2.4)) * 0.5 + 1.45
+            sx = mx + nx * stop_dist
+            sy = my + ny * stop_dist
+            half_w = clen * 0.5
+            # Cover only the approaching half-carriageway (right-hand side of travel into junction)
+            bar_start = (sx + tx * 0.15, sy + ty * 0.15)
+            bar_end = (sx + tx * max(1.2, half_w - 0.25), sy + ty * max(1.2, half_w - 0.25))
+            lines.append({"kind": "stop_line", "shape": rounded_xy([bar_start, bar_end]), "width": 0.40})
+
+            # Place crisp directional arrow ~4.8m behind the stop bar in the center of the approaching lane
+            arr_dist = stop_dist + 4.8
+            ax = mx + nx * arr_dist + tx * (half_w * 0.52)
+            ay = my + ny * arr_dist + ty * (half_w * 0.52)
+            ang = math.atan2(-ny, -nx)
+            arrows.append({
+                "x": round(ax, 2),
+                "y": round(ay, 2),
+                "angle": round(ang, 4),
+                "kind": "straight_right" if cw["id"].endswith("_c2") else "straight_left",
+            })
+
+    for eid, edge in sorted(edge_map.items()):
+        vlanes = veh_lanes_of(edge)
+        if not vlanes:
+            continue
+        name = edge.getName() or ""
+        opp_id = eid[1:] if eid.startswith("-") else "-" + eid
+        opp_vlanes = veh_lanes_of(edge_map[opp_id]) if opp_id in edge_map else []
+        has_opp = bool(opp_vlanes)
+        to_node = edge.getToNode()
+        to_deg = len(_node_public_veh_legs(to_node)) if to_node else 0
+        is_tdn_approach = to_node is not None and to_node.getID() == "283127795"
+
+        # 1. Yellow centerline on two-way undivided roads (QCVN 41:2019: single yellow for 2-lane, double only for >=4-lane)
+        if has_opp and eid < opp_id:
+            inner_lane = vlanes[-1]
+            c_pts = _offset_polyline(inner_lane.getShape(), float(inner_lane.getWidth()) * 0.5)
+            if len(c_pts) >= 2:
+                c_line = LineString(c_pts)
+                trimmed = _trim_linestring(c_line, 0.7, 0.7)
+                if trimmed is not None:
+                    use_double = len(vlanes) >= 2 and len(opp_vlanes) >= 2
+                    solid_kind = "yellow_double" if use_double else "yellow_solid"
+                    if trimmed.length <= 22.0:
+                        emit_line(solid_kind, trimmed, 0.15)
+                    else:
+                        solid_end = 10.0 if name in major_names else 6.0
+                        s_head = _trim_linestring(trimmed, 0.0, trimmed.length - solid_end)
+                        s_mid = _trim_linestring(trimmed, solid_end, solid_end)
+                        s_tail = _trim_linestring(trimmed, trimmed.length - solid_end, 0.0)
+                        if s_head is not None:
+                            emit_line(solid_kind, s_head, 0.15)
+                        if s_mid is not None:
+                            emit_line("yellow_dashed", s_mid, 0.15)
+                        if s_tail is not None:
+                            emit_line(solid_kind, s_tail, 0.15)
+
+        # 2. White same-direction lane dividers on multi-lane carriageways
+        if len(vlanes) >= 2:
+            for lane_i in vlanes[:-1]:
+                d_pts = _offset_polyline(lane_i.getShape(), float(lane_i.getWidth()) * 0.5)
+                if len(d_pts) < 2:
+                    continue
+                d_line = _trim_linestring(LineString(d_pts), 0.8, 0.8)
+                if d_line is None:
+                    continue
+                if d_line.length > 20.0 and (to_deg >= 3 or is_tdn_approach):
+                    solid_len = min(14.0, d_line.length * 0.35)
+                    dash_part = _trim_linestring(d_line, 0.0, solid_len)
+                    solid_part = _trim_linestring(d_line, d_line.length - solid_len, 0.0)
+                    if dash_part is not None:
+                        emit_line("white_dashed", dash_part, 0.14)
+                    if solid_part is not None:
+                        emit_line("white_solid", solid_part, 0.14)
+                else:
+                    emit_line("white_dashed", d_line, 0.14)
+
+        # 3. Stop line (vạch dừng) approaching major junctions outside GS_283127795
+        if (not is_tdn_approach) and to_deg >= 3 and name in major_names:
+            ref_line = LineString(vlanes[0].getShape())
+            if ref_line.length >= 4.0:
+                stop_back = 1.6
+                r_line = LineString(vlanes[0].getShape())
+                l_line = LineString(vlanes[-1].getShape())
+                d_r = max(0.3, r_line.length - stop_back)
+                d_l = max(0.3, l_line.length - stop_back)
+                pr0 = r_line.interpolate(max(0.0, d_r - 0.4)).coords[0]
+                pr1 = r_line.interpolate(d_r).coords[0]
+                ux, uy = pr1[0] - pr0[0], pr1[1] - pr0[1]
+                ul = math.hypot(ux, uy)
+                if ul > 1e-5:
+                    ux, uy = ux / ul, uy / ul
+                    nx, ny = -uy, ux
+                    p_right = (pr1[0] - nx * (float(vlanes[0].getWidth()) * 0.5 - 0.18), pr1[1] - ny * (float(vlanes[0].getWidth()) * 0.5 - 0.18))
+                    pl1 = l_line.interpolate(d_l).coords[0]
+                    p_left = (pl1[0] + nx * (float(vlanes[-1].getWidth()) * 0.5 - 0.18), pl1[1] + ny * (float(vlanes[-1].getWidth()) * 0.5 - 0.18))
+                    stop_geom = LineString([p_right, p_left])
+                    if cw_union.is_empty or not stop_geom.intersects(cw_union):
+                        lines.append({"kind": "stop_line", "shape": rounded_xy([p_right, p_left]), "width": 0.40})
+
+        # 4. Directional lane arrows on multi-lane approaches to major junctions
+        if (not is_tdn_approach) and to_deg >= 3 and name in major_names:
+            for lane in vlanes:
+                l_line = LineString(lane.getShape())
+                if l_line.length < 11.0:
+                    continue
+                dirs = set()
+                for conn in lane.getOutgoing():
+                    d = conn.getDirection()
+                    if d == "s":
+                        dirs.add("s")
+                    elif d in {"l", "L"}:
+                        dirs.add("l")
+                    elif d in {"r", "R"}:
+                        dirs.add("r")
+                if not dirs:
+                    dirs.add("s")
+                if "s" in dirs and "l" in dirs:
+                    akind = "straight_left"
+                elif "s" in dirs and "r" in dirs:
+                    akind = "straight_right"
+                elif dirs == {"l"}:
+                    akind = "left"
+                elif dirs == {"r"}:
+                    akind = "right"
+                else:
+                    akind = "straight"
+                dist_from_end = min(7.5, l_line.length * 0.42)
+                d_pos = l_line.length - dist_from_end
+                pt = l_line.interpolate(d_pos).coords[0]
+                if not cw_union.is_empty and Point(pt).buffer(1.6).intersects(cw_union):
+                    continue
+                p_prev = l_line.interpolate(max(0.0, d_pos - 0.8)).coords[0]
+                p_next = l_line.interpolate(min(l_line.length, d_pos + 0.8)).coords[0]
+                ang = math.atan2(p_next[1] - p_prev[1], p_next[0] - p_prev[0])
+                arrows.append({
+                    "x": round(float(pt[0]), 2),
+                    "y": round(float(pt[1]), 2),
+                    "angle": round(float(ang), 4),
+                    "kind": akind,
+                })
+
+    return {"lines": lines, "arrows": arrows}
+
+
+def _build_university_gates(net, nodes):
+    """Build architectural university gates from real OSM gate locations and road orientations."""
+    def xy_of(nid):
+        return net.convertLonLat2XY(*nodes[nid])
+
+    gates = []
+    px, py = net.convertLonLat2XY(105.841615, 21.005055)
+    gates.append({
+        "id": "gate-hust-parabol",
+        "name": "Cổng Parabol — ĐH Bách khoa Hà Nội",
+        "university": "hust",
+        "style": "parabol",
+        "x": round(px, 2),
+        "y": round(py, 2),
+        "angle": 0.0,
+        "span": 21.5,
+        "hasMedianBooth": False,
+        "hasBarrier": True,
+        "signText": "ĐẠI HỌC BÁCH KHOA HÀ NỘI",
+    })
+
+    if "11180381340" in nodes and "11180381341" in nodes:
+        x0, y0 = xy_of("11180381340")
+        x1, y1 = xy_of("11180381341")
+        gates.append({
+            "id": "gate-hust-tdn",
+            "name": "Cổng Trần Đại Nghĩa — ĐH Bách khoa Hà Nội",
+            "university": "hust",
+            "style": "hust_portal",
+            "x": round((x0 + x1) * 0.5 + 4.1, 2),
+            "y": round((y0 + y1) * 0.5, 2),
+            "angle": 0.0,
+            "span": 17.0,
+            "hasMedianBooth": True,
+            "hasBarrier": True,
+            "signText": "ĐẠI HỌC BÁCH KHOA HÀ NỘI",
+        })
+
+    spec_rows = [
+        ("gate-hust-dcv-1", "Cổng số 1 Đại Cồ Việt", "7984241345", "hust", "hust_main", -math.pi * 0.5, 12.6, True, "ĐẠI HỌC BÁCH KHOA HÀ NỘI"),
+        ("gate-hust-dcv-c7", "Cổng C7–C9 Đại Cồ Việt", "7984241342", "hust", "hust_main", -math.pi * 0.5, 10.6, True, "ĐẠI HỌC BÁCH KHOA HÀ NỘI"),
+        ("gate-ktx-tdn-b1", "Cổng B1 / KTX Trần Đại Nghĩa", "6657842569", "ktx", "ktx_gate", 0.0, 8.6, True, "KÝ TÚC XÁ ĐH BÁCH KHOA"),
+        ("gate-ktx-tqb-b1", "Cổng B1 / KTX Tạ Quang Bửu", "6657913066", "ktx", "ktx_gate", math.radians(-21.6), 8.4, True, "KÝ TÚC XÁ ĐH BÁCH KHOA"),
+        ("gate-ktx-tqb-north", "Cổng KTX Tạ Quang Bửu", "11299745418", "ktx", "ktx_gate", 0.0, 8.0, True, "KÝ TÚC XÁ BÁCH KHOA"),
+        ("gate-huce-gp-55", "Cổng chính ĐH Xây dựng (55 Giải Phóng)", "6854334906", "huce", "huce_main", 0.0, 12.6, True, "TRƯỜNG ĐẠI HỌC XÂY DỰNG HÀ NỘI"),
+        ("gate-huce-tdn", "Cổng Trần Đại Nghĩa — ĐH Xây dựng", "6657853494", "huce", "huce_main", 0.0, 9.2, True, "ĐẠI HỌC XÂY DỰNG HÀ NỘI"),
+    ]
+    for gid, name, nid, univ, style, ang, span, has_bar, sign_text in spec_rows:
+        if nid not in nodes:
+            continue
+        gx, gy = xy_of(nid)
+        gates.append({
+            "id": gid,
+            "name": name,
+            "university": univ,
+            "style": style,
+            "x": round(gx, 2),
+            "y": round(gy, 2),
+            "angle": round(ang, 4),
+            "span": span,
+            "hasMedianBooth": False,
+            "hasBarrier": has_bar,
+            "signText": sign_text,
+        })
+    return gates
+
+
+def _build_campus_fences(source, nodes, net, context, road_surface, service_union, all_buildings_union, gates):
+    """Build university perimeter fences hugging campus property lines (without being eaten by sidewalks)."""
+    fences = []
+    gate_cutouts = [
+        Point(g["x"], g["y"]).buffer(g["span"] * 0.50 + (3.4 if g["id"] == "gate-hust-tdn" else 0.0))
+        for g in gates
+    ]
+    campus_blocked = unary_union([
+        road_surface.buffer(0.35),
+        service_union.buffer(0.35),
+        all_buildings_union.buffer(0.15),
+        *gate_cutouts,
+    ])
+
+    campus_way_styles = {
+        "1189683385": "hust_iron",   # HUST main campus
+        "1189683387": "ktx_iron",    # HUST KTX & Nhà B1
+        "1189683388": "ktx_iron",    # HUST KTX east / Nhà thi đấu
+        "1189683393": "ktx_iron",    # HUST Sân vận động / Thể chất
+        "217338578": "huce_wall",    # Trường ĐH Xây dựng Hà Nội (barrier=wall in OSM)
+    }
+    median_barrier_ways = {"1368031447", "1531161134", "1531161138"}
+
+    def rounded_xy(coords):
+        return [[round(float(x), 2), round(float(y), 2)] for x, y, *_ in coords]
+
+    idx = 0
+    for way in source.findall("way"):
+        wid = way.attrib["id"]
+        if wid not in campus_way_styles and wid not in median_barrier_ways:
+            continue
+        pts = [net.convertLonLat2XY(*nodes[nd.attrib["ref"]]) for nd in way.findall("nd") if nd.attrib["ref"] in nodes]
+        if len(pts) < 2:
+            continue
+        if wid in median_barrier_ways:
+            line = LineString(pts).intersection(context)
+            for seg in _extract_linestrings(line, min_len=2.0):
+                idx += 1
+                fences.append({"id": f"fence-med-{wid}-{idx}", "style": "median_railing", "shape": rounded_xy(seg.coords)})
+            continue
+        if len(pts) < 4:
+            continue
+        poly = Polygon(pts).buffer(0)
+        if poly.is_empty:
+            continue
+        inset = poly.buffer(-0.25)
+        target_poly = inset if (not inset.is_empty and inset.geom_type == "Polygon") else poly
+        style = campus_way_styles[wid]
+        ring = LineString(target_poly.exterior.coords).intersection(context).difference(campus_blocked)
+        for seg in _extract_linestrings(ring, min_len=2.0):
+            idx += 1
+            fences.append({"id": f"fence-{style}-{wid}-{idx}", "style": style, "shape": rounded_xy(seg.coords)})
+
+    return fences
+
+
 def export_map(net):
     net_xml_path = ROOT / "sumo/pilot.net.xml"
     if not hasattr(net, "_crossing_edges_map"):
@@ -3255,6 +3649,9 @@ def export_map(net):
         *[Point(tx, ty).buffer(0.9) for tx, ty in tree_pts],
     ])
     data["benches"], data["dwellPoints"] = _build_plaza_benches_and_dwell_points(campus_plaza_polys, context, dwell_blocked)
+    data["roadMarkings"] = _build_road_markings(visual_net, original_sidewalks, crosswalks)
+    data["gates"] = _build_university_gates(net, nodes)
+    data["fences"] = _build_campus_fences(source, nodes, net, context, surf_map["road"], service_union, all_buildings_union, data["gates"])
     px, py = net.convertLonLat2XY(105.841615, 21.005055)
     data["parabol"] = {"x": round(px, 2), "y": round(py, 2), "span": 21.5, "angle": 0}
     for text, lon, lat in [("Đại học Bách khoa Hà Nội",105.8431,21.0055), ("Đại học Xây dựng Hà Nội",105.8436,21.0028), ("Trần Đại Nghĩa",105.84565,21.0058), ("Tạ Quang Bửu",105.8473,21.006), ("Lê Thanh Nghị",105.8442,21.00181), ("Đại Cồ Việt",105.8459,21.00805), ("Giải Phóng",105.8414,21.0033)]:
@@ -3272,7 +3669,10 @@ def export_map(net):
     save_json(ROOT / "web/public/map.json", data)
     if (ROOT / "web/dist").exists():
         save_json(ROOT / "web/dist/map.json", data)
-    return {key: len(data[key]) for key in ("roads", "surfaces", "barriers", "junctions", "buildings", "water", "land", "signals", "crosswalks", "signalAssemblies", "benches", "dwellPoints")}
+    counts = {key: len(data[key]) for key in ("roads", "surfaces", "barriers", "junctions", "buildings", "water", "land", "signals", "crosswalks", "signalAssemblies", "benches", "dwellPoints", "fences", "gates")}
+    counts["roadMarkingLines"] = len(data["roadMarkings"]["lines"])
+    counts["roadMarkingArrows"] = len(data["roadMarkings"]["arrows"])
+    return counts
 
 
 def main():

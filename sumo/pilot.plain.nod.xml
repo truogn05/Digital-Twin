@@ -8,7 +8,7 @@
   <node id="-5" x="489.92" y="775.53" type="dead_end" keepClear="false" />
   <node id="-900000" x="144.76" y="506.19" type="dead_end" keepClear="false" />
   <node id="-900001" x="555.94" y="574.29" type="dead_end" keepClear="false" />
-  <node id="10126205546" x="336.07" y="498.36" type="right_before_left" keepClear="false" />
+  <node id="10126205546" x="336.07" y="498.36" type="priority" keepClear="false" />
   <node id="10126205548" x="263.46" y="504.35" type="dead_end" />
   <node id="10126205550" x="263.37" y="494.73" type="dead_end" keepClear="false" />
   <node id="10126209534" x="479.53" y="599.79" type="dead_end" />

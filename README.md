@@ -87,7 +87,7 @@ Ba mức nhập là **tổng lượt khởi hành toàn mạng mỗi giờ**, kh
 - Cụm tốc độ **`x1` / `x2` / `x4`** đổi trực tiếp nhịp chạy mô phỏng (tương ứng 1 bước 0,2 s mỗi 0,2 s thực; 1 bước mỗi 0,1 s thực; và 2 bước mỗi 0,1 s thực) mà không cần dừng hay đặt lại phiên.
 - Khi đổi kịch bản lúc đang chạy, mô phỏng **chuyển tiếp mượt không đặt lại** trong 24 giây mô phỏng (`runId` giữ nguyên, đồng hồ chạy liên tục) qua 3 pha trọng số `(w_from, w_neutral, w_to)`: pha 1 (0–35%) rút dần từ kịch bản nguồn về nền trung tính `normal`, pha 2 (35–65%) đi qua vùng chuyển tiếp trung tính, pha 3 (65–100%) tăng dần về kịch bản đích; các xe máy và người đi bộ đang chạy theo hướng cũ được tăng tốc nhẹ để thoát luồng mượt mà.
 - Tùy chỉnh thủ công lưu lượng chi tiết áp dụng từ bước mô phỏng tiếp theo. Mỗi mức nhận số hữu hạn từ 0 đến 100.000/giờ.
-- Về 0 dừng lượt mới; xe đang chạy và xe đã chờ chèn vẫn tiếp tục. Bấm **Về lúc bắt đầu** để đặt lại phiên sạch về `00:00` với seed, kịch bản và lưu lượng hiện tại.
+- Về 0 dừng lượt mới; xe đang chạy và xe đã chờ chèn vẫn tiếp tục. Bấm **Đặt lại** để đặt lại phiên sạch về `00:00` với seed, kịch bản và lưu lượng hiện tại.
 - Tạm dừng giữ thời gian và không tích lũy nhu cầu theo thời gian máy.
 - Bấm **Bắt đầu** hiện trạng thái chờ ngay; chỉ báo đang chạy sau phản hồi từ SUMO. Thời gian, số đối tượng đang hoạt động và số lượt đã phát nằm ngay dưới cụm điều khiển. Khởi động không phản hồi trong 15 giây sẽ có thông báo lỗi.
 - Camera chuyển một lần tới phương tiện thật đầu tiên; nếu chỉ phát người đi bộ thì tới người đầu tiên. Thao tác camera thủ công hủy lần chuyển tự động. Bấm **Tìm phương tiện** để quay lại một đối tượng đang hoạt động. Không có đối tượng mới khi cả ba mức bằng 0.

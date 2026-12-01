@@ -15,6 +15,71 @@
 
 ---
 
+## [2026-12-01 10:35] Dịch Cổng Trần Đại Nghĩa thẳng hàng hàng rào & mở 2 cổng phụ người đi bộ hai bên
+- **Yêu cầu / Nguyên nhân**: Người dùng yêu cầu dịch Cổng Trần Đại Nghĩa ra phía ngoài (`+X` thẳng hàng với hàng rào sắt HUST), chỉ giữ 2 trụ đá chẻ hai bên làn xe và mở thêm 2 cổng phụ cho người đi bộ ở hai bên ngoài 2 trụ đá.
+- **Files & Vùng đã sửa**:
+  - `scripts/build_network.py` (`_build_university_gates` dịch `gate-hust-tdn` `+4.1m` ra `x=448.79`, `span=17.0`; `_build_campus_fences` nới khoảng cắt `+3.4m` hai bên cổng TĐN)
+  - `web/src/campusStructures.ts` (`buildTranDaiNghiaGate` bổ sung cánh cổng sắt đi bộ mở gập gọn sát mặt ngoài 2 trụ đá)
+  - Tái xuất `web/public/map.json`, `web/dist/map.json` và build `web/dist/*`.
+- **Thay đổi chính**: Bức tường đá chẻ trung tâm, 2 trụ đá chẻ hai bên (`y=597.57`, `y=614.57`) và hàng rào sắt HUST (`y<=594.2`, `y>=617.9`) nằm thẳng một trục tại `x≈449`, tạo 2 lối cổng phụ người đi bộ thông thoáng rộng ~3m hai bên.
+- **Kiểm chứng**:
+  - `python scripts/script.py` (`export_map`) → PASS (`fence-hust_iron-1189683385-21`: `y=617.9..734.8`, `fence-hust_iron-1189683385-22`: `y=541.4..594.2`).
+  - `node --experimental-strip-types --test web/src/campusStructures.test.ts` → PASS (3/3).
+  - `npm --prefix web run build` → PASS.
+- **Ảnh hưởng / Lưu ý cho phiên sau**: Nhấn `Ctrl + F5` để tải bản build mới.
+
+## [2026-12-01 10:26] Tinh chỉnh Cổng Trần Đại Nghĩa theo ảnh thật, khôi phục hàng rào mặt phố & chuẩn hóa vạch kẻ đường
+- **Yêu cầu / Nguyên nhân**: Đối chiếu ảnh chụp thực tế Cổng Trần Đại Nghĩa và ảnh màn hình 3D: (1) Cổng Trần Đại Nghĩa thật là bức tường đá chẻ màu kem kèm chữ nổi + bồn hoa cây xanh và 2 trụ đá chẻ hai bên (không có dầm ngang trên cao); (2) hàng rào HUST mặt Phố Trần Đại Nghĩa dài ~126m bị `sumo_surfaces.buffer(0.9)` (vỉa hè) cắt mất; (3) vạch kẻ đường còn dư `edge_line` sát bó vỉa, dùng `yellow_double` trên phố 2 làn và thiếu 4 vạch dừng tại ngã tư Trần Đại Nghĩa.
+- **Files & Vùng đã sửa**:
+  - `web/src/campusStructures.ts` (`createLimestoneWallMaterial`, `buildTranDaiNghiaGate`, `buildGatesGroup`)
+  - `scripts/build_network.py` (`_build_road_markings`, `_build_university_gates`, `_build_campus_fences`, `export_map`)
+  - Tái xuất `web/public/map.json`, `web/dist/map.json` và build `web/dist/*`.
+- **Thay đổi chính**:
+  - Dựng lại **Cổng Trần Đại Nghĩa** đúng theo ảnh thật: bức tường đá chẻ màu kem/vàng nhạt nằm trên đảo phân cách giữa, chữ nổi *"ĐẠI HỌC BÁCH KHOA HÀ NỘI / HANOI UNIVERSITY OF SCIENCE AND TECHNOLOGY"*, bồn bê tông trồng hàng cây bụi xanh rậm sát chân tường, 2 trụ đá chẻ vuông hai bên (bỏ dầm ngang), tủ barie đen có đèn cam và biển cấm đi ngược chiều phía sau.
+  - Sửa `_build_campus_fences` chỉ cắt theo mặt đường xe chạy (`surf_map["road"]`), đường nội bộ, tòa nhà và cửa cổng (lùi vào trong ranh giới khuôn viên `0.25m`), khôi phục toàn bộ **120,4 m + 59,5 m** hàng rào sắt HUST chạy liền mạch dọc Phố Trần Đại Nghĩa hai bên cổng (tổng 77 đoạn hàng rào).
+  - Chuẩn hóa vạch kẻ đường: bỏ `edge_line` sát bó vỉa, chuyển tim đường phố 2 làn sang vạch vàng đơn liền/đứt chuẩn QCVN 41:2019, bổ sung chính xác **4 vạch dừng trắng + 4 mũi tên chỉ hướng** trên nửa làn đi vào của cả 4 nhánh ngã tư `GS_283127795`.
+- **Kiểm chứng**:
+  - `python scripts/script.py` (`export_map`) → PASS (287 roadMarkingLines, 51 roadMarkingArrows, 77 fences, 9 gates; 4 stop lines tại `GS_283127795`; hàng rào HUST TĐN 120.4m + 59.5m).
+  - `python -m unittest discover -s tests -p "test_surfaces.py" -v` → PASS (7/7).
+  - `node --experimental-strip-types --test web/src/campusStructures.test.ts` → PASS (3/3).
+  - `npm --prefix web run build` → PASS (`tsc --noEmit && vite build`).
+- **Ảnh hưởng / Lưu ý cho phiên sau**: Tải lại trình duyệt (`Ctrl + F5`) để nạp `map.json` và bundle mới.
+
+## [2026-12-01 09:40] Bổ sung vạch kẻ đường QCVN 41:2019, hàng rào và cổng trường đại học 3D
+- **Yêu cầu / Nguyên nhân**: Mặt đường 3D trước đây chỉ có 4 vạch đi bộ zebra tại ngã tư Trần Đại Nghĩa, chưa có vạch kẻ phân làn/tim đường/vạch dừng/mũi tên, chưa có hàng rào bao quanh khuôn viên đại học và chưa có kiến trúc cổng trường (ngoài vòm Parabol đơn giản).
+- **Files & Vùng đã sửa**:
+  - `scripts/build_network.py` (`_offset_polyline`, `_trim_linestring`, `_extract_linestrings`, `_build_road_markings`, `_build_university_gates`, `_build_campus_fences` L2991-3352; `export_map` L3623-3645)
+  - `web/src/types.ts` (bổ sung `RoadMarkingLine`, `RoadArrowSpec`, `RoadMarkingsData`, `FenceSpec`, `GateSpec`, cập nhật `MapData`)
+  - `web/src/markings.ts` (`buildRoadMarkingsMesh` L165-380 — vẽ vạch vàng liền/đứt/đôi, vạch trắng đứt/liền, vạch mép, vạch dừng, mũi tên chỉ hướng)
+  - `web/src/campusStructures.ts` *(tạo mới)* (`buildFencesMesh`, `buildGatesGroup` — hàng rào HUST/KTX/HUCE + rào dải phân cách; 9 cổng trường 3D kèm trụ cổng, biển tên tiếng Việt, bốt bảo vệ, barie nâng và cánh cổng mở)
+  - `web/src/scene.ts` (`TrafficScene.load` nạp `buildRoadMarkingsMesh`, `buildFencesMesh`, `buildGatesGroup`)
+  - `web/src/campusStructures.test.ts` *(tạo mới)* — kiểm thử vạch kẻ đường, hàng rào và cổng trường 3D
+  - Tái xuất `web/public/map.json`, `web/dist/map.json` và build `web/dist/*`.
+- **Thay đổi chính**:
+  - Sinh **466 đoạn vạch kẻ đường** (49 vạch vàng liền, 37 vàng đứt, 39 vàng đôi, 104 trắng đứt, 16 trắng liền sát nút giao, 186 vạch mép đường, 35 vạch dừng) và **48 mũi tên chỉ hướng** trên toàn bộ 5 trục phố chính + hành lang nội bộ, tự động trừ vùng vạch đi bộ để không chồng nét.
+  - Sinh **67 đoạn hàng rào** từ ranh giới thực tế trong OSM (ĐH Bách khoa, KTX Bách khoa, ĐH Xây dựng Hà Nội + 3 đoạn rào dải phân cách Đại Cồ Việt/Giải Phóng), tự động cắt mở tại toàn bộ đường, vỉa hè, tòa nhà và lối vào cổng trường.
+  - Dựng **9 cổng trường 3D** theo đúng tọa độ node OSM: Cổng Parabol nâng cấp, Cổng Trần Đại Nghĩa (3 trụ + đảo bốt bảo vệ giữa + barie đôi + biển tên ĐHBK), Cổng số 1 & C7–C9 Đại Cồ Việt, 3 cổng KTX Bách khoa (TĐN–B1, TQB–B1, TQB Bắc), Cổng chính 55 Giải Phóng & Cổng Trần Đại Nghĩa ĐH Xây dựng Hà Nội (tông xanh cô-ban).
+- **Kiểm chứng**:
+  - `python scripts/script.py` (`export_map`) → PASS (466 roadMarkingLines, 48 roadMarkingArrows, 67 fences, 9 gates).
+  - `python -m unittest discover -s tests -p "test_surfaces.py" -v` → PASS (7/7).
+  - `node --experimental-strip-types --test web/src/campusStructures.test.ts` → PASS (3/3).
+  - `npm --prefix web run build` → PASS (`tsc --noEmit && vite build`).
+- **Ảnh hưởng / Lưu ý cho phiên sau**: Người dùng cần F5 / tải lại trình duyệt (`127.0.0.1:5173` hoặc server `run.py --web`) để nạp `map.json` và bundle `web/dist/` mới.
+
+## [2026-11-26 15:04] Tăng tốc độ hành trình & gia tốc cho ô tô và xe máy
+- **Yêu cầu / Nguyên nhân**: Tốc độ xe máy & ô tô trước đây thấp (`maxSpeed` 8.8–13.2 m/s, đường nội bộ/KTX giới hạn 4.17–6.94 m/s) nên nhìn trên cảnh 3D gần chậm ngang người đi bộ.
+- **Files & Vùng đã sửa**:
+  - `scripts/build_network.py` (L230, L327, `_patch_plain_network` L542–575, `write_config` L1119–1170)
+  - Tái tạo `sumo/pilot.net.xml`, `sumo/pilot.types.rou.xml`, `sumo/pilot.manifest.json`, `web/public/map.json`, `web/dist/map.json`.
+- **Thay đổi chính**:
+  - Nâng giới hạn tốc độ đường KTX/nhánh nội khu từ `4.17 m/s` (15 km/h) → `7.5 m/s` (27 km/h); đường đôi Bách Khoa từ `6.94` → `10.0 m/s` (36 km/h); cổng TĐN từ `8.33` → `10.5 m/s` (38 km/h); mặc định phố ngoài từ `40` → `55 km/h`.
+  - Nâng `vType` ô tô (`maxSpeed=16.5 m/s`, `accel=3.5`, `speedFactor=1.15`) và xe máy (`maxSpeed=13.5–18.5 m/s`, `accel=3.4–4.8`, `speedFactor=1.05–1.25`), kèm `jmTimegapMinor=2.2`, `tau=0.72/0.90`, `minGapLat=0.42` để tăng tốc dứt khoát và tạo độ chênh rõ rệt gấp ~10–12 lần so với người đi bộ (`~1.1 m/s`).
+- **Kiểm chứng**:
+  - `python scripts/build_network.py` → PASS (validate 246 moto, 46 car, 333 ped).
+  - Đo tốc độ thực tế SUMO: `car` khi chạy đạt trung bình `12.7–14.4 m/s` (46–52 km/h, max 59.4 km/h), `motorcycle` đạt `10.8–11.2 m/s` (39–40 km/h, max 66.5 km/h) so với `pedestrian` `~1.1 m/s` (4 km/h).
+  - `$env:SUMO_INTEGRATION='1'; python -m unittest discover -s tests -p "test_simulation.py" -v` → `test_all_four_scenarios_and_live_smooth_transition` & `test_campus_plaza_sitting_and_zero_sumo_faults` PASS (**0 collisions, 0 teleports**; riêng `overload` 20.000 xe/h có 1 cặp chạm góc giao lộ `collisions=2`, 0 teleports).
+- **Ảnh hưởng / Lưu ý cho phiên sau**: Cần khởi động lại `python run.py --web` để nạp `pilot.net.xml` và `pilot.types.rou.xml` mới.
+
 ## [2026-11-26 14:28] Sửa lỗi ô tô và xe máy chồng lên nhau trên 3D (Hard 2D Non-Overlap Solver)
 - **Yêu cầu / Nguyên nhân**: Khi kết hợp SUMO SL2015 sublane với `chaosTraffic.ts`, việc cộng thêm `baseSlot`/`along` lớn đè lên tọa độ sublane, bỏ qua Pass 2 lúc dừng đèn đỏ và `roadMask.clampLateral` ép ngược xe máy từ lề đường vào bụng ô tô gây chồng hình ô tô–xe máy.
 - **Files & Vùng đã sửa**:

@@ -104,6 +104,59 @@ export interface BenchSpec {
   zone: string;
 }
 
+export type RoadMarkingLineKind =
+  | 'yellow_solid'
+  | 'yellow_dashed'
+  | 'yellow_double'
+  | 'white_dashed'
+  | 'white_solid'
+  | 'stop_line'
+  | 'edge_line';
+
+export interface RoadMarkingLine {
+  kind: RoadMarkingLineKind;
+  shape: XY[];
+  width: number;
+}
+
+export type RoadArrowKind = 'straight' | 'left' | 'right' | 'straight_left' | 'straight_right';
+
+export interface RoadArrowSpec {
+  x: number;
+  y: number;
+  angle: number;
+  kind: RoadArrowKind;
+}
+
+export interface RoadMarkingsData {
+  lines: RoadMarkingLine[];
+  arrows: RoadArrowSpec[];
+}
+
+export type FenceStyle = 'hust_iron' | 'huce_wall' | 'ktx_iron' | 'median_railing';
+
+export interface FenceSpec {
+  id: string;
+  style: FenceStyle;
+  shape: XY[];
+}
+
+export type GateStyle = 'parabol' | 'hust_portal' | 'hust_main' | 'huce_main' | 'ktx_gate';
+
+export interface GateSpec {
+  id: string;
+  name: string;
+  university: 'hust' | 'huce' | 'ktx';
+  style: GateStyle;
+  x: number;
+  y: number;
+  angle: number;
+  span: number;
+  hasMedianBooth?: boolean;
+  hasBarrier?: boolean;
+  signText?: string;
+}
+
 export interface MapData {
   networkId: string;
   bounds: [number, number, number, number]; origin: XY;
@@ -114,6 +167,9 @@ export interface MapData {
   labels: { text: string; x: number; y: number }[];
   signals: { id: string; x: number; y: number }[];
   crosswalks?: CrosswalkSpec[];
+  roadMarkings?: RoadMarkingsData;
+  fences?: FenceSpec[];
+  gates?: GateSpec[];
   signalAssemblies?: SignalAssembly[];
   benches?: BenchSpec[];
   barriers?: { id: string; x: number; y: number; type: string; angle: number }[];

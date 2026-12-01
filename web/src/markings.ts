@@ -1,11 +1,13 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import type { CrosswalkSpec, XY } from './types.ts';
+import type { CrosswalkSpec, RoadArrowSpec, RoadMarkingLine, RoadMarkingsData, XY } from './types.ts';
 
 /** Zebra crosswalk stripe proportions (meters). */
 export const ZEBRA_STRIPE_WIDTH = 0.36;
 export const ZEBRA_STRIPE_GAP = 0.36;
 export const CROSSWALK_Y = 0.115;
+export const ROAD_MARKING_YELLOW_Y = 0.112;
+export const ROAD_MARKING_WHITE_Y = 0.114;
 
 export interface ZebraStripe {
   /** Stripe center in SUMO XY coordinates. */
@@ -160,4 +162,223 @@ export function buildCrosswalksMesh(crosswalks: CrosswalkSpec[], origin: XY): TH
   const mesh = new THREE.Mesh(merged, material);
   mesh.renderOrder = 1;
   return mesh;
+}
+
+function pushQuad2D(
+  out: number[],
+  p0: XY,
+  p1: XY,
+  p2: XY,
+  p3: XY,
+  y: number,
+  ox: number,
+  oy: number,
+) {
+  const push = (pt: XY) => {
+    out.push(pt[0] - ox, y, -(pt[1] - oy));
+  };
+  push(p0);
+  push(p1);
+  push(p2);
+  push(p0);
+  push(p2);
+  push(p3);
+}
+
+function appendRibbonSegment(
+  out: number[],
+  x0: number,
+  y0: number,
+  x1: number,
+  y1: number,
+  halfWidth: number,
+  y: number,
+  ox: number,
+  oy: number,
+  lateralOffset = 0,
+) {
+  const dx = x1 - x0;
+  const dy = y1 - y0;
+  const len = Math.hypot(dx, dy);
+  if (len < 1e-4) return;
+  const nx = -dy / len;
+  const ny = dx / len;
+  const ox0 = x0 + nx * lateralOffset;
+  const oy0 = y0 + ny * lateralOffset;
+  const ox1 = x1 + nx * lateralOffset;
+  const oy1 = y1 + ny * lateralOffset;
+  pushQuad2D(
+    out,
+    [ox0 - nx * halfWidth, oy0 - ny * halfWidth],
+    [ox1 - nx * halfWidth, oy1 - ny * halfWidth],
+    [ox1 + nx * halfWidth, oy1 + ny * halfWidth],
+    [ox0 + nx * halfWidth, oy0 + ny * halfWidth],
+    y,
+    ox,
+    oy,
+  );
+}
+
+function appendDashedPolyline(
+  out: number[],
+  shape: XY[],
+  width: number,
+  dashLen: number,
+  gapLen: number,
+  y: number,
+  ox: number,
+  oy: number,
+) {
+  const period = dashLen + gapLen;
+  const hw = width * 0.5;
+  let phase = 0;
+  for (let i = 0; i < shape.length - 1; i++) {
+    const [x0, y0] = shape[i];
+    const [x1, y1] = shape[i + 1];
+    const dx = x1 - x0;
+    const dy = y1 - y0;
+    const segLen = Math.hypot(dx, dy);
+    if (segLen < 1e-4) continue;
+    const ux = dx / segLen;
+    const uy = dy / segLen;
+    let cursor = 0;
+    while (cursor < segLen - 1e-4) {
+      const mod = phase % period;
+      if (mod < dashLen) {
+        const rem = Math.min(dashLen - mod, segLen - cursor);
+        if (rem >= 0.25) {
+          appendRibbonSegment(
+            out,
+            x0 + ux * cursor,
+            y0 + uy * cursor,
+            x0 + ux * (cursor + rem),
+            y0 + uy * (cursor + rem),
+            hw,
+            y,
+            ox,
+            oy,
+          );
+        }
+        cursor += rem;
+        phase += rem;
+      } else {
+        const skip = Math.min(period - mod, segLen - cursor);
+        cursor += skip;
+        phase += skip;
+      }
+    }
+  }
+}
+
+function appendArrow(out: number[], arrow: RoadArrowSpec, y: number, ox: number, oy: number) {
+  const c = Math.cos(arrow.angle);
+  const s = Math.sin(arrow.angle);
+  const toWorld = (lx: number, ly: number): XY => [
+    arrow.x + lx * c - ly * s,
+    arrow.y + lx * s + ly * c,
+  ];
+  const pushTri = (a: XY, b: XY, d: XY) => {
+    const pts = [a, b, d];
+    for (const pt of pts) out.push(pt[0] - ox, y, -(pt[1] - oy));
+  };
+  const pushRect = (x0: number, x1: number, y0: number, y1: number) => {
+    pushQuad2D(out, toWorld(x0, y0), toWorld(x1, y0), toWorld(x1, y1), toWorld(x0, y1), y, ox, oy);
+  };
+
+  const hasStraight =
+    arrow.kind === 'straight' || arrow.kind === 'straight_left' || arrow.kind === 'straight_right';
+  const hasLeft = arrow.kind === 'left' || arrow.kind === 'straight_left';
+  const hasRight = arrow.kind === 'right' || arrow.kind === 'straight_right';
+
+  // Main shaft along travel axis (+X)
+  pushRect(-1.45, hasStraight ? 0.85 : 0.2, -0.11, 0.11);
+
+  if (hasStraight) {
+    pushTri(toWorld(0.75, -0.38), toWorld(1.65, 0), toWorld(0.75, 0.38));
+  }
+  if (hasLeft) {
+    pushRect(-0.15, 0.18, 0.11, 0.62);
+    pushTri(toWorld(-0.42, 0.56), toWorld(0.42, 0.56), toWorld(0.02, 1.15));
+  }
+  if (hasRight) {
+    pushRect(-0.15, 0.18, -0.62, -0.11);
+    pushTri(toWorld(-0.42, -0.56), toWorld(0.02, -1.15), toWorld(0.42, -0.56));
+  }
+}
+
+function positionsToMesh(positions: number[], color: number, renderOrder: number): THREE.Mesh | null {
+  if (!positions.length) return null;
+  const posArr = new Float32Array(positions);
+  const normals = new Float32Array(positions.length);
+  for (let i = 1; i < normals.length; i += 3) normals[i] = 1;
+  const geom = new THREE.BufferGeometry();
+  geom.setAttribute('position', new THREE.BufferAttribute(posArr, 3));
+  geom.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
+  const mat = new THREE.MeshStandardMaterial({
+    color,
+    roughness: 0.85,
+    side: THREE.DoubleSide,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+    polygonOffsetUnits: -1,
+  });
+  const mesh = new THREE.Mesh(geom, mat);
+  mesh.renderOrder = renderOrder;
+  return mesh;
+}
+
+/**
+ * Build merged static meshes for QCVN 41:2019 road markings (yellow centerlines,
+ * white dashed/solid lane dividers, edge lines, stop bars, and directional arrows).
+ */
+export function buildRoadMarkingsMesh(
+  markings: RoadMarkingsData | undefined,
+  origin: XY,
+): THREE.Group | null {
+  if (!markings) return null;
+  const lines: RoadMarkingLine[] = markings.lines ?? [];
+  const arrows: RoadArrowSpec[] = markings.arrows ?? [];
+  if (!lines.length && !arrows.length) return null;
+
+  const [ox, oy] = origin;
+  const yellowPos: number[] = [];
+  const whitePos: number[] = [];
+
+  for (const line of lines) {
+    const pts = line.shape;
+    if (!pts || pts.length < 2) continue;
+    const w = line.width || 0.13;
+    if (line.kind === 'yellow_solid') {
+      for (let i = 0; i < pts.length - 1; i++) {
+        appendRibbonSegment(yellowPos, pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1], w * 0.5, ROAD_MARKING_YELLOW_Y, ox, oy);
+      }
+    } else if (line.kind === 'yellow_double') {
+      const subW = Math.max(0.10, w * 0.85);
+      const off = subW * 0.5 + 0.06;
+      for (let i = 0; i < pts.length - 1; i++) {
+        appendRibbonSegment(yellowPos, pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1], subW * 0.5, ROAD_MARKING_YELLOW_Y, ox, oy, -off);
+        appendRibbonSegment(yellowPos, pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1], subW * 0.5, ROAD_MARKING_YELLOW_Y, ox, oy, off);
+      }
+    } else if (line.kind === 'yellow_dashed') {
+      appendDashedPolyline(yellowPos, pts, w, 3.0, 3.0, ROAD_MARKING_YELLOW_Y, ox, oy);
+    } else if (line.kind === 'white_dashed') {
+      appendDashedPolyline(whitePos, pts, w, 2.5, 3.5, ROAD_MARKING_WHITE_Y, ox, oy);
+    } else {
+      // white_solid, stop_line, edge_line
+      for (let i = 0; i < pts.length - 1; i++) {
+        appendRibbonSegment(whitePos, pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1], w * 0.5, ROAD_MARKING_WHITE_Y, ox, oy);
+      }
+    }
+  }
+
+  for (const arrow of arrows) {
+    appendArrow(whitePos, arrow, ROAD_MARKING_WHITE_Y, ox, oy);
+  }
+
+  const group = new THREE.Group();
+  const yellowMesh = positionsToMesh(yellowPos, 0xf4b41a, 1);
+  if (yellowMesh) group.add(yellowMesh);
+  const whiteMesh = positionsToMesh(whitePos, 0xf4f6f8, 1);
+  if (whiteMesh) group.add(whiteMesh);
+  return group.children.length ? group : null;
 }

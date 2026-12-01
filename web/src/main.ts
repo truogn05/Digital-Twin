@@ -28,7 +28,7 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
         </button>
       </div>
       <div class="session-row"><span><i id="session-dot"></i><strong id="session-status">Chưa bắt đầu</strong></span><span id="sim-time">00:00</span></div>
-      <div class="play-controls"><button id="start" class="primary">Bắt đầu</button><button id="pause" disabled>Tạm dừng</button><button id="reset" title="Đặt lại mô phỏng về 00:00" disabled>Về lúc bắt đầu</button></div>
+      <div class="play-controls"><button id="start" class="primary">Bắt đầu</button><button id="pause" disabled>Tạm dừng</button><button id="reset" title="Đặt lại mô phỏng về 00:00" disabled>Đặt lại</button></div>
       <div class="speed-row">
         <span>Tốc độ</span>
         <div class="speed-controls" role="group" aria-label="Tốc độ mô phỏng">${SIM_SPEEDS.map((speed) => `<button type="button" data-speed="${speed}"${speed === DEFAULT_SIM_SPEED ? ' class="selected"' : ''}>x${speed}</button>`).join('')}</div>
@@ -75,10 +75,10 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
       <details class="settings" id="tls-timing-details">
         <summary>Tùy chỉnh thời lượng đèn xanh</summary>
         <form id="tls-timing-form">
-          <label class="demand-field"><span>Trục TĐN (B–N) <small>giây</small></span><input id="tls-dur-tdn" type="number" min="6" max="60" step="1" value="24" required inputmode="numeric" /></label>
-          <label class="demand-field"><span>Cổng ĐHBK ra <small>giây</small></span><input id="tls-dur-campus" type="number" min="6" max="60" step="1" value="18" required inputmode="numeric" /></label>
-          <label class="demand-field"><span>Nhánh KTX vào <small>giây</small></span><input id="tls-dur-ktx" type="number" min="6" max="60" step="1" value="10" required inputmode="numeric" /></label>
-          <label class="demand-field"><span>Đi bộ 4 hướng <small>giây</small></span><input id="tls-dur-ped" type="number" min="6" max="30" step="1" value="10" required inputmode="numeric" /></label>
+          <label class="demand-field"><span>Trục đường TĐN <small>giây</small></span><input id="tls-dur-tdn" type="number" min="6" max="60" step="1" value="24" required inputmode="numeric" /></label>
+          <label class="demand-field"><span>Cổng TĐN ra <small>giây</small></span><input id="tls-dur-campus" type="number" min="6" max="60" step="1" value="18" required inputmode="numeric" /></label>
+          <label class="demand-field"><span>Cổng KTX  <small>giây</small></span><input id="tls-dur-ktx" type="number" min="6" max="60" step="1" value="10" required inputmode="numeric" /></label>
+          <label class="demand-field"><span>Đi bộ <small>giây</small></span><input id="tls-dur-ped" type="number" min="6" max="30" step="1" value="10" required inputmode="numeric" /></label>
           <div class="tls-timing-actions">
             <button type="submit" id="tls-apply-timing" class="apply-button">Áp dụng chu kỳ</button>
             <button type="button" id="tls-reset-timing">Mặc định</button>
@@ -279,7 +279,7 @@ function refreshControls() {
   });
   el<HTMLButtonElement>('find-entity').disabled = !compatible || !currentEntity() || busy;
   el<HTMLButtonElement>('start').textContent = startup.pending?.command === 'start' ? 'Đang khởi động…' : 'Bắt đầu';
-  el<HTMLButtonElement>('reset').textContent = startup.pending?.command === 'reset' ? 'Đang đặt lại…' : 'Về lúc bắt đầu';
+  el<HTMLButtonElement>('reset').textContent = startup.pending?.command === 'reset' ? 'Đang đặt lại…' : 'Đặt lại';
   el<HTMLButtonElement>('pause').textContent = status === 'paused' ? 'Tiếp tục' : 'Tạm dừng';
   el<HTMLInputElement>('seed').disabled = busy;
   el('session-status').textContent = busy ? 'Đang khởi động SUMO' : { idle: 'Chưa bắt đầu', running: 'Đang mô phỏng', paused: 'Đã tạm dừng', error: 'Mô phỏng dừng do lỗi' }[status];
