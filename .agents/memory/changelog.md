@@ -15,6 +15,32 @@
 
 ---
 
+## [2026-12-02 23:02] Làm sáng hành lang/cửa kính trắng cụm nhà D, mở thông sảnh giữa D3 ra sau có bậc thang & thêm cầu thang 2 đầu tầng 1 rỗng D3-5
+- **Yêu cầu / Nguyên nhân**: Người dùng gửi 3 ảnh chụp màn hình 3D nhận xét: (1) bên trong hành lang và kính các tầng nhà D đang quá tối, thực tế là tường sáng, cửa khung trắng kính trong sáng màu; (2) chính giữa tầng 1 nhà D3 không có phòng mà thông rỗng thẳng ra sân sau, phía sau có bậc thang tương tự phía trước nhưng không có mái bê tông nhô ra; (3) hai đầu tầng 1 rỗng nhà D3-5 là các bậc cầu thang hở dẫn lên D3 và D5 chứ không bịt tường kín.
+- **Files & Vùng đã sửa**:
+  - `web/src/buildings.ts` (`clipRingByX`, `addDClusterFacadeDetails`, `buildD3HollowCenterBuilding`, `buildD35HollowGroundBuilding`, `buildBuildingsLayer`, L183-L1150):
+    - Đổi tường hành lang sang trắng xám sáng (`0xe6ecf2`, có nhẹ `emissive`), kính cửa sổ/cửa đi sang kính trong suốt xanh sáng (`0xdaf0fc`, `transparent: true`, `opacity: 0.68`) kèm đầy đủ khung nhôm & đố chia ô màu trắng tinh (`hustWhiteMass` sáng hơn với `0xffffff` + nhẹ `emissive`).
+    - **`D3`** (`buildD3HollowCenterBuilding` + `clipRingByX`): cắt đôi mặt bằng tầng 1 để chừa hành lang sảnh **thông rỗng rộng `9.6m` xuyên thẳng từ mặt Bắc ra sân trong phía Nam** (sàn hiên nâng cao liên tục, cột & dầm trắng bên trong, cửa kính hai bên tường sảnh); mặt Bắc giữ 5 bậc thang + mái đua bê tông trắng + 2 cột tròn lớn; mặt Nam có **5 bậc thang đá + lan can đỏ tương tự nhưng không có mái bê tông đua phía trên**.
+    - **`D3-5`** (`buildD35HollowGroundBuilding`): bỏ hoàn toàn 2 khối tường kín ở đầu Bắc & Nam tầng 1; thay bằng **2 hệ bậc cầu thang 5 bậc + chiếu nghỉ rộng hở** dẫn thẳng lên D3 (đầu Bắc) và D5 (đầu Nam) kèm cột trụ tròn trắng, tay vịn đỏ và khu đỗ xe máy ở chính giữa.
+  - `web/src/buildings.test.ts`: Bổ sung kiểm chứng kính trong sáng màu, raycast xuyên sảnh giữa D3 từ Bắc sang Nam, không có mái đua phía Nam D3, và 2 đầu cầu thang D3-5 thông thoáng.
+- **Kiểm chứng**:
+  - `node --test web/src/buildings.test.ts web/src/trafficLights.test.ts web/src/streetscape.test.ts web/src/campusStructures.test.ts` → PASS (14/14).
+  - `npm --prefix web run build` → PASS (`tsc --noEmit && vite build`).
+- **Ảnh hưởng / Lưu ý cho phiên sau**: Nhấn `Ctrl + F5` trên trình duyệt để nạp bundle mới từ `web/dist/`.
+
+## [2026-12-02 22:52] Kiến trúc chi tiết cụm giảng đường D3, D5, D3-5, D7, D9 (khung trắng + lan can đỏ, D3-5 tầng 1 rỗng để xe, D3 sảnh bậc thang nhô ra)
+- **Yêu cầu / Nguyên nhân**: Người dùng gửi 3 ảnh thực tế khu nhà D ĐHBK yêu cầu: (1) chính giữa tầng 1 nhà D3-5 làm rỗng để xe máy; (2) chính giữa mặt Bắc nhà D3 có sảnh mái đua + bậc thang nhô ra; (3) dựng chi tiết mặt đứng các tầng cho D3, D5, D3-5, D7, D9 theo phong cách khung bê tông trắng, hành lang hở và lan can thép màu đỏ đặc trưng Bách khoa.
+- **Files & Vùng đã sửa**:
+  - `web/src/buildings.ts` (`addDClusterFacadeDetails`, `addD3CenterProtrudingPorch`, `buildD35HollowGroundBuilding`, `findD3NorthPorchAnchor`, `buildBuildingsLayer`, L95-L1030):
+    - Thêm kiến trúc mặt đứng cụm nhà D (`D3`, `D5`, `D3-5`, `D7`, `D9`): bản sàn trắng nổi, hàng cột đứng trắng nhịp `4.4m`, hành lang hở tối chiều sâu, dải cửa kính phòng học bên trong, tường chắn mái trắng và hệ **lan can thép sơn đỏ (`0xb92b2b`)** đầy đủ tay vịn + thanh ngang + trụ đứng trên từng ô hành lang.
+    - **`D3-5`** (`buildD35HollowGroundBuilding`): nâng khối đặc lên từ tầng 2–5 (`Y = BASE_Y + 3.6m`), giữ 2 lõi thang đầu Bắc/Nam nối D3–D5 và để **trống thông suốt toàn bộ tầng 1 chính giữa** với nền gạch kem, hệ 15 cột trụ tròn trắng + dầm trần trắng và 4 hàng xe máy sinh viên đỗ phía dưới.
+    - **`D3`** (`addD3CenterProtrudingPorch`): dựng sảnh hiên nhô ra chính giữa mặt Bắc (`x ≈ 390`, lọt gọn giữa 2 ghế đá `384` & `396`), gồm 5 bậc thang đá rộng nhô ra, sàn hiên cao, mái đua phẳng trắng dày đỡ bởi 2 cột trụ tròn trắng lớn, cửa kính sảnh chính và lan can đỏ hai bên.
+  - `web/src/buildings.test.ts` (L87-L173): Bổ sung test kiểm chứng lan can đỏ cụm nhà D, raycast sảnh nhô ra nhà D3, và raycast ngang xuyên qua tầng 1 rỗng nhà D3-5 (tầng 1 rỗng trả `null`, tầng 3 trúng `D3-5`).
+- **Kiểm chứng**:
+  - `node --test web/src/buildings.test.ts web/src/trafficLights.test.ts web/src/streetscape.test.ts web/src/campusStructures.test.ts` → PASS (14/14).
+  - `npm --prefix web run build` → PASS (`tsc --noEmit && vite build`).
+- **Ảnh hưởng / Lưu ý cho phiên sau**: Nhấn `Ctrl + F5` trên trình duyệt để nạp bundle mới từ `web/dist/`.
+
 ## [2026-12-02 22:38] Đèn giao thông 2 cần vươn vuông góc 90°, chắn giữa Đường đôi sơn trắng + 2 biển báo, Nhà xe D3–D5 & mái tôn chắn
 - **Yêu cầu / Nguyên nhân**: Người dùng gửi 3 ảnh góp ý trực tiếp: (1) mỗi cột đèn xe ở 2 góc phải có 2 đèn ngang quay về 2 hướng vuông góc (thêm nhánh cần vươn thứ 2 vuông góc theo nét đỏ vẽ trên ảnh); (2) sửa dải phân cách giữa Đường đôi Bách khoa theo ảnh thực tế (bó vỉa sơn trắng thấp, mũi thoáng có biển Cấm đi ngược chiều + biển chỉ dẫn xanh 2 chân); (3) dựng lại Nhà để xe D3–D5 theo ảnh thực tế kèm các dãy mái tôn chắn nắng mưa phía sau.
 - **Files & Vùng đã sửa**:
