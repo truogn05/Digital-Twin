@@ -90,15 +90,15 @@
     "semantic_hash": "fd702cdcc390fe1017ad04c534104daf"
   },
   "web/src/buildings.test.ts": {
-    "mtime": 1796227314.8362389,
-    "seen": 1796227440.7932858,
-    "ast_hash": "b0e47e66400b12f4a7302a0da0a30681",
+    "mtime": 1796230263.1536734,
+    "seen": 1796230421.8511734,
+    "ast_hash": "7d0392ee0741f05632225ebffa53ab4c",
     "semantic_hash": ""
   },
   "web/src/buildings.ts": {
-    "mtime": 1796227292.4064434,
-    "seen": 1796227440.7932858,
-    "ast_hash": "542b8466325589202d2705d77ef8b67a",
+    "mtime": 1796230317.0527513,
+    "seen": 1796230421.8511734,
+    "ast_hash": "f6aa7fd7aaf56a0fc933320a1d05620e",
     "semantic_hash": ""
   },
   "web/src/camera.test.ts": {
@@ -210,21 +210,21 @@
     "semantic_hash": "453e159335b906ae03a003b3bb33d3aa"
   },
   ".agents/memory/active-context.md": {
-    "mtime": 1796227387.1960895,
-    "seen": 1796227440.7932858,
-    "ast_hash": "2a8dfbecc0b5ae560678bf94972fe003",
+    "mtime": 1796230365.268972,
+    "seen": 1796230421.8511734,
+    "ast_hash": "c735f38a48dc12ea8782d83cbd609733",
     "semantic_hash": ""
   },
   ".agents/memory/changelog.md": {
-    "mtime": 1796227386.2487998,
-    "seen": 1796227440.7932858,
-    "ast_hash": "5e98556a26d5925c37906e16fa9bbb4f",
+    "mtime": 1796230364.3912508,
+    "seen": 1796230421.8511734,
+    "ast_hash": "d6072e7dd9f15cc949cb7dbd99fa08c7",
     "semantic_hash": ""
   },
   ".agents/memory/codebase-map.md": {
-    "mtime": 1796227388.0692637,
-    "seen": 1796227440.7932858,
-    "ast_hash": "ba131d268b4ea83a2cf338715d1e9f90",
+    "mtime": 1796230366.1634488,
+    "seen": 1796230421.8511734,
+    "ast_hash": "fb522959b146f766509cfd7fab4a4abf",
     "semantic_hash": ""
   },
   ".agents/memory/workflow.md": {
@@ -360,9 +360,9 @@
     "semantic_hash": ""
   },
   "web/src/campusStructures.ts": {
-    "mtime": 1796225886.580694,
-    "seen": 1796226042.764593,
-    "ast_hash": "e0ec7342cfc387888529d85683fa024f",
+    "mtime": 1796228703.1253762,
+    "seen": 1796229142.7225277,
+    "ast_hash": "67230610ae181df0a24df51bba2a30a1",
     "semantic_hash": ""
   },
   "web/src/streetscape.test.ts": {

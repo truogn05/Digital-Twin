@@ -15,6 +15,35 @@
 
 ---
 
+## [2026-12-02 23:52] Bố trí chuẩn xác hành lang (nét đỏ), 5 tháp cầu thang lên tầng (vùng vàng) & mặt tường cửa sổ phẳng cho D3, D3-5, D5, D7, D9
+- **Yêu cầu / Nguyên nhân**: Người dùng gửi 2 sơ đồ mặt bằng nhìn từ trên xuống đánh dấu đỏ (hành lang hở có thể đi được kèm lan can đỏ), vàng (cầu thang lên các tầng), và yêu cầu các mặt còn lại không có hành lang & lan can mà chỉ là tường phẳng có cửa sổ phòng học.
+- **Files & Vùng đã sửa**:
+  - `web/src/buildings.ts` (`classifyDEdgeRole`, `insetPolygonSelectiveXY`, `computeSelectiveInsets`, `addMultiFloorSwitchbackStairwell`, `addOuterFacadeByRole`, `buildDCorridorBuilding`, `buildD35HollowGroundBuilding`, L189-L1270):
+    - **Phân vai chọn lọc từng cạnh (`classifyDEdgeRole` + `insetPolygonSelectiveXY`)**:
+      - **`corridor` (nét đỏ — giật lùi `1.85m`)**: hành lang hở đi được + cột trắng độc lập + lan can đỏ + cửa kính thụt sâu trên đúng các mặt: Bắc của `D3` (kèm góc lõm ĐB & TB), Tây (sân trong) của `D3-5` nối thông `D3 ↔ D5`, Bắc (sân trong) của `D5`, Tây Bắc (sân trong) của `D7`, và Bắc (hướng hồ/sân trong) của `D9`.
+      - **`stair` (vùng vàng — giật lùi `2.6m`)**: dựng đủ **5 tháp cầu thang 3D lên các tầng** (`addMultiFloorSwitchbackStairwell`: vế thang zic-zac bê tông 7 bậc + chiếu nghỉ giữa tầng + tay vịn đỏ + tum cầu thang trên mái) tại đúng 5 vị trí đánh dấu vàng: **D3 Đông Bắc**, **D3-5 Đông Nam**, **D5 Tây Bắc**, **D9 Tây Bắc** và **D9 Đông Nam**.
+      - **`wall` (các mặt còn lại — giật lùi `0.0m`)**: tường phẳng khít mép ngoài, **không có hành lang và không có lan can đỏ**, chỉ có dải sàn/cột trắng nhẹ và hệ cửa sổ kính sáng khung trắng của phòng học.
+  - `web/src/buildings.test.ts`: Bổ sung kiểm chứng `D5` chỉ có lan can đỏ ở hành lang mặt Bắc và không có lan can ở mặt Nam phòng học.
+- **Kiểm chứng**:
+  - `node --test web/src/buildings.test.ts web/src/trafficLights.test.ts web/src/streetscape.test.ts web/src/campusStructures.test.ts` → PASS (14/14).
+  - `npm --prefix web run build` → PASS (`tsc --noEmit && vite build`).
+- **Ảnh hưởng / Lưu ý cho phiên sau**: Nhấn `Ctrl + F5` trên trình duyệt để nạp bundle mới từ `web/dist/`.
+
+## [2026-12-02 23:30] Hành lang 3D sâu thật 1.75m cho D3/D5/D7/D9, bậc thang 3 phía giữa D3 + bậc góc ĐB, phủ kín lan can đỏ, bỏ lan can sau D3-5 & bỏ xe tĩnh nhà xe
+- **Yêu cầu / Nguyên nhân**: Người dùng gửi 3 ảnh chụp màn hình 3D với 6 yêu cầu cụ thể: (1) bậc thang 2 đầu sảnh giữa D3 phải bước xuống ở cả 3 phía; (2) phủ đủ lan can đỏ các đoạn tường ngắn đang bị thiếu trên D3, D5 (và góc Đông Bắc D3 ở ảnh 3); (3) thêm bậc thang tầng 1 đi vào góc Đông Bắc nhà D3; (4) bỏ lan can đỏ ở mặt sau (phía Đông hướng ra nhà xe) của D3-5; (5) nhà xe chỉ dựng mái che, không đặt xe tĩnh; (6) tạo hành lang 3D hở có chiều sâu thật cho các tòa D3, D5, D7, D9.
+- **Files & Vùng đã sửa**:
+  - `web/src/buildings.ts` (`simplifyCollinearXY`, `insetPolygonXY`, `addClassroomCoreWindows`, `addOuterCorridorColumnsAndRailings`, `addWrapAround3SideSteps`, `findD3NECornerPocket`, `buildDCorridorBuilding`, `buildD35HollowGroundBuilding`, L112-L960):
+    - **Hành lang 3D thật cho `D3`, `D5`, `D7`, `D9`**: giật lùi khối phòng học lõi vào trong `1.75m` (`insetPolygonXY`), đúc các bản sàn hành lang trắng nhô ra ở từng tầng + mái, dựng hàng cột đứng trắng & lan can đỏ độc lập dọc mép ngoài hành lang, cửa kính khung trắng đặt trên vách phòng học thụt sâu bên trong.
+    - **Phủ kín lan can đỏ**: gộp các cạnh thẳng hàng (`simplifyCollinearXY`) và hạ ngưỡng `minEdgeLen` xuống `1.6m` giúp phủ đủ lan can đỏ cho toàn bộ các đoạn góc ngắn trước đây bị bỏ trống trên D3, D5, D7, D9 (gồm cả vị trí gạch đỏ ảnh 1 và ảnh 3).
+    - **Bậc thang 3 phía giữa D3 + bậc góc ĐB D3**: nâng cấp bậc thang sảnh giữa D3 cả mặt Bắc (có mái đua) và mặt Nam (không mái đua) thành bậc bao quanh 3 phía (`addWrapAround3SideSteps`), bỏ lan can chắn 2 bên bậc; bổ sung cụm 5 bậc thang tầng 1 tại góc lõm Đông Bắc D3 (`findD3NECornerPocket`) mở lối vào hành lang tầng 1.
+    - **`D3-5`**: chỉ giữ lan can đỏ mặt Tây (hướng sân trong), bỏ hoàn toàn lan can đỏ mặt Đông phía nhà xe (`skipRailings: (nx) => nx > -0.5`) và xóa toàn bộ xe máy tĩnh dưới tầng 1 rỗng.
+  - `web/src/campusStructures.ts` (`buildParkingCanopyGate`, L555-L606): Xóa toàn bộ các hàng xe máy tĩnh dưới 4 dãy mái tôn Nhà xe D3–D5, chỉ giữ mái tôn che nắng mưa, hệ cột/kèo thép và sảnh soát vé.
+  - `web/src/buildings.test.ts`: Bổ sung kiểm chứng D3-5 không có lan can đỏ ở mặt Đông (hướng nhà xe) và giữ nguyên lan can mặt Tây (hướng sân trong).
+- **Kiểm chứng**:
+  - `node --test web/src/buildings.test.ts web/src/trafficLights.test.ts web/src/streetscape.test.ts web/src/campusStructures.test.ts` → PASS (14/14).
+  - `npm --prefix web run build` → PASS (`tsc --noEmit && vite build`).
+- **Ảnh hưởng / Lưu ý cho phiên sau**: Nhấn `Ctrl + F5` tại trình duyệt để tải bundle mới từ `web/dist/`.
+
 ## [2026-12-02 23:02] Làm sáng hành lang/cửa kính trắng cụm nhà D, mở thông sảnh giữa D3 ra sau có bậc thang & thêm cầu thang 2 đầu tầng 1 rỗng D3-5
 - **Yêu cầu / Nguyên nhân**: Người dùng gửi 3 ảnh chụp màn hình 3D nhận xét: (1) bên trong hành lang và kính các tầng nhà D đang quá tối, thực tế là tường sáng, cửa khung trắng kính trong sáng màu; (2) chính giữa tầng 1 nhà D3 không có phòng mà thông rỗng thẳng ra sân sau, phía sau có bậc thang tương tự phía trước nhưng không có mái bê tông nhô ra; (3) hai đầu tầng 1 rỗng nhà D3-5 là các bậc cầu thang hở dẫn lên D3 và D5 chứ không bịt tường kín.
 - **Files & Vùng đã sửa**:

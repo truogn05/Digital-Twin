@@ -192,5 +192,44 @@ test('D-cluster buildings render red railings, D3 protruding porch, and D3-5 hol
   const hitUpper = layer.pickBuilding(rayUpper);
   assert.ok(hitUpper && hitUpper.building.name === 'D3-5', 'Expected D3-5 upper floors (2-5) to be solid');
 
+  // Verify D3-5 has NO red railings on its East (parking-lot) facade (x ≈ 29 in local world),
+  // while having red railings on its West (courtyard) facade (x ≈ 13)
+  const d35Only = buildBuildingsLayer([dCluster[1]], [400, 550]);
+  const d35RedMesh = d35Only.visualGroup.children.find(
+    (c): c is THREE.Mesh => c instanceof THREE.Mesh && (c.material as THREE.MeshStandardMaterial).color.getHex() === 0xb92b2b,
+  );
+  assert.ok(d35RedMesh, 'Expected red railings on D3-5 West/courtyard side');
+  const posAttr = d35RedMesh.geometry.getAttribute('position');
+  let maxRedX = -Infinity;
+  let minRedX = Infinity;
+  for (let i = 0; i < posAttr.count; i++) {
+    const vx = posAttr.getX(i);
+    if (vx > maxRedX) maxRedX = vx;
+    if (vx < minRedX) minRedX = vx;
+  }
+  // D3-5 spans world x in [13, 29]; East face is at x=29 -> maxRedX must stay well west of East face!
+  assert.ok(minRedX < 14.0, `Expected West courtyard red railings near x=13, got minRedX=${minRedX}`);
+  assert.ok(maxRedX < 27.5, `Expected NO red railings on D3-5 East parking side (x=29), got maxRedX=${maxRedX}`);
+  d35Only.dispose();
+
+  // Verify D5 has red railings ONLY on its North courtyard corridor (map y=540 -> world z=+10),
+  // and ZERO red railings on its South classroom-window-only wall (map y=523 -> world z=+27)
+  const d5Only = buildBuildingsLayer([dCluster[2]], [400, 550]);
+  const d5RedMesh = d5Only.visualGroup.children.find(
+    (c): c is THREE.Mesh => c instanceof THREE.Mesh && (c.material as THREE.MeshStandardMaterial).color.getHex() === 0xb92b2b,
+  );
+  assert.ok(d5RedMesh, 'Expected red railings on D5 North corridor');
+  const d5Pos = d5RedMesh.geometry.getAttribute('position');
+  let maxRedZ = -Infinity;
+  let minRedZ = Infinity;
+  for (let i = 0; i < d5Pos.count; i++) {
+    const vz = d5Pos.getZ(i);
+    if (vz > maxRedZ) maxRedZ = vz;
+    if (vz < minRedZ) minRedZ = vz;
+  }
+  assert.ok(minRedZ < 12.0, `Expected North corridor red railings near z=10, got minRedZ=${minRedZ}`);
+  assert.ok(maxRedZ < 14.0, `Expected NO red railings on D5 South wall (z=27), got maxRedZ=${maxRedZ}`);
+  d5Only.dispose();
+
   layer.dispose();
 });

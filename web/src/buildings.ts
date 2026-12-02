@@ -118,9 +118,6 @@ interface GeometryBuckets {
   hustCorridorShadow: THREE.BufferGeometry[];
   hustWindowGlass: THREE.BufferGeometry[];
   hustParkingFloor: THREE.BufferGeometry[];
-  hustBikeDark: THREE.BufferGeometry[];
-  hustBikeRed: THREE.BufferGeometry[];
-  hustBikeLight: THREE.BufferGeometry[];
 }
 
 interface PorchAnchor {
@@ -131,6 +128,216 @@ interface PorchAnchor {
   nx: number;
   nz: number;
   halfW: number;
+}
+
+/**
+ * Remove duplicate closing vertex, orient CCW in map XY, and merge collinear consecutive edges
+ * so short split OSM segments (e.g. 10.2m + 3.2m on D3 NE) become clean continuous walls.
+ */
+function simplifyCollinearXY(rawRing: XY[]): XY[] {
+  let ring: XY[] = rawRing.map(([x, y]) => [x, y]);
+  while (
+    ring.length > 2 &&
+    Math.hypot(ring[0][0] - ring[ring.length - 1][0], ring[0][1] - ring[ring.length - 1][1]) < 1e-3
+  ) {
+    ring.pop();
+  }
+  if (ring.length < 3) return [];
+  let area2 = 0;
+  for (let i = 0; i < ring.length; i++) {
+    const [x1, y1] = ring[i];
+    const [x2, y2] = ring[(i + 1) % ring.length];
+    area2 += x1 * y2 - x2 * y1;
+  }
+  if (area2 < 0) ring.reverse();
+
+  let changed = true;
+  while (changed && ring.length > 3) {
+    changed = false;
+    const next: XY[] = [];
+    const n = ring.length;
+    for (let i = 0; i < n; i++) {
+      const p0 = ring[(i - 1 + n) % n];
+      const p1 = ring[i];
+      const p2 = ring[(i + 1) % n];
+      const v1x = p1[0] - p0[0];
+      const v1y = p1[1] - p0[1];
+      const v2x = p2[0] - p1[0];
+      const v2y = p2[1] - p1[1];
+      const l1 = Math.hypot(v1x, v1y);
+      const l2 = Math.hypot(v2x, v2y);
+      if (l1 < 0.25) {
+        changed = true;
+        continue;
+      }
+      if (l2 < 0.25) {
+        next.push(p1);
+        continue;
+      }
+      const dot = (v1x * v2x + v1y * v2y) / (l1 * l2);
+      if (dot > 1 - 1e-3) {
+        changed = true;
+        continue;
+      }
+      next.push(p1);
+    }
+    ring = next;
+  }
+  return ring;
+}
+
+type DEdgeRole = 'corridor' | 'stair' | 'wall';
+
+interface MapBBox {
+  minX: number;
+  maxX: number;
+  minY: number;
+  maxY: number;
+}
+
+function getMapBBox(ring: XY[]): MapBBox {
+  let minX = Infinity,
+    maxX = -Infinity,
+    minY = Infinity,
+    maxY = -Infinity;
+  for (const [x, y] of ring) {
+    if (x < minX) minX = x;
+    if (x > maxX) maxX = x;
+    if (y < minY) minY = y;
+    if (y > maxY) maxY = y;
+  }
+  return { minX, maxX, minY, maxY };
+}
+
+/**
+ * Classifies each exterior edge of D3, D3-5, D5, D7, D9 into:
+ * - 'corridor': walkable 1.85m recessed open-air corridor with white columns & crimson-red railings (red in user plan)
+ * - 'stair': recessed multi-floor switchback staircase tower (yellow in user plan)
+ * - 'wall': flush classroom facade with ONLY bright white-framed glass windows (no corridor, no red railing)
+ */
+function classifyDEdgeRole(
+  nameKey: string,
+  mx: number,
+  my: number,
+  onx: number,
+  ony: number,
+  len: number,
+  bbox: MapBBox,
+): DEdgeRole {
+  const { minX, maxX, minY, maxY } = bbox;
+
+  if (nameKey === 'D3') {
+    // North corridor + recessed North returns; NE projecting bay is yellow staircase tower
+    if (ony > 0.5) {
+      if (mx > maxX - 17.5 && mx < maxX - 3.2 && my > maxY - 2.5 && maxX - minX > 55) {
+        return 'stair';
+      }
+      return 'corridor';
+    }
+    if (Math.abs(onx) > 0.5 && my > minY + 13.0 && len < 6.0) {
+      return 'corridor';
+    }
+    return 'wall';
+  }
+
+  if (nameKey === 'D3-5' || nameKey === 'D35') {
+    // West courtyard-facing side is the open corridor connecting D3 <-> D5; middle SE stepped bay is single yellow staircase tower
+    if (onx < -0.5 && my > minY + 7.5) {
+      return 'corridor';
+    }
+    if (onx > 0.5 && my > minY + 3.2 && my < minY + 7.5 && maxY - minY > 20) {
+      return 'stair';
+    }
+    return 'wall';
+  }
+
+  if (nameKey === 'D5') {
+    // North courtyard-facing side is open corridor; NW jut-out block is yellow staircase tower
+    if (ony > 0.5) {
+      if (mx < minX + 12.5 && my > maxY - 2.0 && maxY - minY > 15.5 && len < 14.0) {
+        return 'stair';
+      }
+      return 'corridor';
+    }
+    if (onx > 0.5 && my > maxY - 4.0 && len < 5.0) {
+      return 'corridor';
+    }
+    return 'wall';
+  }
+
+  if (nameKey === 'D7') {
+    // Only the NW courtyard-facing diagonal (and West-North return) has open corridor
+    if ((ony > 0.4 && onx < -0.2) || (ony > 0.7 && mx < minX + 12.0)) {
+      return 'corridor';
+    }
+    return 'wall';
+  }
+
+  if (nameKey === 'D9') {
+    // North side (and North-side returns) has open corridor; NW corner block is yellow staircase tower
+    if (ony > 0.5) {
+      if (mx < minX + 12.5 && maxX - minX > 60) {
+        return 'stair';
+      }
+      return 'corridor';
+    }
+    if (Math.abs(onx) > 0.5 && my > minY + 15.0 && len < 9.0) {
+      return 'corridor';
+    }
+    return 'wall';
+  }
+
+  return 'wall';
+}
+
+/**
+ * Selective per-edge inward polygon offset in CCW map XY:
+ * - 'corridor' edges inset by 1.85m (genuine walkable open-air corridor)
+ * - 'stair' edges inset by 2.60m (genuine recessed multi-floor stairwell shaft)
+ * - 'wall' edges stay flush (inset = 0.0m, classroom windows directly on outer facade)
+ */
+function insetPolygonSelectiveXY(ccwRing: XY[], dists: number[]): XY[] {
+  const n = ccwRing.length;
+  if (n < 3) return [];
+  const lines: { ox: number; oy: number; dx: number; dy: number }[] = [];
+  for (let i = 0; i < n; i++) {
+    const p0 = ccwRing[i];
+    const p1 = ccwRing[(i + 1) % n];
+    const dx = p1[0] - p0[0];
+    const dy = p1[1] - p0[1];
+    const len = Math.hypot(dx, dy) || 1;
+    const inx = -dy / len;
+    const iny = dx / len;
+    const d = dists[i] ?? 0;
+    lines.push({ ox: p0[0] + inx * d, oy: p0[1] + iny * d, dx: dx / len, dy: dy / len });
+  }
+  const out: XY[] = [];
+  for (let i = 0; i < n; i++) {
+    const a = lines[(i - 1 + n) % n];
+    const b = lines[i];
+    const det = a.dx * b.dy - a.dy * b.dx;
+    if (Math.abs(det) < 1e-4) {
+      out.push([b.ox, b.oy]);
+    } else {
+      const rx = b.ox - a.ox;
+      const ry = b.oy - a.oy;
+      const t = (rx * b.dy - ry * b.dx) / det;
+      out.push([a.ox + t * a.dx, a.oy + t * a.dy]);
+    }
+  }
+  return out;
+}
+
+function xyRingToWorldRing(ring: XY[], origin: XY): [number, number][] {
+  const pts: [number, number][] = ring.map(([x, y]) => [x - origin[0], -(y - origin[1])]);
+  let area2 = 0;
+  for (let i = 0; i < pts.length; i++) {
+    const [x1, z1] = pts[i];
+    const [x2, z2] = pts[(i + 1) % pts.length];
+    area2 += x1 * z2 - x2 * z1;
+  }
+  if (area2 < 0) pts.reverse();
+  return pts;
 }
 
 function findD3NorthPorchAnchor(worldRing: [number, number][]): PorchAnchor | null {
@@ -180,6 +387,41 @@ function findD3NorthPorchAnchor(worldRing: [number, number][]): PorchAnchor | nu
   };
 }
 
+/**
+ * Find the recessed NE corner pocket on D3 (where a short East-facing wall meets a short
+ * North-facing wall near maxX, minZ) so we can place the Floor 1 corner entrance steps.
+ */
+function findD3NECornerPocket(
+  worldRing: [number, number][],
+): { vx: number; vz: number; widthX: number; depthZ: number } | null {
+  let maxX = -Infinity;
+  let minZ = Infinity;
+  for (const [wx, wz] of worldRing) {
+    if (wx > maxX) maxX = wx;
+    if (wz < minZ) minZ = wz;
+  }
+  const n = worldRing.length;
+  for (let i = 0; i < n; i++) {
+    const prev = worldRing[(i - 1 + n) % n];
+    const curr = worldRing[i];
+    const next = worldRing[(i + 1) % n];
+    // Concave corner near NE quadrant (inside maxX and below minZ)
+    if (maxX - curr[0] > 1.8 && maxX - curr[0] < 6.5 && curr[1] - minZ > 1.8 && curr[1] - minZ < 6.5) {
+      const l1 = Math.hypot(curr[0] - prev[0], curr[1] - prev[1]);
+      const l2 = Math.hypot(next[0] - curr[0], next[1] - curr[1]);
+      if (l1 >= 2.0 && l1 <= 6.5 && l2 >= 2.0 && l2 <= 6.5) {
+        return {
+          vx: curr[0],
+          vz: curr[1],
+          widthX: Math.min(3.5, maxX - curr[0]),
+          depthZ: Math.min(3.6, curr[1] - minZ),
+        };
+      }
+    }
+  }
+  return null;
+}
+
 function clipRingByX(ring: XY[], cutX: number, keepLeft: boolean): XY[] {
   const pts = ring.slice();
   while (
@@ -213,13 +455,10 @@ function clipRingByX(ring: XY[], cutX: number, keepLeft: boolean): XY[] {
 }
 
 /**
- * Adds authentic HUST D-cluster (D3, D5, D3-5, D7, D9) open-corridor facade architecture:
- * - Bright white concrete floor slab ledges, rooftop parapet, and rhythmic vertical white columns
- * - Bright light-plaster interior corridors with white-framed translucent glass classroom windows & doors
- * - Iconic HUST crimson-red horizontal metal railings (top handrail, bottom rail, mid bars & posts)
+ * Adds white-framed translucent glass classroom windows & doors onto a building's inner classroom core walls.
  */
-function addDClusterFacadeDetails(
-  worldRing: [number, number][],
+function addClassroomCoreWindows(
+  coreWorldRing: [number, number][],
   levels: number,
   totalHeight: number,
   buckets: GeometryBuckets,
@@ -230,144 +469,53 @@ function addDClusterFacadeDetails(
   const startFloor = options.skipGroundFloor ? 1 : 0;
   const hollowX = options.hollowCenterX ?? null;
 
-  for (let i = 0; i < worldRing.length; i++) {
-    const [x1, z1] = worldRing[i];
-    const [x2, z2] = worldRing[(i + 1) % worldRing.length];
+  for (let i = 0; i < coreWorldRing.length; i++) {
+    const [x1, z1] = coreWorldRing[i];
+    const [x2, z2] = coreWorldRing[(i + 1) % coreWorldRing.length];
     const dx = x2 - x1;
     const dz = z2 - z1;
     const len = Math.hypot(dx, dz);
-    if (len < 6.5) continue;
+    if (len < 2.0) continue;
 
     const tx = dx / len;
     const tz = dz / len;
     const nx = tz;
     const nz = -tx;
-
-    const midX = (x1 + x2) * 0.5;
-    const midZ = (z1 + z2) * 0.5;
-    const bayCount = Math.max(2, Math.round(len / 4.4));
+    const bayCount = Math.max(1, Math.round(len / 4.2));
     const bayLen = len / bayCount;
-
-    // Rooftop white parapet cornice
-    buckets.hustWhiteMass.push(
-      makeBox(
-        midX + nx * 0.14,
-        BASE_Y + totalHeight + 0.24,
-        midZ + nz * 0.14,
-        len + 0.18,
-        0.52,
-        0.34,
-        tx,
-        tz,
-      ),
-    );
-    buckets.hustSubtleCap.push(
-      makeBox(
-        midX + nx * 0.14,
-        BASE_Y + totalHeight + 0.52,
-        midZ + nz * 0.14,
-        len + 0.24,
-        0.08,
-        0.38,
-        tx,
-        tz,
-      ),
-    );
-
-    // Bottom soffit slab ledge when ground floor is hollow (D3-5)
-    if (startFloor === 1) {
-      buckets.hustWhiteMass.push(
-        makeBox(
-          midX + nx * 0.15,
-          BASE_Y + floorH + 0.12,
-          midZ + nz * 0.15,
-          len + 0.18,
-          0.36,
-          0.34,
-          tx,
-          tz,
-        ),
-      );
-    }
+    const winW = Math.max(1.0, bayLen - 0.85);
 
     for (let f = startFloor; f < floors; f++) {
-      const floorY = BASE_Y + f * floorH;
+      const floorY = BASE_Y + (f === 0 ? 0.85 : f * floorH);
+      const clearH = f === 0 ? Math.max(2.1, floorH - 0.85) : floorH;
+      const winH = Math.min(1.65, clearH * 0.56);
+      const winY = floorY + clearH * 0.52;
 
-      // 1. White concrete horizontal floor slab ledge at top of each floor
-      buckets.hustWhiteMass.push(
-        makeBox(
-          midX + nx * 0.15,
-          floorY + floorH - 0.14,
-          midZ + nz * 0.15,
-          len + 0.18,
-          0.34,
-          0.34,
-          tx,
-          tz,
-        ),
-      );
-
-      // 2. Rhythmic vertical white structural columns framing every bay
-      for (let b = 0; b <= bayCount; b++) {
-        const s = b * bayLen;
-        const cxCol = x1 + tx * s;
-        if (f === 0 && hollowX && Math.abs(cxCol - hollowX.cx) < hollowX.halfW - 0.1) {
-          continue;
-        }
-        const px = cxCol + nx * 0.16;
-        const pz = z1 + tz * s + nz * 0.16;
-        buckets.hustWhiteMass.push(
-          makeBox(px, floorY + floorH * 0.5, pz, 0.36, floorH, 0.34, tx, tz),
-        );
-      }
-
-      // 3. Per-bay bright interior corridor wall, white-framed translucent glass windows & red railings
-      const bayInnerW = Math.max(1.2, bayLen - 0.38);
       for (let b = 0; b < bayCount; b++) {
         const sMid = (b + 0.5) * bayLen;
         const bx = x1 + tx * sMid;
         const bz = z1 + tz * sMid;
-
-        // Skip ground-floor wall, windows & railings across D3's hollow central through-lobby (North & South!)
-        if (f === 0 && hollowX && Math.abs(bx - hollowX.cx) < hollowX.halfW + 0.4) {
+        if (f === 0 && hollowX && Math.abs(bx - hollowX.cx) < hollowX.halfW + 0.3) {
           continue;
         }
-
-        // Bright off-white interior corridor backing panel (airy, never gloomy)
-        buckets.hustCorridorShadow.push(
-          makeBox(
-            bx + nx * 0.03,
-            floorY + floorH * 0.48,
-            bz + nz * 0.03,
-            bayInnerW + 0.04,
-            floorH - 0.44,
-            0.05,
-            tx,
-            tz,
-          ),
-        );
-
-        // Bright sky-tinted translucent classroom window & door glass
-        const winW = Math.max(1.2, bayInnerW - 0.32);
-        const winH = 1.65;
-        const winY = floorY + 1.98;
+        // Bright translucent glass pane
         buckets.hustWindowGlass.push(
-          makeBox(bx + nx * 0.065, winY, bz + nz * 0.065, winW, winH, 0.045, tx, tz),
+          makeBox(bx + nx * 0.04, winY, bz + nz * 0.04, winW, winH, 0.045, tx, tz),
         );
-
-        // Crisp white aluminum window/door outer frame (sill, lintel, transom & vertical mullions)
+        // Crisp white aluminum frame & vertical/horizontal mullions
         buckets.hustWhiteMass.push(
-          makeBox(bx + nx * 0.085, winY + winH * 0.5, bz + nz * 0.085, winW + 0.10, 0.09, 0.07, tx, tz),
-          makeBox(bx + nx * 0.085, winY - winH * 0.5, bz + nz * 0.085, winW + 0.10, 0.09, 0.07, tx, tz),
-          makeBox(bx + nx * 0.085, winY + 0.34, bz + nz * 0.085, winW, 0.06, 0.06, tx, tz),
+          makeBox(bx + nx * 0.06, winY + winH * 0.5, bz + nz * 0.06, winW + 0.10, 0.09, 0.07, tx, tz),
+          makeBox(bx + nx * 0.06, winY - winH * 0.5, bz + nz * 0.06, winW + 0.10, 0.09, 0.07, tx, tz),
+          makeBox(bx + nx * 0.06, winY + winH * 0.18, bz + nz * 0.06, winW, 0.055, 0.06, tx, tz),
         );
-        for (const mFrac of [-0.5, -0.17, 0.17, 0.5]) {
+        const mullions = winW > 2.2 ? [-0.5, -0.17, 0.17, 0.5] : [-0.5, 0, 0.5];
+        for (const mFrac of mullions) {
           const ms = mFrac * winW;
           buckets.hustWhiteMass.push(
             makeBox(
-              bx + tx * ms + nx * 0.085,
+              bx + tx * ms + nx * 0.06,
               winY,
-              bz + tz * ms + nz * 0.085,
+              bz + tz * ms + nz * 0.06,
               0.075,
               winH + 0.06,
               0.07,
@@ -376,31 +524,362 @@ function addDClusterFacadeDetails(
             ),
           );
         }
+      }
+    }
+  }
+}
 
-        const rx = bx + nx * 0.24;
-        const rz = bz + nz * 0.24;
+/**
+ * Builds a genuine visible 3D multi-floor switchback staircase (cầu thang lên tầng) inside a
+ * recessed stairwell bay along an edge (p1 -> p2) with outward normal (nx, nz):
+ * - Concrete switchback stair flights (lower flight + mid-floor landing + upper return flight)
+ * - Crimson-red sloped/stepped stairwell handrails & safety bars
+ * - White framing columns + crisp rooftop stair penthouse (tum cầu thang) above the roofline
+ */
+function addMultiFloorSwitchbackStairwell(
+  midX: number,
+  midZ: number,
+  tx: number,
+  tz: number,
+  nx: number,
+  nz: number,
+  bayW: number,
+  bayDepth: number,
+  levels: number,
+  totalHeight: number,
+  buckets: GeometryBuckets,
+) {
+  const floors = Math.max(2, levels);
+  const floorH = totalHeight / floors;
+  const usableW = Math.min(8.4, Math.max(3.2, bayW - 0.8));
+  const halfW = usableW * 0.5;
+  const flightW = Math.max(1.2, usableW * 0.44);
+  const stepsPerFlight = 7;
 
-        // Bold crimson-red top handrail
-        buckets.hustRedRailing.push(
-          makeBox(rx, floorY + 1.08, rz, bayInnerW, 0.085, 0.085, tx, tz),
+  // Center of recessed stairwell shaft (halfway into the bayDepth recess from outer edge)
+  const shaftCx = midX - nx * (bayDepth * 0.52);
+  const shaftCz = midZ - nz * (bayDepth * 0.52);
+
+  // Framing white corner columns along outer stairwell edge
+  for (const side of [-1, 1]) {
+    buckets.hustWhiteMass.push(
+      makeBox(
+        midX + tx * (side * (halfW + 0.16)) - nx * 0.18,
+        BASE_Y + totalHeight * 0.5,
+        midZ + tz * (side * (halfW + 0.16)) - nz * 0.18,
+        0.38,
+        totalHeight,
+        0.38,
+        tx,
+        tz,
+      ),
+    );
+  }
+
+  // Ascending switchback concrete stair flights connecting Floor 1 -> 2 -> 3 -> 4 -> 5
+  for (let f = 0; f < floors - 1; f++) {
+    const baseY = BASE_Y + (f === 0 ? 0.85 : f * floorH);
+    const topY = BASE_Y + (f + 1) * floorH;
+    const riseTotal = topY - baseY;
+    const midY = baseY + riseTotal * 0.5;
+    const stepH = (riseTotal * 0.5) / stepsPerFlight;
+    const flightSpan = usableW * 0.62;
+    const stepRun = flightSpan / stepsPerFlight;
+
+    // Mid-floor landing slab on the right/outer half of the stairwell shaft
+    buckets.hustSubtleCap.push(
+      makeBox(
+        shaftCx + tx * (halfW - 0.65),
+        midY - 0.09,
+        shaftCz,
+        1.35,
+        0.18,
+        bayDepth - 0.3,
+        tx,
+        tz,
+      ),
+    );
+
+    // Lower flight (outer lane, climbing left -> right toward mid-landing)
+    for (let s = 0; s < stepsPerFlight; s++) {
+      const sy = baseY + (s + 0.5) * stepH;
+      const along = -halfW + 0.4 + (s + 0.5) * stepRun;
+      const depthOff = bayDepth * 0.22; // closer to outer face so clearly visible!
+      buckets.hustSubtleCap.push(
+        makeBox(
+          shaftCx + tx * along + nx * depthOff,
+          sy,
+          shaftCz + tz * along + nz * depthOff,
+          stepRun + 0.06,
+          stepH + 0.06,
+          flightW * 0.42,
+          tx,
+          tz,
+        ),
+      );
+      // Crimson-red handrail post & bar following the lower flight
+      buckets.hustRedRailing.push(
+        makeBox(
+          shaftCx + tx * along + nx * (depthOff + flightW * 0.22),
+          sy + 0.78,
+          shaftCz + tz * along + nz * (depthOff + flightW * 0.22),
+          stepRun + 0.08,
+          0.075,
+          0.065,
+          tx,
+          tz,
+        ),
+      );
+    }
+
+    // Upper return flight (inner lane, climbing right -> left up to next floor slab)
+    for (let s = 0; s < stepsPerFlight; s++) {
+      const sy = midY + (s + 0.5) * stepH;
+      const along = halfW - 1.35 - (s + 0.5) * stepRun;
+      const depthOff = -bayDepth * 0.20;
+      buckets.hustSubtleCap.push(
+        makeBox(
+          shaftCx + tx * along + nx * depthOff,
+          sy,
+          shaftCz + tz * along + nz * depthOff,
+          stepRun + 0.06,
+          stepH + 0.06,
+          flightW * 0.42,
+          tx,
+          tz,
+        ),
+      );
+      buckets.hustRedRailing.push(
+        makeBox(
+          shaftCx + tx * along + nx * (depthOff + flightW * 0.20),
+          sy + 0.78,
+          shaftCz + tz * along + nz * (depthOff + flightW * 0.20),
+          stepRun + 0.08,
+          0.075,
+          0.065,
+          tx,
+          tz,
+        ),
+      );
+    }
+
+    // Outer stairwell crimson-red safety guardrails across the open stairwell bay
+    const railX = midX - nx * 0.14;
+    const railZ = midZ - nz * 0.14;
+    for (const barOff of [0.22, 0.62, 1.02]) {
+      buckets.hustRedRailing.push(
+        makeBox(railX, baseY + barOff, railZ, usableW, 0.055, 0.055, tx, tz),
+      );
+    }
+    // Mid-landing horizontal red safety rail on outer face
+    buckets.hustRedRailing.push(
+      makeBox(railX, midY + 0.92, railZ, usableW, 0.075, 0.065, tx, tz),
+    );
+  }
+
+  // Crisp white rooftop stair penthouse (tum cầu thang) above the stairwell tower
+  const tumH = 1.85;
+  buckets.hustWhiteMass.push(
+    makeBox(
+      shaftCx,
+      BASE_Y + totalHeight + tumH * 0.5 + 0.15,
+      shaftCz,
+      usableW + 0.4,
+      tumH,
+      bayDepth + 0.4,
+      tx,
+      tz,
+    ),
+  );
+  buckets.hustSubtleCap.push(
+    makeBox(
+      shaftCx,
+      BASE_Y + totalHeight + tumH + 0.22,
+      shaftCz,
+      usableW + 0.7,
+      0.16,
+      bayDepth + 0.7,
+      tx,
+      tz,
+    ),
+  );
+}
+
+/**
+ * Adds exterior corridor columns/railings (for 'corridor' edges), 3D switchback stairwells (for 'stair' edges),
+ * or flush white structural pilasters/floor bands without railings (for classroom-only 'wall' edges).
+ */
+function addOuterFacadeByRole(
+  nameKey: string,
+  outerWorldRing: [number, number][],
+  origin: XY,
+  bbox: MapBBox,
+  levels: number,
+  totalHeight: number,
+  buckets: GeometryBuckets,
+  options: {
+    skipGroundFloor?: boolean;
+    hollowCenterX?: { cx: number; halfW: number } | null;
+    cornerOpening?: { vx: number; vz: number; radius: number } | null;
+  } = {},
+) {
+  const floors = Math.max(1, levels);
+  const floorH = totalHeight / floors;
+  const startFloor = options.skipGroundFloor ? 1 : 0;
+  const hollowX = options.hollowCenterX ?? null;
+  const cornerOpen = options.cornerOpening ?? null;
+  const [ox, oy] = origin;
+
+  for (let i = 0; i < outerWorldRing.length; i++) {
+    const [x1, z1] = outerWorldRing[i];
+    const [x2, z2] = outerWorldRing[(i + 1) % outerWorldRing.length];
+    const dx = x2 - x1;
+    const dz = z2 - z1;
+    const len = Math.hypot(dx, dz);
+    if (len < 1.6) continue;
+
+    const tx = dx / len;
+    const tz = dz / len;
+    const nx = tz;
+    const nz = -tx;
+    const midX = (x1 + x2) * 0.5;
+    const midZ = (z1 + z2) * 0.5;
+
+    const midMapX = midX + ox;
+    const midMapY = oy - midZ;
+    const role = classifyDEdgeRole(nameKey, midMapX, midMapY, nx, -nz, len, bbox);
+
+    // Rooftop white parapet rim along every exterior edge
+    const parapetIn = role === 'wall' ? 0.0 : -0.16;
+    buckets.hustWhiteMass.push(
+      makeBox(
+        midX + nx * parapetIn,
+        BASE_Y + totalHeight + 0.26,
+        midZ + nz * parapetIn,
+        len + 0.12,
+        0.52,
+        0.30,
+        tx,
+        tz,
+      ),
+    );
+    buckets.hustSubtleCap.push(
+      makeBox(
+        midX + nx * parapetIn,
+        BASE_Y + totalHeight + 0.54,
+        midZ + nz * parapetIn,
+        len + 0.16,
+        0.08,
+        0.34,
+        tx,
+        tz,
+      ),
+    );
+
+    if (role === 'stair') {
+      // Yellow staircase zone: genuine 3D switchback stairs + red handrails + rooftop penthouse
+      addMultiFloorSwitchbackStairwell(
+        midX,
+        midZ,
+        tx,
+        tz,
+        nx,
+        nz,
+        len,
+        2.6,
+        levels,
+        totalHeight,
+        buckets,
+      );
+      continue;
+    }
+
+    const bayCount = Math.max(1, Math.round(len / 4.3));
+    const bayLen = len / bayCount;
+
+    if (role === 'wall') {
+      // Non-corridor classroom exterior: NO corridor, NO red railings — only clean white floor bands & pilasters
+      for (let f = startFloor; f < floors; f++) {
+        const colBottomY = BASE_Y + f * floorH;
+        buckets.hustWhiteMass.push(
+          makeBox(midX + nx * 0.04, colBottomY + floorH - 0.14, midZ + nz * 0.04, len + 0.08, 0.28, 0.10, tx, tz),
         );
-        // Bottom crimson rail
-        buckets.hustRedRailing.push(
-          makeBox(rx, floorY + 0.20, rz, bayInnerW, 0.055, 0.06, tx, tz),
+        for (let b = 0; b <= bayCount; b++) {
+          const s = b * bayLen;
+          const cxCol = x1 + tx * s;
+          const czCol = z1 + tz * s;
+          if (f === 0 && hollowX && Math.abs(cxCol - hollowX.cx) < hollowX.halfW - 0.1) {
+            continue;
+          }
+          buckets.hustWhiteMass.push(
+            makeBox(cxCol + nx * 0.04, colBottomY + floorH * 0.5, czCol + nz * 0.04, 0.28, floorH, 0.12, tx, tz),
+          );
+        }
+      }
+      continue;
+    }
+
+    // role === 'corridor' (RED walkable open-air corridor!): freestanding white columns + crimson-red railings
+    const inset = -0.18;
+    for (let f = startFloor; f < floors; f++) {
+      const floorY = BASE_Y + (f === 0 ? 0.85 : f * floorH);
+      const colBottomY = BASE_Y + f * floorH;
+
+      // Freestanding vertical white structural columns along outer edge of corridor slab
+      for (let b = 0; b <= bayCount; b++) {
+        const s = b * bayLen;
+        const cxCol = x1 + tx * s;
+        const czCol = z1 + tz * s;
+        if (f === 0 && hollowX && Math.abs(cxCol - hollowX.cx) < hollowX.halfW - 0.1) {
+          continue;
+        }
+        buckets.hustWhiteMass.push(
+          makeBox(
+            cxCol + nx * inset,
+            colBottomY + floorH * 0.5,
+            czCol + nz * inset,
+            0.34,
+            floorH,
+            0.34,
+            tx,
+            tz,
+          ),
         );
-        // 2 intermediate horizontal crimson bars
-        for (const barY of [0.50, 0.80]) {
+      }
+
+      // Crimson-red horizontal railings spanning between outer columns
+      const bayInnerW = Math.max(0.8, bayLen - 0.36);
+      const railOffset = inset + 0.06;
+      for (let b = 0; b < bayCount; b++) {
+        const sMid = (b + 0.5) * bayLen;
+        const bx = x1 + tx * sMid;
+        const bz = z1 + tz * sMid;
+
+        if (f === 0 && hollowX && Math.abs(bx - hollowX.cx) < hollowX.halfW + 0.4) {
+          continue;
+        }
+        if (f === 0 && cornerOpen && Math.hypot(bx - cornerOpen.vx, bz - cornerOpen.vz) < cornerOpen.radius) {
+          continue;
+        }
+
+        const rx = bx + nx * railOffset;
+        const rz = bz + nz * railOffset;
+        buckets.hustRedRailing.push(
+          makeBox(rx, floorY + 1.06, rz, bayInnerW, 0.085, 0.085, tx, tz),
+          makeBox(rx, floorY + 0.18, rz, bayInnerW, 0.055, 0.06, tx, tz),
+        );
+        for (const barY of [0.48, 0.78]) {
           buckets.hustRedRailing.push(
             makeBox(rx, floorY + barY, rz, bayInnerW, 0.036, 0.045, tx, tz),
           );
         }
-        // Vertical crimson stanchion posts inside the bay
-        for (const postFrac of [-0.46, 0, 0.46]) {
+        const stanchions = bayInnerW > 2.2 ? [-0.46, 0, 0.46] : [-0.44, 0.44];
+        for (const postFrac of stanchions) {
           const ps = postFrac * bayInnerW;
           buckets.hustRedRailing.push(
             makeBox(
               rx + tx * ps,
-              floorY + 0.64,
+              floorY + 0.62,
               rz + tz * ps,
               0.045,
               0.94,
@@ -438,192 +917,235 @@ function findOppositeSouthWallZ(worldRing: [number, number][], centerX: number, 
 }
 
 /**
- * Builds building D3 with:
- * - Floors 2–5: full D-cluster white structural grid + bright glass + crimson-red railings
- * - Ground floor: HOLLOW OPEN THROUGH-LOBBY right through the center (no rooms!) connecting
- *   North front porch directly through to the South inner courtyard
- * - North front: protruding flat white concrete porch canopy on 2 bold round white columns + 5 wide steps
- * - South rear (courtyard side): matching 5 wide protruding steps WITHOUT the overhead concrete canopy
+ * Builds authentic 3-sided wrap-around stepped porch tiers (steps descend outward on FRONT, LEFT & RIGHT!).
  */
-function buildD3HollowCenterBuilding(
+function addWrapAround3SideSteps(
+  cx: number,
+  wallZ: number,
+  outDirZ: number, // -1 for North, +1 for South
+  topW: number,
+  topDepth: number,
+  deckH: number,
+  stepCount: number,
+  buckets: GeometryBuckets,
+) {
+  const stepTread = 0.34;
+  const stepRise = deckH / stepCount;
+  for (let s = 0; s < stepCount; s++) {
+    const sh = deckH - s * stepRise;
+    const tierW = topW + 2 * s * stepTread;
+    const tierD = topDepth + s * stepTread;
+    const centerZ = wallZ + outDirZ * (tierD * 0.5);
+    buckets.hustSubtleCap.push(makeBox(cx, BASE_Y + sh * 0.5, centerZ, tierW, sh, tierD));
+  }
+}
+
+/**
+ * Computes selective inward inset distances per edge of a CCW map-XY ring from classifyDEdgeRole.
+ */
+function computeSelectiveInsets(nameKey: string, outerXY: XY[], bbox: MapBBox): number[] {
+  const n = outerXY.length;
+  const dists: number[] = [];
+  for (let i = 0; i < n; i++) {
+    const p0 = outerXY[i];
+    const p1 = outerXY[(i + 1) % n];
+    const dx = p1[0] - p0[0];
+    const dy = p1[1] - p0[1];
+    const len = Math.hypot(dx, dy) || 1;
+    const onx = dy / len;
+    const ony = -dx / len;
+    const mx = (p0[0] + p1[0]) * 0.5;
+    const my = (p0[1] + p1[1]) * 0.5;
+    const role = classifyDEdgeRole(nameKey, mx, my, onx, ony, len, bbox);
+    dists.push(role === 'corridor' ? 1.85 : role === 'stair' ? 2.6 : 0.0);
+  }
+  return dists;
+}
+
+/**
+ * Builds D3, D5, D7, D9 strictly matching the user's top-down floorplan diagrams:
+ * - RED sides: genuine 1.85m-deep walkable open-air corridor (cantilevered floor slabs, freestanding
+ *   outer white columns + crimson-red railings, recessed classroom windows inside)
+ * - YELLOW zones: recessed 3D multi-floor switchback staircases + red handrails + rooftop penthouse
+ * - ALL OTHER sides: flush white classroom facade with ONLY bright white-framed glass windows (NO corridor, NO red railings)
+ */
+function buildDCorridorBuilding(
   building: Footprint,
-  shape: THREE.Shape,
   origin: XY,
   buckets: GeometryBuckets,
 ): THREE.BufferGeometry[] {
-  const worldRing = getWorldOuterRing(building.polygons, origin);
+  const nameKey = (building.name || '').trim();
+  const isD3 = nameKey === 'D3';
+  const isD9 = nameKey === 'D9';
   const height = building.height || 18;
   const levels = building.levels || Math.max(2, Math.round(height / 3.6));
   const floorH = height / levels;
   const solidBlocks: THREE.BufferGeometry[] = [];
 
-  const anchor = worldRing.length >= 3 ? findD3NorthPorchAnchor(worldRing) : null;
-  if (!anchor) {
-    const blockGeom = extrudeShape(shape, BASE_Y, height);
-    buckets.hustWhiteMass.push(blockGeom.clone());
-    solidBlocks.push(blockGeom);
-    if (worldRing.length >= 3 && levels >= 2) {
-      addDClusterFacadeDetails(worldRing, levels, height, buckets);
-    }
-    return solidBlocks;
-  }
+  const outerXY = simplifyCollinearXY(building.polygons[0] || []);
+  const outerShape = outerXY.length >= 3 ? polygonShape([outerXY], origin) : polygonShape(building.polygons, origin);
+  if (!outerShape) return solidBlocks;
 
-  // 1. Upper floors (Floors 2..N) full extruded footprint
-  const upperGeom = extrudeShape(shape, BASE_Y + floorH, Math.max(3.0, height - floorH));
-  buckets.hustWhiteMass.push(upperGeom.clone());
-  solidBlocks.push(upperGeom);
+  const bbox = getMapBBox(outerXY.length >= 3 ? outerXY : building.polygons[0] || []);
+  const outerWorldRing = outerXY.length >= 3 ? xyRingToWorldRing(outerXY, origin) : getWorldOuterRing(building.polygons, origin);
+  const edgeDists = outerXY.length >= 3 ? computeSelectiveInsets(nameKey, outerXY, bbox) : [];
+  const innerXY = outerXY.length >= 3 ? insetPolygonSelectiveXY(outerXY, edgeDists) : [];
+  const innerShape = innerXY.length >= 3 ? polygonShape([innerXY], origin) : null;
+  const innerWorldRing = innerXY.length >= 3 ? xyRingToWorldRing(innerXY, origin) : [];
 
-  // 2. Ground floor split into West & East solid wings leaving a 9.6m-wide HOLLOW center through-lobby!
+  const anchor = isD3 && outerWorldRing.length >= 3 ? findD3NorthPorchAnchor(outerWorldRing) : null;
   const halfOpen = 4.8;
-  const cutMapX = anchor.cx + origin[0];
-  const outerRing = building.polygons[0];
-  const westRing = clipRingByX(outerRing, cutMapX - halfOpen, true);
-  const eastRing = clipRingByX(outerRing, cutMapX + halfOpen, false);
-  for (const wingRing of [westRing, eastRing]) {
-    if (wingRing.length < 3) continue;
-    const wingShape = polygonShape([wingRing], origin);
-    if (!wingShape) continue;
-    const wingGeom = extrudeShape(wingShape, BASE_Y, floorH);
-    buckets.hustWhiteMass.push(wingGeom.clone());
-    solidBlocks.push(wingGeom);
+  const neCorner = isD3 && outerWorldRing.length >= 3 ? findD3NECornerPocket(outerWorldRing) : null;
+
+  // 1. Elevated ground corridor podium (0.85m) + cantilevered white floor slabs (Floors 2..N) + roof slab
+  buckets.hustSubtleCap.push(extrudeShape(outerShape, BASE_Y, 0.85));
+  for (let f = 1; f < levels; f++) {
+    buckets.hustWhiteMass.push(extrudeShape(outerShape, BASE_Y + f * floorH - 0.14, 0.30));
+  }
+  buckets.hustWhiteMass.push(extrudeShape(outerShape, BASE_Y + height - 0.18, 0.36));
+
+  // 2. Selectively recessed inner classroom core (inset ONLY on corridor/stair sides, flush on window-only sides!)
+  if (innerShape && innerWorldRing.length >= 3) {
+    if (isD3 && anchor) {
+      buckets.hustWhiteMass.push(extrudeShape(innerShape, BASE_Y + floorH, Math.max(3.0, height - floorH)));
+      const cutMapX = anchor.cx + origin[0];
+      const westInner = clipRingByX(innerXY, cutMapX - halfOpen, true);
+      const eastInner = clipRingByX(innerXY, cutMapX + halfOpen, false);
+      for (const wingRing of [westInner, eastInner]) {
+        if (wingRing.length < 3) continue;
+        const wingShape = polygonShape([wingRing], origin);
+        if (wingShape) {
+          buckets.hustWhiteMass.push(extrudeShape(wingShape, BASE_Y + 0.85, floorH - 0.85));
+        }
+      }
+
+      // Picking/selection blocks for D3 preserve hollow ground center
+      solidBlocks.push(extrudeShape(outerShape, BASE_Y + floorH, Math.max(3.0, height - floorH)));
+      const westOuter = clipRingByX(outerXY, cutMapX - halfOpen, true);
+      const eastOuter = clipRingByX(outerXY, cutMapX + halfOpen, false);
+      for (const wingRing of [westOuter, eastOuter]) {
+        if (wingRing.length < 3) continue;
+        const wingShape = polygonShape([wingRing], origin);
+        if (wingShape) solidBlocks.push(extrudeShape(wingShape, BASE_Y, floorH));
+      }
+    } else {
+      buckets.hustWhiteMass.push(extrudeShape(innerShape, BASE_Y + 0.85, Math.max(3.0, height - 0.85)));
+      solidBlocks.push(extrudeShape(outerShape, BASE_Y, height));
+    }
+
+    // Bright white-framed translucent glass classroom windows mounted on the inner core (both recessed corridor walls AND flush classroom walls!)
+    addClassroomCoreWindows(innerWorldRing, levels, height, buckets, {
+      hollowCenterX: anchor ? { cx: anchor.cx, halfW: halfOpen } : null,
+    });
+  } else {
+    const fallback = extrudeShape(outerShape, BASE_Y, height);
+    buckets.hustWhiteMass.push(fallback.clone());
+    solidBlocks.push(fallback);
   }
 
-  // 3. Facade white frame, bright windows & red railings (skipping ground floor at hollow center!)
-  addDClusterFacadeDetails(worldRing, levels, height, buckets, {
-    hollowCenterX: { cx: anchor.cx, halfW: halfOpen },
+  // 3. Role-driven exterior facade: corridors get columns + red railings, yellow zones get 3D stairs, other sides stay window-only!
+  addOuterFacadeByRole(nameKey, outerWorldRing, origin, bbox, levels, height, buckets, {
+    hollowCenterX: anchor ? { cx: anchor.cx, halfW: halfOpen } : null,
+    cornerOpening: neCorner ? { vx: neCorner.vx, vz: neCorner.vz, radius: 4.1 } : null,
   });
 
-  // 4. Continuous elevated hollow through-lobby deck + North canopy & steps + South steps (no canopy)
-  const { cx, cz: zNorth, tx, tz, nx, nz } = anchor;
-  const zSouth = findOppositeSouthWallZ(worldRing, cx, zNorth);
-  const bldgDepth = Math.max(8.0, zSouth - zNorth);
+  // 4. D9 SE corner yellow staircase tower (explicit 2nd stairwell in Diagram 2 bottom-right!)
+  if (isD9 && bbox.maxX - bbox.minX > 60) {
+    const [ox, oy] = origin;
+    const stairX = bbox.maxX - 4.8 - ox;
+    const stairZ = -(bbox.minY + 3.2 - oy);
+    // Open glazed SE stair tower projecting slightly + rooftop tum cầu thang
+    addMultiFloorSwitchbackStairwell(stairX, stairZ, 1, 0, 0, 1, 8.2, 2.6, levels, height, buckets);
+  }
 
-  const porchW = 9.4;
-  const deckH = 0.85;
-  const northDeckProtrude = 4.2;
-  const southDeckProtrude = 1.6;
-  const totalDeckLen = northDeckProtrude + bldgDepth + southDeckProtrude;
-  const deckCenterZ = zNorth - northDeckProtrude + totalDeckLen * 0.5;
+  // 5. D3 special entrance features (hollow center lobby, 3-sided wrap-around steps North & South, NE corner steps)
+  if (isD3 && anchor) {
+    const { cx, cz: zNorth } = anchor;
+    const zSouth = findOppositeSouthWallZ(outerWorldRing, cx, zNorth);
+    const bldgDepth = Math.max(8.0, zSouth - zNorth);
+    const deckH = 0.85;
+    const topDeckW = 6.8;
+    const northProtrude = 4.2;
+    const southProtrude = 1.6;
 
-  // Continuous light-terrazzo elevated floor running straight through D3 from North porch to South steps
-  const deckGeom = makeBox(cx, BASE_Y + deckH * 0.5, deckCenterZ, porchW, deckH, totalDeckLen);
-  buckets.hustSubtleCap.push(deckGeom.clone());
-  solidBlocks.push(deckGeom);
+    // 5a. North front 3-sided wrap-around steps + protruding flat white canopy on 2 round columns
+    addWrapAround3SideSteps(cx, zNorth, -1, topDeckW, northProtrude, deckH, 5, buckets);
+    solidBlocks.push(makeBox(cx, BASE_Y + deckH * 0.5, zNorth - northProtrude * 0.5, topDeckW, deckH, northProtrude));
 
-  // Interior white columns & ceiling beams inside the hollow ground through-lobby
-  const innerColH = floorH - deckH;
-  const innerColY = BASE_Y + deckH + innerColH * 0.5;
-  for (const zOff of [0.18, 0.5, 0.82]) {
-    const colZ = zNorth + bldgDepth * zOff;
+    const canopyW = 9.4;
+    const canopyD = northProtrude + 0.85;
+    const canopyThick = 0.64;
+    const canopyY = BASE_Y + floorH + 0.24;
+    const canopyGeom = makeBox(cx, canopyY, zNorth - canopyD * 0.5, canopyW, canopyThick, canopyD);
+    buckets.hustWhiteMass.push(canopyGeom.clone());
+    solidBlocks.push(canopyGeom);
+
+    const colH = canopyY - canopyThick * 0.5 - (BASE_Y + deckH);
+    const colCenterY = BASE_Y + deckH + colH * 0.5;
     for (const side of [-1, 1]) {
       buckets.hustWhiteMass.push(
-        makeBox(cx + side * (halfOpen - 0.35), innerColY, colZ, 0.42, innerColH, 0.42),
+        makeCylinder(cx + side * 2.95, colCenterY, zNorth - (northProtrude - 0.35), 0.38, 0.43, colH, 14),
       );
     }
-    buckets.hustWhiteMass.push(
-      makeBox(cx, BASE_Y + floorH - 0.22, colZ, porchW, 0.44, 0.40),
-    );
+
+    // 5b. South rear (courtyard side): 3-sided wrap-around steps WITHOUT overhead concrete canopy
+    addWrapAround3SideSteps(cx, zSouth, 1, topDeckW, southProtrude, deckH, 5, buckets);
+    solidBlocks.push(makeBox(cx, BASE_Y + deckH * 0.5, zSouth + southProtrude * 0.5, topDeckW, deckH, southProtrude));
+
+    // 5c. Interior white columns, overhead beams & glass lobby doors lining the hollow central through-lobby
+    const innerColH = floorH - deckH;
+    const innerColY = BASE_Y + deckH + innerColH * 0.5;
+    for (const zFrac of [0.16, 0.5, 0.84]) {
+      const colZ = zNorth + bldgDepth * zFrac;
+      for (const side of [-1, 1]) {
+        buckets.hustWhiteMass.push(
+          makeBox(cx + side * (halfOpen - 0.32), innerColY, colZ, 0.40, innerColH, 0.40),
+        );
+      }
+      buckets.hustWhiteMass.push(
+        makeBox(cx, BASE_Y + floorH - 0.22, colZ, halfOpen * 2, 0.44, 0.38),
+      );
+    }
+    for (const side of [-1, 1]) {
+      const wallX = cx + side * (halfOpen - 0.04);
+      const midTunnelZ = zNorth + bldgDepth * 0.5;
+      const doorSpan = Math.min(7.2, Math.max(3.6, bldgDepth - 4.2));
+      buckets.hustWindowGlass.push(
+        makeBox(wallX, BASE_Y + deckH + 1.25, midTunnelZ, 0.08, 2.2, doorSpan),
+      );
+      buckets.hustWhiteMass.push(
+        makeBox(wallX, BASE_Y + deckH + 2.38, midTunnelZ, 0.12, 0.10, doorSpan + 0.12),
+      );
+    }
   }
 
-  // Bright glass lobby side doors on the inner West & East walls of the open through-lobby
-  for (const side of [-1, 1]) {
-    const wallX = cx + side * (halfOpen - 0.04);
-    const midTunnelZ = zNorth + bldgDepth * 0.5;
-    buckets.hustWindowGlass.push(
-      makeBox(wallX, BASE_Y + deckH + 1.25, midTunnelZ, 0.08, 2.2, Math.min(7.5, bldgDepth * 0.55)),
-    );
-    buckets.hustWhiteMass.push(
-      makeBox(wallX, BASE_Y + deckH + 2.38, midTunnelZ, 0.12, 0.10, Math.min(7.7, bldgDepth * 0.56)),
-    );
-  }
-
-  // 4a. NORTH FRONT: 5 wide protruding steps + thick protruding white concrete canopy on 2 bold round columns
-  const stepCount = 5;
-  const stepTread = 0.36;
-  const stepRise = deckH / stepCount;
-  for (let s = 0; s < stepCount; s++) {
-    const sh = deckH - s * stepRise;
-    const dist = northDeckProtrude + (s + 0.5) * stepTread;
-    buckets.hustSubtleCap.push(
-      makeBox(
-        cx + nx * dist,
-        BASE_Y + sh * 0.5,
-        zNorth + nz * dist,
-        porchW + s * 0.10,
-        sh,
-        stepTread + 0.04,
-        tx,
-        tz,
-      ),
-    );
-  }
-
-  const canopyW = porchW + 0.6;
-  const canopyD = northDeckProtrude + 0.85;
-  const canopyThick = 0.64;
-  const canopyY = BASE_Y + floorH + 0.24;
-  const canopyGeom = makeBox(
-    cx + nx * (canopyD * 0.5),
-    canopyY,
-    zNorth + nz * (canopyD * 0.5),
-    canopyW,
-    canopyThick,
-    canopyD,
-    tx,
-    tz,
-  );
-  buckets.hustWhiteMass.push(canopyGeom.clone());
-  solidBlocks.push(canopyGeom);
-
-  const colH = canopyY - canopyThick * 0.5 - (BASE_Y + deckH);
-  const colCenterY = BASE_Y + deckH + colH * 0.5;
-  for (const side of [-1, 1]) {
-    const along = side * 3.2;
-    const outDist = northDeckProtrude - 0.32;
-    buckets.hustWhiteMass.push(
-      makeCylinder(
-        cx + tx * along + nx * outDist,
-        colCenterY,
-        zNorth + tz * along + nz * outDist,
-        0.38,
-        0.43,
-        colH,
-        14,
-      ),
-    );
-    // Side crimson-red porch guardrails on North protruding deck
-    const sideX = cx + tx * (side * (porchW * 0.5 - 0.12)) + nx * (northDeckProtrude * 0.48);
-    const sideZ = zNorth + tz * (side * (porchW * 0.5 - 0.12)) + nz * (northDeckProtrude * 0.48);
-    buckets.hustRedRailing.push(
-      makeBox(sideX, BASE_Y + deckH + 0.96, sideZ, 0.08, 0.08, northDeckProtrude - 0.4, tx, tz),
-      makeBox(sideX, BASE_Y + deckH + 0.52, sideZ, 0.05, 0.05, northDeckProtrude - 0.4, tx, tz),
-    );
-  }
-
-  // 4b. SOUTH REAR (courtyard side): matching 5 wide protruding steps WITHOUT overhead concrete canopy!
-  for (let s = 0; s < stepCount; s++) {
-    const sh = deckH - s * stepRise;
-    const stepZ = zSouth + southDeckProtrude + (s + 0.5) * stepTread;
-    buckets.hustSubtleCap.push(
-      makeBox(cx, BASE_Y + sh * 0.5, stepZ, porchW + s * 0.10, sh, stepTread + 0.04),
-    );
-  }
-  for (const side of [-1, 1]) {
-    const railX = cx + side * (porchW * 0.5 - 0.12);
-    const railZ = zSouth + southDeckProtrude * 0.5;
-    buckets.hustRedRailing.push(
-      makeBox(railX, BASE_Y + deckH + 0.96, railZ, 0.08, 0.08, southDeckProtrude - 0.2),
-      makeBox(railX, BASE_Y + deckH + 0.52, railZ, 0.05, 0.05, southDeckProtrude - 0.2),
-    );
+  // 5d. NE corner pocket ground-floor entrance steps (stepping into D3 NE corner hallway)
+  if (isD3 && neCorner) {
+    const deckH = 0.85;
+    const stepCount = 5;
+    const stepTread = 0.34;
+    const stepRise = deckH / stepCount;
+    const baseW = Math.min(2.2, neCorner.widthX - 0.4);
+    const baseD = Math.min(2.2, neCorner.depthZ - 0.4);
+    for (let s = 0; s < stepCount; s++) {
+      const sh = deckH - s * stepRise;
+      const sw = baseW + s * stepTread;
+      const sd = baseD + s * stepTread;
+      buckets.hustSubtleCap.push(
+        makeBox(neCorner.vx + sw * 0.5, BASE_Y + sh * 0.5, neCorner.vz - sd * 0.5, sw, sh, sd),
+      );
+    }
   }
 
   return solidBlocks;
 }
 
 /**
- * Builds building D3-5 with a genuine HOLLOW open-air ground floor (tầng 1 rỗng) used for
- * covered motorbike parking, with OPEN STEPPED STAIRCASES at BOTH North (to D3) and South (to D5)
- * ends instead of closed solid walls (matching real HUST photo).
+ * Builds building D3-5 matching Diagram 1:
+ * - Ground floor: HOLLOW open-air pilotis shelter (no bikes) with open 5-step staircases at North (D3) & South (D5)
+ * - Floors 2..N: genuine 1.85m-deep walkable open-air corridor ONLY on the West courtyard side (connecting D3 <-> D5)
+ * - SE stepped corner: yellow multi-floor 3D switchback staircase + rooftop stair penthouse
+ * - East parking-lot side: flush classroom windows ONLY (NO corridor, NO red railings)
  */
 function buildD35HollowGroundBuilding(
   building: Footprint,
@@ -631,21 +1153,47 @@ function buildD35HollowGroundBuilding(
   origin: XY,
   buckets: GeometryBuckets,
 ): THREE.BufferGeometry[] {
-  const worldRing = getWorldOuterRing(building.polygons, origin);
+  const outerXY = simplifyCollinearXY(building.polygons[0] || []);
+  const outerShape = (outerXY.length >= 3 ? polygonShape([outerXY], origin) : null) ?? shape;
+  const worldRing = outerXY.length >= 3 ? xyRingToWorldRing(outerXY, origin) : getWorldOuterRing(building.polygons, origin);
+  const bbox = getMapBBox(outerXY.length >= 3 ? outerXY : building.polygons[0] || []);
   const height = building.height || 18;
   const levels = building.levels || Math.max(2, Math.round(height / 3.6));
   const floorH = height / levels;
   const solidBlocks: THREE.BufferGeometry[] = [];
 
-  // 1. Upper floors (Floors 2..N) extruded cleanly above the open ground-floor pilotis
-  const upperGeom = extrudeShape(shape, BASE_Y + floorH, Math.max(3.0, height - floorH));
-  buckets.hustWhiteMass.push(upperGeom.clone());
-  solidBlocks.push(upperGeom);
+  // 1. Upper floors (Floors 2..N): selective corridor on West side + flush classroom wall on East side
+  const edgeDists = outerXY.length >= 3 ? computeSelectiveInsets('D3-5', outerXY, bbox) : [];
+  const innerXY = outerXY.length >= 3 ? insetPolygonSelectiveXY(outerXY, edgeDists) : [];
+  const innerShape = innerXY.length >= 3 ? polygonShape([innerXY], origin) : null;
+  const innerWorldRing = innerXY.length >= 3 ? xyRingToWorldRing(innerXY, origin) : [];
+
+  // Picking/selection block covers upper floors (Floors 2..N) cleanly while keeping Floor 1 hollow
+  solidBlocks.push(extrudeShape(outerShape, BASE_Y + floorH, Math.max(3.0, height - floorH)));
+
+  // Cantilevered corridor floor slabs (Floors 2..N) + roof slab
+  for (let f = 1; f < levels; f++) {
+    buckets.hustWhiteMass.push(extrudeShape(outerShape, BASE_Y + f * floorH - 0.14, 0.30));
+  }
+  buckets.hustWhiteMass.push(extrudeShape(outerShape, BASE_Y + height - 0.18, 0.36));
+
+  if (innerShape && innerWorldRing.length >= 3) {
+    buckets.hustWhiteMass.push(extrudeShape(innerShape, BASE_Y + floorH, Math.max(3.0, height - floorH)));
+    addClassroomCoreWindows(innerWorldRing, levels, height, buckets, { skipGroundFloor: true });
+  } else {
+    buckets.hustWhiteMass.push(extrudeShape(outerShape, BASE_Y + floorH, Math.max(3.0, height - floorH)));
+    if (worldRing.length >= 3) {
+      addClassroomCoreWindows(worldRing, levels, height, buckets, { skipGroundFloor: true });
+    }
+  }
 
   if (worldRing.length < 3) return solidBlocks;
 
-  // Full D-cluster white frame + bright glass + crimson-red railings on Floors 2..N
-  addDClusterFacadeDetails(worldRing, levels, height, buckets, { skipGroundFloor: true });
+  // West courtyard corridor gets freestanding columns + red railings; SE corner gets 3D switchback stairs;
+  // East parking-lot back side stays flush classroom windows ONLY (no red railings)!
+  addOuterFacadeByRole('D3-5', worldRing, origin, bbox, levels, height, buckets, {
+    skipGroundFloor: true,
+  });
 
   // Compute world bounds (in Three.js: minZ = North/D3 side, maxZ = South/D5 side)
   let minX = Infinity,
@@ -663,7 +1211,7 @@ function buildD35HollowGroundBuilding(
   const cx = (minX + maxX) * 0.5;
   const czMid = (minZ + maxZ) * 0.5;
 
-  // 2. Full-length open columned ground floor + OPEN STEPPED STAIRCASES at both North (D3) & South (D5) ends!
+  // 2. Full-length open columned ground floor + OPEN STEPPED STAIRCASES at both North (D3) & South (D5) ends
   const landingD = Math.min(3.4, spanZ * 0.11);
   const landingH = 0.85;
   const stepCount = 5;
@@ -672,26 +1220,20 @@ function buildD35HollowGroundBuilding(
   const stairW = Math.max(4.0, spanX * 0.58);
   const stairTotalD = landingD + stepCount * stepTread;
 
-  // Warm cream-terracotta tiled parking floor slab across the entire hollow ground floor
   buckets.hustParkingFloor.push(
     makeBox(cx, BASE_Y + 0.04, czMid, spanX - 0.4, 0.08, spanZ - 0.6),
   );
 
-  // North staircase (leading up to D3's elevated 1st floor) & South staircase (leading up to D5's elevated 1st floor)
   for (const endDir of [-1, 1] as const) {
-    // endDir = -1 -> North end (minZ, steps descend toward +Z); endDir = +1 -> South end (maxZ, steps descend toward -Z)
     const endZ = endDir === -1 ? minZ + 0.2 : maxZ - 0.2;
-    const inward = -endDir; // +1 from North, -1 from South
+    const inward = -endDir;
     const landingCenterZ = endZ + inward * (landingD * 0.5);
-    // Shift slightly west on the tapered South end so it sits squarely inside D3-5's South footprint
     const stairCx = endDir === 1 ? minX + spanX * 0.38 : cx;
     const curStairW = endDir === 1 ? Math.min(stairW, spanX * 0.52) : stairW;
 
-    // Elevated bright terrazzo landing connecting straight into D3 / D5 hallway
     buckets.hustSubtleCap.push(
       makeBox(stairCx, BASE_Y + landingH * 0.5, landingCenterZ, curStairW, landingH, landingD),
     );
-    // 5 wide steps descending smoothly from the landing down to the parking floor
     for (let s = 0; s < stepCount; s++) {
       const sh = landingH - s * stepRise;
       const sz = endZ + inward * (landingD + (s + 0.5) * stepTread);
@@ -699,7 +1241,6 @@ function buildD35HollowGroundBuilding(
         makeBox(stairCx, BASE_Y + sh * 0.5, sz, curStairW, sh, stepTread + 0.04),
       );
     }
-    // Side crimson-red handrails + slim white flank columns framing the open staircase passage
     for (const side of [-1, 1]) {
       const rx = stairCx + side * (curStairW * 0.5 + 0.06);
       const railMidZ = endZ + inward * (stairTotalD * 0.5);
@@ -713,55 +1254,28 @@ function buildD35HollowGroundBuilding(
     }
   }
 
-  // 3. Central open pilotis parking zone between North steps and South steps
+  // 3. Central open pilotis column & ceiling beam grid (clean open shelter, NO static bikes)
   const openZ0 = minZ + stairTotalD + 0.6;
   const openZ1 = maxZ - stairTotalD - 0.6;
   const openLenZ = openZ1 - openZ0;
   if (openLenZ > 6.0 && spanX > 6.0) {
-    // 3xN grid of thick round white cylindrical concrete pilotis columns + overhead white ceiling beams
     const colXs = [minX + 1.1, cx, maxX - 1.1];
     const rowCount = Math.max(3, Math.round(openLenZ / 5.4) + 1);
-    const colZs: number[] = [];
     for (let r = 0; r < rowCount; r++) {
       const cz = openZ0 + 0.9 + ((openLenZ - 1.8) * r) / (rowCount - 1);
-      colZs.push(cz);
       for (const colX of colXs) {
         buckets.hustWhiteMass.push(
           makeCylinder(colX, BASE_Y + floorH * 0.5, cz, 0.42, 0.44, floorH, 12),
         );
       }
-      // Transverse overhead white ceiling beam spanning East-West
       buckets.hustWhiteMass.push(
         makeBox(cx, BASE_Y + floorH - 0.24, cz, spanX - 0.4, 0.48, 0.46),
       );
     }
-    // Longitudinal overhead white ceiling beams running full length from North to South
     for (const colX of colXs) {
       buckets.hustWhiteMass.push(
         makeBox(colX, BASE_Y + floorH - 0.24, czMid, 0.46, 0.48, spanZ - 1.2),
       );
-    }
-
-    // Dense neat rows of parked student motorbikes inside the hollow D3-5 ground floor
-    const bikeRowXs = [minX + 3.0, minX + 5.6, maxX - 5.6, maxX - 3.0];
-    const bodyBuckets = [buckets.hustBikeRed, buckets.hustBikeLight, buckets.hustBikeDark];
-    let bikeIdx = 0;
-    for (const rx of bikeRowXs) {
-      for (let bz = openZ0 + 1.1; bz <= openZ1 - 1.1; bz += 1.05) {
-        if (colZs.some((cz) => Math.abs(cz - bz) < 0.72)) continue;
-        const jz = (((bikeIdx * 13) % 7) - 3) * 0.025;
-        const ja = (((bikeIdx * 29) % 9) - 4) * 0.04;
-        const px = rx;
-        const pz = bz + jz;
-        const tx = Math.cos(ja);
-        const tz = Math.sin(ja);
-        buckets.hustBikeDark.push(makeBox(px, BASE_Y + 0.30, pz, 1.52, 0.42, 0.44, tx, tz));
-        buckets.hustBikeDark.push(makeBox(px - 0.10, BASE_Y + 0.72, pz, 0.65, 0.14, 0.32, tx, tz));
-        const bkt = bodyBuckets[bikeIdx % bodyBuckets.length];
-        bkt.push(makeBox(px + 0.12, BASE_Y + 0.56, pz, 1.15, 0.34, 0.42, tx, tz));
-        bkt.push(makeBox(px + 0.50, BASE_Y + 0.88, pz, 0.22, 0.16, 0.54, tx, tz));
-        bikeIdx++;
-      }
     }
   }
 
@@ -1011,9 +1525,6 @@ export function buildBuildingsLayer(buildings: Footprint[], origin: XY): Buildin
     hustCorridorShadow: [],
     hustWindowGlass: [],
     hustParkingFloor: [],
-    hustBikeDark: [],
-    hustBikeRed: [],
-    hustBikeLight: [],
   };
 
   const pickingGeometries: THREE.BufferGeometry[] = [];
@@ -1054,24 +1565,14 @@ export function buildBuildingsLayer(buildings: Footprint[], origin: XY): Buildin
         }
       });
     } else if (nameKey === 'D3-5' || nameKey === 'D35') {
-      // D3-5: Hollow open-air 1st-floor pilotis motorbike parking + open stepped staircases at both ends
+      // D3-5: Hollow open-air 1st-floor pilotis + open stepped staircases at both ends + NO East railings
       const d35Blocks = buildD35HollowGroundBuilding(building, shape, origin, buckets);
       solidBlocks.push(...d35Blocks);
-    } else if (nameKey === 'D3') {
-      // D3: Hollow center ground-floor through-lobby + North porch canopy & steps + South rear steps (no canopy)
-      const d3Blocks = buildD3HollowCenterBuilding(building, shape, origin, buckets);
-      solidBlocks.push(...d3Blocks);
     } else if (D_CLUSTER_NAMES.has(nameKey)) {
-      // HUST D-cluster lecture halls (D5, D7, D9): bright white frame + white-framed glass + crimson-red railings
-      const levels = building.levels || Math.max(1, Math.round(height / 3.6));
-      const blockGeom = extrudeShape(shape, BASE_Y, height);
-      buckets.hustWhiteMass.push(blockGeom.clone());
-      solidBlocks.push(blockGeom);
-
-      const worldRing = getWorldOuterRing(building.polygons, origin);
-      if (worldRing.length >= 3 && levels >= 2) {
-        addDClusterFacadeDetails(worldRing, levels, height, buckets);
-      }
+      // HUST D-cluster lecture halls (D3, D5, D7, D9): genuine 3D recessed walkable corridors (1.75m deep),
+      // bright white frame + white-framed translucent glass + full crimson-red railings (+ D3 hollow lobby & stairs)
+      const dBlocks = buildDCorridorBuilding(building, origin, buckets);
+      solidBlocks.push(...dBlocks);
     } else {
       // Other HUST buildings (D4, D6, D8, C2-C10, Dorms, etc.):
       // Clean white block + symbolic horizontal floor slices along facades
@@ -1134,9 +1635,6 @@ export function buildBuildingsLayer(buildings: Footprint[], origin: XY): Buildin
       },
     },
     { key: 'hustParkingFloor', params: { color: 0xe5d8bd, emissive: 0x14120e, roughness: 0.86 } },
-    { key: 'hustBikeDark', params: { color: 0x1f2937, roughness: 0.85 } },
-    { key: 'hustBikeRed', params: { color: 0x991b1b, roughness: 0.50, metalness: 0.20 } },
-    { key: 'hustBikeLight', params: { color: 0xdbeafe, roughness: 0.48, metalness: 0.15 } },
   ];
 
   for (const { key, params } of materialConfigs) {

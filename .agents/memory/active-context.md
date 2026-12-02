@@ -2,14 +2,14 @@
 
 > **Đọc file này đầu tiên ở mọi phiên làm việc** (giữ ngắn < 80 dòng). Cập nhật sau mỗi lần hoàn thành sửa đổi bằng skill `context-sync`.
 
-- **Cập nhật lần cuối**: 2026-12-02 23:02 (+07:00)
+- **Cập nhật lần cuối**: 2026-12-02 23:52 (+07:00)
 - **Nhánh / Commit gần nhất trước phiên này**: `84ccec2` (`2026-11-24`: *sửa logic giao thông trong sumo*)
 
 ## 1. Lần cuối đã làm gì
-- Hoàn thiện tiếp cụm giảng đường nhà D (`D3`, `D5`, `D3-5`, `D7`, `D9`) trong `web/src/buildings.ts` theo góp ý 3 ảnh chụp màn hình:
-  - Chuyển tường hành lang sang trắng xám sáng (`0xe6ecf2`), kính cửa sổ/cửa ra vào sang kính trong suốt xanh sáng (`0xdaf0fc`, `opacity: 0.68`) với đầy đủ khung & đố chia ô màu trắng tinh.
-  - Mở **thông rỗng tầng 1 chính giữa nhà D3 xuyên thẳng ra sân sau** (`buildD3HollowCenterBuilding` + `clipRingByX`): sàn hiên liên tục, phía trước (Bắc) có 5 bậc thang + mái đua bê tông trắng + 2 cột tròn lớn; phía sau (Nam) có 5 bậc thang tương tự nhưng **không có mái bê tông nhô ra**.
-  - Bỏ 2 khối tường bịt kín ở đầu Bắc & Nam tầng 1 `D3-5` (`buildD35HollowGroundBuilding`), thay bằng **2 hệ bậc cầu thang hở 5 bậc + chiếu nghỉ & tay vịn đỏ** dẫn thẳng lên nhà D3 và D5.
+- Tái cấu trúc mặt đứng & mặt bằng cụm `D3`, `D3-5`, `D5`, `D7`, `D9` trong `web/src/buildings.ts` khớp đúng 2 bản vẽ phân vùng của người dùng:
+  - **Hành lang hở 3D sâu `1.85m` + lan can đỏ (nét đỏ)**: chỉ dựng trên mặt Bắc `D3`, mặt Tây (sân trong) `D3-5` nối thông `D3 ↔ D5`, mặt Bắc `D5`, mặt Tây Bắc `D7` và mặt Bắc `D9`.
+  - **5 tháp cầu thang lên tầng 3D zic-zac + tay vịn đỏ + tum mái (vùng vàng)**: dựng tại `D3` ĐB, `D3-5` ĐN, `D5` TB, `D9` TB và `D9` ĐN (`addMultiFloorSwitchbackStairwell`).
+  - **Các mặt còn lại**: tường phẳng (`inset = 0`), không có hành lang & lan can đỏ, chỉ có cửa sổ kính sáng khung trắng của các phòng học.
 - Đã pass toàn bộ unit test (14/14 PASS) và build sạch `web/dist/`.
 
 ## 2. Trạng thái hiện tại của dự án

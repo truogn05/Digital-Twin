@@ -553,13 +553,6 @@ function buildParkingCanopyGate(gate: GateSpec): THREE.Group {
   ];
 
   const steelGeoms: THREE.BufferGeometry[] = [];
-  const bikeDarkGeoms: THREE.BufferGeometry[] = [];
-  const bikeBodyA: THREE.BufferGeometry[] = [];
-  const bikeBodyB: THREE.BufferGeometry[] = [];
-  const bikeBodyC: THREE.BufferGeometry[] = [];
-  const bodyBuckets = [bikeBodyA, bikeBodyB, bikeBodyC];
-
-  let bikeCounter = 0;
 
   for (const bay of bays) {
     const lenX = bay.x1 - bay.x0;
@@ -600,43 +593,12 @@ function buildParkingCanopyGate(gate: GateSpec): THREE.Group {
       const ch = heightAtZ(cz);
       steelGeoms.push(makeBox(midX, ch + 0.02, cz, lenX, 0.11, 0.09));
     }
-
-    // Neatly parked rows of low-poly student motorbikes under each corrugated canopy bay
-    const rowZs = widZ > 9.5
-      ? [bay.z0 + 1.5, bay.z0 + 4.3, bay.z1 - 4.3, bay.z1 - 1.5]
-      : [bay.z0 + 1.55, bay.z1 - 1.55];
-    for (const rz of rowZs) {
-      for (let bx = bay.x0 + 1.2; bx <= bay.x1 - 1.2; bx += 1.05) {
-        // Leave narrow pedestrian/rider aisle gaps every ~7 bikes
-        if ((Math.round(bx) % 9) === 0) continue;
-        const jitterX = (((bikeCounter * 17) % 7) - 3) * 0.03;
-        const jitterA = (((bikeCounter * 31) % 9) - 4) * 0.035;
-        const px = bx + jitterX;
-        // Wheels + seat (dark)
-        bikeDarkGeoms.push(makeBox(px, 0.28, rz, 0.46, 0.44, 1.55, jitterA));
-        bikeDarkGeoms.push(makeBox(px, 0.72, rz - 0.12, 0.34, 0.14, 0.68, jitterA));
-        // Colored scooter/motorbike fairing body
-        const bodyBucket = bodyBuckets[bikeCounter % bodyBuckets.length];
-        bodyBucket.push(makeBox(px, 0.54, rz + 0.12, 0.44, 0.36, 1.18, jitterA));
-        // Handlebar/front shield
-        bodyBucket.push(makeBox(px, 0.88, rz + 0.52, 0.56, 0.16, 0.22, jitterA));
-        bikeCounter++;
-      }
-    }
   }
 
-  const mergedParts: { geoms: THREE.BufferGeometry[]; mat: THREE.Material }[] = [
-    { geoms: steelGeoms, mat: steelMat },
-    { geoms: bikeDarkGeoms, mat: new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.85 }) },
-    { geoms: bikeBodyA, mat: new THREE.MeshStandardMaterial({ color: 0x991b1b, roughness: 0.52, metalness: 0.2 }) },
-    { geoms: bikeBodyB, mat: new THREE.MeshStandardMaterial({ color: 0xdbeafe, roughness: 0.48, metalness: 0.15 }) },
-    { geoms: bikeBodyC, mat: new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.52, metalness: 0.25 }) },
-  ];
-  for (const part of mergedParts) {
-    if (!part.geoms.length) continue;
-    const merged = mergeGeometries(part.geoms, false);
-    for (const g of part.geoms) g.dispose();
-    if (merged) group.add(new THREE.Mesh(merged, part.mat));
+  if (steelGeoms.length) {
+    const mergedSteel = mergeGeometries(steelGeoms, false);
+    for (const g of steelGeoms) g.dispose();
+    if (mergedSteel) group.add(new THREE.Mesh(mergedSteel, steelMat));
   }
 
   return group;
