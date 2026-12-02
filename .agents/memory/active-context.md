@@ -2,16 +2,16 @@
 
 > **Đọc file này đầu tiên ở mọi phiên làm việc** (giữ ngắn < 80 dòng). Cập nhật sau mỗi lần hoàn thành sửa đổi bằng skill `context-sync`.
 
-- **Cập nhật lần cuối**: 2026-12-01 13:36 (+07:00)
+- **Cập nhật lần cuối**: 2026-12-02 13:05 (+07:00)
 - **Nhánh / Commit gần nhất trước phiên này**: `84ccec2` (`2026-11-24`: *sửa logic giao thông trong sumo*)
 
 ## 1. Lần cuối đã làm gì
-- Nâng khối 3D rõ rệt cho toàn bộ **vỉa hè** (`depth=0,30m`, đỉnh `Y=0,38m`) và **3 dải phân cách Đường đôi Bách khoa** (`depth=0,44m`, đỉnh `Y=0,52m`) bằng vật liệu tách mặt trên sáng & thành đứng bó vỉa tối màu (`#6b7582`/`#737e8c`) trong `web/src/scene.ts`; đồng bộ cao độ chân nhà (`BASE_Y=0.34`), chân hàng rào (`GROUND_Y=0.34`), đầu bo tròn dải phân cách TĐN (`0,44m`) và hoạt ảnh người đi bộ bước lên (`0,38m`/`0,53m`); bỏ hoàn toàn mô hình Highlands Coffee trong `web/src/buildings.ts`. Đã build sạch `web/dist/`.
-- Trước đó: tăng tốc độ hành trình và gia tốc ô tô/xe máy (`scripts/build_network.py`), sửa chồng hình 3D ô tô–xe máy (`chaosTraffic.ts` Pass 6), dựng model người liền khối (`agentModels.ts`), bật SUMO SL2015 sublane và đặt 30 ghế đá 3 chỗ (`benches.ts`).
+- Nâng cấp cảnh quan 3D dải phân cách & vỉa hè qua module mới `web/src/streetscape.ts`: xóa bỏ bồn tròn nâu thô ở đầu dải phân cách Cổng TĐN (`campusStructures.ts`), thêm viền đá bó vỉa nổi, cỏ có vân, hàng cây bóng mát tán đa lớp, bụi cây cảnh & hoa trên cả 3 dải phân cách Đường đôi Bách khoa; bổ sung gạch lát terrazzo 50×50cm, vân bó vỉa, bồn gốc cây viền đá, đèn đường vỉa hè & thùng rác công cộng (`scene.ts`, `streetscape.ts`); xóa bỏ mũi tên chỉ hướng và vạch dừng đèn bên trong khuôn viên trường (`scripts/build_network.py` `_build_road_markings`, xuất lại `map.json` còn `286` lines / `50` arrows). Đã build sạch `web/dist/` và pass toàn bộ test liên quan.
+- Trước đó: nâng khối 3D rõ rệt cho vỉa hè (`depth=0,30m`, `Y=0,38m`) và dải phân cách (`depth=0,44m`, `Y=0,52m`), bỏ Highlands Coffee, tăng tốc độ xe, bật SUMO SL2015 sublane và đặt 30 ghế đá.
 
 ## 2. Trạng thái hiện tại của dự án
-- **Backend (`simulation.py`, `run.py`, `scripts/build_network.py`)**: 4 kịch bản (`normal`, `morning`, `noon`, `afternoon`), chuyển tiếp mượt 24s, điều tiết phát sinh xe TĐN, điều khiển đèn TĐN 3 chế độ (`fixed`, `adaptive`, `manual`), SUMO SL2015 sublane (`lateral-resolution="0.64"`), 30 ghế đá / 90 `dwellPoints`, `roadMarkings` (466 lines, 48 arrows), `fences` (67), `gates` (9) trong `map.json`.
-- **Frontend (`web/src/`)**: Three.js + TypeScript + Vite với model 3D thủ tục (`agentModels.ts`), ghế đá 3D (`benches.ts`), hàng rào & cổng trường 3D (`campusStructures.ts`), vạch kẻ đường + zebra (`markings.ts`), `chaosTraffic.ts`, cột đèn 3D (`trafficLights.ts`), Thư viện Tạ Quang Bửu (`buildings.ts`). Đã build sạch `web/dist/`.
+- **Backend (`simulation.py`, `run.py`, `scripts/build_network.py`)**: 4 kịch bản (`normal`, `morning`, `noon`, `afternoon`), chuyển tiếp mượt 24s, điều tiết phát sinh xe TĐN, điều khiển đèn TĐN 3 chế độ (`fixed`, `adaptive`, `manual`), SUMO SL2015 sublane (`lateral-resolution="0.64"`), 30 ghế đá / 90 `dwellPoints`, `roadMarkings` (286 lines, 50 arrows — 0 mũi tên & 0 vạch dừng trong trường), `fences` (28), `gates` (7) trong `map.json`.
+- **Frontend (`web/src/`)**: Three.js + TypeScript + Vite với model 3D thủ tục (`agentModels.ts`), ghế đá 3D (`benches.ts`), hàng rào & cổng trường 3D (`campusStructures.ts`), cảnh quan dải phân cách & vỉa hè 3D (`streetscape.ts`), vạch kẻ đường + zebra (`markings.ts`), `chaosTraffic.ts`, cột đèn 3D (`trafficLights.ts`), Thư viện Tạ Quang Bửu (`buildings.ts`). Đã build sạch `web/dist/`.
 - **Lưu ý test cũ (pre-existing từ commit `84ccec2`)**: Một vài assertion kỳ vọng lưu lượng cũ trong `tests/test_simulation.py` (3 case), `tests/test_network.py` (`core car >= 6`), `web/src/scenarios.test.ts` và `web/src/markings.test.ts` chưa được cập nhật theo commit `84ccec2`.
 
 ## 3. Ràng buộc & Lưu ý nóng

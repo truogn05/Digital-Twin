@@ -30,9 +30,9 @@
     "semantic_hash": ""
   },
   "scripts/build_network.py": {
-    "mtime": 1796104958.88737,
-    "seen": 1796105374.70311,
-    "ast_hash": "1433bb5f51d319882a1ed5b2122e9117",
+    "mtime": 1796190596.7137108,
+    "seen": 1796191528.8247378,
+    "ast_hash": "8ab7e72cacf27b12ed46fbd6fe2b3281",
     "semantic_hash": ""
   },
   "scripts/build_way_id_map.py": {
@@ -156,9 +156,9 @@
     "semantic_hash": "ac3ae5dae31426d661d29d47a1b92e81"
   },
   "web/src/scene.ts": {
-    "mtime": 1796106905.1822278,
-    "seen": 1796107041.8592527,
-    "ast_hash": "b82e38af591d1d4113f8d91fb6aac8aa",
+    "mtime": 1796191085.031948,
+    "seen": 1796191528.8247378,
+    "ast_hash": "ea82fe1274ae87f7dcc3b3b1a8854822",
     "semantic_hash": ""
   },
   "web/src/spatial.test.ts": {
@@ -360,9 +360,21 @@
     "semantic_hash": ""
   },
   "web/src/campusStructures.ts": {
-    "mtime": 1796106903.7451963,
-    "seen": 1796107041.8592527,
-    "ast_hash": "04a2abc5e01ab3606a02bc7d6c572909",
+    "mtime": 1796190687.4310358,
+    "seen": 1796191528.8247378,
+    "ast_hash": "ac6f9187b330670418e5e0b5df9ce319",
+    "semantic_hash": ""
+  },
+  "web/src/streetscape.test.ts": {
+    "mtime": 1796191302.7561815,
+    "seen": 1796191528.8247378,
+    "ast_hash": "9990425e06112ca73b24defddaf24c76",
+    "semantic_hash": ""
+  },
+  "web/src/streetscape.ts": {
+    "mtime": 1796191297.7090187,
+    "seen": 1796191528.8247378,
+    "ast_hash": "640967717ffc1015aeb47b35eb3ff31d",
     "semantic_hash": ""
   },
   "web/package-lock.json": {

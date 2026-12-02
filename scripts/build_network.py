@@ -3064,8 +3064,11 @@ def _extract_linestrings(geom, min_len=0.8):
     return res
 
 
-def _build_road_markings(visual_net, original_sidewalks, crosswalks):
-    """Generate QCVN 41:2019/BGTVT road markings (centerlines, lane dividers, stop lines, arrows)."""
+def _build_road_markings(visual_net, original_sidewalks, crosswalks, campus_interior=None):
+    """Generate QCVN 41:2019/BGTVT road markings (centerlines, lane dividers, stop lines, arrows).
+
+    Excludes traffic-light stop lines and directional lane arrows inside university campus grounds.
+    """
     lines = []
     arrows = []
     cw_union = unary_union([buffer_lane(cw["shape"], cw["width"] + 0.5) for cw in crosswalks]) if crosswalks else Polygon()
@@ -3077,6 +3080,9 @@ def _build_road_markings(visual_net, original_sidewalks, crosswalks):
         "Phố Tạ Quang Bửu",
         "Phố Lê Thanh Nghị",
     }
+
+    def in_campus(geom):
+        return campus_interior is not None and not campus_interior.is_empty and campus_interior.intersects(geom)
 
     def rounded_xy(coords):
         return [[round(float(x), 2), round(float(y), 2)] for x, y, *_ in coords]
@@ -3092,12 +3098,15 @@ def _build_road_markings(visual_net, original_sidewalks, crosswalks):
             if l.getID() not in original_sidewalks and (l.allows("passenger") or l.allows("motorcycle"))
         ]
 
-    # 0. Exact stop lines & approach arrows for all 4 legs of signalized TDN intersection (GS_283127795)
+    # 0. Exact stop lines & approach arrows for public street legs of signalized TDN intersection (GS_283127795).
+    # Skip West campus leg (_c2) so no stop bar or directional arrow appears inside HUST campus.
     tdn_cws = [cw for cw in crosswalks if cw.get("id", "").startswith(":283127795_")]
     if tdn_cws:
         cx = sum((cw["shape"][0][0] + cw["shape"][-1][0]) * 0.5 for cw in tdn_cws) / len(tdn_cws)
         cy = sum((cw["shape"][0][1] + cw["shape"][-1][1]) * 0.5 for cw in tdn_cws) / len(tdn_cws)
         for cw in tdn_cws:
+            if cw["id"].endswith("_c2"):
+                continue
             p0, p1 = cw["shape"][0], cw["shape"][-1]
             mx, my = (p0[0] + p1[0]) * 0.5, (p0[1] + p1[1]) * 0.5
             cdx, cdy = p1[0] - p0[0], p1[1] - p0[1]
@@ -3121,19 +3130,22 @@ def _build_road_markings(visual_net, original_sidewalks, crosswalks):
             # Cover only the approaching half-carriageway (right-hand side of travel into junction)
             bar_start = (sx + tx * 0.15, sy + ty * 0.15)
             bar_end = (sx + tx * max(1.2, half_w - 0.25), sy + ty * max(1.2, half_w - 0.25))
-            lines.append({"kind": "stop_line", "shape": rounded_xy([bar_start, bar_end]), "width": 0.40})
+            stop_geom = LineString([bar_start, bar_end])
+            if not in_campus(stop_geom):
+                lines.append({"kind": "stop_line", "shape": rounded_xy([bar_start, bar_end]), "width": 0.40})
 
             # Place crisp directional arrow ~4.8m behind the stop bar in the center of the approaching lane
             arr_dist = stop_dist + 4.8
             ax = mx + nx * arr_dist + tx * (half_w * 0.52)
             ay = my + ny * arr_dist + ty * (half_w * 0.52)
-            ang = math.atan2(-ny, -nx)
-            arrows.append({
-                "x": round(ax, 2),
-                "y": round(ay, 2),
-                "angle": round(ang, 4),
-                "kind": "straight_right" if cw["id"].endswith("_c2") else "straight_left",
-            })
+            if not in_campus(Point(ax, ay)):
+                ang = math.atan2(-ny, -nx)
+                arrows.append({
+                    "x": round(ax, 2),
+                    "y": round(ay, 2),
+                    "angle": round(ang, 4),
+                    "kind": "straight_left",
+                })
 
     for eid, edge in sorted(edge_map.items()):
         vlanes = veh_lanes_of(edge)
@@ -3211,7 +3223,7 @@ def _build_road_markings(visual_net, original_sidewalks, crosswalks):
                     pl1 = l_line.interpolate(d_l).coords[0]
                     p_left = (pl1[0] + nx * (float(vlanes[-1].getWidth()) * 0.5 - 0.18), pl1[1] + ny * (float(vlanes[-1].getWidth()) * 0.5 - 0.18))
                     stop_geom = LineString([p_right, p_left])
-                    if cw_union.is_empty or not stop_geom.intersects(cw_union):
+                    if (cw_union.is_empty or not stop_geom.intersects(cw_union)) and not in_campus(stop_geom):
                         lines.append({"kind": "stop_line", "shape": rounded_xy([p_right, p_left]), "width": 0.40})
 
         # 4. Directional lane arrows on multi-lane approaches to major junctions
@@ -3245,6 +3257,8 @@ def _build_road_markings(visual_net, original_sidewalks, crosswalks):
                 d_pos = l_line.length - dist_from_end
                 pt = l_line.interpolate(d_pos).coords[0]
                 if not cw_union.is_empty and Point(pt).buffer(1.6).intersects(cw_union):
+                    continue
+                if in_campus(Point(pt)):
                     continue
                 p_prev = l_line.interpolate(max(0.0, d_pos - 0.8)).coords[0]
                 p_next = l_line.interpolate(min(l_line.length, d_pos + 0.8)).coords[0]
@@ -3466,6 +3480,7 @@ def export_map(net):
     nodes = {n.attrib["id"]: (float(n.attrib["lon"]), float(n.attrib["lat"])) for n in source.findall("node")}
     hust_ways = {"1189683385", "1189683386", "1189683387", "1189683388", "1189683389", "1189683390", "1189683391", "1189683392", "1189683393", "1189683394", "210721031", "1237202846"}
     hust_polys = []
+    campus_interior_polys = []
     osm_buildings = []
     osm_parts = []
     osm_waters = []
@@ -3496,6 +3511,8 @@ def export_map(net):
             campus_plaza_polys.append((wid, poly))
         if wid in hust_ways:
             hust_polys.append(poly)
+        if wid in {"1189683385", "217338578"}:
+            campus_interior_polys.append(poly)
         if "building" in tags:
             osm_buildings.append((wid, poly, tags))
         if "building:part" in tags:
@@ -3680,7 +3697,8 @@ def export_map(net):
         *[Point(tx, ty).buffer(0.9) for tx, ty in tree_pts],
     ])
     data["benches"], data["dwellPoints"] = _build_plaza_benches_and_dwell_points(campus_plaza_polys, context, dwell_blocked)
-    data["roadMarkings"] = _build_road_markings(visual_net, original_sidewalks, crosswalks)
+    campus_interior = unary_union(campus_interior_polys) if campus_interior_polys else Polygon()
+    data["roadMarkings"] = _build_road_markings(visual_net, original_sidewalks, crosswalks, campus_interior=campus_interior)
     data["gates"] = _build_university_gates(net, nodes)
     data["fences"] = _build_campus_fences(source, nodes, net, context, surf_map["road"], service_union, all_buildings_union, data["gates"])
     px, py = net.convertLonLat2XY(105.841615, 21.005055)

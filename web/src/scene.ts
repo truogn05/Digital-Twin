@@ -17,6 +17,15 @@ import {
 import { buildCrosswalksMesh, buildRoadMarkingsMesh } from './markings.ts';
 import { buildBenchesMesh } from './benches.ts';
 import { buildFencesMesh, buildGatesGroup } from './campusStructures.ts';
+import {
+  buildRaisedMediansGroup,
+  buildSidewalkDetailsGroup,
+  createSidewalkMaterials,
+  pointInIndexedPolygons,
+  SIDEWALK_BASE_Y,
+  SIDEWALK_DEPTH,
+  SIDEWALK_TOP_Y,
+} from './streetscape.ts';
 import { TrafficLightLayer } from './trafficLights.ts';
 import { AgentRenderer, type AgentPose } from './agentModels.ts';
 
@@ -241,42 +250,27 @@ export class TrafficScene {
       roadGeoms.forEach((g) => g.dispose());
     }
 
-    // Raised 3D sidewalks (depth = 0.30m, top at Y = 0.38m) with distinct dark curb vertical walls for unmistakable 3D relief
-    const swTopMat = new THREE.MeshStandardMaterial({ color: 0xcfd5dc, roughness: 0.92, side: THREE.DoubleSide });
-    const swCurbMat = new THREE.MeshStandardMaterial({ color: 0x6b7582, roughness: 0.88, side: THREE.DoubleSide });
+    // Raised 3D sidewalks (depth = 0.30m, top at Y = 0.38m) with procedural Hanoi terrazzo paving tiles & curbstone blocks
+    const { topMat: swTopMat, curbMat: swCurbMat } = createSidewalkMaterials();
     const swGroup = new THREE.Group();
     for (const surface of data.surfaces) {
       if (surface.kind !== 'sidewalk') continue;
       const shape = polygon(surface.polygons, origin);
       if (!shape) continue;
-      const extrude = new THREE.ExtrudeGeometry(shape, { depth: 0.30, bevelEnabled: false, curveSegments: 1 });
+      const extrude = new THREE.ExtrudeGeometry(shape, { depth: SIDEWALK_DEPTH, bevelEnabled: false, curveSegments: 1 });
       extrude.rotateX(-Math.PI / 2);
-      extrude.translate(0, 0.08, 0);
+      extrude.translate(0, SIDEWALK_BASE_Y, 0);
       swGroup.add(new THREE.Mesh(extrude, [swTopMat, swCurbMat]));
     }
     if (swGroup.children.length) this.scene.add(swGroup);
 
-    // Raised 3D median planter islands along Duong Doi Bach Khoa (height = 0.44m, top at Y = 0.52m)
-    if (data.raisedMedians?.length) {
-      const medTopMat = new THREE.MeshStandardMaterial({ color: 0xdfe5ec, roughness: 0.85, side: THREE.DoubleSide });
-      const medWallMat = new THREE.MeshStandardMaterial({ color: 0x737e8c, roughness: 0.88, side: THREE.DoubleSide });
-      const medGrassMat = new THREE.MeshStandardMaterial({ color: 0x9fd096, roughness: 0.94, side: THREE.DoubleSide });
-      const medGroup = new THREE.Group();
-      for (const m of data.raisedMedians) {
-        const shape = polygon(m.polygons, origin);
-        if (!shape) continue;
-        const extrude = new THREE.ExtrudeGeometry(shape, { depth: 0.44, bevelEnabled: false, curveSegments: 1 });
-        extrude.rotateX(-Math.PI / 2);
-        extrude.translate(0, 0.08, 0);
-        medGroup.add(new THREE.Mesh(extrude, [medTopMat, medWallMat]));
+    // Sidewalk street furniture (stone tree pits, cantilevered street lamps, civic trash bins)
+    const sidewalkDetails = buildSidewalkDetailsGroup(data.surfaces, data.trees, data.gates, origin);
+    if (sidewalkDetails.group.children.length) this.scene.add(sidewalkDetails.group);
 
-        const grass = new THREE.ShapeGeometry(shape);
-        grass.rotateX(-Math.PI / 2);
-        grass.translate(0, 0.532, 0);
-        medGroup.add(new THREE.Mesh(grass, medGrassMat));
-      }
-      if (medGroup.children.length) this.scene.add(medGroup);
-    }
+    // Raised 3D median planter islands along Duong Doi Bach Khoa (curb coping, textured lawn, shade trees & ornamental shrubs)
+    const mediansGroup = buildRaisedMediansGroup(data.raisedMedians, origin);
+    if (mediansGroup) this.scene.add(mediansGroup);
 
     const crosswalksMesh = buildCrosswalksMesh(data.crosswalks ?? [], origin);
     if (crosswalksMesh) this.scene.add(crosswalksMesh);
@@ -347,12 +341,13 @@ export class TrafficScene {
         const scale = 0.85 + ((idx * 37) % 10) * 0.045;
         const trunkH = 2.2 * scale;
         const crownR = 2.1 * scale;
-        dummy.position.set(wx, trunkH * 0.5 + 0.1, wz);
+        const baseY = pointInIndexedPolygons(tx, ty, sidewalkDetails.sidewalkPolys) ? SIDEWALK_TOP_Y : 0.1;
+        dummy.position.set(wx, baseY + trunkH * 0.5, wz);
         dummy.scale.set(1, trunkH, 1);
         dummy.updateMatrix();
         trunkMesh.setMatrixAt(idx, dummy.matrix);
 
-        dummy.position.set(wx, trunkH + crownR * 0.72, wz);
+        dummy.position.set(wx, baseY + trunkH + crownR * 0.68, wz);
         dummy.scale.set(crownR, crownR * 0.9, crownR);
         dummy.updateMatrix();
         crownMesh.setMatrixAt(idx, dummy.matrix);

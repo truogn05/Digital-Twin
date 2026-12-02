@@ -29,6 +29,7 @@
 | **Cột đèn giao thông 3D & trạng thái màu đèn** | `web/src/trafficLights.ts` | `resolveVehicleAspect` (L44-L61), `resolvePedAspect` (L62-L69), `TrafficLightLayer` (L257-L377) | `web/src/trafficLights.test.ts`, `scripts/build_network.py` (`_build_signal_assemblies`) |
 | **Vạch kẻ đường & qua đường (QCVN 41:2019 + Zebra 3D)** | `web/src/markings.ts` | `computeZebraStripes` (L50-L98), `buildCrosswalksMesh` (L137-L163), `buildRoadMarkingsMesh` (L312-L380) | `web/src/markings.test.ts`, `web/src/campusStructures.test.ts`, `scripts/build_network.py` (`_build_road_markings`) |
 | **Hàng rào khuôn viên, dải phân cách & Cổng trường đại học 3D** | `web/src/campusStructures.ts` | `buildFencesMesh` (L32-L137), `buildGatesGroup` (L375-L388) | `web/src/campusStructures.test.ts`, `scripts/build_network.py` (`_build_campus_fences`, `_build_university_gates`), `web/src/scene.ts` |
+| **Cảnh quan dải phân cách trồng cây, gạch lát & chi tiết vỉa hè 3D** | `web/src/streetscape.ts` | `createSidewalkMaterials`, `buildRaisedMediansGroup`, `buildSidewalkDetailsGroup` | `web/src/streetscape.test.ts`, `web/src/scene.ts` |
 | **Trình chỉnh sửa route SVG trực quan (`net-build/`)** | `net-build/` | `route_compiler.py` (1430 lines), `server.py` (287 lines), `editor/app.js` (2189 lines) | `net-build/test_net_build.py`, `sumo/pilot.routes.json` |
 | **Bản đồ tra cứu Way ID độc lập** | `scripts/build_way_id_map.py` | Sinh `way-id-map.html` từ `sumo/pilot.osm.xml` | `way-id-map.html` |
 

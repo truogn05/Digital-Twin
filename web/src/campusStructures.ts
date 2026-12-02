@@ -669,38 +669,27 @@ function buildTranDaiNghiaGate(gate: GateSpec): THREE.Group {
   beacon.position.set(0.06, 1.51, -(wallW * 0.5 + 0.25));
   group.add(cabinet, beacon);
 
-  // 5. Rounded nose curb of the shortened median island (matching 0.44m raised median) & centered red No-Entry sign
-  const noseX = -10.8;
-  const noseCurb = new THREE.Mesh(new THREE.CylinderGeometry(2.9, 3.0, 0.44, 22), new THREE.MeshStandardMaterial({ color: 0x75808e, roughness: 0.88 }));
-  noseCurb.position.set(noseX, 0.22, 0);
-  const noseRim = new THREE.Mesh(new THREE.CylinderGeometry(2.94, 2.94, 0.08, 22), curbMat);
-  noseRim.position.set(noseX, 0.44, 0);
-  const noseSoil = new THREE.Mesh(new THREE.CylinderGeometry(2.55, 2.55, 0.09, 20), soilMat);
-  noseSoil.position.set(noseX, 0.45, 0);
-  group.add(noseCurb, noseRim, noseSoil);
-
-  for (let i = 0; i < 6; i++) {
-    const a = (i / 6) * Math.PI * 2;
-    const sb = new THREE.Mesh(bushGeom, bushMats[i % bushMats.length]);
-    sb.position.set(noseX + Math.cos(a) * 1.15, 0.68, Math.sin(a) * 1.15);
-    sb.scale.set(0.95, 0.72, 0.95);
-    group.add(sb);
-  }
-
-  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 2.55, 8), curbMat);
-  pole.position.set(noseX + 1.35, 0.44 + 1.275, 0);
+  // 5. Clean No-Entry sign mounted neatly on top of the rounded East nose of the raised median island
+  // (Median planter geometry, curb coping, shrubs, and shade trees are built seamlessly in streetscape.ts)
+  const signX = -9.15;
+  const medianTopLocalY = 0.42; // GATE_BASE_Y (0.12) + 0.42 = 0.54m (flush with raised median top)
+  const poleMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.45, metalness: 0.35 });
+  const baseCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 0.08, 12), darkMetalMat);
+  baseCollar.position.set(signX, medianTopLocalY + 0.04, 0);
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.048, 2.35, 10), poleMat);
+  pole.position.set(signX, medianTopLocalY + 1.175, 0);
   const disc = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.36, 0.36, 0.05, 18),
-    new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.45 }),
+    new THREE.CylinderGeometry(0.35, 0.35, 0.045, 20),
+    new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.42 }),
   );
   disc.rotation.z = Math.PI * 0.5;
-  disc.position.set(noseX + 1.35, 0.44 + 2.45, 0);
+  disc.position.set(signX, medianTopLocalY + 2.28, 0);
   const whiteBar = new THREE.Mesh(
-    new THREE.BoxGeometry(0.065, 0.12, 0.48),
-    new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.4 }),
+    new THREE.BoxGeometry(0.06, 0.11, 0.46),
+    new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.38 }),
   );
-  whiteBar.position.set(noseX + 1.35, 0.44 + 2.45, 0);
-  group.add(pole, disc, whiteBar);
+  whiteBar.position.set(signX, medianTopLocalY + 2.28, 0);
+  group.add(baseCollar, pole, disc, whiteBar);
 
   return group;
 }

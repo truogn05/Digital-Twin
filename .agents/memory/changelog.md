@@ -15,6 +15,22 @@
 
 ---
 
+## [2026-12-02 13:05] Nâng cấp dải phân cách trồng cây xanh, thêm chi tiết vỉa hè & bỏ mũi tên/vạch dừng đèn trong trường
+- **Yêu cầu / Nguyên nhân**: (1) Bồn tròn màu nâu + 6 bụi nhỏ ở đầu dải phân cách Đường đôi Bách khoa nhìn thô và dải phân cách xanh trống trơn không có cây; (2) vỉa hè đơn điệu thiếu chi tiết; (3) xóa bỏ mũi tên chỉ hướng và vạch dừng đèn giao thông nằm bên trong khuôn viên trường.
+- **Files & Vùng đã sửa**:
+  - `web/src/streetscape.ts` *(file mới)*: `createSidewalkMaterials` (texture gạch lát vỉa hè terrazzo 50×50cm & bó vỉa bê tông), `buildRaisedMediansGroup` (viền đá bó vỉa nổi quanh 3 dải phân cách, thảm cỏ có vân, hàng cây bóng mát tán đa lớp + bồn đất, bụi cây cảnh & hoa trang trí), `buildSidewalkDetailsGroup` (bồn gốc cây viền đá cho cây trên vỉa hè, đèn chiếu sáng vỉa hè cần vươn, thùng rác công cộng).
+  - `web/src/streetscape.test.ts` *(file mới)*: Unit test cho vật liệu vỉa hè, dải phân cách trồng cây và chi tiết vỉa hè.
+  - `web/src/campusStructures.ts` (`buildTranDaiNghiaGate`, L672-L695): Xóa bỏ bồn tròn nâu lồi ra ở đầu dải phân cách, giữ biển báo Cấm đi ngược chiều gắn gọn lên đỉnh dải phân cách (`Y=0.54m`).
+  - `web/src/scene.ts` (`TrafficScene.load`, L253-L355): Tích hợp `createSidewalkMaterials`, `buildRaisedMediansGroup`, `buildSidewalkDetailsGroup` và nâng chân cây vỉa hè lên đúng cao độ mặt vỉa hè (`Y=0.38m`).
+  - `scripts/build_network.py` (`_build_road_markings`, L3067-L3265 & `export_map`, L3482-L3705): Truyền `campus_interior` (ĐHBK `1189683385` + ĐHXD `217338578`), bỏ nhánh `:283127795_c2` và lọc toàn bộ `stop_line` + `arrows` bên trong khuôn viên trường; xuất lại `web/public/map.json` & `web/dist/map.json` (`roadMarkingLines=286`, `roadMarkingArrows=50`, 0 vạch dừng & 0 mũi tên trong trường).
+- **Kiểm chứng**:
+  - `python scripts/script.py` (xuất `map.json` + kiểm tra 0 `stop_line` & 0 `arrows` trong ĐHBK/ĐHXD) → PASS.
+  - `python -m unittest discover -s tests -p "test_surfaces.py" -v` → PASS (7/7).
+  - `node --experimental-strip-types --test web/src/streetscape.test.ts web/src/campusStructures.test.ts` → PASS (6/6).
+  - `npm --prefix web run build` → PASS (`tsc --noEmit && vite build`).
+  - `graphify update .` → PASS (860 nodes, 2193 edges).
+- **Ảnh hưởng / Lưu ý cho phiên sau**: Nhấn `Ctrl + F5` tại `http://127.0.0.1:5173` để tải `map.json` và bundle mới.
+
 ## [2026-12-01 13:36] Nâng rõ khối 3D vỉa hè & dải phân cách có thành bó vỉa tối màu, bỏ Highlands Coffee
 - **Yêu cầu / Nguyên nhân**: (1) Vỉa hè (`0,16m`) và dải phân cách (`0,18m`) đồng màu với mặt trên nên nhìn từ xa vẫn phẳng lì; (2) người dùng yêu cầu bỏ mô hình Highlands Coffee để giữ nguyên khối nhà gốc.
 - **Files & Vùng đã sửa**:
