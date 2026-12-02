@@ -1,11 +1,12 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import type { SignalAssembly, VehicleSignalHead, XY } from './types.ts';
+import type { PedSignalHead, SignalAssembly, VehicleSignalHead, XY } from './types.ts';
 
 export type VehicleAspect = 'green' | 'yellow' | 'red' | 'off';
 export type PedAspect = 'green' | 'red' | 'off';
 
-const BASE_Y = 0.14;
+// Sidewalk top surface sits at Y = 0.38m in scene.ts
+const BASE_Y = 0.38;
 
 const LIT_RED = new THREE.Color(0xff2a2a);
 const DIM_RED = new THREE.Color(0x3b1515);
@@ -15,7 +16,66 @@ const LIT_GREEN = new THREE.Color(0x18e865);
 const DIM_GREEN = new THREE.Color(0x10331e);
 
 const IDENTITY_QUAT = new THREE.Quaternion();
+const Y_AXIS = new THREE.Vector3(0, 1, 0);
 const Z_AXIS = new THREE.Vector3(0, 0, 1);
+const ARM2_QUAT = new THREE.Quaternion().setFromAxisAngle(Y_AXIS, -Math.PI / 2);
+
+export interface CornerVehiclePole {
+  primary: VehicleSignalHead;
+  secondary: VehicleSignalHead | null;
+}
+
+/**
+ * Pair the 4 approaches of an intersection onto 2 opposite corner L-shaped cantilever poles.
+ * At the Tran Dai Nghia intersection:
+ * - SE corner pole (northbound primary) also carries a 90° perpendicular arm facing West for eastbound HUST traffic.
+ * - NW corner pole (southbound primary) also carries a 90° perpendicular arm facing East for westbound KTX traffic.
+ * Each corner pole thus holds 2 horizontal 3-aspect heads facing 2 perpendicular traffic directions.
+ */
+export function pairCornerVehiclePoles(heads: VehicleSignalHead[]): CornerVehiclePole[] {
+  if (heads.length <= 2) {
+    return heads.map((primary) => ({ primary, secondary: null }));
+  }
+
+  let bestNorth: VehicleSignalHead | null = null;
+  let bestSouth: VehicleSignalHead | null = null;
+  for (const h of heads) {
+    if (h.dir[1] >= 0) {
+      if (!bestNorth || Math.abs(h.dir[1]) > Math.abs(bestNorth.dir[1])) bestNorth = h;
+    } else {
+      if (!bestSouth || Math.abs(h.dir[1]) > Math.abs(bestSouth.dir[1])) bestSouth = h;
+    }
+  }
+
+  const primaries = [bestNorth, bestSouth].filter((h): h is VehicleSignalHead => h !== null);
+  const remaining = heads.filter((h) => !primaries.includes(h));
+
+  // Pair SE pole (northbound, dir[1] >= 0) with eastbound approach (dir[0] >= 0) -> Arm 2 faces West.
+  // Pair NW pole (southbound, dir[1] < 0) with westbound approach (dir[0] < 0) -> Arm 2 faces East.
+  const poles: CornerVehiclePole[] = [];
+  const used = new Set<VehicleSignalHead>();
+  for (const primary of primaries) {
+    const wantEastbound = primary.dir[1] >= 0;
+    let bestSec: VehicleSignalHead | null = null;
+    for (const cand of remaining) {
+      if (used.has(cand)) continue;
+      if (wantEastbound ? cand.dir[0] >= 0 : cand.dir[0] < 0) {
+        if (!bestSec || Math.abs(cand.dir[0]) > Math.abs(bestSec.dir[0])) bestSec = cand;
+      }
+    }
+    if (!bestSec) {
+      bestSec = remaining.find((cand) => !used.has(cand)) ?? null;
+    }
+    if (bestSec) used.add(bestSec);
+    poles.push({ primary, secondary: bestSec });
+  }
+
+  return poles.length ? poles : heads.slice(0, 2).map((primary) => ({ primary, secondary: null }));
+}
+
+export function selectPrimaryVehicleHeads(heads: VehicleSignalHead[]): VehicleSignalHead[] {
+  return pairCornerVehiclePoles(heads).map((p) => p.primary);
+}
 
 /**
  * Yaw angle (`rotation.y`) for a vehicle traffic light whose approaching traffic
@@ -122,6 +182,14 @@ interface VehicleLensBinding {
   lastAspect: VehicleAspect | null;
 }
 
+interface PedLensBinding {
+  tlsId: string;
+  linkIndex: number;
+  redIdx: number;
+  greenIdx: number;
+  lastAspect: PedAspect | null;
+}
+
 function appendVehicleHousing(
   housingGeoms: THREE.BufferGeometry[],
   lenses: LensRecord[],
@@ -184,75 +252,223 @@ function appendVehicleHousing(
   return { redIdx: indices[0], yellowIdx: indices[1], greenIdx: indices[2] };
 }
 
-function appendVehicleHead(
+function appendCantileverArm(
   tlsId: string,
-  head: VehicleSignalHead,
+  linkIndices: number[],
+  armLen: number,
+  armFrame: THREE.Matrix4,
+  poleGeoms: THREE.BufferGeometry[],
+  housingGeoms: THREE.BufferGeometry[],
+  lenses: LensRecord[],
+  bindings: VehicleLensBinding[],
+) {
+  // Continuous horizontal cantilever arm along local -X at Y = 5.65m
+  const armQuat = new THREE.Quaternion().setFromAxisAngle(Z_AXIS, Math.PI / 2);
+  pushTransformed(
+    poleGeoms,
+    new THREE.CylinderGeometry(0.068, 0.095, armLen, 10),
+    armFrame,
+    makeLocalTransform(-armLen * 0.5, 5.65, 0, armQuat),
+  );
+
+  // Diagonal structural gusset brace between mast (0, 5.05) and arm (-0.75, 5.65)
+  const braceLen = Math.hypot(0.75, 0.6);
+  const braceAngle = Math.atan2(0.75, 0.6);
+  const braceQuat = new THREE.Quaternion().setFromAxisAngle(Z_AXIS, braceAngle);
+  pushTransformed(
+    poleGeoms,
+    new THREE.CylinderGeometry(0.042, 0.042, braceLen, 6),
+    armFrame,
+    makeLocalTransform(-0.375, 5.35, 0, braceQuat),
+  );
+
+  // Single horizontal 3-aspect overhead housing centered over the approach lane
+  const hx = -armLen * 0.64;
+  pushTransformed(
+    poleGeoms,
+    new THREE.BoxGeometry(0.14, 0.14, 0.18),
+    armFrame,
+    makeLocalTransform(hx, 5.60, 0.09),
+  );
+  const set = appendVehicleHousing(housingGeoms, lenses, armFrame, hx, 5.56, 0.18);
+
+  bindings.push({
+    tlsId,
+    linkIndices,
+    sets: [set],
+    lastAspect: null,
+  });
+}
+
+function appendCornerVehiclePole(
+  tlsId: string,
+  pole: CornerVehiclePole,
   origin: XY,
   poleGeoms: THREE.BufferGeometry[],
   housingGeoms: THREE.BufferGeometry[],
   lenses: LensRecord[],
   bindings: VehicleLensBinding[],
 ) {
-  const yaw = vehicleHeadYaw(head.dir);
+  const { primary, secondary } = pole;
+  const yaw = vehicleHeadYaw(primary.dir);
+  const headMatrix = makeHeadMatrix(primary.x, primary.y, yaw, origin);
+
+  // Unified tapered galvanized steel mast (6.0m above sidewalk, anchored 0.12m into curb)
+  pushTransformed(
+    poleGeoms,
+    new THREE.CylinderGeometry(0.095, 0.13, 6.12, 10),
+    headMatrix,
+    makeLocalTransform(0, 2.94, 0),
+  );
+  // Base flange collar resting on sidewalk
+  pushTransformed(
+    poleGeoms,
+    new THREE.CylinderGeometry(0.19, 0.22, 0.28, 10),
+    headMatrix,
+    makeLocalTransform(0, 0.10, 0),
+  );
+  // Seamless top junction collar joining mast & perpendicular cantilever arm(s)
+  pushTransformed(
+    poleGeoms,
+    new THREE.CylinderGeometry(0.12, 0.12, 0.28, 10),
+    headMatrix,
+    makeLocalTransform(0, 5.65, 0),
+  );
+
+  // Arm 1: along local -X (across Tran Dai Nghia) with 1 horizontal 3-aspect head facing primary approach
+  const arm1Len = Math.min(5.0, Math.max(4.4, primary.roadWidth * 1.45));
+  appendCantileverArm(
+    tlsId,
+    primary.linkIndices,
+    arm1Len,
+    headMatrix,
+    poleGeoms,
+    housingGeoms,
+    lenses,
+    bindings,
+  );
+
+  // Arm 2: 90° perpendicular along local -Z (across East-West intersection) with 1 horizontal 3-aspect head
+  // facing perpendicular cross-street approach (West on SE pole -> eastbound HUST; East on NW pole -> westbound KTX)
+  if (secondary) {
+    const arm2Len = Math.min(5.2, Math.max(4.6, (secondary.roadWidth || 3.2) * 1.5));
+    const arm2Frame = new THREE.Matrix4().multiplyMatrices(
+      headMatrix,
+      makeLocalTransform(0, 0, 0, ARM2_QUAT),
+    );
+    appendCantileverArm(
+      tlsId,
+      secondary.linkIndices,
+      arm2Len,
+      arm2Frame,
+      poleGeoms,
+      housingGeoms,
+      lenses,
+      bindings,
+    );
+  }
+}
+
+function appendPedHead(
+  tlsId: string,
+  head: PedSignalHead,
+  origin: XY,
+  poleGeoms: THREE.BufferGeometry[],
+  housingGeoms: THREE.BufferGeometry[],
+  lenses: LensRecord[],
+  bindings: PedLensBinding[],
+) {
+  const yaw = pedHeadYaw(head.dir);
   const headMatrix = makeHeadMatrix(head.x, head.y, yaw, origin);
 
-  // Vertical tapered mast (5.8m above sidewalk, anchored 0.06m down to road level)
+  // Short galvanized steel vertical pole (2.62m above sidewalk, anchored 0.10m into curb)
   pushTransformed(
     poleGeoms,
-    new THREE.CylinderGeometry(0.09, 0.11, 5.86, 8),
+    new THREE.CylinderGeometry(0.052, 0.06, 2.72, 8),
     headMatrix,
-    makeLocalTransform(0, 2.87, 0),
+    makeLocalTransform(0, 1.26, 0),
   );
-  // Base collar
+  // Square base plate bolted to curb
   pushTransformed(
     poleGeoms,
-    new THREE.CylinderGeometry(0.17, 0.20, 0.34, 8),
+    new THREE.BoxGeometry(0.22, 0.06, 0.22),
     headMatrix,
-    makeLocalTransform(0, 0.11, 0),
-  );
-
-  // Horizontal cantilever arm along local -X at Y = 5.45m
-  const armLen = Math.min(4.8, Math.max(2.2, head.roadWidth * 0.52));
-  const armQuat = new THREE.Quaternion().setFromAxisAngle(Z_AXIS, Math.PI / 2);
-  pushTransformed(
-    poleGeoms,
-    new THREE.CylinderGeometry(0.065, 0.085, armLen, 8),
-    headMatrix,
-    makeLocalTransform(-armLen * 0.5, 5.45, 0, armQuat),
+    makeLocalTransform(0, 0.03, 0),
   );
 
-  // Diagonal gusset brace between mast (0, 4.95) and arm (-0.65, 5.45)
-  const braceLen = Math.hypot(0.65, 0.5);
-  const braceAngle = Math.atan2(0.65, 0.5);
-  const braceQuat = new THREE.Quaternion().setFromAxisAngle(Z_AXIS, braceAngle);
+  // Vertical 2-aspect matte dark housing mounted at top of pole (Red top, Green bottom)
+  const bodyW = 0.34;
+  const bodyH = 0.68;
+  const bodyD = 0.24;
+  const hy = 2.26;
+  const hz = 0.10;
+  const lensRadius = 0.115;
+
+  // Short side/front mounting bracket
   pushTransformed(
     poleGeoms,
-    new THREE.CylinderGeometry(0.04, 0.04, braceLen, 6),
+    new THREE.BoxGeometry(0.10, 0.10, 0.10),
     headMatrix,
-    makeLocalTransform(-0.325, 5.20, 0, braceQuat),
+    makeLocalTransform(0, hy, 0.04),
   );
 
-  // Single horizontal 3-aspect overhead housing centered along the cantilever arm
-  const primaryX = -armLen * 0.68;
   pushTransformed(
-    poleGeoms,
-    new THREE.BoxGeometry(0.14, 0.12, 0.18),
+    housingGeoms,
+    new THREE.BoxGeometry(bodyW, bodyH, bodyD),
     headMatrix,
-    makeLocalTransform(primaryX, 5.44, 0.08),
+    makeLocalTransform(0, hy, hz),
   );
-  const sets = [appendVehicleHousing(housingGeoms, lenses, headMatrix, primaryX, 5.42, 0.16)];
+
+  const frontZ = hz + bodyD * 0.5;
+  const pedOffsets: [number, THREE.Color][] = [
+    [0.16, DIM_RED],    // Top: Red
+    [-0.16, DIM_GREEN], // Bottom: Green
+  ];
+  const indices: number[] = [];
+
+  for (const [dy, dimColor] of pedOffsets) {
+    const ly = hy + dy;
+    // Top sun visor + left/right cheeks
+    pushTransformed(
+      housingGeoms,
+      new THREE.BoxGeometry(0.25, 0.026, 0.14),
+      headMatrix,
+      makeLocalTransform(0, ly + 0.12, frontZ + 0.07),
+    );
+    for (const side of [-1, 1]) {
+      pushTransformed(
+        housingGeoms,
+        new THREE.BoxGeometry(0.022, 0.11, 0.10),
+        headMatrix,
+        makeLocalTransform(side * 0.12, ly + 0.065, frontZ + 0.05),
+      );
+    }
+
+    const localLens = new THREE.Matrix4().compose(
+      new THREE.Vector3(0, ly, frontZ + 0.014),
+      IDENTITY_QUAT,
+      new THREE.Vector3(lensRadius, lensRadius, lensRadius * 0.45),
+    );
+    indices.push(lenses.length);
+    lenses.push({
+      matrix: new THREE.Matrix4().multiplyMatrices(headMatrix, localLens),
+      dimColor,
+    });
+  }
 
   bindings.push({
     tlsId,
-    linkIndices: head.linkIndices,
-    sets,
+    linkIndex: head.linkIndex,
+    redIdx: indices[0],
+    greenIdx: indices[1],
     lastAspect: null,
   });
 }
 
 /**
- * Batched 3D traffic light renderer combining galvanized steel cantilever poles,
- * matte dark horizontal housings/visors, and a single InstancedMesh for all lenses.
+ * Batched 3D traffic light renderer combining galvanized steel cantilever poles
+ * (2 corner vehicle poles x 2 horizontal heads) and standalone pedestrian signal posts
+ * (8 ped signals with vertical 2-aspect housings), sharing one InstancedMesh for all lenses.
  */
 export class TrafficLightLayer {
   readonly group = new THREE.Group();
@@ -260,6 +476,7 @@ export class TrafficLightLayer {
   private housingMesh: THREE.Mesh | null = null;
   private lensMesh: THREE.InstancedMesh | null = null;
   private vehicleBindings: VehicleLensBinding[] = [];
+  private pedBindings: PedLensBinding[] = [];
 
   constructor(assemblies: SignalAssembly[], origin: XY) {
     if (!assemblies.length) return;
@@ -269,15 +486,27 @@ export class TrafficLightLayer {
     const lenses: LensRecord[] = [];
 
     for (const assembly of assemblies) {
-      for (const head of assembly.vehicleHeads) {
-        appendVehicleHead(
+      const cornerPoles = pairCornerVehiclePoles(assembly.vehicleHeads);
+      for (const pole of cornerPoles) {
+        appendCornerVehiclePole(
           assembly.id,
-          head,
+          pole,
           origin,
           poleGeoms,
           housingGeoms,
           lenses,
           this.vehicleBindings,
+        );
+      }
+      for (const ped of assembly.pedHeads) {
+        appendPedHead(
+          assembly.id,
+          ped,
+          origin,
+          poleGeoms,
+          housingGeoms,
+          lenses,
+          this.pedBindings,
         );
       }
     }
@@ -287,9 +516,9 @@ export class TrafficLightLayer {
       for (const g of poleGeoms) g.dispose();
       if (mergedPoles) {
         const poleMat = new THREE.MeshStandardMaterial({
-          color: 0x525c66,
-          roughness: 0.55,
-          metalness: 0.35,
+          color: 0x9aa4ae,
+          roughness: 0.42,
+          metalness: 0.45,
         });
         this.poleMesh = new THREE.Mesh(mergedPoles, poleMat);
         this.group.add(this.poleMesh);
@@ -357,6 +586,21 @@ export class TrafficLightLayer {
       dirty = true;
     }
 
+    for (const binding of this.pedBindings) {
+      const raw = stateById.get(binding.tlsId);
+      const aspect: PedAspect =
+        raw !== undefined ? resolvePedAspect(raw, binding.linkIndex) : 'off';
+      if (aspect === binding.lastAspect) continue;
+
+      const redColor = aspect === 'red' ? LIT_RED : DIM_RED;
+      const greenColor = aspect === 'green' ? LIT_GREEN : DIM_GREEN;
+
+      this.lensMesh.setColorAt(binding.redIdx, redColor);
+      this.lensMesh.setColorAt(binding.greenIdx, greenColor);
+      binding.lastAspect = aspect;
+      dirty = true;
+    }
+
     if (dirty && this.lensMesh.instanceColor) {
       this.lensMesh.instanceColor.needsUpdate = true;
     }
@@ -373,5 +617,6 @@ export class TrafficLightLayer {
     this.housingMesh = null;
     this.lensMesh = null;
     this.vehicleBindings = [];
+    this.pedBindings = [];
   }
 }

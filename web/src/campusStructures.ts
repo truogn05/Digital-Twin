@@ -270,40 +270,374 @@ function buildAccordionGate(width: number, height: number): THREE.Group {
   return group;
 }
 
+function createParkingFasciaMaterial(): THREE.MeshStandardMaterial {
+  if (typeof document === 'undefined') {
+    return new THREE.MeshStandardMaterial({ color: 0xc23535, roughness: 0.45 });
+  }
+  const canvas = document.createElement('canvas');
+  canvas.width = 1024;
+  canvas.height = 220;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    // Authentic HUST D3-D5 red fascia background with subtle top/bottom aluminum trim
+    ctx.fillStyle = '#c53838';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = '#992222';
+    ctx.fillRect(0, 0, canvas.width, 10);
+    ctx.fillRect(0, canvas.height - 10, canvas.width, 10);
+
+    // Subtle vertical glossy highlight band
+    const grad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+    grad.addColorStop(0, 'rgba(255,255,255,0.12)');
+    grad.addColorStop(0.45, 'rgba(255,255,255,0.0)');
+    grad.addColorStop(1, 'rgba(0,0,0,0.14)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 10, canvas.width, canvas.height - 20);
+
+    // Left-center bold white text: "ĐIỂM TRÔNG GIỮ XE" + "D3 - D5"
+    ctx.fillStyle = '#ffffff';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.font = '800 58px "Segoe UI", Arial, sans-serif';
+    ctx.fillText('ĐIỂM TRÔNG GIỮ XE', 38, canvas.height * 0.50, 560);
+
+    ctx.fillStyle = '#fee2e2';
+    ctx.font = '700 44px "Segoe UI", Arial, sans-serif';
+    ctx.fillText('D3 - D5', 625, canvas.height * 0.52, 190);
+
+    // Right circular blue-and-white (P) parking emblem matching photo
+    const px = 905;
+    const py = canvas.height * 0.50;
+    const pr = 72;
+    ctx.beginPath();
+    ctx.arc(px, py, pr + 8, 0, Math.PI * 2);
+    ctx.fillStyle = '#f8fafc';
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(px, py, pr, 0, Math.PI * 2);
+    ctx.fillStyle = '#2563eb';
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = '900 94px "Segoe UI", Arial, sans-serif';
+    ctx.fillText('P', px + 2, py + 4);
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return new THREE.MeshStandardMaterial({ map: tex, roughness: 0.42, metalness: 0.08 });
+}
+
+function createCorrugatedRoofMaterial(
+  baseHex: string,
+  ridgeHex: string,
+  shadowHex: string,
+  repeatX = 4,
+  repeatY = 1,
+): THREE.MeshStandardMaterial {
+  if (typeof document === 'undefined') {
+    return new THREE.MeshStandardMaterial({ color: baseHex, roughness: 0.58, metalness: 0.35, side: THREE.DoubleSide });
+  }
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 64;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    ctx.fillStyle = baseHex;
+    ctx.fillRect(0, 0, 256, 64);
+    const ribs = 16;
+    const ribW = 256 / ribs;
+    for (let i = 0; i < ribs; i++) {
+      const x = i * ribW;
+      ctx.fillStyle = ridgeHex;
+      ctx.fillRect(x, 0, ribW * 0.38, 64);
+      ctx.fillStyle = shadowHex;
+      ctx.fillRect(x + ribW * 0.58, 0, ribW * 0.32, 64);
+    }
+    // Subtle sheet overlap seam
+    ctx.fillStyle = 'rgba(0,0,0,0.12)';
+    ctx.fillRect(0, 30, 256, 2);
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(repeatX, repeatY);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return new THREE.MeshStandardMaterial({
+    map: tex,
+    roughness: 0.54,
+    metalness: 0.38,
+    side: THREE.DoubleSide,
+  });
+}
+
+function createMedianDirectionSignMaterial(): THREE.MeshStandardMaterial {
+  if (typeof document === 'undefined') {
+    return new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.42 });
+  }
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 300;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    // Classic Vietnamese blue traffic instruction board with crisp white border (matching HUST photo)
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, 512, 300);
+    ctx.fillStyle = '#1e40af';
+    ctx.fillRect(10, 10, 492, 280);
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 6;
+    ctx.strokeRect(20, 20, 472, 260);
+
+    // Header text
+    ctx.fillStyle = '#ffffff';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = '800 32px "Segoe UI", Arial, sans-serif';
+    ctx.fillText('LỐI ĐI DÀNH CHO XE MÁY', 256, 62, 430);
+
+    // Horizontal divider line
+    ctx.fillStyle = 'rgba(255,255,255,0.65)';
+    ctx.fillRect(36, 92, 440, 3);
+
+    // Straight upward arrow + curved right branch arrow
+    ctx.strokeStyle = '#ffffff';
+    ctx.fillStyle = '#ffffff';
+    ctx.lineWidth = 18;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(210, 250);
+    ctx.lineTo(210, 140);
+    ctx.stroke();
+    // Up arrowhead
+    ctx.beginPath();
+    ctx.moveTo(210, 114);
+    ctx.lineTo(182, 152);
+    ctx.lineTo(238, 152);
+    ctx.closePath();
+    ctx.fill();
+
+    // Right-turn curved branch
+    ctx.lineWidth = 14;
+    ctx.beginPath();
+    ctx.moveTo(210, 212);
+    ctx.quadraticCurveTo(215, 178, 286, 178);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(312, 178);
+    ctx.lineTo(278, 158);
+    ctx.lineTo(278, 198);
+    ctx.closePath();
+    ctx.fill();
+
+    // Side labels
+    ctx.textAlign = 'left';
+    ctx.font = '700 22px "Segoe UI", Arial, sans-serif';
+    ctx.fillText('Vào trường', 44, 175, 125);
+    ctx.fillText('Nhà xe / C7', 324, 178, 145);
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return new THREE.MeshStandardMaterial({ map: tex, roughness: 0.40, metalness: 0.08 });
+}
+
 function buildParkingCanopyGate(gate: GateSpec): THREE.Group {
-  // Open-clearance overhead parking entrance gate (NHÀ XE D3–D5): slim columns strictly outside asphalt spur
+  // Authentic HUST Điểm trông giữ xe D3–D5 (matching real photo):
+  // 1) Front check-in pavilion with red fascia ("ĐIỂM TRÔNG GIỮ XE D3 - D5 (P)"), 3 round columns,
+  //    sloped dark-green corrugated roof & side skirts, teal guard booth, and smart-card check-in island.
+  // 2) Multi-bay sloped corrugated steel parking canopies (mái tôn chắn nắng mưa) covering the entire
+  //    D3–D5 parking yard behind the entrance pavilion + neat parked motorbike rows.
   const group = new THREE.Group();
-  const steelMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.4, metalness: 0.6 });
-  const crimsonMat = new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.45 });
-  const roofMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.6 });
+  const colMat = new THREE.MeshStandardMaterial({ color: 0xbec7d1, roughness: 0.50, metalness: 0.28 });
+  const steelMat = new THREE.MeshStandardMaterial({ color: 0x4b5563, roughness: 0.45, metalness: 0.55 });
+  const crimsonMat = new THREE.MeshStandardMaterial({ color: 0xb92b2b, roughness: 0.45 });
+  const tealBoothMat = new THREE.MeshStandardMaterial({ color: 0x1e6b6b, roughness: 0.65 });
+  const orangeKioskMat = new THREE.MeshStandardMaterial({ color: 0xd94826, roughness: 0.42 });
+  const yellowCurbMat = new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.72 });
+  const darkAsphaltMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.85 });
 
-  const span = gate.span || 6.2;
+  const pavilionRoofMat = createCorrugatedRoofMaterial('#2f4a45', '#42665f', '#1f332f', 6, 2);
+  const pavilionSkirtMat = createCorrugatedRoofMaterial('#2b4641', '#3e625b', '#1c2f2c', 6, 1);
+  const shedRoofMat = createCorrugatedRoofMaterial('#66747d', '#86959e', '#49545c', 8, 3);
+  const fasciaFrontMat = createParkingFasciaMaterial();
+
+  const span = Math.max(6.8, gate.span || 6.8);
   const halfSpan = span * 0.5;
-  const clearH = 3.3;
+  const frontH = 3.25;
+  const rearH = 2.85;
+  const pavDepth = 9.0;
 
-  // Slim steel columns strictly outside the vehicle lane edges
-  for (const side of [-1, 1] as const) {
-    const col = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.12, clearH, 10), steelMat);
-    col.position.set(0, clearH * 0.5, side * halfSpan);
-    const base = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.25, 0.36), steelMat);
-    base.position.set(0, 0.125, side * halfSpan);
-    group.add(col, base);
+  // --- 1. Front Check-in Pavilion (local x = 0..9.0, z = -halfSpan..+halfSpan) ---
+  // 3 sturdy front round columns (left, center lane divider, right) + mid & rear columns
+  for (const cx of [0.0, 4.5, pavDepth]) {
+    const colH = frontH - ((frontH - rearH) * cx) / pavDepth;
+    const zPositions = cx === 0 ? [-halfSpan + 0.22, 0, halfSpan - 0.22] : [-halfSpan + 0.22, halfSpan - 0.22];
+    for (const cz of zPositions) {
+      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.15, colH, 12), colMat);
+      col.position.set(cx, colH * 0.5, cz);
+      const plinth = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.24, 0.42), darkAsphaltMat);
+      plinth.position.set(cx, 0.12, cz);
+      group.add(col, plinth);
+    }
   }
 
-  // Overhead canopy roof + red fascia signboard ("NHÀ XE D3–D5  (P)") with 3.3m vertical clearance
-  const roof = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.16, span + 0.8), roofMat);
-  roof.position.set(0, clearH + 0.56, 0);
-  const signMat = createSignMaterial(`${gate.signText || 'NHÀ XE D3–D5'}   (P)`, '#b91c1c', '#93c5fd');
-  const fascia = new THREE.Mesh(new THREE.BoxGeometry(2.7, 0.62, span + 0.9), [
-    signMat,
-    signMat,
-    roofMat,
-    roofMat,
+  // Front Red Fascia Signboard facing North (-X local, readable from Đường đôi Bách khoa)
+  const fascia = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.82, span + 0.4), [
+    crimsonMat,     // +X (inside)
+    fasciaFrontMat, // -X (facing Đường đôi Bách khoa!)
+    crimsonMat,
+    crimsonMat,
     crimsonMat,
     crimsonMat,
   ]);
-  fascia.position.set(0, clearH + 0.24, 0);
-  group.add(roof, fascia);
+  fascia.position.set(-0.08, frontH + 0.36, 0);
+  group.add(fascia);
+
+  // Sloped dark teal-green corrugated roof over entrance pavilion
+  const pavSlopeAngle = Math.atan2(frontH - rearH, pavDepth);
+  const pavRoofLen = Math.hypot(pavDepth + 0.5, frontH - rearH);
+  const pavRoof = new THREE.Mesh(new THREE.BoxGeometry(pavRoofLen, 0.09, span + 0.5), pavilionRoofMat);
+  pavRoof.position.set(pavDepth * 0.5 + 0.1, (frontH + rearH) * 0.5 + 0.72, 0);
+  pavRoof.rotation.z = -pavSlopeAngle;
+  group.add(pavRoof);
+
+  // Dark teal-green corrugated side valence skirts along both flanks of entrance pavilion (matching photo)
+  const skirtH = 0.76;
+  for (const side of [-1, 1] as const) {
+    const skirt = new THREE.Mesh(new THREE.BoxGeometry(pavRoofLen, skirtH, 0.08), pavilionSkirtMat);
+    skirt.position.set(pavDepth * 0.5 + 0.1, (frontH + rearH) * 0.5 + 0.72 - skirtH * 0.5, side * (halfSpan + 0.16));
+    skirt.rotation.z = -pavSlopeAngle;
+    group.add(skirt);
+  }
+
+  // Teal guard booth room tucked on East (-Z) side of entrance pavilion (matching photo left background)
+  const boothW = 4.6;
+  const boothH = 2.65;
+  const boothD = 1.9;
+  const booth = new THREE.Mesh(new THREE.BoxGeometry(boothW, boothH, boothD), tealBoothMat);
+  booth.position.set(2.9, boothH * 0.5, -(halfSpan + boothD * 0.5 + 0.12));
+  const boothRoof = new THREE.Mesh(new THREE.BoxGeometry(boothW + 0.3, 0.12, boothD + 0.3), pavilionRoofMat);
+  boothRoof.position.set(2.9, boothH + 0.06, -(halfSpan + boothD * 0.5 + 0.12));
+  group.add(booth, boothRoof);
+
+  // Center check-in island with yellow safety curb & orange smart-card reader pedestals
+  const islandCurb = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.18, 0.44), yellowCurbMat);
+  islandCurb.position.set(3.4, 0.09, 0);
+  group.add(islandCurb);
+  for (const kx of [1.8, 4.8]) {
+    const kiosk = new THREE.Mesh(new THREE.BoxGeometry(0.32, 1.18, 0.36), orangeKioskMat);
+    kiosk.position.set(kx, 0.68, 0);
+    group.add(kiosk);
+  }
+
+  // --- 2. Multi-Bay Corrugated Metal Parking Canopies (mái tôn chắn nắng mưa) covering D3–D5 yard ---
+  // All 4 bays verified 100% inside parking[87] polygon (between building D3/D3-5 & HUST TDN iron fence)
+  interface CanopyBay {
+    x0: number;
+    x1: number;
+    z0: number;
+    z1: number;
+    hLow: number;
+    hHigh: number;
+    slopeToPositiveZ: boolean;
+  }
+  const bays: CanopyBay[] = [
+    // Bay A: East-North wing directly behind check-in pavilion
+    { x0: 9.8, x1: 28.0, z0: -8.0, z1: -0.5, hLow: 2.75, hHigh: 3.18, slopeToPositiveZ: false },
+    // Bay B: West-North wing beside Bay A toward building D3
+    { x0: 9.8, x1: 28.0, z0: 0.5, z1: 7.6, hLow: 2.75, hHigh: 3.18, slopeToPositiveZ: true },
+    // Bay C: Mid-South wing spanning behind D3–D5
+    { x0: 29.2, x1: 39.2, z0: -4.5, z1: 7.6, hLow: 2.75, hHigh: 3.22, slopeToPositiveZ: true },
+    // Bay D: Far-South wing tapering cleanly along the East fence
+    { x0: 40.2, x1: 48.2, z0: 0.2, z1: 7.6, hLow: 2.75, hHigh: 3.16, slopeToPositiveZ: true },
+  ];
+
+  const steelGeoms: THREE.BufferGeometry[] = [];
+  const bikeDarkGeoms: THREE.BufferGeometry[] = [];
+  const bikeBodyA: THREE.BufferGeometry[] = [];
+  const bikeBodyB: THREE.BufferGeometry[] = [];
+  const bikeBodyC: THREE.BufferGeometry[] = [];
+  const bodyBuckets = [bikeBodyA, bikeBodyB, bikeBodyC];
+
+  let bikeCounter = 0;
+
+  for (const bay of bays) {
+    const lenX = bay.x1 - bay.x0;
+    const widZ = bay.z1 - bay.z0;
+    const midX = (bay.x0 + bay.x1) * 0.5;
+    const midZ = (bay.z0 + bay.z1) * 0.5;
+    const hMid = (bay.hLow + bay.hHigh) * 0.5;
+    const dH = bay.hHigh - bay.hLow;
+    const pitchAngle = Math.atan2(dH, widZ) * (bay.slopeToPositiveZ ? 1 : -1);
+    const roofW = Math.hypot(widZ + 0.35, dH);
+
+    // Corrugated galvanized steel sloped roof panel
+    const roofMesh = new THREE.Mesh(new THREE.BoxGeometry(lenX + 0.3, 0.075, roofW), shedRoofMat);
+    roofMesh.position.set(midX, hMid + 0.14, midZ);
+    roofMesh.rotation.x = pitchAngle;
+    group.add(roofMesh);
+
+    // Steel pipe column grid & roof purlin beams
+    const colRows = Math.max(2, Math.round(lenX / 4.8) + 1);
+    const zCols = widZ > 9.5 ? [bay.z0 + 0.45, midZ, bay.z1 - 0.45] : [bay.z0 + 0.45, bay.z1 - 0.45];
+    const heightAtZ = (z: number) => {
+      const t = (z - bay.z0) / widZ;
+      return bay.slopeToPositiveZ ? bay.hHigh - dH * t : bay.hLow + dH * t;
+    };
+
+    for (let r = 0; r < colRows; r++) {
+      const cx = bay.x0 + 0.45 + ((lenX - 0.9) * r) / (colRows - 1);
+      for (const cz of zCols) {
+        const ch = heightAtZ(cz);
+        steelGeoms.push(makeBox(cx, ch * 0.5, cz, 0.11, ch, 0.11));
+        steelGeoms.push(makeBox(cx, 0.08, cz, 0.24, 0.16, 0.24));
+      }
+      // Transverse steel truss beam connecting columns across Z
+      steelGeoms.push(makeBox(cx, hMid + 0.02, midZ, 0.09, 0.14, widZ - 0.5));
+    }
+    // Longitudinal purlins running along X
+    for (const cz of zCols) {
+      const ch = heightAtZ(cz);
+      steelGeoms.push(makeBox(midX, ch + 0.02, cz, lenX, 0.11, 0.09));
+    }
+
+    // Neatly parked rows of low-poly student motorbikes under each corrugated canopy bay
+    const rowZs = widZ > 9.5
+      ? [bay.z0 + 1.5, bay.z0 + 4.3, bay.z1 - 4.3, bay.z1 - 1.5]
+      : [bay.z0 + 1.55, bay.z1 - 1.55];
+    for (const rz of rowZs) {
+      for (let bx = bay.x0 + 1.2; bx <= bay.x1 - 1.2; bx += 1.05) {
+        // Leave narrow pedestrian/rider aisle gaps every ~7 bikes
+        if ((Math.round(bx) % 9) === 0) continue;
+        const jitterX = (((bikeCounter * 17) % 7) - 3) * 0.03;
+        const jitterA = (((bikeCounter * 31) % 9) - 4) * 0.035;
+        const px = bx + jitterX;
+        // Wheels + seat (dark)
+        bikeDarkGeoms.push(makeBox(px, 0.28, rz, 0.46, 0.44, 1.55, jitterA));
+        bikeDarkGeoms.push(makeBox(px, 0.72, rz - 0.12, 0.34, 0.14, 0.68, jitterA));
+        // Colored scooter/motorbike fairing body
+        const bodyBucket = bodyBuckets[bikeCounter % bodyBuckets.length];
+        bodyBucket.push(makeBox(px, 0.54, rz + 0.12, 0.44, 0.36, 1.18, jitterA));
+        // Handlebar/front shield
+        bodyBucket.push(makeBox(px, 0.88, rz + 0.52, 0.56, 0.16, 0.22, jitterA));
+        bikeCounter++;
+      }
+    }
+  }
+
+  const mergedParts: { geoms: THREE.BufferGeometry[]; mat: THREE.Material }[] = [
+    { geoms: steelGeoms, mat: steelMat },
+    { geoms: bikeDarkGeoms, mat: new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.85 }) },
+    { geoms: bikeBodyA, mat: new THREE.MeshStandardMaterial({ color: 0x991b1b, roughness: 0.52, metalness: 0.2 }) },
+    { geoms: bikeBodyB, mat: new THREE.MeshStandardMaterial({ color: 0xdbeafe, roughness: 0.48, metalness: 0.15 }) },
+    { geoms: bikeBodyC, mat: new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.52, metalness: 0.25 }) },
+  ];
+  for (const part of mergedParts) {
+    if (!part.geoms.length) continue;
+    const merged = mergeGeometries(part.geoms, false);
+    for (const g of part.geoms) g.dispose();
+    if (merged) group.add(new THREE.Mesh(merged, part.mat));
+  }
 
   return group;
 }
@@ -669,27 +1003,58 @@ function buildTranDaiNghiaGate(gate: GateSpec): THREE.Group {
   beacon.position.set(0.06, 1.51, -(wallW * 0.5 + 0.25));
   group.add(cabinet, beacon);
 
-  // 5. Clean No-Entry sign mounted neatly on top of the rounded East nose of the raised median island
-  // (Median planter geometry, curb coping, shrubs, and shade trees are built seamlessly in streetscape.ts)
-  const signX = -9.15;
-  const medianTopLocalY = 0.42; // GATE_BASE_Y (0.12) + 0.42 = 0.54m (flush with raised median top)
-  const poleMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.45, metalness: 0.35 });
-  const baseCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 0.08, 12), darkMetalMat);
-  baseCollar.position.set(signX, medianTopLocalY + 0.04, 0);
-  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.048, 2.35, 10), poleMat);
-  pole.position.set(signX, medianTopLocalY + 1.175, 0);
+  // 5. Authentic East-nose median signs matching real Đường đôi Bách khoa photo:
+  //    - Left (South, +Z): Red round No-Entry sign (Cấm đi ngược chiều) on galvanized post
+  //    - Right (North, -Z): Blue rectangular directional sign mounted on twin silver-white legs
+  const signX = -9.25;
+  const medianTopLocalY = 0.20; // GATE_BASE_Y (0.12) + 0.20 = 0.32m (flush with white median top)
+  const poleMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.42, metalness: 0.35 });
+  const signBackMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.55, metalness: 0.25 });
+
+  // 5a. Red No-Entry sign on left/South side of median nose (+Z)
+  const noEntryZ = 0.95;
+  const baseCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.13, 0.08, 12), darkMetalMat);
+  baseCollar.position.set(signX, medianTopLocalY + 0.04, noEntryZ);
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.040, 0.046, 2.25, 10), poleMat);
+  pole.position.set(signX, medianTopLocalY + 1.125, noEntryZ);
   const disc = new THREE.Mesh(
     new THREE.CylinderGeometry(0.35, 0.35, 0.045, 20),
     new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.42 }),
   );
   disc.rotation.z = Math.PI * 0.5;
-  disc.position.set(signX, medianTopLocalY + 2.28, 0);
+  disc.position.set(signX, medianTopLocalY + 2.18, noEntryZ);
   const whiteBar = new THREE.Mesh(
     new THREE.BoxGeometry(0.06, 0.11, 0.46),
     new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.38 }),
   );
-  whiteBar.position.set(signX, medianTopLocalY + 2.28, 0);
+  whiteBar.position.set(signX, medianTopLocalY + 2.18, noEntryZ);
   group.add(baseCollar, pole, disc, whiteBar);
+
+  // 5b. Blue rectangular campus direction sign on twin white/silver legs on right/North side (-Z)
+  const dirZ = -1.05;
+  const boardW = 1.48;
+  const boardH = 0.86;
+  const boardCenterY = medianTopLocalY + 1.48;
+  const dirSignMat = createMedianDirectionSignMaterial();
+  const dirBoard = new THREE.Mesh(new THREE.BoxGeometry(0.06, boardH, boardW), [
+    dirSignMat,  // +X (facing East toward riders entering Cổng Trần Đại Nghĩa!)
+    signBackMat, // -X (back side)
+    signBackMat,
+    signBackMat,
+    signBackMat,
+    signBackMat,
+  ]);
+  dirBoard.position.set(signX, boardCenterY, dirZ);
+  group.add(dirBoard);
+
+  for (const legOff of [-0.48, 0.48]) {
+    const legH = 1.48;
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.036, legH, 8), poleMat);
+    leg.position.set(signX, medianTopLocalY + legH * 0.5, dirZ + legOff);
+    const foot = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.06, 0.14), darkMetalMat);
+    foot.position.set(signX, medianTopLocalY + 0.03, dirZ + legOff);
+    group.add(leg, foot);
+  }
 
   return group;
 }

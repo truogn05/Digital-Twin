@@ -2,12 +2,15 @@
 
 > **Đọc file này đầu tiên ở mọi phiên làm việc** (giữ ngắn < 80 dòng). Cập nhật sau mỗi lần hoàn thành sửa đổi bằng skill `context-sync`.
 
-- **Cập nhật lần cuối**: 2026-12-02 13:05 (+07:00)
+- **Cập nhật lần cuối**: 2026-12-02 22:38 (+07:00)
 - **Nhánh / Commit gần nhất trước phiên này**: `84ccec2` (`2026-11-24`: *sửa logic giao thông trong sumo*)
 
 ## 1. Lần cuối đã làm gì
-- Nâng cấp cảnh quan 3D dải phân cách & vỉa hè qua module mới `web/src/streetscape.ts`: xóa bỏ bồn tròn nâu thô ở đầu dải phân cách Cổng TĐN (`campusStructures.ts`), thêm viền đá bó vỉa nổi, cỏ có vân, hàng cây bóng mát tán đa lớp, bụi cây cảnh & hoa trên cả 3 dải phân cách Đường đôi Bách khoa; bổ sung gạch lát terrazzo 50×50cm, vân bó vỉa, bồn gốc cây viền đá, đèn đường vỉa hè & thùng rác công cộng (`scene.ts`, `streetscape.ts`); xóa bỏ mũi tên chỉ hướng và vạch dừng đèn bên trong khuôn viên trường (`scripts/build_network.py` `_build_road_markings`, xuất lại `map.json` còn `286` lines / `50` arrows). Đã build sạch `web/dist/` và pass toàn bộ test liên quan.
-- Trước đó: nâng khối 3D rõ rệt cho vỉa hè (`depth=0,30m`, `Y=0,38m`) và dải phân cách (`depth=0,44m`, `Y=0,52m`), bỏ Highlands Coffee, tăng tốc độ xe, bật SUMO SL2015 sublane và đặt 30 ghế đá.
+- Nâng cấp 3 cụm hạng mục 3D theo ảnh thực tế người dùng cung cấp:
+  1. **Đèn giao thông ngã tư TĐN (`web/src/trafficLights.ts`)**: Chuyển 2 cột góc đối diện (ĐN & TB) sang dạng cột liền chữ L có **2 cần vươn vuông góc 90°**, mỗi cần gắn 1 bộ đèn ngang 3 màu đồng bộ riêng từng pha SUMO cho cả 4 hướng xe + giữ nguyên 8 cột đèn người đi bộ.
+  2. **Dải phân cách giữa Đường đôi Bách khoa (`web/src/streetscape.ts`, `web/src/campusStructures.ts`)**: Hạ chiều cao bó vỉa về `0.24m` (`Y=0.32m`) sơn trắng tinh, giữ thoáng mũi Đông với biển tròn đỏ Cấm đi ngược chiều + biển chỉ dẫn xanh 2 chân, cắt tỉa bụi thấp gọn, giãn cây bóng mát & thêm cột đèn 2 cầu dọc trục giữa.
+  3. **Nhà để xe D3–D5 & mái tôn chắn (`web/src/campusStructures.ts`)**: Dựng lại sảnh soát vé biển đỏ `ĐIỂM TRÔNG GIỮ XE D3 - D5 (P)`, 3 cột tròn, mái & diềm tôn sóng xanh đậm, bốt bảo vệ xanh ngọc, đảo thẻ từ + bổ sung 4 dãy mái tôn sóng mạ kẽm (`Bay A–D`, nằm gọn 100% trong `parking[87]`) có khung kèo thép và hàng xe máy đỗ bên dưới.
+- Đã pass toàn bộ unit test liên quan (12/12 PASS) và build sạch `web/dist/`.
 
 ## 2. Trạng thái hiện tại của dự án
 - **Backend (`simulation.py`, `run.py`, `scripts/build_network.py`)**: 4 kịch bản (`normal`, `morning`, `noon`, `afternoon`), chuyển tiếp mượt 24s, điều tiết phát sinh xe TĐN, điều khiển đèn TĐN 3 chế độ (`fixed`, `adaptive`, `manual`), SUMO SL2015 sublane (`lateral-resolution="0.64"`), 30 ghế đá / 90 `dwellPoints`, `roadMarkings` (286 lines, 50 arrows — 0 mũi tên & 0 vạch dừng trong trường), `fences` (28), `gates` (7) trong `map.json`.

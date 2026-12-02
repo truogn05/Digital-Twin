@@ -87,14 +87,28 @@ test('buildGatesGroup constructs Parabol, HUST portal, KTX, and HUCE gates with 
       hasBarrier: true,
       signText: 'TRƯỜNG ĐẠI HỌC XÂY DỰNG HÀ NỘI',
     },
+    {
+      id: 'gate-hust-d3-parking',
+      name: 'Cổng Nhà xe D3–D5',
+      university: 'hust',
+      style: 'parking_canopy',
+      x: 438.2,
+      y: 593.2,
+      angle: -Math.PI / 2,
+      span: 6.2,
+      signText: 'NHÀ XE D3–D5',
+    },
   ];
   const group = buildGatesGroup(gates, [477, 492]);
   assert.ok(group instanceof THREE.Group);
-  assert.equal(group.children.length, 3);
+  assert.equal(group.children.length, 4);
   for (const child of group.children) {
     assert.ok(Number.isFinite(child.position.x));
     assert.ok(Number.isFinite(child.position.y));
     assert.ok(Number.isFinite(child.position.z));
     assert.ok(child.children.length > 0);
   }
+  // Verify D3-D5 parking canopy includes pavilion + corrugated roof bays + merged steel/bikes
+  const d3Parking = group.children[3];
+  assert.ok(d3Parking.children.length >= 20, `Expected detailed D3-D5 parking pavilion & canopies, got ${d3Parking.children.length}`);
 });

@@ -186,16 +186,16 @@
     "semantic_hash": "51baa0fe606dbfe537c044cd1625a603"
   },
   "web/src/trafficLights.test.ts": {
-    "mtime": 1794977449.7397993,
-    "seen": 1795513664.7444403,
-    "ast_hash": "e1f36cfd086cf29cb77a65e46610d39a",
-    "semantic_hash": "e1f36cfd086cf29cb77a65e46610d39a"
+    "mtime": 1796225682.4174175,
+    "seen": 1796226042.764593,
+    "ast_hash": "8dd52759fc2415456a464c6efa84b091",
+    "semantic_hash": ""
   },
   "web/src/trafficLights.ts": {
-    "mtime": 1794977469.2611003,
-    "seen": 1795513664.7444403,
-    "ast_hash": "5f8f7473f8d9b7502b542e0543cc1581",
-    "semantic_hash": "5f8f7473f8d9b7502b542e0543cc1581"
+    "mtime": 1796225637.2275825,
+    "seen": 1796226042.764593,
+    "ast_hash": "77953e9399d8185e373588b0f900426b",
+    "semantic_hash": ""
   },
   "web/src/types.ts": {
     "mtime": 1796105065.0209918,
@@ -210,21 +210,21 @@
     "semantic_hash": "453e159335b906ae03a003b3bb33d3aa"
   },
   ".agents/memory/active-context.md": {
-    "mtime": 1796191598.3941634,
-    "seen": 1796193601.4951813,
-    "ast_hash": "c00d755f726f54b7964f18ef84ea3e5b",
+    "mtime": 1796225977.784449,
+    "seen": 1796226042.764593,
+    "ast_hash": "261b8616d6e14a2a8a2dc30e6dbf344d",
     "semantic_hash": ""
   },
   ".agents/memory/changelog.md": {
-    "mtime": 1796191595.6049147,
-    "seen": 1796193601.4951813,
-    "ast_hash": "6248721499fe69f44fc468ec8ce788ce",
+    "mtime": 1796225976.8763757,
+    "seen": 1796226042.764593,
+    "ast_hash": "76c747333dce81454ea94d36b04e4227",
     "semantic_hash": ""
   },
   ".agents/memory/codebase-map.md": {
-    "mtime": 1796191601.886498,
-    "seen": 1796193601.4951813,
-    "ast_hash": "450890e995fed1553f8c4d57f29f49d3",
+    "mtime": 1796225978.589801,
+    "seen": 1796226042.764593,
+    "ast_hash": "73f69f0c996888ae2c9af2b31f1a43ab",
     "semantic_hash": ""
   },
   ".agents/memory/workflow.md": {
@@ -354,15 +354,15 @@
     "semantic_hash": ""
   },
   "web/src/campusStructures.test.ts": {
-    "mtime": 1796092760.2357504,
-    "seen": 1796092934.2247076,
-    "ast_hash": "43594c28fbc58d957ae118c41854290c",
+    "mtime": 1796225905.598908,
+    "seen": 1796226042.764593,
+    "ast_hash": "098d2289f92aeaddcc245e86872af3de",
     "semantic_hash": ""
   },
   "web/src/campusStructures.ts": {
-    "mtime": 1796190687.4310358,
-    "seen": 1796191528.8247378,
-    "ast_hash": "ac6f9187b330670418e5e0b5df9ce319",
+    "mtime": 1796225886.580694,
+    "seen": 1796226042.764593,
+    "ast_hash": "e0ec7342cfc387888529d85683fa024f",
     "semantic_hash": ""
   },
   "web/src/streetscape.test.ts": {
@@ -372,9 +372,45 @@
     "semantic_hash": ""
   },
   "web/src/streetscape.ts": {
-    "mtime": 1796191297.7090187,
-    "seen": 1796191528.8247378,
-    "ast_hash": "640967717ffc1015aeb47b35eb3ff31d",
+    "mtime": 1796225748.9932432,
+    "seen": 1796226042.764593,
+    "ast_hash": "2090dfaa672a0c25f5ad11796e6952ab",
+    "semantic_hash": ""
+  },
+  "specs/001-tdn-congestion-and-startup-focus/contracts/simulation-ui-contract.md": {
+    "mtime": 1796194050.3435583,
+    "seen": 1796224363.5342205,
+    "ast_hash": "d19424aa6d0aaa19397555ed0cfd03ce",
+    "semantic_hash": ""
+  },
+  "specs/001-tdn-congestion-and-startup-focus/data-model.md": {
+    "mtime": 1796193996.5654693,
+    "seen": 1796224363.5342205,
+    "ast_hash": "2ffa2bfd5ce96030e444f0fc54e87385",
+    "semantic_hash": ""
+  },
+  "specs/001-tdn-congestion-and-startup-focus/plan.md": {
+    "mtime": 1796194056.4875987,
+    "seen": 1796224363.5342205,
+    "ast_hash": "035d102893424c6397bc006459b9f04d",
+    "semantic_hash": ""
+  },
+  "specs/001-tdn-congestion-and-startup-focus/quickstart.md": {
+    "mtime": 1796194053.935267,
+    "seen": 1796224363.5342205,
+    "ast_hash": "b670a692210aa25d0779ca00ce30aeed",
+    "semantic_hash": ""
+  },
+  "specs/001-tdn-congestion-and-startup-focus/research.md": {
+    "mtime": 1796193993.8295157,
+    "seen": 1796224363.5342205,
+    "ast_hash": "9e51b03d6261af24d5110898c0e90905",
+    "semantic_hash": ""
+  },
+  "specs/001-tdn-congestion-and-startup-focus/spec.md": {
+    "mtime": 1796193992.069494,
+    "seen": 1796224363.5342205,
+    "ast_hash": "696d86ce2acf5f13449c1cb65e3e6655",
     "semantic_hash": ""
   },
   "web/package-lock.json": {

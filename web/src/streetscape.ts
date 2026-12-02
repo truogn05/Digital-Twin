@@ -10,8 +10,8 @@ export const SIDEWALK_DEPTH = 0.30;
 export const SIDEWALK_TOP_Y = SIDEWALK_BASE_Y + SIDEWALK_DEPTH; // 0.38m
 
 export const MEDIAN_BASE_Y = 0.08;
-export const MEDIAN_DEPTH = 0.44;
-export const MEDIAN_TOP_Y = MEDIAN_BASE_Y + MEDIAN_DEPTH; // 0.52m
+export const MEDIAN_DEPTH = 0.24;
+export const MEDIAN_TOP_Y = MEDIAN_BASE_Y + MEDIAN_DEPTH; // 0.32m (clean white curb matching HUST Đường đôi)
 
 const UNIT_BOX = new THREE.BoxGeometry(1, 1, 1).toNonIndexed();
 UNIT_BOX.deleteAttribute('uv');
@@ -291,11 +291,11 @@ function verticalSpanAtX(ring: XY[], x: number): [number, number] | null {
 }
 
 /**
- * Build raised 3D median islands along Đường đôi Bách khoa with:
- * - Raised concrete curb walls + perimeter stone curb coping
- * - Textured manicured lawn bed
- * - Lush shade trees (multi-lobe canopies + trunks + soil tree rings)
- * - Trimmed ornamental shrubs & subtle floral accents along the median spine & noses
+ * Build raised 3D median islands along Đường đôi Bách khoa matching real HUST photos:
+ * - Low crisp white-painted concrete curb walls + bright white perimeter curb coping
+ * - Open manicured grass nose (keeping East-end signs unobstructed)
+ * - Low neatly trimmed ornamental shrubs & subtle floral accents
+ * - Airy well-spaced shade trees & classic twin-globe median park lamp posts
  */
 export function buildRaisedMediansGroup(
   raisedMedians: { polygons: XY[][] }[] | undefined,
@@ -305,8 +305,8 @@ export function buildRaisedMediansGroup(
 
   const [ox, oy] = origin;
   const group = new THREE.Group();
-  const medTopMat = new THREE.MeshStandardMaterial({ color: 0xdce3eb, roughness: 0.85, side: THREE.DoubleSide });
-  const medWallMat = new THREE.MeshStandardMaterial({ color: 0x6e7987, roughness: 0.88, side: THREE.DoubleSide });
+  const medTopMat = new THREE.MeshStandardMaterial({ color: 0xf4f7fa, roughness: 0.78, side: THREE.DoubleSide });
+  const medWallMat = new THREE.MeshStandardMaterial({ color: 0xe8edf2, roughness: 0.80, side: THREE.DoubleSide });
   const medGrassMat = createMedianGrassMaterial();
 
   const copingGeoms: THREE.BufferGeometry[] = [];
@@ -319,11 +319,13 @@ export function buildRaisedMediansGroup(
   const shrubLightGeoms: THREE.BufferGeometry[] = [];
   const flowerRedGeoms: THREE.BufferGeometry[] = [];
   const flowerGoldGeoms: THREE.BufferGeometry[] = [];
+  const lampPostGeoms: THREE.BufferGeometry[] = [];
+  const lampGlobeGeoms: THREE.BufferGeometry[] = [];
 
   const unitCylRaw = new THREE.CylinderGeometry(1, 1, 1, 10);
   const unitCyl = unitCylRaw.index ? unitCylRaw.toNonIndexed() : unitCylRaw;
   unitCyl.deleteAttribute('uv');
-  const unitTrunkRaw = new THREE.CylinderGeometry(0.15, 0.24, 1, 7);
+  const unitTrunkRaw = new THREE.CylinderGeometry(0.13, 0.21, 1, 7);
   const unitTrunk = unitTrunkRaw.index ? unitTrunkRaw.toNonIndexed() : unitTrunkRaw;
   unitTrunk.deleteAttribute('uv');
   const unitCrownRaw = new THREE.IcosahedronGeometry(1, 1);
@@ -340,7 +342,7 @@ export function buildRaisedMediansGroup(
     const shape = polygonShape(m.polygons, origin);
     if (!shape) continue;
 
-    // 1. Extruded concrete island body
+    // 1. Extruded crisp white-painted concrete island body
     const extrude = new THREE.ExtrudeGeometry(shape, { depth: MEDIAN_DEPTH, bevelEnabled: false, curveSegments: 1 });
     extrude.rotateX(-Math.PI / 2);
     extrude.translate(0, MEDIAN_BASE_Y, 0);
@@ -355,7 +357,7 @@ export function buildRaisedMediansGroup(
     const outer = m.polygons[0];
     if (!outer || outer.length < 3) continue;
 
-    // 3. Raised perimeter stone curb coping framing the grass bed
+    // 3. Raised bright white perimeter concrete curb coping framing the grass bed
     for (let i = 0; i < outer.length; i++) {
       const p0 = outer[i];
       const p1 = outer[(i + 1) % outer.length];
@@ -365,10 +367,10 @@ export function buildRaisedMediansGroup(
       const len = Math.hypot(dx, dz);
       if (len < 0.22) continue;
       const angleY = -Math.atan2(dz, dx);
-      copingGeoms.push(makeBox((x0 + x1) * 0.5, MEDIAN_TOP_Y + 0.036, (z0 + z1) * 0.5, len + 0.06, 0.072, 0.28, angleY));
+      copingGeoms.push(makeBox((x0 + x1) * 0.5, MEDIAN_TOP_Y + 0.028, (z0 + z1) * 0.5, len + 0.05, 0.056, 0.24, angleY));
     }
 
-    // 4. Sample centerline along X for shade trees & ornamental shrubs
+    // 4. Sample centerline along X for airy shade trees, median lamp posts & low trimmed shrubs
     let minX = Infinity, maxX = -Infinity;
     for (const [x] of outer) {
       if (x < minX) minX = x;
@@ -377,15 +379,16 @@ export function buildRaisedMediansGroup(
     const spanX = maxX - minX;
     if (spanX < 6.0) continue;
 
-    // Shade trees spaced ~10.5m along the median spine, inset ~5.2m from ends
-    const treeMargin = Math.min(5.5, spanX * 0.18);
-    const usableTreeSpan = spanX - 2 * treeMargin;
-    const treeCount = Math.max(2, Math.floor(usableTreeSpan / 10.5) + 1);
+    // Keep the East nose (~12m) clear of tall trees so the red & blue campus signs stand cleanly over lawn
+    const westTreeMargin = Math.min(7.0, spanX * 0.16);
+    const eastTreeMargin = Math.min(13.0, spanX * 0.24);
+    const usableTreeSpan = Math.max(0, spanX - westTreeMargin - eastTreeMargin);
+    const treeCount = usableTreeSpan >= 10 ? Math.max(2, Math.floor(usableTreeSpan / 18.0) + 1) : 1;
     const treeXs: number[] = [];
     for (let t = 0; t < treeCount; t++) {
       const tx = treeCount === 1
-        ? (minX + maxX) * 0.5
-        : minX + treeMargin + (usableTreeSpan * t) / (treeCount - 1);
+        ? minX + westTreeMargin + usableTreeSpan * 0.5
+        : minX + westTreeMargin + (usableTreeSpan * t) / (treeCount - 1);
       const span = verticalSpanAtX(outer, tx);
       if (!span) continue;
       const [yMin, yMax] = span;
@@ -397,106 +400,134 @@ export function buildRaisedMediansGroup(
       const wx = tx - ox;
       const wz = -(ty - oy);
       const seed = hash2(treeIdx + 1, 7);
-      const scale = 0.90 + seed * 0.28;
-      const trunkH = 2.65 * scale;
-      const crownR = 1.95 * scale;
+      const scale = 0.86 + seed * 0.24;
+      const trunkH = 2.85 * scale;
+      const crownR = 1.65 * scale;
 
-      // Circular dark soil bed + stone collar around tree base
-      soilRingGeoms.push(makeTransformedGeom(unitCyl, wx, MEDIAN_TOP_Y + 0.022, wz, 0.82, 0.04, 0.82));
-      copingGeoms.push(makeTransformedGeom(unitCyl, wx, MEDIAN_TOP_Y + 0.018, wz, 0.96, 0.03, 0.96));
+      // Subtle soil ring around tree base
+      soilRingGeoms.push(makeTransformedGeom(unitCyl, wx, MEDIAN_TOP_Y + 0.02, wz, 0.72, 0.036, 0.72));
 
-      // Trunk
+      // Slender trunk
       trunkGeoms.push(makeTransformedGeom(unitTrunk, wx, MEDIAN_TOP_Y + trunkH * 0.5, wz, scale, trunkH, scale));
 
-      // Multi-lobe lush leafy canopy (3 overlapping crowns for rich natural silhouette)
-      const baseCrownY = MEDIAN_TOP_Y + trunkH + crownR * 0.58;
+      // Airy multi-lobe leafy canopy
+      const baseCrownY = MEDIAN_TOP_Y + trunkH + crownR * 0.54;
       const ang0 = seed * Math.PI * 2;
       crownMidGeoms.push(
-        makeTransformedGeom(unitCrown, wx, baseCrownY + 0.18 * scale, wz, crownR * 1.02, crownR * 0.82, crownR * 1.02, ang0),
+        makeTransformedGeom(unitCrown, wx, baseCrownY + 0.16 * scale, wz, crownR * 1.04, crownR * 0.74, crownR * 1.04, ang0),
       );
       crownDarkGeoms.push(
         makeTransformedGeom(
           unitCrown,
-          wx + Math.cos(ang0) * crownR * 0.48,
-          baseCrownY - 0.12 * scale,
-          wz + Math.sin(ang0) * crownR * 0.48,
-          crownR * 0.72,
-          crownR * 0.62,
-          crownR * 0.72,
+          wx + Math.cos(ang0) * crownR * 0.45,
+          baseCrownY - 0.10 * scale,
+          wz + Math.sin(ang0) * crownR * 0.45,
+          crownR * 0.70,
+          crownR * 0.56,
+          crownR * 0.70,
           ang0 + 1.1,
         ),
       );
       crownLightGeoms.push(
         makeTransformedGeom(
           unitCrown,
-          wx + Math.cos(ang0 + 2.3) * crownR * 0.42,
-          baseCrownY + 0.28 * scale,
-          wz + Math.sin(ang0 + 2.3) * crownR * 0.42,
-          crownR * 0.68,
-          crownR * 0.58,
-          crownR * 0.68,
+          wx + Math.cos(ang0 + 2.3) * crownR * 0.40,
+          baseCrownY + 0.24 * scale,
+          wz + Math.sin(ang0 + 2.3) * crownR * 0.40,
+          crownR * 0.66,
+          crownR * 0.54,
+          crownR * 0.66,
           ang0 + 2.2,
         ),
       );
       treeIdx++;
     }
 
-    // Ornamental shrubs & floral accents along the median (every ~3.0m, avoiding tree trunks, plus rounded noses)
-    const shrubStart = minX + 2.2;
-    const shrubEnd = maxX - 2.2;
-    const shrubSteps = Math.max(2, Math.floor((shrubEnd - shrubStart) / 3.0));
-    for (let s = 0; s <= shrubSteps; s++) {
-      const sx = shrubStart + ((shrubEnd - shrubStart) * s) / shrubSteps;
-      const nearTree = treeXs.some((tx) => Math.abs(tx - sx) < 1.35);
-      if (nearTree) continue;
-      const span = verticalSpanAtX(outer, sx);
-      if (!span) continue;
-      const [yMin, yMax] = span;
-      const localW = yMax - yMin;
-      if (localW < 1.6) continue;
-      const sy = (yMin + yMax) * 0.5;
-      const wx = sx - ox;
-      const wz = -(sy - oy);
-
-      const hSeed = hash2(shrubIdx + 3, 19);
-      const rMain = 0.48 + hSeed * 0.22;
-      const targetBucket = shrubIdx % 2 === 0 ? shrubDarkGeoms : shrubLightGeoms;
-      targetBucket.push(
-        makeTransformedGeom(unitShrub, wx, MEDIAN_TOP_Y + rMain * 0.58, wz, rMain * 1.25, rMain * 0.78, rMain * 1.15, hSeed * 6.2),
-      );
-
-      // Flanking low hedge cushions where median is wide enough
-      if (localW >= 3.4) {
-        const flankOff = Math.min(1.05, localW * 0.24);
-        const rSide = 0.36 + (1 - hSeed) * 0.14;
-        const altBucket = shrubIdx % 2 === 0 ? shrubLightGeoms : shrubDarkGeoms;
-        altBucket.push(
-          makeTransformedGeom(unitShrub, wx + 0.25, MEDIAN_TOP_Y + rSide * 0.55, wz - flankOff, rSide * 1.1, rSide * 0.68, rSide * 1.0, hSeed * 3.1),
-        );
-        altBucket.push(
-          makeTransformedGeom(unitShrub, wx - 0.25, MEDIAN_TOP_Y + rSide * 0.55, wz + flankOff, rSide * 1.1, rSide * 0.68, rSide * 1.0, hSeed * 4.7),
-        );
-      }
-
-      // Subtle Hanoi boulevard flower accents (ixora/bougainvillea) every ~3rd cluster & near noses
-      if (s === 0 || s === shrubSteps || shrubIdx % 3 === 1) {
-        const flowerBucket = shrubIdx % 2 === 0 ? flowerRedGeoms : flowerGoldGeoms;
-        for (let f = 0; f < 3; f++) {
-          const fa = hSeed * 6.28 + (f * Math.PI * 2) / 3;
-          flowerBucket.push(
-            makeTransformedGeom(
-              unitShrub,
-              wx + Math.cos(fa) * 0.38,
-              MEDIAN_TOP_Y + rMain * 0.88 + 0.06,
-              wz + Math.sin(fa) * 0.34,
-              0.16,
-              0.14,
-              0.16,
-            ),
-          );
+    // Classic HUST twin-globe park lamp posts along the median center spine (matching photo)
+    const lampStart = minX + 9.0;
+    const lampEnd = maxX - 8.5;
+    if (lampEnd > lampStart + 4.0) {
+      const lampCount = Math.max(1, Math.floor((lampEnd - lampStart) / 16.5) + 1);
+      for (let li = 0; li < lampCount; li++) {
+        const lx = lampCount === 1
+          ? (lampStart + lampEnd) * 0.5
+          : lampStart + ((lampEnd - lampStart) * li) / (lampCount - 1);
+        if (treeXs.some((tx) => Math.abs(tx - lx) < 2.2)) continue;
+        const span = verticalSpanAtX(outer, lx);
+        if (!span) continue;
+        const [yMin, yMax] = span;
+        if (yMax - yMin < 2.4) continue;
+        const ly = (yMin + yMax) * 0.5;
+        const wx = lx - ox;
+        const wz = -(ly - oy);
+        const postH = 3.25;
+        lampPostGeoms.push(makeTransformedGeom(unitCyl, wx, MEDIAN_TOP_Y + 0.08, wz, 0.14, 0.16, 0.14));
+        lampPostGeoms.push(makeTransformedGeom(unitCyl, wx, MEDIAN_TOP_Y + postH * 0.5, wz, 0.048, postH, 0.048));
+        lampPostGeoms.push(makeBox(wx, MEDIAN_TOP_Y + postH - 0.10, wz, 0.06, 0.06, 0.78, 0));
+        for (const side of [-0.36, 0.36]) {
+          lampGlobeGeoms.push(makeTransformedGeom(unitCrown, wx, MEDIAN_TOP_Y + postH + 0.06, wz + side, 0.16, 0.17, 0.16));
         }
       }
-      shrubIdx++;
+    }
+
+    // Low neatly trimmed ornamental shrubs along median spine (keep first 6.5m of East nose open grass)
+    const shrubStart = minX + 3.2;
+    const shrubEnd = maxX - 6.8;
+    if (shrubEnd > shrubStart + 2.0) {
+      const shrubSteps = Math.max(2, Math.floor((shrubEnd - shrubStart) / 3.4));
+      for (let s = 0; s <= shrubSteps; s++) {
+        const sx = shrubStart + ((shrubEnd - shrubStart) * s) / shrubSteps;
+        const nearTree = treeXs.some((tx) => Math.abs(tx - sx) < 1.35);
+        if (nearTree) continue;
+        const span = verticalSpanAtX(outer, sx);
+        if (!span) continue;
+        const [yMin, yMax] = span;
+        const localW = yMax - yMin;
+        if (localW < 1.8) continue;
+        const sy = (yMin + yMax) * 0.5;
+        const wx = sx - ox;
+        const wz = -(sy - oy);
+
+        const hSeed = hash2(shrubIdx + 3, 19);
+        const rMain = 0.34 + hSeed * 0.12;
+        const targetBucket = shrubIdx % 2 === 0 ? shrubDarkGeoms : shrubLightGeoms;
+        targetBucket.push(
+          makeTransformedGeom(unitShrub, wx, MEDIAN_TOP_Y + rMain * 0.45, wz, rMain * 1.45, rMain * 0.62, rMain * 1.25, hSeed * 6.2),
+        );
+
+        // Low flanking groundcover tufts where median is wide enough
+        if (localW >= 3.8 && shrubIdx % 2 === 0) {
+          const flankOff = Math.min(1.1, localW * 0.24);
+          const rSide = 0.26 + (1 - hSeed) * 0.10;
+          const altBucket = shrubIdx % 2 === 0 ? shrubLightGeoms : shrubDarkGeoms;
+          altBucket.push(
+            makeTransformedGeom(unitShrub, wx + 0.2, MEDIAN_TOP_Y + rSide * 0.44, wz - flankOff, rSide * 1.2, rSide * 0.56, rSide * 1.05, hSeed * 3.1),
+          );
+          altBucket.push(
+            makeTransformedGeom(unitShrub, wx - 0.2, MEDIAN_TOP_Y + rSide * 0.44, wz + flankOff, rSide * 1.2, rSide * 0.56, rSide * 1.05, hSeed * 4.7),
+          );
+        }
+
+        // Subtle flower accents
+        if (shrubIdx % 4 === 1) {
+          const flowerBucket = shrubIdx % 2 === 0 ? flowerRedGeoms : flowerGoldGeoms;
+          for (let f = 0; f < 2; f++) {
+            const fa = hSeed * 6.28 + f * Math.PI;
+            flowerBucket.push(
+              makeTransformedGeom(
+                unitShrub,
+                wx + Math.cos(fa) * 0.30,
+                MEDIAN_TOP_Y + rMain * 0.68 + 0.04,
+                wz + Math.sin(fa) * 0.26,
+                0.13,
+                0.11,
+                0.13,
+              ),
+            );
+          }
+        }
+        shrubIdx++;
+      }
     }
   }
 
@@ -506,16 +537,18 @@ export function buildRaisedMediansGroup(
   unitShrub.dispose();
 
   const buckets: { geoms: THREE.BufferGeometry[]; params: THREE.MeshStandardMaterialParameters }[] = [
-    { geoms: copingGeoms, params: { color: 0xd6dde5, roughness: 0.82 } },
+    { geoms: copingGeoms, params: { color: 0xf8fafc, roughness: 0.72 } },
     { geoms: soilRingGeoms, params: { color: 0x524234, roughness: 0.96 } },
     { geoms: trunkGeoms, params: { color: 0x6f513b, roughness: 0.92 } },
-    { geoms: crownDarkGeoms, params: { color: 0x3e783d, roughness: 0.84 } },
-    { geoms: crownMidGeoms, params: { color: 0x51924e, roughness: 0.82 } },
-    { geoms: crownLightGeoms, params: { color: 0x67a85c, roughness: 0.80 } },
-    { geoms: shrubDarkGeoms, params: { color: 0x3f7531, roughness: 0.88 } },
-    { geoms: shrubLightGeoms, params: { color: 0x58943c, roughness: 0.86 } },
+    { geoms: crownDarkGeoms, params: { color: 0x437f40, roughness: 0.84 } },
+    { geoms: crownMidGeoms, params: { color: 0x589b52, roughness: 0.82 } },
+    { geoms: crownLightGeoms, params: { color: 0x70b262, roughness: 0.80 } },
+    { geoms: shrubDarkGeoms, params: { color: 0x457c35, roughness: 0.88 } },
+    { geoms: shrubLightGeoms, params: { color: 0x5f9c42, roughness: 0.86 } },
     { geoms: flowerRedGeoms, params: { color: 0xd94b64, roughness: 0.72 } },
     { geoms: flowerGoldGeoms, params: { color: 0xeab308, roughness: 0.72 } },
+    { geoms: lampPostGeoms, params: { color: 0x94a3b8, roughness: 0.45, metalness: 0.42 } },
+    { geoms: lampGlobeGeoms, params: { color: 0xfefce8, emissive: 0x42381c, roughness: 0.28 } },
   ];
 
   for (const { geoms, params } of buckets) {

@@ -15,6 +15,34 @@
 
 ---
 
+## [2026-12-02 22:38] Đèn giao thông 2 cần vươn vuông góc 90°, chắn giữa Đường đôi sơn trắng + 2 biển báo, Nhà xe D3–D5 & mái tôn chắn
+- **Yêu cầu / Nguyên nhân**: Người dùng gửi 3 ảnh góp ý trực tiếp: (1) mỗi cột đèn xe ở 2 góc phải có 2 đèn ngang quay về 2 hướng vuông góc (thêm nhánh cần vươn thứ 2 vuông góc theo nét đỏ vẽ trên ảnh); (2) sửa dải phân cách giữa Đường đôi Bách khoa theo ảnh thực tế (bó vỉa sơn trắng thấp, mũi thoáng có biển Cấm đi ngược chiều + biển chỉ dẫn xanh 2 chân); (3) dựng lại Nhà để xe D3–D5 theo ảnh thực tế kèm các dãy mái tôn chắn nắng mưa phía sau.
+- **Files & Vùng đã sửa**:
+  - `web/src/trafficLights.ts` (`pairCornerVehiclePoles`, `appendCantileverArm`, `appendCornerVehiclePole`, `TrafficLightLayer`, L18-L590): Ghép 4 nhánh xe vào 2 cột góc đối diện dạng chữ L (2 cần vươn vuông góc 90°/cột, mỗi cần gắn 1 bộ đèn ngang 3 màu đồng bộ đúng pha SUMO riêng từng hướng: ĐN = hướng Bắc TĐN + hướng Đông Cổng TĐN; TB = hướng Nam TĐN + hướng Tây KTX); giữ nguyên 8 cột đèn đi bộ.
+  - `web/src/streetscape.ts` (`MEDIAN_DEPTH`, `buildRaisedMediansGroup`, L12-L545): Hạ chiều cao bó vỉa dải phân cách về `0.24m` (`MEDIAN_TOP_Y=0.32m`) sơn trắng tinh (`0xf4f7fa`/`0xe8edf2`/`0xf8fafc`), chừa thoáng `6.8m` đầu mũi Đông cho 2 biển báo, cắt tỉa bụi cây thấp gọn, giãn khoảng cách cây bóng mát và bổ sung hàng cột đèn công viên 2 cầu dọc trục giữa.
+  - `web/src/campusStructures.ts` (`createParkingFasciaMaterial`, `createCorrugatedRoofMaterial`, `createMedianDirectionSignMaterial`, `buildParkingCanopyGate`, `buildTranDaiNghiaGate`, L273-L1088):
+    - Đầu mũi Đông dải phân cách Cổng TĐN: hạ cao độ mặt trên khớp `0.32m`, đặt biển tròn đỏ Cấm đi ngược chiều bên trái (`+Z`) và biển chỉ dẫn nền xanh chữ trắng 2 chân (`LỐI ĐI DÀNH CHO XE MÁY`) bên phải (`-Z`).
+    - Nhà xe D3–D5 (`gate-hust-d3-parking`): dựng sảnh soát vé mái tôn sóng xanh đậm dốc, mặt tiền biển đỏ `ĐIỂM TRÔNG GIỮ XE D3 - D5 (P)` với 3 trụ tròn, bốt bảo vệ xanh ngọc, đảo phân làn + máy quẹt thẻ; bổ sung 4 dãy mái tôn sóng mạ kẽm (`Bay A–D`, kiểm chứng 100% nằm gọn trong `parking[87]`) có khung kèo thép và các dãy xe máy đỗ bên dưới.
+  - `web/src/trafficLights.test.ts` & `web/src/campusStructures.test.ts`: Cập nhật unit test xác nhận 2 cần vuông góc 90° (dot product ≈ 0), pha độc lập cả 4 hướng xe + 8 đèn đi bộ, và cấu trúc nhà xe D3–D5.
+- **Kiểm chứng**:
+  - `node --test web/src/trafficLights.test.ts web/src/streetscape.test.ts web/src/campusStructures.test.ts` → PASS (12/12).
+  - `npm --prefix web run build` → PASS (`tsc --noEmit && vite build`).
+- **Ảnh hưởng / Lưu ý cho phiên sau**: Nhấn `Ctrl + F5` tại trình duyệt để nạp bundle mới từ `web/dist/`.
+
+## [2026-12-02 22:11] Sửa cột đèn giao thông 3D theo ảnh thực tế (2 cột liền cần vươn × 2 đèn ngang + 8 đèn người đi bộ)
+- **Yêu cầu / Nguyên nhân**: Người dùng gửi 3 ảnh thực tế ngã tư Cổng Trần Đại Nghĩa ĐHBK, yêu cầu sửa hệ thống đèn giao thông 3D thành: 2 cột đèn giao thông dạng liền cho xe ở 2 góc đối diện (mỗi cột gắn 2 bộ đèn ngang 3 màu) và 8 cột đèn cho người đi bộ (đèn dọc 2 màu Đỏ/Xanh) đặt tại 2 đầu của 4 vạch sang đường.
+- **Files & Vùng đã sửa**:
+  - `web/src/trafficLights.ts` (`selectPrimaryVehicleHeads`, `appendVehicleHead`, `appendPedHead`, `TrafficLightLayer`, L1-L547):
+    - Nâng `BASE_Y` lên `0.38m` khớp mặt vỉa hè 3D; đổi màu cột thép mạ kẽm sang bạc xám sáng (`0x9aa4ae`).
+    - Thêm `selectPrimaryVehicleHeads` chọn đúng 2 cột góc đối diện trục Trần Đại Nghĩa (góc ĐN hướng Bắc trước Highlands Coffee & góc TB hướng Nam cạnh hàng rào ĐHBK).
+    - Nâng cấp `appendVehicleHead` thành cột cần vươn dạng liền (thân cột côn `6.0m`, cần vươn ngang dài `5.2–5.8m` vươn qua mặt đường, thanh giằng góc), gắn 2 bộ đèn ngang 3 màu song song dọc cần vươn (cùng đồng bộ trạng thái SUMO).
+    - Thêm `appendPedHead` & `PedLensBinding` dựng đủ 8 cột đèn người đi bộ độc lập (`2.62m`, đế vuông bắt xuống bó vỉa, hộp đèn đen dọc 2 mắt Đỏ trên / Xanh dưới có chao che nắng) hướng thẳng qua từng vạch sang đường và đồng bộ trực tiếp pha đi bộ SUMO (`resolvePedAspect`).
+  - `web/src/trafficLights.test.ts` (L1-L252): Cập nhật & bổ sung unit test cho `selectPrimaryVehicleHeads`, kiểm chứng 2 cột xe × 2 đèn ngang (12 mắt) + 8 cột đi bộ × 2 mắt dọc (16 mắt) = 28 mắt đèn và chuyển màu trực tiếp theo chuỗi trạng thái SUMO.
+- **Kiểm chứng**:
+  - `node --test web/src/trafficLights.test.ts` → PASS (6/6).
+  - `npm --prefix web run build` → PASS (`tsc --noEmit && vite build`).
+- **Ảnh hưởng / Lưu ý cho phiên sau**: Không thay đổi `map.json` hay `tests/test_network.py` (vẫn giữ nguyên 4 `vehicleHeads` & 8 `pedHeads` trong dữ liệu mạng); chỉ thay đổi tầng dựng hình 3D trong `web/src/trafficLights.ts`.
+
 ## [2026-12-02 13:05] Nâng cấp dải phân cách trồng cây xanh, thêm chi tiết vỉa hè & bỏ mũi tên/vạch dừng đèn trong trường
 - **Yêu cầu / Nguyên nhân**: (1) Bồn tròn màu nâu + 6 bụi nhỏ ở đầu dải phân cách Đường đôi Bách khoa nhìn thô và dải phân cách xanh trống trơn không có cây; (2) vỉa hè đơn điệu thiếu chi tiết; (3) xóa bỏ mũi tên chỉ hướng và vạch dừng đèn giao thông nằm bên trong khuôn viên trường.
 - **Files & Vùng đã sửa**:
