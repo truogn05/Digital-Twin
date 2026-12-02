@@ -2,11 +2,11 @@
 
 > **Đọc file này đầu tiên ở mọi phiên làm việc** (giữ ngắn < 80 dòng). Cập nhật sau mỗi lần hoàn thành sửa đổi bằng skill `context-sync`.
 
-- **Cập nhật lần cuối**: 2026-12-01 10:35 (+07:00)
+- **Cập nhật lần cuối**: 2026-12-01 13:36 (+07:00)
 - **Nhánh / Commit gần nhất trước phiên này**: `84ccec2` (`2026-11-24`: *sửa logic giao thông trong sumo*)
 
 ## 1. Lần cuối đã làm gì
-- Dịch **Cổng Trần Đại Nghĩa** ra sát mặt ngoài (`x=448.79`, thẳng hàng với hàng rào sắt HUST), chỉ giữ 2 trụ đá chẻ hai bên (`span=17.0m`) và mở 2 **cổng phụ người đi bộ** rộng ~3m ở hai bên ngoài 2 trụ đá (`y=594.2..597.1` & `y=615.0..617.9`) kèm cánh cổng sắt đi bộ mở gập gọn. Đã xuất lại `web/public/map.json`, `web/dist/map.json` và build `web/dist/`.
+- Nâng khối 3D rõ rệt cho toàn bộ **vỉa hè** (`depth=0,30m`, đỉnh `Y=0,38m`) và **3 dải phân cách Đường đôi Bách khoa** (`depth=0,44m`, đỉnh `Y=0,52m`) bằng vật liệu tách mặt trên sáng & thành đứng bó vỉa tối màu (`#6b7582`/`#737e8c`) trong `web/src/scene.ts`; đồng bộ cao độ chân nhà (`BASE_Y=0.34`), chân hàng rào (`GROUND_Y=0.34`), đầu bo tròn dải phân cách TĐN (`0,44m`) và hoạt ảnh người đi bộ bước lên (`0,38m`/`0,53m`); bỏ hoàn toàn mô hình Highlands Coffee trong `web/src/buildings.ts`. Đã build sạch `web/dist/`.
 - Trước đó: tăng tốc độ hành trình và gia tốc ô tô/xe máy (`scripts/build_network.py`), sửa chồng hình 3D ô tô–xe máy (`chaosTraffic.ts` Pass 6), dựng model người liền khối (`agentModels.ts`), bật SUMO SL2015 sublane và đặt 30 ghế đá 3 chỗ (`benches.ts`).
 
 ## 2. Trạng thái hiện tại của dự án

@@ -141,7 +141,7 @@ export interface FenceSpec {
   shape: XY[];
 }
 
-export type GateStyle = 'parabol' | 'hust_portal' | 'hust_main' | 'huce_main' | 'ktx_gate';
+export type GateStyle = 'parabol' | 'hust_portal' | 'hust_main' | 'huce_main' | 'ktx_gate' | 'parking_canopy';
 
 export interface GateSpec {
   id: string;
@@ -170,6 +170,7 @@ export interface MapData {
   roadMarkings?: RoadMarkingsData;
   fences?: FenceSpec[];
   gates?: GateSpec[];
+  raisedMedians?: { polygons: XY[][] }[];
   signalAssemblies?: SignalAssembly[];
   benches?: BenchSpec[];
   barriers?: { id: string; x: number; y: number; type: string; angle: number }[];

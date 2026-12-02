@@ -3265,7 +3265,7 @@ def _build_university_gates(net, nodes):
         return net.convertLonLat2XY(*nodes[nid])
 
     gates = []
-    px, py = net.convertLonLat2XY(105.841615, 21.005055)
+    px, py = net.convertLonLat2XY(*nodes["7966635637"]) if "7966635637" in nodes else net.convertLonLat2XY(105.841615, 21.005099)
     gates.append({
         "id": "gate-hust-parabol",
         "name": "Cổng Parabol — ĐH Bách khoa Hà Nội",
@@ -3297,12 +3297,24 @@ def _build_university_gates(net, nodes):
             "signText": "ĐẠI HỌC BÁCH KHOA HÀ NỘI",
         })
 
+    # Open-clearance overhead parking entrance gate at D3-D5 (columns strictly outside asphalt spur)
+    gates.append({
+        "id": "gate-hust-d3-parking",
+        "name": "Cổng Nhà xe D3–D5",
+        "university": "hust",
+        "style": "parking_canopy",
+        "x": 438.2,
+        "y": 593.2,
+        "angle": round(-math.pi * 0.5, 4),
+        "span": 6.2,
+        "hasMedianBooth": False,
+        "hasBarrier": False,
+        "signText": "NHÀ XE D3–D5",
+    })
+
     spec_rows = [
-        ("gate-hust-dcv-1", "Cổng số 1 Đại Cồ Việt", "7984241345", "hust", "hust_main", -math.pi * 0.5, 12.6, True, "ĐẠI HỌC BÁCH KHOA HÀ NỘI"),
-        ("gate-hust-dcv-c7", "Cổng C7–C9 Đại Cồ Việt", "7984241342", "hust", "hust_main", -math.pi * 0.5, 10.6, True, "ĐẠI HỌC BÁCH KHOA HÀ NỘI"),
-        ("gate-ktx-tdn-b1", "Cổng B1 / KTX Trần Đại Nghĩa", "6657842569", "ktx", "ktx_gate", 0.0, 8.6, True, "KÝ TÚC XÁ ĐH BÁCH KHOA"),
-        ("gate-ktx-tqb-b1", "Cổng B1 / KTX Tạ Quang Bửu", "6657913066", "ktx", "ktx_gate", math.radians(-21.6), 8.4, True, "KÝ TÚC XÁ ĐH BÁCH KHOA"),
-        ("gate-ktx-tqb-north", "Cổng KTX Tạ Quang Bửu", "11299745418", "ktx", "ktx_gate", 0.0, 8.0, True, "KÝ TÚC XÁ BÁCH KHOA"),
+        ("gate-hust-dcv-1", "Cổng số 1 Đại Cồ Việt", "7984241345", "hust", "hust_main", -math.pi * 0.5, 11.5, True, "ĐẠI HỌC BÁCH KHOA HÀ NỘI"),
+        ("gate-hust-dcv-c7", "Cổng Parabol Đại Cồ Việt (C7–C9)", "7984241342", "hust", "parabol", -math.pi * 0.5, 12.2, True, "ĐẠI HỌC BÁCH KHOA HÀ NỘI"),
         ("gate-huce-gp-55", "Cổng chính ĐH Xây dựng (55 Giải Phóng)", "6854334906", "huce", "huce_main", 0.0, 12.6, True, "TRƯỜNG ĐẠI HỌC XÂY DỰNG HÀ NỘI"),
         ("gate-huce-tdn", "Cổng Trần Đại Nghĩa — ĐH Xây dựng", "6657853494", "huce", "huce_main", 0.0, 9.2, True, "ĐẠI HỌC XÂY DỰNG HÀ NỘI"),
     ]
@@ -3327,13 +3339,18 @@ def _build_university_gates(net, nodes):
 
 
 def _build_campus_fences(source, nodes, net, context, road_surface, service_union, all_buildings_union, gates):
-    """Build university perimeter fences hugging campus property lines (without being eaten by sidewalks)."""
+    """Build continuous university perimeter fences, opening only at official gates."""
     fences = []
     gate_cutouts = [
         Point(g["x"], g["y"]).buffer(g["span"] * 0.50 + (3.4 if g["id"] == "gate-hust-tdn" else 0.0))
         for g in gates
     ]
-    campus_blocked = unary_union([
+    # HUST main campus fence stays completely continuous except at official gates (Parabol, TDN, DCV) and asphalt roads
+    hust_main_blocked = unary_union([
+        road_surface.buffer(0.25),
+        *gate_cutouts,
+    ])
+    other_campus_blocked = unary_union([
         road_surface.buffer(0.35),
         service_union.buffer(0.35),
         all_buildings_union.buffer(0.15),
@@ -3341,10 +3358,7 @@ def _build_campus_fences(source, nodes, net, context, road_surface, service_unio
     ])
 
     campus_way_styles = {
-        "1189683385": "hust_iron",   # HUST main campus
-        "1189683387": "ktx_iron",    # HUST KTX & Nhà B1
-        "1189683388": "ktx_iron",    # HUST KTX east / Nhà thi đấu
-        "1189683393": "ktx_iron",    # HUST Sân vận động / Thể chất
+        "1189683385": "hust_iron",   # HUST main campus only (no KTX fences)
         "217338578": "huce_wall",    # Trường ĐH Xây dựng Hà Nội (barrier=wall in OSM)
     }
     median_barrier_ways = {"1368031447", "1531161134", "1531161138"}
@@ -3374,7 +3388,8 @@ def _build_campus_fences(source, nodes, net, context, road_surface, service_unio
         inset = poly.buffer(-0.25)
         target_poly = inset if (not inset.is_empty and inset.geom_type == "Polygon") else poly
         style = campus_way_styles[wid]
-        ring = LineString(target_poly.exterior.coords).intersection(context).difference(campus_blocked)
+        blocker = hust_main_blocked if wid == "1189683385" else other_campus_blocked
+        ring = LineString(target_poly.exterior.coords).intersection(context).difference(blocker)
         for seg in _extract_linestrings(ring, min_len=2.0):
             idx += 1
             fences.append({"id": f"fence-{style}-{wid}-{idx}", "style": style, "shape": rounded_xy(seg.coords)})
@@ -3424,6 +3439,22 @@ def export_map(net):
     if crosswalks:
         surf_map["crossing"] = unary_union([buffer_lane(cw["shape"], cw["width"]) for cw in crosswalks])
         surf_map["road"] = unary_union([surf_map["road"], surf_map["crossing"].difference(surf_map["sidewalk"])])
+    # Shorten the median strip behind Cong TDN (x=437.5..453.0) and fill the 10.8m2 gap right in front of the gate
+    tdn_crossover = box(437.5, 602.0, 453.2, 610.2).difference(Point(437.5, 606.1).buffer(3.0))
+    surf_map["road"] = unary_union([surf_map["road"], tdn_crossover.difference(surf_map["sidewalk"])])
+    data["raisedMedians"] = []
+    road_pieces = [surf_map["road"]] if surf_map["road"].geom_type == "Polygon" else list(getattr(surf_map["road"], "geoms", []))
+    for rp in road_pieces:
+        if rp.geom_type != "Polygon":
+            continue
+        for interior in rp.interiors:
+            hp = Polygon(interior).buffer(0)
+            if hp.is_empty or hp.area < 20.0:
+                continue
+            hcx, hcy = hp.centroid.x, hp.centroid.y
+            if 42.0 <= hcx <= 445.0 and 598.0 <= hcy <= 622.0:
+                for rings in polygons(hp, minimum_area=10.0, precision=2):
+                    data["raisedMedians"].append({"polygons": rings})
     for kind, geometry in surf_map.items():
         for rings in polygons(set_precision(geometry, .000001), minimum_area=1e-9, precision=6):
             data["surfaces"].append({"kind": kind, "polygons": rings})
@@ -3597,12 +3628,12 @@ def export_map(net):
         merged_z = unary_union(zpolys).intersection(context).difference(all_buildings_union).difference(sumo_surfaces)
         for rings in polygons(merged_z, minimum_area=2.0):
             data["campusZones"].append({"kind": zkind, "polygons": rings})
-    campus_scope = hust_campus.buffer(25)
+    campus_scope = hust_campus
     service_parts, footway_parts = [], []
     for wid, line, tags in osm_highways:
         if not line.intersects(campus_scope):
             continue
-        clipped_line = line.intersection(context)
+        clipped_line = line.intersection(context).intersection(hust_campus)
         if clipped_line.is_empty:
             continue
         hw = tags.get("highway", "")
@@ -3623,8 +3654,8 @@ def export_map(net):
                 if lane.allows("motorcycle"):
                     service_parts.append(buffer_lane(lane.getShape(), max(3.6, float(lane.getWidth()) + 0.8)))
     data["campusPaths"] = []
-    service_union = unary_union(service_parts).intersection(context).difference(all_buildings_union).difference(sumo_surfaces) if service_parts else Polygon()
-    footway_union = unary_union(footway_parts).intersection(context).difference(all_buildings_union).difference(sumo_surfaces).difference(service_union) if footway_parts else Polygon()
+    service_union = unary_union(service_parts).intersection(context).intersection(hust_campus).difference(all_buildings_union).difference(sumo_surfaces) if service_parts else Polygon()
+    footway_union = unary_union(footway_parts).intersection(context).intersection(hust_campus).difference(all_buildings_union).difference(sumo_surfaces).difference(service_union) if footway_parts else Polygon()
     for pkind, pgeom in (("service_road", service_union), ("footway", footway_union)):
         for rings in polygons(pgeom, minimum_area=1.5):
             data["campusPaths"].append({"kind": pkind, "polygons": rings})

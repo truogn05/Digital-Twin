@@ -15,6 +15,52 @@
 
 ---
 
+## [2026-12-01 13:36] Nâng rõ khối 3D vỉa hè & dải phân cách có thành bó vỉa tối màu, bỏ Highlands Coffee
+- **Yêu cầu / Nguyên nhân**: (1) Vỉa hè (`0,16m`) và dải phân cách (`0,18m`) đồng màu với mặt trên nên nhìn từ xa vẫn phẳng lì; (2) người dùng yêu cầu bỏ mô hình Highlands Coffee để giữ nguyên khối nhà gốc.
+- **Files & Vùng đã sửa**:
+  - `web/src/scene.ts` (extrude vỉa hè cao `0,30m` tới `Y=0,38m` và 3 dải phân cách cao `0,44m` tới `Y=0,52m` dùng 2 vật liệu tách mặt trên sáng & thành đứng bó vỉa tối `#6b7582`/`#737e8c` để nổi khối 3D rõ rệt kể cả khi ẩn khối nhà)
+  - `web/src/buildings.ts` (xóa hoàn toàn `createHighlandsSignMaterial` & `buildHighlandsCoffee`, nâng `BASE_Y=0.34`)
+  - `web/src/campusStructures.ts` (nâng chân hàng rào `GROUND_Y=0.34`, giữ chân cổng `GATE_BASE_Y=0.12`, nâng đầu bo tròn dải phân cách TĐN khớp `0,44m`)
+  - `web/src/chaosTraffic.ts`, `web/src/agentModels.ts` (đồng bộ cao độ bước lên `0,38m` vỉa hè / `0,53m` dải phân cách và vòng cung nhấc chân `0,12m`).
+- **Kiểm chứng**:
+  - `node --experimental-strip-types --test web/src/campusStructures.test.ts web/src/buildings.test.ts web/src/chaosTraffic.test.ts web/src/agentModels.test.ts` → PASS (14/14).
+  - `npm --prefix web run build` → PASS (`tsc --noEmit && vite build`).
+- **Ảnh hưởng / Lưu ý cho phiên sau**: Nhấn `Ctrl + F5` tại `http://127.0.0.1:5173`.
+
+## [2026-12-01 13:08] Nâng cao vỉa hè & dải phân cách 3D, hoạt ảnh bước lên, căn chỉnh Cổng Parabol, sửa Highlands Coffee, bỏ rào/cổng KTX & thêm cổng nhà xe D3–D5
+- **Yêu cầu / Nguyên nhân**: Theo 7 ảnh đối chiếu của người dùng: (1) xóa khoảng trắng thừa trước Cổng TĐN; (2) căn giữa lại Cổng Parabol + làm cổng xếp dạng kéo rõ nét; (3) nâng cao 3D vỉa hè và 3 dải phân cách giữa Đường đôi Bách khoa kèm hoạt ảnh người đi bộ bước lên thay vì xuyên qua; (4) bỏ toàn bộ cổng và hàng rào khu KTX; (5) giữ nguyên khối nhà cao 10,8m phía sau Highlands Coffee và bổ sung sân ngoài trời với ô đỏ + bàn ghế gỗ; (6) thêm cổng mái che mở thoáng cho nhà xe đầu D3–D5 không cản xe máy.
+- **Files & Vùng đã sửa**:
+  - `scripts/build_network.py` (`_build_university_gates` căn Cổng Parabol về `(39.8, 611.96)`, bỏ 3 cổng KTX, thêm `gate-hust-d3-parking`; `_build_campus_fences` bỏ 3 khối `ktx_iron`; `export_map` lấp khoảng hở `x=449.2..453.2` trước Cổng TĐN và xuất 3 đảo `raisedMedians`)
+  - `web/src/types.ts` (thêm `'parking_canopy'` và `MapData.raisedMedians`)
+  - `web/src/campusStructures.ts` (nâng cấp `buildAccordionGate` dạng lưới chéo chữ X cho Cổng Parabol; thêm `buildParkingCanopyGate` cho nhà xe D3–D5)
+  - `web/src/buildings.ts` (`buildHighlandsCoffee` giữ nguyên khối nhà 10,8m sẵn có, bọc tầng 1 gỗ sọc dọc + kính + chữ `HIGHLANDS COFFEE`, thêm sân ngoài trời có 4 bộ ô đỏ + bàn ghế gỗ + chậu cây)
+  - `web/src/scene.ts`, `web/src/chaosTraffic.ts`, `web/src/agentModels.ts` (extrude 3D vỉa hè cao `0.24m` & 3 dải phân cách cao `0.265m`; thêm `MEDIAN_BIT`/`getPedestrianGroundY` và hoạt ảnh bước lên vỉa hè/dải phân cách trong `AgentRenderer`)
+  - Tái xuất `web/public/map.json`, `web/dist/map.json` và build `web/dist/*`.
+- **Kiểm chứng**:
+  - `python scripts/script.py` (`export_map`) → PASS (`raisedMedians: 3`, `fences: 28` không còn KTX, `gates: 7`).
+  - `python -m unittest discover -s tests -p "test_surfaces.py" -v` → PASS (7/7).
+  - `node --experimental-strip-types --test web/src/campusStructures.test.ts web/src/buildings.test.ts web/src/chaosTraffic.test.ts web/src/agentModels.test.ts` → PASS (14/14).
+  - `npm --prefix web run build` → PASS (`tsc --noEmit && vite build`).
+- **Ảnh hưởng / Lưu ý cho phiên sau**: Nhấn `Ctrl + F5` tại `http://127.0.0.1:5173` để tải bản mới.
+
+## [2026-12-01 12:42] Nối liền hàng rào HUST, bỏ đường dư ngoài rào, thu ngắn dải phân cách TĐN, chuẩn hóa 2 cổng ĐCV & dựng Highlands Coffee
+- **Yêu cầu / Nguyên nhân**: Theo ảnh chụp thực tế và chú thích của người dùng: (1) nối liền hoàn toàn hàng rào ĐH Bách khoa, chỉ mở tại 4 cổng chính (Parabol, TĐN, 2 cổng ĐCV) và xóa dải đường phụ dư nằm ngoài hàng rào; (2) thu ngắn dải đất giữa Đường đôi Bách khoa ngay sau Cổng TĐN để thông mặt đường và đặt biển cấm đi ngược chiều ở chính giữa đầu dải đất đó; (3) dựng lại Cổng Parabol theo ảnh thật (vòm bê tông trắng đơn + 2 mái hiên phẳng + cổng xếp) dùng cho cả Cổng Parabol Giải Phóng và Cổng thứ 2 Đại Cồ Việt, còn Cổng số 1 Đại Cồ Việt đặt biển đá chẻ bên cạnh cổng + nhà bảo vệ trắng; (4) bổ sung quán Highlands Coffee đối diện Cổng TĐN.
+- **Files & Vùng đã sửa**:
+  - `scripts/build_network.py` (`_build_university_gates` đổi `gate-hust-dcv-c7` sang `parabol`; `_build_campus_fences` tách `hust_main_blocked` chỉ mở đúng 4 cổng chính; `export_map` bổ sung `tdn_crossover` thu ngắn dải phân cách sau Cổng TĐN và cắt `campusPaths` gọn trong `hust_campus`)
+  - `web/src/campusStructures.ts` (`buildAccordionGate`, `buildParabolGate`, `buildHustMainGate`, `buildTranDaiNghiaGate` chuyển biển cấm đi ngược chiều ra chính giữa đầu bo tròn dải phân cách `x=-10.8`)
+  - `web/src/buildings.ts` (`createHighlandsSignMaterial`, `buildHighlandsCoffee` dựng quán Highlands Coffee 1 tầng nâu gỗ + kính + biển hiệu trắng `HIGHLANDS COFFEE` + logo tròn đỏ + cây xanh ngay trên footprint thực tế)
+  - Tái xuất `web/public/map.json`, `web/dist/map.json` và build `web/dist/*`.
+- **Thay đổi chính**:
+  - Toàn bộ chu vi ĐH Bách khoa dài 1.498 m nay nối liền thành **5 đoạn liên tục** (709m, 338m, 250m, 117m, 84m), chỉ mở tại 4 cổng chính; xóa sạch đường phụ dư ngoài hàng rào.
+  - Mở mặt đường băng qua dài ~8 m ngay sau Cổng Trần Đại Nghĩa, bo tròn đầu dải phân cách và đặt biển cấm đi ngược chiều ở chính giữa.
+  - Chuẩn hóa Cổng Parabol (Giải Phóng & C7–C9 ĐCV), Cổng số 1 ĐCV (biển đá bên cạnh + nhà bảo vệ) và dựng quán **Highlands Coffee** đối diện ngã tư Cổng Trần Đại Nghĩa.
+- **Kiểm chứng**:
+  - `python scripts/script.py` (`export_map`) → PASS (5 đoạn hàng rào HUST liền mạch 1.498 m, 69 fences, 9 gates).
+  - `python -m unittest discover -s tests -p "test_surfaces.py" -v` → PASS (7/7).
+  - `node --experimental-strip-types --test web/src/campusStructures.test.ts web/src/buildings.test.ts` → PASS (4/4).
+  - `npm --prefix web run build` → PASS (`tsc --noEmit && vite build`).
+- **Ảnh hưởng / Lưu ý cho phiên sau**: Nhấn `Ctrl + F5` để tải `map.json` và bundle mới.
+
 ## [2026-12-01 10:35] Dịch Cổng Trần Đại Nghĩa thẳng hàng hàng rào & mở 2 cổng phụ người đi bộ hai bên
 - **Yêu cầu / Nguyên nhân**: Người dùng yêu cầu dịch Cổng Trần Đại Nghĩa ra phía ngoài (`+X` thẳng hàng với hàng rào sắt HUST), chỉ giữ 2 trụ đá chẻ hai bên làn xe và mở thêm 2 cổng phụ cho người đi bộ ở hai bên ngoài 2 trụ đá.
 - **Files & Vùng đã sửa**:

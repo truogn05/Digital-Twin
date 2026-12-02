@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { BuildingPart, Footprint, XY } from './types.ts';
 
-const BASE_Y = 0.18;
+const BASE_Y = 0.34;
 const UNIT_BOX = new THREE.BoxGeometry(1, 1, 1).toNonIndexed();
 UNIT_BOX.deleteAttribute('uv');
 

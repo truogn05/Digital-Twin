@@ -223,30 +223,59 @@ export class TrafficScene {
       flatLayer(items, pstyle.color, pstyle.height);
     }
     flatLayer(data.water, 0x7eb6cc, .02);
-    const surfaceStyle = {
-      road: { color: 0x697079, height: .08, offset: 0 },
-      sidewalk: { color: 0xb7bec7, height: .14, offset: -2 },
-    };
-    for (const kind of ['road', 'sidewalk'] as const) {
-      const style = surfaceStyle[kind];
-      const geometries = data.surfaces.filter((surface) => surface.kind === kind).flatMap((surface) => {
-        const shape = polygon(surface.polygons, origin);
-        if (!shape) return [];
-        const geometry = new THREE.ShapeGeometry(shape);
-        geometry.rotateX(-Math.PI / 2);
-        geometry.translate(0, style.height, 0);
-        return [geometry];
-      });
-      if (!geometries.length) continue;
-      const merged = mergeGeometries(geometries, false);
-      if (merged) {
-        const material = new THREE.MeshStandardMaterial({ color: style.color, side: THREE.DoubleSide,
-          roughness: 1, polygonOffset: style.offset !== 0, polygonOffsetFactor: style.offset, polygonOffsetUnits: style.offset });
-        const mesh = new THREE.Mesh(merged, material);
-        mesh.renderOrder = -style.offset;
-        this.scene.add(mesh);
+    // Road asphalt surface (Y = 0.08)
+    const roadGeoms = data.surfaces.filter((s) => s.kind === 'road').flatMap((surface) => {
+      const shape = polygon(surface.polygons, origin);
+      if (!shape) return [];
+      const geometry = new THREE.ShapeGeometry(shape);
+      geometry.rotateX(-Math.PI / 2);
+      geometry.translate(0, 0.08, 0);
+      if (geometry.getAttribute('uv')) geometry.deleteAttribute('uv');
+      return [geometry.index ? geometry.toNonIndexed() : geometry];
+    });
+    if (roadGeoms.length) {
+      const mergedRoad = mergeGeometries(roadGeoms, false);
+      if (mergedRoad) {
+        this.scene.add(new THREE.Mesh(mergedRoad, new THREE.MeshStandardMaterial({ color: 0x626a73, side: THREE.DoubleSide, roughness: 0.98 })));
       }
-      geometries.forEach((geometry) => geometry.dispose());
+      roadGeoms.forEach((g) => g.dispose());
+    }
+
+    // Raised 3D sidewalks (depth = 0.30m, top at Y = 0.38m) with distinct dark curb vertical walls for unmistakable 3D relief
+    const swTopMat = new THREE.MeshStandardMaterial({ color: 0xcfd5dc, roughness: 0.92, side: THREE.DoubleSide });
+    const swCurbMat = new THREE.MeshStandardMaterial({ color: 0x6b7582, roughness: 0.88, side: THREE.DoubleSide });
+    const swGroup = new THREE.Group();
+    for (const surface of data.surfaces) {
+      if (surface.kind !== 'sidewalk') continue;
+      const shape = polygon(surface.polygons, origin);
+      if (!shape) continue;
+      const extrude = new THREE.ExtrudeGeometry(shape, { depth: 0.30, bevelEnabled: false, curveSegments: 1 });
+      extrude.rotateX(-Math.PI / 2);
+      extrude.translate(0, 0.08, 0);
+      swGroup.add(new THREE.Mesh(extrude, [swTopMat, swCurbMat]));
+    }
+    if (swGroup.children.length) this.scene.add(swGroup);
+
+    // Raised 3D median planter islands along Duong Doi Bach Khoa (height = 0.44m, top at Y = 0.52m)
+    if (data.raisedMedians?.length) {
+      const medTopMat = new THREE.MeshStandardMaterial({ color: 0xdfe5ec, roughness: 0.85, side: THREE.DoubleSide });
+      const medWallMat = new THREE.MeshStandardMaterial({ color: 0x737e8c, roughness: 0.88, side: THREE.DoubleSide });
+      const medGrassMat = new THREE.MeshStandardMaterial({ color: 0x9fd096, roughness: 0.94, side: THREE.DoubleSide });
+      const medGroup = new THREE.Group();
+      for (const m of data.raisedMedians) {
+        const shape = polygon(m.polygons, origin);
+        if (!shape) continue;
+        const extrude = new THREE.ExtrudeGeometry(shape, { depth: 0.44, bevelEnabled: false, curveSegments: 1 });
+        extrude.rotateX(-Math.PI / 2);
+        extrude.translate(0, 0.08, 0);
+        medGroup.add(new THREE.Mesh(extrude, [medTopMat, medWallMat]));
+
+        const grass = new THREE.ShapeGeometry(shape);
+        grass.rotateX(-Math.PI / 2);
+        grass.translate(0, 0.532, 0);
+        medGroup.add(new THREE.Mesh(grass, medGrassMat));
+      }
+      if (medGroup.children.length) this.scene.add(medGroup);
     }
 
     const crosswalksMesh = buildCrosswalksMesh(data.crosswalks ?? [], origin);
@@ -442,9 +471,13 @@ export class TrafficScene {
     const origin = this.map.origin;
     const agentPoses: AgentPose[] = posedEntities.map((entity) => {
       const pose = chaoticPoses.get(entity.id);
-      if (pose) return { entity, x: pose.x, z: pose.z, yaw: pose.yaw };
+      if (pose) {
+        const groundY = entity.type === 'pedestrian' ? this.roadMask?.getPedestrianGroundY(pose.x, pose.z) : undefined;
+        return { entity, x: pose.x, z: pose.z, yaw: pose.yaw, groundY };
+      }
       const [x, z] = bodyPosition(entity, origin);
-      return { entity, x, z, yaw: -entity.angle * Math.PI / 180 };
+      const groundY = entity.type === 'pedestrian' ? this.roadMask?.getPedestrianGroundY(x, z) : undefined;
+      return { entity, x, z, yaw: -entity.angle * Math.PI / 180, groundY };
     });
     this.agents.update(agentPoses, this.frozen ? 0 : dt);
   }

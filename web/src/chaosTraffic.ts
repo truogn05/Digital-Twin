@@ -26,6 +26,7 @@ const ROAD_BIT = 1;
 const SIDEWALK_BIT = 2;
 const SERVICE_ROAD_BIT = 4;
 const WALKABLE_BIT = 8;
+const MEDIAN_BIT = 16;
 
 /**
  * Lightweight 2D raster mask of drivable asphalt surfaces vs walkable sidewalks/plazas
@@ -69,6 +70,9 @@ export class RoadSurfaceMask {
       if (zone.kind === 'plaza') {
         this.rasterizePolygonWithHoles(zone.polygons, cellSize, WALKABLE_BIT);
       }
+    }
+    for (const median of map.raisedMedians ?? []) {
+      this.rasterizePolygonWithHoles(median.polygons, cellSize, MEDIAN_BIT | WALKABLE_BIT);
     }
   }
 
@@ -155,6 +159,15 @@ export class RoadSurfaceMask {
       this.isWalkableWorld(wx - rx * pad, wz - rz * pad) &&
       this.isWalkableWorld(wx + rx * pad, wz + rz * pad)
     );
+  }
+
+  /** Ground elevation in metres for a pedestrian stepping onto raised sidewalks (0.38m) or medians (0.53m). */
+  getPedestrianGroundY(wx: number, wz: number): number {
+    const bits = this.sampleBits(wx, wz) ?? 0;
+    if (bits & MEDIAN_BIT) return 0.53;
+    if (bits & SIDEWALK_BIT) return 0.38;
+    if (bits & ROAD_BIT) return 0.085;
+    return 0.22;
   }
 
   /**

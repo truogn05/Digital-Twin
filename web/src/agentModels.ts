@@ -38,7 +38,7 @@ const SIT_HIP_WORLD_Y = BENCH_SEAT_TOP_Y + 0.068;
 type Anim = 'static' | 'wheel' | 'leg' | 'seatedLeg' | 'arm';
 type V3 = [number, number, number];
 
-export interface AgentPose { entity: Entity; x: number; z: number; yaw: number }
+export interface AgentPose { entity: Entity; x: number; z: number; yaw: number; groundY?: number }
 
 interface Part {
   geometry: THREE.BufferGeometry;
@@ -50,7 +50,7 @@ interface Part {
 
 interface KindModel { parts: Part[]; nominalLength: number; wheelRadius: number }
 
-interface AnimState { phase: number; wheel: number; seed: number; frame: number }
+interface AnimState { phase: number; wheel: number; seed: number; frame: number; curY?: number }
 
 // ---------------------------------------------------------------- geometry helpers
 
@@ -451,12 +451,31 @@ export class AgentRenderer {
         bob = Math.sin(this.time * 9 + state.seed * Math.PI * 2) * (kind === 'car' ? 0.012 : 0.01) * amp;
       }
 
-      const baseGroundY = sitting
+      const targetGroundY = sitting
         ? SIT_HIP_WORLD_Y - HIP_Y
         : kind === 'pedestrian'
-          ? PED_GROUND_Y
+          ? (pose.groundY ?? PED_GROUND_Y)
           : VEHICLE_GROUND_Y;
-      this.pos.set(pose.x, baseGroundY + bob, pose.z);
+      let finalGroundY = targetGroundY;
+      let stepLift = 0;
+      if (kind === 'pedestrian' && !sitting) {
+        if (state.curY === undefined) {
+          state.curY = targetGroundY;
+        } else {
+          const diff = targetGroundY - state.curY;
+          if (Math.abs(diff) > 0.004) {
+            const blend = dt > 0 ? Math.min(1, dt * 8.5) : 1;
+            state.curY += diff * blend;
+            // Upward step arc when stepping up/down raised curbs (0.38m) or medians (0.53m)
+            const progress = clamp(1 - Math.abs(targetGroundY - state.curY) / 0.32, 0, 1);
+            stepLift = Math.sin(progress * Math.PI) * 0.12;
+          } else {
+            state.curY = targetGroundY;
+          }
+        }
+        finalGroundY = state.curY;
+      }
+      this.pos.set(pose.x, finalGroundY + bob + stepLift, pose.z);
       this.quat.setFromAxisAngle(this.yAxis, pose.yaw);
       this.scl.setScalar(scale);
       this.base.compose(this.pos, this.quat, this.scl);

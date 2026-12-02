@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { FenceSpec, GateSpec, XY } from './types.ts';
 
-const GROUND_Y = 0.14;
+const GROUND_Y = 0.34;
+const GATE_BASE_Y = 0.12;
 const UNIT_BOX = new THREE.BoxGeometry(1, 1, 1).toNonIndexed();
 UNIT_BOX.deleteAttribute('uv');
 
@@ -235,63 +236,213 @@ function buildOpenGateWing(width: number, height: number, side: -1 | 1): THREE.G
   return wing;
 }
 
-function buildParabolGate(gate: GateSpec): THREE.Group {
-  const parabolGroup = new THREE.Group();
-  const archMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.42, metalness: 0.08 });
-  const baseMat = new THREE.MeshStandardMaterial({ color: 0xdbe2ea, roughness: 0.72 });
-  const crimsonMat = new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.5 });
+function buildAccordionGate(width: number, height: number): THREE.Group {
+  // Collapsible stainless-steel scissor-lattice gate (cổng xếp inox dạng kéo) matching real Parabol photo
+  const group = new THREE.Group();
+  const darkMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.35, metalness: 0.65 });
+  const steelMat = new THREE.MeshStandardMaterial({ color: 0xdbe2ea, roughness: 0.28, metalness: 0.72 });
+  const bays = Math.max(4, Math.floor(width / 0.55));
+  const bayW = width / bays;
+  const diagLen = Math.hypot(bayW, height * 0.82);
+  const diagAngle = Math.atan2(height * 0.82, bayW);
 
-  const span = gate.span || 21.5;
+  for (let i = 0; i <= bays; i++) {
+    const z = -width * 0.5 + i * bayW;
+    const post = new THREE.Mesh(new THREE.BoxGeometry(0.06, height, 0.055), i % 2 === 0 ? steelMat : darkMat);
+    post.position.set(0, height * 0.5 + 0.06, z);
+    group.add(post);
+    if (i < bays) {
+      const midZ = z + bayW * 0.5;
+      const d1 = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.04, diagLen), darkMat);
+      d1.position.set(0.02, height * 0.5 + 0.06, midZ);
+      d1.rotation.x = diagAngle;
+      const d2 = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.04, diagLen), steelMat);
+      d2.position.set(-0.02, height * 0.5 + 0.06, midZ);
+      d2.rotation.x = -diagAngle;
+      group.add(d1, d2);
+    }
+  }
+  const topBar = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.075, width), steelMat);
+  topBar.position.set(0, height + 0.06, 0);
+  const botBar = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.06, width), darkMat);
+  botBar.position.set(0, 0.12, 0);
+  group.add(topBar, botBar);
+  return group;
+}
+
+function buildParkingCanopyGate(gate: GateSpec): THREE.Group {
+  // Open-clearance overhead parking entrance gate (NHÀ XE D3–D5): slim columns strictly outside asphalt spur
+  const group = new THREE.Group();
+  const steelMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.4, metalness: 0.6 });
+  const crimsonMat = new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.45 });
+  const roofMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.6 });
+
+  const span = gate.span || 6.2;
   const halfSpan = span * 0.5;
-  const peakH = 12.6;
-  const pts: THREE.Vector3[] = [];
-  const steps = 28;
-  for (let i = 0; i <= steps; i++) {
-    const t = (i / steps) * 2 - 1;
-    const z = t * halfSpan;
-    const y = peakH * (1 - t * t);
-    pts.push(new THREE.Vector3(0, y, z));
-  }
-  const curve = new THREE.CatmullRomCurve3(pts);
-  const mainArch = new THREE.Mesh(new THREE.TubeGeometry(curve, 32, 0.56, 10, false), archMat);
-  const secondArch = new THREE.Mesh(new THREE.TubeGeometry(curve, 32, 0.40, 10, false), archMat);
-  secondArch.position.x = 1.75;
-  secondArch.scale.set(1, 0.89, 0.95);
-  parabolGroup.add(mainArch, secondArch);
+  const clearH = 3.3;
 
-  // Sculpted concrete pedestals & side piers
+  // Slim steel columns strictly outside the vehicle lane edges
   for (const side of [-1, 1] as const) {
-    const footing = new THREE.Mesh(new THREE.BoxGeometry(3.2, 1.35, 1.7), baseMat);
-    footing.position.set(0.85, 0.675, side * halfSpan);
-    const accent = new THREE.Mesh(new THREE.BoxGeometry(3.3, 0.16, 1.78), crimsonMat);
-    accent.position.set(0.85, 1.35, side * halfSpan);
-    parabolGroup.add(footing, accent);
-
-    const wing = buildOpenGateWing(2.6, 2.0, side);
-    wing.position.set(-0.2, 0, side * (halfSpan - 0.9));
-    parabolGroup.add(wing);
+    const col = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.12, clearH, 10), steelMat);
+    col.position.set(0, clearH * 0.5, side * halfSpan);
+    const base = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.25, 0.36), steelMat);
+    base.position.set(0, 0.125, side * halfSpan);
+    group.add(col, base);
   }
 
-  // Horizontal HUST signboard mounted cleanly at portal height
-  const signW = Math.min(11.5, span * 0.56);
-  const signMat = createSignMaterial(gate.signText || 'ĐẠI HỌC BÁCH KHOA HÀ NỘI', '#b91c1c', '#f8fafc');
-  const signBoard = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.95, signW), [
+  // Overhead canopy roof + red fascia signboard ("NHÀ XE D3–D5  (P)") with 3.3m vertical clearance
+  const roof = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.16, span + 0.8), roofMat);
+  roof.position.set(0, clearH + 0.56, 0);
+  const signMat = createSignMaterial(`${gate.signText || 'NHÀ XE D3–D5'}   (P)`, '#b91c1c', '#93c5fd');
+  const fascia = new THREE.Mesh(new THREE.BoxGeometry(2.7, 0.62, span + 0.9), [
     signMat,
     signMat,
-    crimsonMat,
-    crimsonMat,
+    roofMat,
+    roofMat,
     crimsonMat,
     crimsonMat,
   ]);
-  signBoard.position.set(0.85, 5.2, 0);
-  parabolGroup.add(signBoard);
+  fascia.position.set(0, clearH + 0.24, 0);
+  group.add(roof, fascia);
 
-  // Security booth tucked beside south footing
-  const booth = buildGuardBooth(0xb91c1c);
-  booth.position.set(1.6, 0, -(halfSpan - 2.2));
-  parabolGroup.add(booth);
+  return group;
+}
+
+function buildParabolGate(gate: GateSpec): THREE.Group {
+  const parabolGroup = new THREE.Group();
+  const archMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.40, metalness: 0.06 });
+  const trimMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.55 });
+  const pillarMat = new THREE.MeshStandardMaterial({ color: 0xe5e7eb, roughness: 0.45, metalness: 0.25 });
+  const darkMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.4, metalness: 0.5 });
+
+  const span = gate.span || 21.5;
+  const halfSpan = span * 0.5;
+  const scale = Math.min(1.0, span / 18.0);
+  const peakH = Math.max(8.6, 12.6 * scale);
+  const archThickness = Math.max(0.85, 1.25 * scale);
+  const archDepth = Math.max(1.2, 1.75 * scale);
+
+  // Sculptural single white concrete parabolic arch (ExtrudeGeometry matching real Parabol photo)
+  const archShape = new THREE.Shape();
+  const steps = 28;
+  for (let i = 0; i <= steps; i++) {
+    const t = (i / steps) * 2 - 1;
+    const z = t * (halfSpan + archThickness * 0.55);
+    const y = (peakH + archThickness * 0.65) * (1 - t * t);
+    if (i === 0) archShape.moveTo(z, Math.max(0, y));
+    else archShape.lineTo(z, Math.max(0, y));
+  }
+  for (let i = steps; i >= 0; i--) {
+    const t = (i / steps) * 2 - 1;
+    const z = t * (halfSpan - archThickness * 0.55);
+    const y = (peakH - archThickness * 0.55) * (1 - t * t);
+    archShape.lineTo(z, Math.max(0, y));
+  }
+  archShape.closePath();
+
+  const extrudeGeom = new THREE.ExtrudeGeometry(archShape, {
+    depth: archDepth,
+    bevelEnabled: false,
+    curveSegments: 1,
+  });
+  // Rotate so shape X maps to world Z (gate span) and extrude depth maps to world X
+  extrudeGeom.rotateY(Math.PI * 0.5);
+  extrudeGeom.translate(-archDepth * 0.5, 0, 0);
+  const mainArch = new THREE.Mesh(extrudeGeom, archMat);
+  parabolGroup.add(mainArch);
+
+  // Two flat white cantilevered wing canopies (mái hiên phẳng hai bên) + prominent scissor accordion gates
+  const canopyH = 3.55;
+  const canopyW = Math.max(2.6, 3.8 * scale);
+  const centerGapHalf = Math.max(2.2, halfSpan * 0.26);
+  const accWidth = Math.max(2.2, halfSpan - centerGapHalf - 0.55);
+  for (const side of [-1, 1] as const) {
+    const canopy = new THREE.Mesh(new THREE.BoxGeometry(archDepth * 1.12, 0.36, canopyW), archMat);
+    canopy.position.set(0, canopyH, side * (halfSpan + canopyW * 0.45));
+    const flankWall = new THREE.Mesh(new THREE.BoxGeometry(archDepth * 0.92, canopyH, 0.55), trimMat);
+    flankWall.position.set(0, canopyH * 0.5, side * (halfSpan + archThickness * 0.4));
+    parabolGroup.add(canopy, flankWall);
+
+    // Prominent scissor-lattice accordion gate spanning from arch leg to center control bollard
+    const acc = buildAccordionGate(accWidth, 1.72);
+    acc.position.set(0, 0, side * (centerGapHalf + accWidth * 0.5 + 0.15));
+    parabolGroup.add(acc);
+  }
+
+  // Two sleek white/dark control bollards framing the open central passage
+  for (const side of [-1, 1] as const) {
+    const bollard = new THREE.Mesh(new THREE.BoxGeometry(0.32, 1.6, 0.42), pillarMat);
+    bollard.position.set(0, 0.8, side * centerGapHalf);
+    const cap = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.24, 0.46), darkMat);
+    cap.position.set(0, 1.56, side * centerGapHalf);
+    parabolGroup.add(bollard, cap);
+  }
 
   return parabolGroup;
+}
+
+function buildHustMainGate(gate: GateSpec): THREE.Group {
+  // Cổng số 1 Đại Cồ Việt (matching Google Street View photo):
+  // Split-face cream limestone sign wall placed BESIDE the gate (not centered), plus white guard house on opposite flank, NO overhead beam.
+  const group = new THREE.Group();
+  const stoneFrontMat = createLimestoneWallMaterial(true);
+  const stonePlainMat = createLimestoneWallMaterial(false);
+  const curbMat = new THREE.MeshStandardMaterial({ color: 0xb8bec7, roughness: 0.85 });
+  const whiteMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.72 });
+  const roofMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.7 });
+  const glassMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.2, metalness: 0.5 });
+
+  const span = gate.span || 11.5;
+  const halfSpan = span * 0.5;
+
+  // Right flank (+Z): split-face cream limestone sign wall BESIDE the gate opening
+  const wallW = 5.0;
+  const wallH = 2.6;
+  const wallD = 0.58;
+  const signWall = new THREE.Mesh(new THREE.BoxGeometry(wallD, wallH, wallW), [
+    stonePlainMat,
+    stoneFrontMat, // -X faces outward toward Đại Cồ Việt when gate.angle = -PI/2
+    stonePlainMat,
+    stonePlainMat,
+    stonePlainMat,
+    stonePlainMat,
+  ]);
+  // Put text on BOTH +X and -X so it reads clearly from Đại Cồ Việt regardless of orientation
+  signWall.material = [stoneFrontMat, stoneFrontMat, stonePlainMat, stonePlainMat, stonePlainMat, stonePlainMat];
+  signWall.position.set(0, wallH * 0.5, halfSpan + wallW * 0.5 - 0.6);
+  group.add(signWall);
+
+  // Low green shrubs along the front foot of the side limestone wall
+  const bushMat = new THREE.MeshStandardMaterial({ color: 0x4d7c2c, roughness: 0.88 });
+  const bushGeom = new THREE.DodecahedronGeometry(0.36, 1);
+  for (let i = 0; i < 9; i++) {
+    const b = new THREE.Mesh(bushGeom, bushMat);
+    b.position.set(-0.68, 0.36, halfSpan - 0.4 + i * 0.56);
+    b.scale.set(1.0, 0.8, 1.1);
+    group.add(b);
+  }
+
+  // Left flank (-Z): stone pillar + white flat-roof guard house (nhà bảo vệ) matching Street View
+  const leftPillar = new THREE.Mesh(new THREE.BoxGeometry(0.85, 2.8, 0.85), stonePlainMat);
+  leftPillar.position.set(0, 1.4, -halfSpan);
+  const leftCap = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.1, 0.95), curbMat);
+  leftCap.position.set(0, 2.85, -halfSpan);
+  group.add(leftPillar, leftCap);
+
+  const guardHouse = new THREE.Mesh(new THREE.BoxGeometry(3.2, 2.8, 3.8), whiteMat);
+  guardHouse.position.set(0.8, 1.4, -halfSpan - 2.4);
+  const guardRoof = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.22, 4.2), roofMat);
+  guardRoof.position.set(0.8, 2.91, -halfSpan - 2.4);
+  const guardWin = new THREE.Mesh(new THREE.BoxGeometry(3.26, 1.05, 2.1), glassMat);
+  guardWin.position.set(0.8, 1.75, -halfSpan - 2.4);
+  group.add(guardHouse, guardRoof, guardWin);
+
+  // Compact retracted accordion gate beside left pillar
+  const acc = buildAccordionGate(2.4, 1.65);
+  acc.position.set(0, 0, -halfSpan + 1.65);
+  group.add(acc);
+
+  return group;
 }
 
 function buildArchitecturalGate(gate: GateSpec): THREE.Group {
@@ -518,20 +669,37 @@ function buildTranDaiNghiaGate(gate: GateSpec): THREE.Group {
   beacon.position.set(0.06, 1.51, -(wallW * 0.5 + 0.25));
   group.add(cabinet, beacon);
 
-  // 5. Red circular No-Entry sign (biển cấm đi ngược chiều) just behind the sign wall on the campus side
-  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 2.35, 8), curbMat);
-  pole.position.set(-2.1, 1.175, -1.65);
+  // 5. Rounded nose curb of the shortened median island (matching 0.44m raised median) & centered red No-Entry sign
+  const noseX = -10.8;
+  const noseCurb = new THREE.Mesh(new THREE.CylinderGeometry(2.9, 3.0, 0.44, 22), new THREE.MeshStandardMaterial({ color: 0x75808e, roughness: 0.88 }));
+  noseCurb.position.set(noseX, 0.22, 0);
+  const noseRim = new THREE.Mesh(new THREE.CylinderGeometry(2.94, 2.94, 0.08, 22), curbMat);
+  noseRim.position.set(noseX, 0.44, 0);
+  const noseSoil = new THREE.Mesh(new THREE.CylinderGeometry(2.55, 2.55, 0.09, 20), soilMat);
+  noseSoil.position.set(noseX, 0.45, 0);
+  group.add(noseCurb, noseRim, noseSoil);
+
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2;
+    const sb = new THREE.Mesh(bushGeom, bushMats[i % bushMats.length]);
+    sb.position.set(noseX + Math.cos(a) * 1.15, 0.68, Math.sin(a) * 1.15);
+    sb.scale.set(0.95, 0.72, 0.95);
+    group.add(sb);
+  }
+
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 2.55, 8), curbMat);
+  pole.position.set(noseX + 1.35, 0.44 + 1.275, 0);
   const disc = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.32, 0.32, 0.05, 18),
+    new THREE.CylinderGeometry(0.36, 0.36, 0.05, 18),
     new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.45 }),
   );
   disc.rotation.z = Math.PI * 0.5;
-  disc.position.set(-2.1, 2.25, -1.65);
+  disc.position.set(noseX + 1.35, 0.44 + 2.45, 0);
   const whiteBar = new THREE.Mesh(
-    new THREE.BoxGeometry(0.065, 0.11, 0.44),
+    new THREE.BoxGeometry(0.065, 0.12, 0.48),
     new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.4 }),
   );
-  whiteBar.position.set(-2.1, 2.25, -1.65);
+  whiteBar.position.set(noseX + 1.35, 0.44 + 2.45, 0);
   group.add(pole, disc, whiteBar);
 
   return group;
@@ -551,8 +719,12 @@ export function buildGatesGroup(gates: GateSpec[] | undefined, origin: XY): THRE
         ? buildParabolGate(gate)
         : gate.style === 'hust_portal'
           ? buildTranDaiNghiaGate(gate)
-          : buildArchitecturalGate(gate);
-    obj.position.set(gate.x - ox, GROUND_Y, -(gate.y - oy));
+          : gate.style === 'hust_main'
+            ? buildHustMainGate(gate)
+            : gate.style === 'parking_canopy'
+              ? buildParkingCanopyGate(gate)
+              : buildArchitecturalGate(gate);
+    obj.position.set(gate.x - ox, GATE_BASE_Y, -(gate.y - oy));
     obj.rotation.y = gate.angle || 0;
     obj.name = gate.id;
     root.add(obj);
