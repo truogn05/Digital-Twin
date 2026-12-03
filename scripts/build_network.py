@@ -2858,31 +2858,38 @@ def build_visual_net():
         patch = ET.Element("edges")
         for edge in visual_imported.getEdges():
             sid = source_id(edge)
-            if sid == CLOSED_GATE_WAY:
-                out = ET.SubElement(patch, "edge", id=edge.getID())
-                for lane in edge.getLanes():
-                    permissions = set(lane.getPermissions())
-                    if permissions == {"pedestrian"}:
-                        ET.SubElement(out, "lane", index=str(lane.getIndex()), allow="pedestrian")
+            ename = edge.getName() or ""
+            is_tdn = ename == "Phố Trần Đại Nghĩa"
+            is_ktx_leg = sid == CLOSED_GATE_WAY
+            needs_access = is_ktx_leg or (sid in KTX_PATHS) or (sid == "1460717681") or (sid == "472431975" and edge.getID().startswith("-"))
+            if not (needs_access or is_tdn):
+                continue
+            out = ET.SubElement(patch, "edge", id=edge.getID())
+            has_sidewalk = any(set(lane.getPermissions()) == {"pedestrian"} for lane in edge.getLanes())
+            for lane in edge.getLanes():
+                permissions = set(lane.getPermissions())
+                is_ped = permissions == {"pedestrian"}
+                lane_attrs = {"index": str(lane.getIndex())}
+                # Widen visual Phố Trần Đại Nghĩa (4.2m veh / 3.6m sw) & East KTX leg (3.8m veh / 3.0m sw)
+                if is_tdn:
+                    lane_attrs["width"] = "3.6" if is_ped else "4.2"
+                elif is_ktx_leg:
+                    lane_attrs["width"] = "3.0" if is_ped else "3.8"
+
+                if is_ktx_leg:
+                    if is_ped:
+                        lane_attrs["allow"] = "pedestrian"
                     else:
                         permissions |= {"passenger", "delivery"}
-                        ET.SubElement(out, "lane", index=str(lane.getIndex()), allow=" ".join(sorted(permissions)))
-            if sid in KTX_PATHS:
-                out = ET.SubElement(patch, "edge", id=edge.getID())
-                has_sidewalk = any(set(lane.getPermissions()) == {"pedestrian"} for lane in edge.getLanes())
-                for lane in edge.getLanes():
-                    permissions = set(lane.getPermissions())
-                    if permissions == {"pedestrian"}:
-                        ET.SubElement(out, "lane", index=str(lane.getIndex()), allow="pedestrian")
-                    else:
-                        ET.SubElement(out, "lane", index=str(lane.getIndex()), allow="motorcycle" if has_sidewalk else "motorcycle pedestrian")
-            if sid == "1460717681" or (sid == "472431975" and edge.getID().startswith("-")):
-                out = ET.SubElement(patch, "edge", id=edge.getID())
-                for lane in edge.getLanes():
-                    permissions = lane.getPermissions() - SUMO_VEHICLE_CLASSES_DEPRECATED - {"passenger", "private", "taxi", "bus", "coach", "truck", "trailer", "delivery", "evehicle"}
+                        lane_attrs["allow"] = " ".join(sorted(permissions))
+                elif sid in KTX_PATHS:
+                    lane_attrs["allow"] = "pedestrian" if is_ped else ("motorcycle" if has_sidewalk else "motorcycle pedestrian")
+                elif sid == "1460717681" or (sid == "472431975" and edge.getID().startswith("-")):
+                    perms = lane.getPermissions() - SUMO_VEHICLE_CLASSES_DEPRECATED - {"passenger", "private", "taxi", "bus", "coach", "truck", "trailer", "delivery", "evehicle"}
                     if sid == "472431975":
-                        permissions &= {"pedestrian", "bicycle", "motorcycle", "moped"}
-                    ET.SubElement(out, "lane", index=str(lane.getIndex()), allow=" ".join(sorted(permissions)))
+                        perms &= {"pedestrian", "bicycle", "motorcycle", "moped"}
+                    lane_attrs["allow"] = " ".join(sorted(perms))
+                ET.SubElement(out, "lane", **lane_attrs)
         xml_write(temp / "visual.access.edg.xml", patch)
         connection_patch = ET.Element("connections")
         for connection in ET.parse(temp / "visual.import.net.xml").getroot().findall("connection"):
@@ -3691,16 +3698,36 @@ def export_map(net):
             data["buildings"].append(obj)
             coverage.append(geometry)
     all_buildings_union = unary_union(coverage)
-    # Expand raised tiled sidewalk across the entire D3 front plaza (between D3 facade & Đường đôi Bách khoa),
-    # subtracting D3's exact building footprint and roadway while keeping trees/benches intact with planter pits!
+    # 1. Expand raised tiled sidewalk across the entire D3 front plaza (between D3 facade & Đường đôi Bách khoa),
+    #    subtracting D3's exact building footprint and roadway while keeping trees/benches intact with planter pits!
     d3_front_apron = (
         box(356.5, 582.4, 431.4, 599.8)
         .difference(all_buildings_union)
         .difference(surf_map["road"])
         .difference(D3_PARKING_DRIVEWAY_CUT)
     )
-    if not d3_front_apron.is_empty:
-        surf_map["sidewalk"] = unary_union([surf_map["sidewalk"], d3_front_apron]).buffer(0)
+    # 2. Flush-fill all 4 recessed empty gaps along Phố Trần Đại Nghĩa so sidewalks meet the HUST iron fence (West)
+    #    and KTX B8 / Highlands Coffee / ADCBook / KTX B7bis buildings (East) seamlessly with zero sunken gap!
+    tdn_west_flush = (
+        box(442.0, 530.0, 462.0, 740.0)
+        .difference(hust_campus)
+        .difference(all_buildings_union)
+        .difference(surf_map["road"])
+        .difference(D3_PARKING_DRIVEWAY_CUT)
+    )
+    tdn_east_flush = (
+        unary_union([
+            box(456.0, 612.0, 474.2, 740.0),
+            box(456.0, 530.0, 473.8, 602.0),
+            box(460.0, 598.0, 473.2, 623.5),
+        ])
+        .difference(hust_campus)
+        .difference(all_buildings_union)
+        .difference(surf_map["road"])
+    )
+    extra_sidewalks = [g for g in (d3_front_apron, tdn_west_flush, tdn_east_flush) if not g.is_empty]
+    if extra_sidewalks:
+        surf_map["sidewalk"] = unary_union([surf_map["sidewalk"], *extra_sidewalks]).buffer(0)
         data["surfaces"] = []
         for kind, geometry in surf_map.items():
             for rings in polygons(set_precision(geometry, .000001), minimum_area=1e-9, precision=6):

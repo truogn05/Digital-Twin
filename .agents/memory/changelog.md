@@ -15,6 +15,21 @@
 
 ---
 
+## [2026-12-03 09:15] Mở rộng Phố Trần Đại Nghĩa & nhánh Đông KTX, lấp kín 4 dải vỉa hè sát hàng rào ĐHBK và mặt tiền các tòa nhà phía Đông
+- **Yêu cầu / Nguyên nhân**: Người dùng gửi ảnh nhìn từ trên xuống ngã tư Trần Đại Nghĩa chỉ rõ 4 dải khoảng trống trắng thụt xuống nằm giữa vỉa hè với hàng rào ĐHBK (phía Tây) và các tòa nhà KTX/Highlands/ADCBook (phía Đông), yêu cầu đưa vỉa hè sát vào khu nhà/hàng rào, làm rộng vỉa hè và mở rộng thêm mặt đường đi.
+- **Files & Vùng đã sửa**:
+  - `scripts/build_network.py` (`build_visual_net`, `export_map`, L2858-L2900 & L3700-L3738):
+    - Mở rộng mặt đường hiển thị trong `build_visual_net()` (giữ nguyên hoàn toàn `pilot.net.xml`, `pilot.routes.json` và `networkId`): **Phố Trần Đại Nghĩa** từ `3.2m/làn` → **`4.2m/làn` (mặt đường `8.4m`)** & vỉa hè `2.0m` → **`3.6m`**; **nhánh Đông KTX (`37731470`)** từ `3.2m` → **`3.8m/làn` (`7.6m`)** & vỉa hè `2.0m` → **`3.0m`** — tự động đồng bộ toàn bộ vạch qua đường zebra, vạch dừng, mũi tên và vị trí các cột đèn tín hiệu lên đúng bó vỉa mới.
+    - Lấp kín bằng vỉa hè lát gạch nâng `0.38m` cả 4 dải thụt rỗng quanh ngã tư TĐN (`tdn_west_flush` sát khít hàng rào sắt ĐHBK `hust_campus` phía Tây; `tdn_east_flush` sát khít mặt tiền KTX B8, Highlands Coffee, ADCBook, KTX B7bis phía Đông).
+  - `web/src/streetscape.ts` (`buildSidewalkDetailsGroup`): tránh cắm cột đèn đường ở mép sau sát hàng rào/tường nhà của dải vỉa hè TĐN rộng mới, chỉ giữ cột đèn đúng mép bó vỉa sát lòng đường.
+  - `web/public/map.json`, `web/dist/map.json`: xuất lại từ `export_map(net)` và build lại `web/dist/`.
+  - `tests/test_surfaces.py`: bổ sung `test_tdn_widened_road_and_flush_sidewalks_to_fence_and_buildings`.
+- **Kiểm chứng**:
+  - `python -m unittest discover -s tests -p "test_surfaces.py" -v` → PASS (9/9).
+  - `node --test web/src/streetController.test.ts web/src/buildings.test.ts web/src/camera.test.ts web/src/trafficLights.test.ts web/src/streetscape.test.ts web/src/campusStructures.test.ts` → PASS (28/28).
+  - `npm --prefix web run build` → PASS (`tsc --noEmit && vite build`).
+- **Ảnh hưởng / Lưu ý cho phiên sau**: Nhấn `Ctrl + F5` trên trình duyệt để nạp `map.json` và bundle mới.
+
 ## [2026-12-03 09:06] Nâng lát gạch toàn bộ sân trước D3 & tỉa thưa 1/2 cây, bỏ khối thừa ĐN D3-5, chuyển cầu thang góc D35–D5 sang ĐB D5, tường thang đặc không kính + collider lan can thang, thêm sảnh bậc thềm nhô ra giữa D5
 - **Yêu cầu / Nguyên nhân**: Người dùng gửi 5 ảnh chụp 3D yêu cầu 5 điều chỉnh cụ thể: (1) bỏ khối phòng tầng 1 thừa nhô ra góc ĐN D3-5; (2) nâng và lát gạch vỉa hè toàn bộ sân trước nhà D3, chỉ chừa ô vuông trồng cây và giảm một nửa số cây hàng trước D3; (3) cầu thang bộ xây tường ngoài đặc kín (không lắp kính nhìn xuyên), phía hành lang dùng lan can đỏ thay vì tường kín, và bổ sung collider cho lan can giữa vế thang để không bị rơi; (4) thay vị trí cầu thang góc D35–D5 cũ (bị đánh X) thành phòng học và dời cầu thang sang góc ĐB nhà D5 (nhìn từ hành lang D3 sang thấy rõ); (5) thêm bậc thềm nhô ra chính giữa mặt Bắc nhà D5 giống D3 nhưng không thông ra mặt sau.
 - **Files & Vùng đã sửa**:

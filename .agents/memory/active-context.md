@@ -2,17 +2,14 @@
 
 > **Đọc file này đầu tiên ở mọi phiên làm việc** (giữ ngắn < 80 dòng). Cập nhật sau mỗi lần hoàn thành sửa đổi bằng skill `context-sync`.
 
-- **Cập nhật lần cuối**: 2026-12-03 09:06 (+07:00)
-- **Nhánh / Commit gần nhất trước phiên này**: `90f4a43` (`2026-12-03`: *fix: cắt bỏ vỉa hè chắn lối vào nhà xe D3-D5 và uốn cong vỉa hè về bậc góc D3 và trụ cổng TĐN*)
+- **Cập nhật lần cuối**: 2026-12-03 09:15 (+07:00)
+- **Nhánh / Commit gần nhất trước phiên này**: `f9a8717` (`2026-12-03`: *fix: lát vỉa hè sân trước D3 và tỉa thưa cây, bỏ khối thừa D3-5, dời cầu thang D35-D5, tường thang kín không kính và thêm bậc thềm giữa D5*)
 
 ## 1. Lần cuối đã làm gì
-- Hoàn thành 5 chỉnh sửa lớn theo 5 ảnh chụp 3D của người dùng:
-  1. **Sân trước `D3` (`scripts/build_network.py`, `web/public/map.json`, `benches.ts`, `streetscape.ts`, `streetWorld.ts`)**: nâng và lát gạch toàn bộ khu sân trước `D3` thành vỉa hè liền khối, tỉa thưa 1/2 hàng cây (còn lại các ô bồn cây đá vuông quanh gốc), nâng ghế đá trên vùng vỉa hè mới lên `0.38m`.
-  2. **Bỏ khối thừa góc ĐN `D3-5`**: cắt gọn phòng tầng 1 phía Đông `D3-5` khít trong biên giật cấp của tòa nhà (không nhô ra ngoài).
-  3. **Buồng cầu thang kín không kính + lan can đỏ + collider chống rơi**: toàn bộ tường ngoài 5 buồng thang là tường trắng đặc kín, phía hành lang lắp lan can đỏ an toàn kèm collider, và thêm collider cho tay vịn giữa 2 vế thang.
-  4. **Dời cầu thang góc `D35–D5`**: thay chỗ cầu thang cũ (góc ĐN `D3-5`) thành phòng học chữ nhật và đặt cầu thang mới ở góc ĐB `D5` mở hướng Bắc ra hành lang (nhìn thẳng từ `D3` sang thấy rõ).
-  5. **Bậc thềm nhô ra giữa `D5`**: thêm sảnh 5 bậc 3 phía + mái đua + 2 cột tròn mặt Bắc `D5` (không thông ra mặt sau).
-- Kiểm chứng: `test_surfaces.py` (8/8 PASS), frontend unit tests (28/28 PASS), `npm --prefix web run build` PASS. Đã commit theo yêu cầu người dùng.
+- Mở rộng mặt đường hiển thị & đưa 4 cánh vỉa hè ngã tư Trần Đại Nghĩa sát khít vào hàng rào ĐHBK (phía Tây) và mặt tiền dãy nhà KTX B8 / Highlands Coffee / ADCBook / KTX B7bis (phía Đông):
+  - `scripts/build_network.py` (`build_visual_net`): mở rộng làn hiển thị Phố Trần Đại Nghĩa lên `4.2m/làn` (lòng đường `8.4m`) + vỉa hè `3.6m`, nhánh Đông KTX lên `3.8m/làn` (`7.6m`) + vỉa hè `3.0m` (tự động đồng bộ zebra, vạch dừng và cột đèn TĐN; giữ nguyên `pilot.net.xml` & `networkId`).
+  - `scripts/build_network.py` (`export_map`): bổ sung `tdn_west_flush` & `tdn_east_flush` xóa hoàn toàn 4 dải thụt rỗng giữa vỉa hè với hàng rào/nhà; `web/src/streetscape.ts` giữ đèn đường đúng mép bó vỉa sát lòng đường.
+- Kiểm chứng: `test_surfaces.py` (9/9 PASS), frontend unit tests (28/28 PASS), `npm --prefix web run build` PASS. Đã commit theo yêu cầu người dùng.
 
 ## 2. Trạng thái hiện tại của dự án
 - **Backend (`simulation.py`, `run.py`, `scripts/build_network.py`)**: 4 kịch bản (`normal`, `morning`, `noon`, `afternoon`), chuyển tiếp mượt 24s, điều tiết phát sinh xe TĐN, điều khiển đèn TĐN 3 chế độ (`fixed`, `adaptive`, `manual`), SUMO SL2015 sublane (`lateral-resolution="0.64"`), 30 ghế đá / 90 `dwellPoints`, `roadMarkings` (286 lines, 50 arrows — 0 mũi tên & 0 vạch dừng trong trường), `fences` (28), `gates` (7) trong `map.json`.

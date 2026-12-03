@@ -100,6 +100,16 @@ class SurfaceTests(unittest.TestCase):
         self.assertTrue(self.surfaces["sidewalk"].covers(Point(449.0, 596.0)))
         self.assertTrue(self.surfaces["sidewalk"].covers(Point(450.29, 599.27)))
 
+    def test_tdn_widened_road_and_flush_sidewalks_to_fence_and_buildings(self):
+        # Widened Phố Trần Đại Nghĩa road (~8.4m carriageway at Y=635)
+        self.assertTrue(self.surfaces["road"].covers(Point(455.3, 635.0)))
+        self.assertTrue(self.surfaces["road"].covers(Point(463.0, 635.0)))
+        # Flush sidewalks fill the former empty gaps right up to HUST fence (West) & KTX/Highlands (East)
+        self.assertTrue(self.surfaces["sidewalk"].covers(Point(451.0, 635.0)))
+        self.assertTrue(self.surfaces["sidewalk"].covers(Point(470.5, 635.0)))
+        self.assertTrue(self.surfaces["sidewalk"].covers(Point(450.5, 588.0)))
+        self.assertTrue(self.surfaces["sidewalk"].covers(Point(470.5, 588.0)))
+
     def test_active_crosswalks_sit_on_continuous_road_asphalt(self):
         crosswalks = self.data.get("crosswalks", [])
         self.assertTrue(crosswalks)
