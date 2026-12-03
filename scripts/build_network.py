@@ -2420,6 +2420,58 @@ def lane_kind(lane, original_sidewalks, suppress_internal_crossings=False, activ
     return "sidewalk" if lane.getID() in original_sidewalks or lane.getPermissions() == {"pedestrian"} else "road"
 
 
+# Intentional curb-cut opening across the D3-D5 parking lot driveway mouth (South side of Đường đôi Bách khoa),
+# paired with curved sidewalk aprons hugging D3's East edge (to NE steps) and Cổng TĐN's South pillar/fence.
+D3_PARKING_DRIVEWAY_CUT = box(431.8, 596.2, 447.8, 600.6)
+
+
+def _shape_d3_parking_sidewalk(surf_map):
+    """Carve out the raised sidewalk across Nhà xe D3-D5 driveway and add curved flank aprons."""
+    sidewalk = surf_map["sidewalk"]
+    road = surf_map["road"]
+
+    # 1. Remove raised sidewalk across the parking driveway mouth (X in [431.8, 447.8])
+    sidewalk_cut = sidewalk.difference(D3_PARKING_DRIVEWAY_CUT)
+
+    # 2. West curved sidewalk apron: rounds smoothly South off Đường đôi Bách khoa (~X=431.5)
+    #    past the East side of tree (428.23, 592.47) down to D3's NE corner steps (429.13, 582.6).
+    west_curve_line = LineString([
+        (428.5, 598.77),
+        (430.4, 598.74),
+        (431.4, 598.42),
+        (431.85, 597.72),
+        (431.75, 596.55),
+        (431.25, 594.60),
+        (430.75, 592.10),
+        (430.35, 588.80),
+        (430.05, 585.40),
+        (429.95, 583.10),
+    ])
+    west_apron = west_curve_line.buffer(1.0, cap_style=2, join_style=1, quad_segs=10)
+
+    # 3. East curved sidewalk apron: curves cleanly from Cổng TĐN South sidewalk (~X=448.2)
+    #    past the South limestone pillar (448.79, 597.57) along the iron fence start (449.99, 594.23).
+    east_curve_line = LineString([
+        (451.2, 598.77),
+        (449.4, 598.68),
+        (448.65, 598.10),
+        (448.60, 597.10),
+        (449.00, 595.60),
+        (449.55, 594.25),
+    ])
+    east_apron = east_curve_line.buffer(1.0, cap_style=2, join_style=1, quad_segs=10)
+
+    # Keep aprons strictly behind the South carriageway curb (do not intrude onto main road lanes)
+    new_sidewalk = unary_union([sidewalk_cut, west_apron.difference(road), east_apron.difference(road)]).buffer(0)
+
+    # Fill the removed driveway mouth with flush road asphalt connecting Đường đôi directly to the parking lot
+    driveway_asphalt = box(431.2, 597.2, 448.4, 600.4).difference(new_sidewalk)
+    new_road = unary_union([road, driveway_asphalt]).buffer(0)
+
+    surf_map["sidewalk"] = new_sidewalk
+    surf_map["road"] = new_road
+
+
 def surface_geometries(net, original_sidewalks, suppress_internal_crossings=False, active_crossing_ids=None):
     parts = {"road": [], "sidewalk": [], "crossing": []}
     active_crossing_asphalt = []
@@ -3456,6 +3508,7 @@ def export_map(net):
     # Shorten the median strip behind Cong TDN (x=437.5..453.0) and fill the 10.8m2 gap right in front of the gate
     tdn_crossover = box(437.5, 602.0, 453.2, 610.2).difference(Point(437.5, 606.1).buffer(3.0))
     surf_map["road"] = unary_union([surf_map["road"], tdn_crossover.difference(surf_map["sidewalk"])])
+    _shape_d3_parking_sidewalk(surf_map)
     data["raisedMedians"] = []
     road_pieces = [surf_map["road"]] if surf_map["road"].geom_type == "Polygon" else list(getattr(surf_map["road"], "geoms", []))
     for rp in road_pieces:

@@ -6,6 +6,7 @@ from shapely.geometry import LineString, Point, Polygon
 from shapely.ops import unary_union
 
 from scripts.build_network import (
+    D3_PARKING_DRIVEWAY_CUT,
     ROOT,
     _select_visual_crosswalks,
     attach_crossing_edges,
@@ -82,8 +83,21 @@ class SurfaceTests(unittest.TestCase):
                         active_crossing_ids=self.active_crossing_ids,
                     )
                 expected = buffer_lane(lane.getShape(), lane.getWidth())
+                if kind == "sidewalk":
+                    expected = expected.difference(D3_PARKING_DRIVEWAY_CUT)
                 missing = expected.difference(self.tolerant_surfaces[kind])
                 self.assertLess(missing.area, 1e-6, lane.getID())
+
+    def test_d3_parking_driveway_curb_cut_and_curved_sidewalk_aprons(self):
+        # Driveway mouth across Nhà xe D3-D5 entrance must be flush road (no raised sidewalk)
+        self.assertFalse(self.surfaces["sidewalk"].covers(Point(438.2, 598.8)))
+        self.assertTrue(self.surfaces["road"].covers(Point(438.2, 598.8)))
+        # West curved sidewalk apron leads smoothly South toward D3 NE corner steps
+        self.assertTrue(self.surfaces["sidewalk"].covers(Point(430.8, 592.0)))
+        self.assertTrue(self.surfaces["sidewalk"].covers(Point(430.0, 585.0)))
+        # East curved sidewalk apron wraps cleanly past Cổng TĐN South pillar toward fence
+        self.assertTrue(self.surfaces["sidewalk"].covers(Point(449.0, 596.0)))
+        self.assertTrue(self.surfaces["sidewalk"].covers(Point(450.29, 599.27)))
 
     def test_active_crosswalks_sit_on_continuous_road_asphalt(self):
         crosswalks = self.data.get("crosswalks", [])
@@ -104,7 +118,7 @@ class SurfaceTests(unittest.TestCase):
             for lane in edge.getLanes():
                 points = lane.getShape()
                 if len(points) >= 3:
-                    expected = Polygon(points).buffer(0)
+                    expected = Polygon(points).buffer(0).difference(D3_PARKING_DRIVEWAY_CUT)
                     self.assertLess(expected.difference(self.tolerant_surfaces["sidewalk"]).area, 1e-6, lane.getID())
 
 

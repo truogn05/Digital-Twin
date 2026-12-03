@@ -15,6 +15,20 @@
 
 ---
 
+## [2026-12-03 08:29] Cắt bỏ vỉa hè chắn lối vào Nhà xe D3–D5 & uốn cong 2 cánh vỉa hè về bậc góc ĐB D3 và trụ Nam Cổng TĐN
+- **Yêu cầu / Nguyên nhân**: Người dùng gửi ảnh Chế độ đường phố đánh dấu X đoạn vỉa hè chắn ngang cửa vào Nhà xe D3–D5 và vẽ 2 đường cong uốn vỉa hè: một nhánh bo tròn dẫn thẳng về bậc thềm góc ĐB nhà D3, một nhánh bo gọn quanh trụ đá Nam Cổng Trần Đại Nghĩa về đầu hàng rào sắt.
+- **Files & Vùng đã sửa**:
+  - `scripts/build_network.py` (`D3_PARKING_DRIVEWAY_CUT`, `_shape_d3_parking_sidewalk`, `export_map`, L2423-L2476 & L3508):
+    - Cắt bỏ đoạn vỉa hè nâng `0.38m` chắn ngang cửa vào Nhà xe D3–D5 (`X ∈ [431.8, 447.8]`) và trải nhựa mặt đường phẳng (`Y = 0.08m`) nối thông trực tiếp Đường đôi Bách khoa vào lối xe.
+    - Thêm **cánh vỉa hè cong phía Tây** (`west_apron`, rộng `2.0m`) bo tròn mượt từ vỉa hè Đường đôi (`X ≈ 431.5`), men sát phía Đông gốc cây `(428.23, 592.47)` chạy thẳng xuống bậc thềm góc ĐB tòa `D3` (`429.95, 583.10`).
+    - Thêm **cánh vỉa hè cong phía Đông** (`east_apron`, rộng `2.0m`) bo gọn từ vỉa hè Cổng TĐN quanh trụ đá Nam `(448.79, 597.57)` xuống đầu hàng rào sắt `(449.55, 594.25)` (giữ nguyên điểm spawn bên trái Cổng TĐN trên vỉa hè).
+  - `web/public/map.json`, `web/dist/map.json`: xuất lại từ `export_map(net)` giữ nguyên `networkId` và mạng SUMO.
+  - `tests/test_surfaces.py`: loại trừ vùng cắt cửa xe `D3_PARKING_DRIVEWAY_CUT` khỏi đối chiếu làn vỉa hè thô và thêm `test_d3_parking_driveway_curb_cut_and_curved_sidewalk_aprons`.
+- **Kiểm chứng**:
+  - `python -m unittest discover -s tests -p "test_surfaces.py" -v` → PASS (8/8).
+  - `node --test web/src/streetController.test.ts web/src/buildings.test.ts web/src/camera.test.ts web/src/trafficLights.test.ts web/src/streetscape.test.ts web/src/campusStructures.test.ts` → PASS (28/28).
+- **Ảnh hưởng / Lưu ý cho phiên sau**: Đèn đường, thùng rác (`streetscape.ts`) và vật lý Chế độ đường phố (`streetWorld.ts`) tự động thích ứng theo polygon vỉa hè mới trong `map.json`. Nhấn `Ctrl + F5` để tải `map.json` mới.
+
 ## [2026-12-03 08:17] Nối liền bậc thềm giữa D3, chặn xuyên bục cao, thông hành lang D3↔D3-5 tầng 1–5, kéo dài thềm D3-5 đến 2 cột & thêm phòng tầng 1 che góc nhìn TĐN
 - **Yêu cầu / Nguyên nhân**: Người dùng gửi 3 ảnh Chế độ đường phố yêu cầu: (1) xóa khoảng hở tại bậc thềm nhô ra giữa D3; (2) chặn tuyệt đối nhân vật đi xuyên vào các bục/nền cao hơn tầm bước mà không phải bậc thang; (3) bảo đảm hành lang D3 thông thẳng sang hành lang D3-5; (4) kéo dài bậc thềm tầng 1 D3-5 chạm tới hàng 2 cột tròn và thêm phòng kín phía bên trái (phía Đông) tầng 1 D3-5 để không nhìn xuyên ra hàng rào/phố Trần Đại Nghĩa.
 - **Files & Vùng đã sửa**:

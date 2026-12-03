@@ -2,16 +2,14 @@
 
 > **Đọc file này đầu tiên ở mọi phiên làm việc** (giữ ngắn < 80 dòng). Cập nhật sau mỗi lần hoàn thành sửa đổi bằng skill `context-sync`.
 
-- **Cập nhật lần cuối**: 2026-12-03 08:17 (+07:00)
-- **Nhánh / Commit gần nhất trước phiên này**: `948380d` (`2026-12-03`: *fix: chuẩn hóa phòng học hình chữ nhật thông hành lang cụm D, khoét lỗ sàn và xây tường che kín 5 buồng cầu thang*)
+- **Cập nhật lần cuối**: 2026-12-03 08:29 (+07:00)
+- **Nhánh / Commit gần nhất trước phiên này**: `fa7b99e` (`2026-12-03`: *fix: nối liền bậc thềm giữa D3, chặn xuyên bục cao, thông hành lang D3-D35 và thêm phòng tầng 1 D3-5*)
 
 ## 1. Lần cuối đã làm gì
-- Hoàn thiện 4 tinh chỉnh kiến trúc & vật lý Chế độ đường phố theo 3 ảnh chụp thực tế của người dùng:
-  - **Nối liền bậc thềm giữa `D3`** (`backOverlap = 0.70m`) xóa hoàn toàn khe hở giữa sảnh nhô ra và nền tầng 1 D3.
-  - **Chặn xuyên bục/nền cao (`StreetWorld.isBlockedByRaisedSlab` + `StreetController.update`)**: chặn mọi trường hợp đi xuyên vào bục/nền cao hơn `MAX_STEP_UP` không có bậc thang (trượt mép + `bump_wall`; vẫn nhảy `Space` lên được).
-  - **Thông hành lang `D3 ↔ D3-5` toàn bộ tầng 1–5**: mở rộng lối nối `2.8m` (`X ∈ [413.4, 416.2]`), bỏ cột trang trí chắn miệng nối, căn khít thềm Bắc tầng 1 `D3-5` nối liền `D3`.
-  - **Tầng 1 `D3-5`**: kéo dài bậc thềm Nam (`6.8m`) chạm hàng 2 cột tròn và thêm **phòng kín tầng 1 phía Đông Nam** (tường trắng + cửa sổ kính khung trắng + collider) che kín góc nhìn xuyên ra phố Trần Đại Nghĩa.
-- Kiểm chứng: 28/28 unit test PASS và build sạch `web/dist/`. Đã commit lên nhánh hiện tại theo yêu cầu người dùng.
+- Cắt bỏ đoạn vỉa hè chắn ngang lối vào Nhà xe D3–D5 và tạo 2 cánh vỉa hè bo cong theo đúng nét vẽ của người dùng trong `scripts/build_network.py` (`D3_PARKING_DRIVEWAY_CUT`, `_shape_d3_parking_sidewalk`):
+  - Cắt vỉa hè nâng tại miệng lối xe (`X ∈ [431.8, 447.8]`) thay bằng mặt đường nhựa phẳng nối thẳng Đường đôi Bách khoa vào Nhà xe D3–D5.
+  - Bo cong cánh vỉa hè Tây từ `X ≈ 431.5` men bên Đông gốc cây `(428.23, 592.47)` xuống bậc thềm góc ĐB `D3`; bo cong cánh vỉa hè Đông quanh trụ Nam Cổng TĐN xuống đầu hàng rào sắt (giữ nguyên điểm spawn bên trái Cổng TĐN).
+- Xuất lại `web/public/map.json` & `web/dist/map.json` (giữ nguyên `networkId`). Kiểm chứng: `test_surfaces.py` (8/8 PASS) và 28/28 unit test frontend PASS. Đã commit theo yêu cầu người dùng.
 
 ## 2. Trạng thái hiện tại của dự án
 - **Backend (`simulation.py`, `run.py`, `scripts/build_network.py`)**: 4 kịch bản (`normal`, `morning`, `noon`, `afternoon`), chuyển tiếp mượt 24s, điều tiết phát sinh xe TĐN, điều khiển đèn TĐN 3 chế độ (`fixed`, `adaptive`, `manual`), SUMO SL2015 sublane (`lateral-resolution="0.64"`), 30 ghế đá / 90 `dwellPoints`, `roadMarkings` (286 lines, 50 arrows — 0 mũi tên & 0 vạch dừng trong trường), `fences` (28), `gates` (7) trong `map.json`.
