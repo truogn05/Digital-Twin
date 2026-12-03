@@ -348,6 +348,14 @@ test('D-cluster buildings have unobstructed straight corridors, cut-out stairwel
   const eastRailX = controller.getState().x + ox;
   assert.ok(eastRailX < 428.95, `expected short East-end red railing to block Floor 2 drop-off, mapX=${eastRailX}`);
 
+  // Verify D3 NW balcony West-face railing at X=357.12 blocks walking off West end on Floor 2
+  controller.teleport(358.8 - ox, floor2Y, -(584.5 - oy), Math.PI / 2); // face West (-X)
+  controller.setCameraAngles(Math.PI / 2, 0.24);
+  controller.setMoveInput(1, 0, false);
+  for (let i = 0; i < 60; i++) controller.update(0.02);
+  const westRailX = controller.getState().x + ox;
+  assert.ok(westRailX > 357.12, `expected D3 NW West-face red railing to block Floor 2 drop-off, mapX=${westRailX}`);
+
   // 4. Walking from ground into elevated D3 podium away from steps is blocked cleanly (no clipping inside slab!)
   const outsideX = 403.0 - ox; // east of D3 front steps, where podium is sheer 1.19m high
   const outsideZ = -(584.2 - oy);

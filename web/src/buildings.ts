@@ -634,6 +634,8 @@ interface StairwellSpec {
   shaftW: number;
   shaftD: number;
   startAtGround?: boolean;
+  corridorSideWall?: boolean; // solid opaque white wall on corridor side instead of red railing
+  flipFlights?: boolean;      // swap lower/upper flight lanes so lower flight ascends on the right-hand side
   buildingName: string;
 }
 
@@ -717,6 +719,8 @@ function computeDClusterPlan(nameKey: string, outerXY: XY[], bbox: MapBBox): DCl
         ny: 1,
         shaftW: 9.2,
         shaftD: 3.40,
+        corridorSideWall: true, // solid white wall enclosing stairwell on corridor side (no red railing bars)
+        flipFlights: true,      // ascend on right-hand side (+Z / -n) when entering to climb East
         buildingName: 'D3',
       };
       return { classroomCoresXY: [westCore, eastCore], stairwells: [neStair] };
@@ -913,69 +917,101 @@ function addEnclosedSwitchbackStairwell(
     );
   }
 
-  // 3. Corridor-facing side (-n): CRIMSON-RED SAFETY RAILING alongside the cut-out shaft + WIDE OPEN DOORWAY at entry landing!
+  // 3. Corridor-facing side (-n): either solid opaque white wall (D3) or crimson-red safety railing + WIDE OPEN DOORWAY at entry landing!
   const corrWallOffset = -(halfD - wallT * 0.5);
   const shieldStart = entryEnd;
   const shieldLen = Math.max(0.5, midEnd - shieldStart);
   const shieldMidAlong = (shieldStart + midEnd) * 0.5;
   const doorMidAlong = (entryStart + entryEnd) * 0.5;
-  for (let f = 0; f < floors; f++) {
-    const floorY = BASE_Y + (f === 0 ? (spec.startAtGround ? 0.08 : 0.85) : f * floorH + 0.16);
-    const fTop = BASE_Y + (f + 1) * floorH;
-    // Structural white pier separating open doorway from red-railing stairwell opening
+  if (spec.corridorSideWall) {
+    // Solid opaque white wall shielding the stairwell flights along the corridor
     buckets.hustWhiteMass.push(
       makeBox(
-        shaftCx + tx * shieldStart + nx * corrWallOffset,
-        BASE_Y + f * floorH + floorH * 0.5,
-        shaftCz + tz * shieldStart + nz * corrWallOffset,
-        0.24,
-        floorH,
-        0.24,
-        tx,
-        tz,
-      ),
-    );
-    // Clean overhead beam spanning corridor-facing side
-    buckets.hustWhiteMass.push(
-      makeBox(
-        shaftCx + tx * 0 + nx * corrWallOffset,
-        fTop - 0.18,
-        shaftCz + tz * 0 + nz * corrWallOffset,
-        spec.shaftW,
-        0.36,
+        shaftCx + tx * shieldMidAlong + nx * corrWallOffset,
+        BASE_Y + totalHeight * 0.5,
+        shaftCz + tz * shieldMidAlong + nz * corrWallOffset,
+        shieldLen + wallT,
+        totalHeight,
         wallT,
         tx,
         tz,
       ),
     );
-    // Crimson-red safety railing guarding the corridor edge along the cut-out stairwell shaft [shieldStart .. midEnd]
-    const rx = shaftCx + tx * shieldMidAlong + nx * corrWallOffset;
-    const rz = shaftCz + tz * shieldMidAlong + nz * corrWallOffset;
-    buckets.hustRedRailing.push(
-      makeBox(rx, floorY + 1.04, rz, shieldLen, 0.08, 0.08, tx, tz),
-      makeBox(rx, floorY + 0.72, rz, shieldLen, 0.04, 0.045, tx, tz),
-      makeBox(rx, floorY + 0.42, rz, shieldLen, 0.04, 0.045, tx, tz),
-      makeBox(rx, floorY + 0.16, rz, shieldLen, 0.055, 0.055, tx, tz),
-    );
-    const postCount = Math.max(2, Math.round(shieldLen / 1.4));
-    for (let p = 0; p <= postCount; p++) {
-      const pa = shieldStart + (shieldLen * p) / postCount;
-      buckets.hustRedRailing.push(
+    // Clean doorway header beams on each floor over the open entry opening [entryStart .. entryEnd]
+    for (let f = 0; f < floors; f++) {
+      const fTop = BASE_Y + (f + 1) * floorH;
+      buckets.hustWhiteMass.push(
         makeBox(
-          shaftCx + tx * pa + nx * corrWallOffset,
-          floorY + 0.58,
-          shaftCz + tz * pa + nz * corrWallOffset,
-          0.045,
-          0.92,
-          0.045,
+          shaftCx + tx * doorMidAlong + nx * corrWallOffset,
+          fTop - 0.36,
+          shaftCz + tz * doorMidAlong + nz * corrWallOffset,
+          entryLen + 0.1,
+          0.72,
+          wallT,
           tx,
           tz,
         ),
       );
     }
+  } else {
+    for (let f = 0; f < floors; f++) {
+      const floorY = BASE_Y + (f === 0 ? (spec.startAtGround ? 0.08 : 0.85) : f * floorH + 0.16);
+      const fTop = BASE_Y + (f + 1) * floorH;
+      // Structural white pier separating open doorway from red-railing stairwell opening
+      buckets.hustWhiteMass.push(
+        makeBox(
+          shaftCx + tx * shieldStart + nx * corrWallOffset,
+          BASE_Y + f * floorH + floorH * 0.5,
+          shaftCz + tz * shieldStart + nz * corrWallOffset,
+          0.24,
+          floorH,
+          0.24,
+          tx,
+          tz,
+        ),
+      );
+      // Clean overhead beam spanning corridor-facing side
+      buckets.hustWhiteMass.push(
+        makeBox(
+          shaftCx + tx * 0 + nx * corrWallOffset,
+          fTop - 0.18,
+          shaftCz + tz * 0 + nz * corrWallOffset,
+          spec.shaftW,
+          0.36,
+          wallT,
+          tx,
+          tz,
+        ),
+      );
+      // Crimson-red safety railing guarding the corridor edge along the cut-out stairwell shaft [shieldStart .. midEnd]
+      const rx = shaftCx + tx * shieldMidAlong + nx * corrWallOffset;
+      const rz = shaftCz + tz * shieldMidAlong + nz * corrWallOffset;
+      buckets.hustRedRailing.push(
+        makeBox(rx, floorY + 1.04, rz, shieldLen, 0.08, 0.08, tx, tz),
+        makeBox(rx, floorY + 0.72, rz, shieldLen, 0.04, 0.045, tx, tz),
+        makeBox(rx, floorY + 0.42, rz, shieldLen, 0.04, 0.045, tx, tz),
+        makeBox(rx, floorY + 0.16, rz, shieldLen, 0.055, 0.055, tx, tz),
+      );
+      const postCount = Math.max(2, Math.round(shieldLen / 1.4));
+      for (let p = 0; p <= postCount; p++) {
+        const pa = shieldStart + (shieldLen * p) / postCount;
+        buckets.hustRedRailing.push(
+          makeBox(
+            shaftCx + tx * pa + nx * corrWallOffset,
+            floorY + 0.58,
+            shaftCz + tz * pa + nz * corrWallOffset,
+            0.045,
+            0.92,
+            0.045,
+            tx,
+            tz,
+          ),
+        );
+      }
+    }
   }
 
-  // Register solid wall colliders for the 3 opaque exterior walls + corridor-side red railing collider
+  // Register solid wall colliders for the 3 opaque exterior walls + corridor-side shield/railing collider
   // (leaving the 2.1m entry doorway completely open on every floor!)
   if (nav) {
     const cPt = (a: number, d: number): [number, number] => [
@@ -994,15 +1030,24 @@ function addEnclosedSwitchbackStairwell(
       { x1: olX, z1: olZ, x2: orX, z2: orZ, yMin: BASE_Y, yMax: BASE_Y + totalHeight, kind: 'wall' },
       { x1: orX, z1: orZ, x2: irX, z2: irZ, yMin: BASE_Y, yMax: BASE_Y + totalHeight, kind: 'wall' },
       { x1: olX, z1: olZ, x2: ilX, z2: ilZ, yMin: BASE_Y, yMax: BASE_Y + totalHeight, kind: 'wall' },
-      { x1: shX, z1: shZ, x2: irX, z2: irZ, yMin: BASE_Y, yMax: BASE_Y + totalHeight, kind: 'railing' },
+      {
+        x1: shX,
+        z1: shZ,
+        x2: irX,
+        z2: irZ,
+        yMin: BASE_Y,
+        yMax: BASE_Y + totalHeight,
+        kind: spec.corridorSideWall ? 'wall' : 'railing',
+      },
       { x1: spStartX, z1: spStartZ, x2: spEndX, z2: spEndZ, yMin: BASE_Y, yMax: BASE_Y + totalHeight, kind: 'railing' },
     );
   }
 
   // 4. Solid entry landing + ascending concrete switchback stair flights (Floor 1 -> 2 -> ... -> N)
   const laneDepth = Math.max(1.05, (spec.shaftD - 2 * wallT) * 0.45);
-  const outerLaneOff = (spec.shaftD - 2 * wallT) * 0.24;
-  const innerLaneOff = -(spec.shaftD - 2 * wallT) * 0.24;
+  const laneSign = spec.flipFlights ? -1 : 1;
+  const outerLaneOff = laneSign * (spec.shaftD - 2 * wallT) * 0.24;
+  const innerLaneOff = -laneSign * (spec.shaftD - 2 * wallT) * 0.24;
 
   // Ensure Floor 1 entry landing is explicitly walkable (especially for D3-5 where Floor 1 starts at BASE_Y + 0.08)
   if (nav) {
@@ -1098,9 +1143,9 @@ function addEnclosedSwitchbackStairwell(
       );
       buckets.hustRedRailing.push(
         makeBox(
-          shaftCx + tx * along + nx * 0.06,
+          shaftCx + tx * along + nx * (laneSign * 0.06),
           sy + 0.82,
-          shaftCz + tz * along + nz * 0.06,
+          shaftCz + tz * along + nz * (laneSign * 0.06),
           stepRun + 0.08,
           0.075,
           0.06,
@@ -1111,9 +1156,9 @@ function addEnclosedSwitchbackStairwell(
       if (s % 2 === 0 || s === stepsPerFlight - 1) {
         buckets.hustRedRailing.push(
           makeBox(
-            shaftCx + tx * along + nx * 0.06,
+            shaftCx + tx * along + nx * (laneSign * 0.06),
             sy + 0.42,
-            shaftCz + tz * along + nz * 0.06,
+            shaftCz + tz * along + nz * (laneSign * 0.06),
             0.045,
             0.80,
             0.045,
@@ -1142,9 +1187,9 @@ function addEnclosedSwitchbackStairwell(
       );
       buckets.hustRedRailing.push(
         makeBox(
-          shaftCx + tx * along - nx * 0.06,
+          shaftCx + tx * along - nx * (laneSign * 0.06),
           sy + 0.82,
-          shaftCz + tz * along - nz * 0.06,
+          shaftCz + tz * along - nz * (laneSign * 0.06),
           stepRun + 0.08,
           0.075,
           0.06,
@@ -1155,9 +1200,9 @@ function addEnclosedSwitchbackStairwell(
       if (s % 2 === 0 || s === stepsPerFlight - 1) {
         buckets.hustRedRailing.push(
           makeBox(
-            shaftCx + tx * along - nx * 0.06,
+            shaftCx + tx * along - nx * (laneSign * 0.06),
             sy + 0.42,
-            shaftCz + tz * along - nz * 0.06,
+            shaftCz + tz * along - nz * (laneSign * 0.06),
             0.045,
             0.80,
             0.045,
@@ -1740,6 +1785,9 @@ function buildDCorridorBuilding(
 
     // Image 2 short East-end corridor railing across all 5 floors (X=428.95, Y in [580.60, 582.50])
     addMultiFloorRailingSpan(428.95, 582.48, 428.95, 580.60, true);
+
+    // D3 NW open corner balcony: West-side red railing across all 5 floors (X=357.12, Y in [580.60, 587.85])
+    addMultiFloorRailingSpan(357.12, 580.60, 357.12, 587.85, false);
   }
 
   // 4. D5 central North protruding porch (3-sided steps + flat white canopy on 2 round columns, solid classroom wall behind)

@@ -15,6 +15,18 @@
 
 ---
 
+## [2026-12-03 12:43] Bổ sung lan can đỏ mặt Tây góc TB D3, xây tường kín mặt hành lang cầu thang ĐB D3 & đảo chiều vế thang lên sang bên phải
+- **Yêu cầu / Nguyên nhân**: Người dùng gửi 2 ảnh chụp 3D yêu cầu: (1) bổ sung lan can đỏ mặt bên phải (mặt Tây góc TB) tòa D3 đang bị trống cả 5 tầng; (2) che mặt hành lang bên trong cầu thang ĐB D3 bằng tường trắng kín thay vì lan can đỏ; (3) đảo chiều vế cầu thang D3 từ lên bên trái sang lên bên phải.
+- **Files & Vùng đã sửa**:
+  - `web/src/buildings.ts` (`StairwellSpec`, `computeDClusterPlan`, `addEnclosedSwitchbackStairwell`, `buildDCorridorBuilding`):
+    - Thêm lan can đỏ + collider `railing` dọc toàn bộ mặt Tây khoang ban công góc TB `D3` (`X = 357.12, Y ∈ [580.60, 587.85]`) trên đủ cả 5 tầng.
+    - Bổ sung tùy chọn `corridorSideWall` & `flipFlights` trên `StairwellSpec` và bật cho buồng cầu thang ĐB `D3`: dựng tường trắng đặc kín che dọc mặt hành lang (kèm collider `wall` & dầm cửa mở) thay cho lan can đỏ, đồng thời đảo vế thang đi lên sang phía bên phải (`laneSign = -1`) cùng tay vịn & ramp điều hướng tương ứng.
+  - `web/src/streetController.test.ts`: bổ sung kiểm chứng lan can đỏ mặt Tây góc TB `D3` (`X = 357.12`) chặn rơi khỏi hành lang tầng 2.
+- **Kiểm chứng**:
+  - `node --test web/src/streetController.test.ts web/src/buildings.test.ts web/src/camera.test.ts web/src/trafficLights.test.ts web/src/streetscape.test.ts web/src/campusStructures.test.ts` → PASS (28/28).
+  - `npm --prefix web run build` → PASS (`tsc --noEmit && vite build`).
+- **Ảnh hưởng / Lưu ý cho phiên sau**: Nhấn `Ctrl + F5` trên trình duyệt để nạp bundle mới từ `web/dist/`.
+
 ## [2026-12-03 12:36] Thu gọn tháp cầu thang ĐB D3 về đúng nửa Đông (chỗ đỏ), mở khoang ban công lan can đỏ (chỗ xanh) nhìn thông sang hành lang D3-5 & bổ sung lan can ngắn đầu Đông D3 cả 5 tầng
 - **Yêu cầu / Nguyên nhân**: Người dùng gửi 2 ảnh chụp góc ĐB nhà D3 yêu cầu: (1) tháp cầu thang kín chỉ nằm ở nửa Đông (vùng vẽ đỏ), nửa Tây bên cạnh (khung xanh) là khoang hành lang hở lắp lan can đỏ nhìn thông thẳng xuống hành lang D3-5; (2) bổ sung đoạn lan can đỏ ngắn bị thiếu ở đầu phía Đông hành lang Bắc D3 trên cả 5 tầng.
 - **Files & Vùng đã sửa**:

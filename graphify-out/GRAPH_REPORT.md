@@ -1,7 +1,7 @@
 # Graph Report - digitalTwin  (2026-12-03)
 
 ## Corpus Check
-- 45 files · ~156,568 words
+- 45 files · ~157,145 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 5 file(s) not represented in the graph (top: (none) 3, .css 2)
 
@@ -11,7 +11,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `f7569006`
+- Built from commit: `df71cac9`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
