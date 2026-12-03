@@ -318,9 +318,10 @@ test('D-cluster buildings have unobstructed straight corridors, cut-out stairwel
   assert.equal(hitWallOnCorridor, false, 'D3 North corridor behind NE stairwell must be completely unobstructed');
   assert.ok(eastEnd.x > 425.0 - ox, `expected player to walk past NE stairwell to X>425, got mapX=${eastEnd.x + ox}`);
 
-  // 3. Enclosed D3 NE stairwell: open doorway lets player walk North from corridor into stairwell,
-  //    while outer North enclosing wall blocks exiting out the North side of the stair tower!
-  const doorX = 413.9 - ox;
+  // 3. Enclosed D3 NE stairwell (East half X in [416.25, 425.45]): open doorway at X~417.5 lets player walk North
+  //    from corridor into stairwell, while opaque outer North wall blocks exiting out the North side;
+  //    meanwhile the West (cyan) balcony X in [412.2, 416.2] is OPEN straight down to D3-5 with North red railing!
+  const doorX = 417.5 - ox;
   controller.teleport(doorX, floor2Y, corrZ, 0); // yaw=0 faces North (-Z)
   controller.setCameraAngles(0, 0.24);
   controller.setMoveInput(1, 0, false);
@@ -330,6 +331,22 @@ test('D-cluster buildings have unobstructed straight corridors, cut-out stairwel
   // Must have entered past doorway (Y > 583.5) AND been stopped by outer enclosing wall (Y < 586.3)
   assert.ok(mapYReached > 583.5, `expected player to enter stairwell through open doorway, mapY=${mapYReached}`);
   assert.ok(mapYReached < 586.3, `expected outer stairwell enclosing wall to stop player, mapY=${mapYReached}`);
+
+  // Verify cyan balcony (X=414.5) is open from corridor to North red railing (Y=586.3)
+  controller.teleport(414.5 - ox, floor2Y, corrZ, 0);
+  controller.setCameraAngles(0, 0.24);
+  controller.setMoveInput(1, 0, false);
+  for (let i = 0; i < 90; i++) controller.update(0.02);
+  const cyanReached = oy - controller.getState().z;
+  assert.ok(cyanReached > 585.4 && cyanReached < 586.3, `expected open cyan balcony up to North railing, mapY=${cyanReached}`);
+
+  // Verify Image 2 short East-end railing at X=428.95 blocks walking off East end on Floor 2
+  controller.teleport(427.6 - ox, floor2Y, -(581.6 - oy), -Math.PI / 2); // face East (+X)
+  controller.setCameraAngles(-Math.PI / 2, 0.24);
+  controller.setMoveInput(1, 0, false);
+  for (let i = 0; i < 60; i++) controller.update(0.02);
+  const eastRailX = controller.getState().x + ox;
+  assert.ok(eastRailX < 428.95, `expected short East-end red railing to block Floor 2 drop-off, mapX=${eastRailX}`);
 
   // 4. Walking from ground into elevated D3 podium away from steps is blocked cleanly (no clipping inside slab!)
   const outsideX = 403.0 - ox; // east of D3 front steps, where podium is sheer 1.19m high

@@ -1,7 +1,7 @@
 # Graph Report - digitalTwin  (2026-12-03)
 
 ## Corpus Check
-- 45 files · ~155,715 words
+- 45 files · ~156,568 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 5 file(s) not represented in the graph (top: (none) 3, .css 2)
 
@@ -11,7 +11,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `f9a87174`
+- Built from commit: `f7569006`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -64,10 +64,10 @@
 4. `TrafficScene` - 31 edges
 5. `source_id()` - 27 edges
 6. `renderAll()` - 25 edges
-7. `MapCameraController` - 24 edges
-8. `NetworkCoverageTests` - 24 edges
-9. `buildDCorridorBuilding()` - 24 edges
-10. `export_map()` - 23 edges
+7. `buildDCorridorBuilding()` - 24 edges
+8. `MapCameraController` - 24 edges
+9. `NetworkCoverageTests` - 24 edges
+10. `StreetWorld` - 23 edges
 
 ## Surprising Connections (you probably didn't know these)
 - `DemandTests` --uses--> `Simulation`  [INFERRED]
@@ -78,8 +78,8 @@
   tests/test_simulation.py → simulation.py
 - `ped_weight()` --calls--> `scenario_route_weight()`  [EXTRACTED]
   tests/test_simulation.py → simulation.py
-- `make_handler()` --uses--> `RouteEngine`  [INFERRED]
-  net-build/server.py → net-build/route_compiler.py
+- `DClusterPlan` --references--> `XY`  [EXTRACTED]
+  web/src/buildings.ts → web/src/types.ts
 
 ## Import Cycles
 - None detected.
@@ -233,16 +233,16 @@ Nodes (8): web_server(), connection(), encoded_state(), check(), observe_departu
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `three` connect `streetController.test.ts` to `chaosTraffic.ts`, `agentModels.ts`, `markings.ts`, `trafficLights.ts`, `benches.ts`, `campusStructures.ts`, `buildings.ts`, `streetscape.ts`, `package.json`, `StreetController`, `MapCameraController`?**
-  _High betweenness centrality (0.038) - this node is a cross-community bridge._
+  _High betweenness centrality (0.039) - this node is a cross-community bridge._
 - **Are the 2 inferred relationships involving `Simulation` (e.g. with `DemandTests` and `SumoIntegrationTests`) actually correct?**
   _`Simulation` has 2 INFERRED edges - model-reasoned connections that need verification._
 - **Should `app.js` be split into smaller, more focused modules?**
   _Cohesion score 0.12074592074592075 - nodes in this community are weakly interconnected._
 - **Why does `Simulation` connect `Simulation` to `.set_scenario`, `DemandTests`, `desktop`, `simulation.py`, `._has_tdn_tls`, `run.py`?**
-  _High betweenness centrality (0.032) - this node is a cross-community bridge._
+  _High betweenness centrality (0.030) - this node is a cross-community bridge._
 - **Are the 3 inferred relationships involving `RouteEngine` (e.g. with `make_handler()` and `NetBuildCompilerTests`) actually correct?**
   _`RouteEngine` has 3 INFERRED edges - model-reasoned connections that need verification._
 - **Should `main.ts` be split into smaller, more focused modules?**
   _Cohesion score 0.08489795918367347 - nodes in this community are weakly interconnected._
 - **Why does `StreetController` connect `StreetController` to `chaosTraffic.ts`, `streetController.test.ts`, `TrafficScene`?**
-  _High betweenness centrality (0.022) - this node is a cross-community bridge._
+  _High betweenness centrality (0.027) - this node is a cross-community bridge._

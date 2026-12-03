@@ -2,14 +2,14 @@
 
 > **Đọc file này đầu tiên ở mọi phiên làm việc** (giữ ngắn < 80 dòng). Cập nhật sau mỗi lần hoàn thành sửa đổi bằng skill `context-sync`.
 
-- **Cập nhật lần cuối**: 2026-12-03 09:15 (+07:00)
-- **Nhánh / Commit gần nhất trước phiên này**: `f9a8717` (`2026-12-03`: *fix: lát vỉa hè sân trước D3 và tỉa thưa cây, bỏ khối thừa D3-5, dời cầu thang D35-D5, tường thang kín không kính và thêm bậc thềm giữa D5*)
+- **Cập nhật lần cuối**: 2026-12-03 12:36 (+07:00)
+- **Nhánh / Commit gần nhất trước phiên này**: `f756900` (`2026-12-03`: *fix: mở rộng phố Trần Đại Nghĩa và lấp kín 4 dải vỉa hè sát hàng rào ĐHBK và khu nhà phía Đông*)
 
 ## 1. Lần cuối đã làm gì
-- Mở rộng mặt đường hiển thị & đưa 4 cánh vỉa hè ngã tư Trần Đại Nghĩa sát khít vào hàng rào ĐHBK (phía Tây) và mặt tiền dãy nhà KTX B8 / Highlands Coffee / ADCBook / KTX B7bis (phía Đông):
-  - `scripts/build_network.py` (`build_visual_net`): mở rộng làn hiển thị Phố Trần Đại Nghĩa lên `4.2m/làn` (lòng đường `8.4m`) + vỉa hè `3.6m`, nhánh Đông KTX lên `3.8m/làn` (`7.6m`) + vỉa hè `3.0m` (tự động đồng bộ zebra, vạch dừng và cột đèn TĐN; giữ nguyên `pilot.net.xml` & `networkId`).
-  - `scripts/build_network.py` (`export_map`): bổ sung `tdn_west_flush` & `tdn_east_flush` xóa hoàn toàn 4 dải thụt rỗng giữa vỉa hè với hàng rào/nhà; `web/src/streetscape.ts` giữ đèn đường đúng mép bó vỉa sát lòng đường.
-- Kiểm chứng: `test_surfaces.py` (9/9 PASS), frontend unit tests (28/28 PASS), `npm --prefix web run build` PASS. Đã commit theo yêu cầu người dùng.
+- Tinh chỉnh hoàn thiện góc Đông Bắc tòa `D3` trong `web/src/buildings.ts`:
+  - Thu gọn tháp cầu thang kín ĐB `D3` về đúng nửa Đông (`X ∈ [416.25, 425.45]`), mở trống hoàn toàn khoang khung xanh (`X ∈ [412.2, 416.25]`) lắp cột góc trắng + lan can đỏ cả 5 tầng nhìn thông thẳng xuống hành lang `D3 ↔ D3-5`.
+  - Bổ sung đoạn lan can đỏ ngắn kèm collider chắn đầu phía Đông hành lang Bắc `D3` (`X = 428.95, Y ∈ [580.60, 582.48]`) trên đủ cả 5 tầng.
+- Kiểm chứng: 28/28 unit test frontend PASS (`streetController.test.ts` đã xác minh khoang xanh mở thông & lan can ngắn đầu Đông chặn rơi) và build sạch `web/dist/`. Đã commit theo yêu cầu người dùng.
 
 ## 2. Trạng thái hiện tại của dự án
 - **Backend (`simulation.py`, `run.py`, `scripts/build_network.py`)**: 4 kịch bản (`normal`, `morning`, `noon`, `afternoon`), chuyển tiếp mượt 24s, điều tiết phát sinh xe TĐN, điều khiển đèn TĐN 3 chế độ (`fixed`, `adaptive`, `manual`), SUMO SL2015 sublane (`lateral-resolution="0.64"`), 30 ghế đá / 90 `dwellPoints`, `roadMarkings` (286 lines, 50 arrows — 0 mũi tên & 0 vạch dừng trong trường), `fences` (28), `gates` (7) trong `map.json`.

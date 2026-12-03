@@ -15,6 +15,19 @@
 
 ---
 
+## [2026-12-03 12:36] Thu gọn tháp cầu thang ĐB D3 về đúng nửa Đông (chỗ đỏ), mở khoang ban công lan can đỏ (chỗ xanh) nhìn thông sang hành lang D3-5 & bổ sung lan can ngắn đầu Đông D3 cả 5 tầng
+- **Yêu cầu / Nguyên nhân**: Người dùng gửi 2 ảnh chụp góc ĐB nhà D3 yêu cầu: (1) tháp cầu thang kín chỉ nằm ở nửa Đông (vùng vẽ đỏ), nửa Tây bên cạnh (khung xanh) là khoang hành lang hở lắp lan can đỏ nhìn thông thẳng xuống hành lang D3-5; (2) bổ sung đoạn lan can đỏ ngắn bị thiếu ở đầu phía Đông hành lang Bắc D3 trên cả 5 tầng.
+- **Files & Vùng đã sửa**:
+  - `web/src/buildings.ts` (`computeDClusterPlan`, `buildDCorridorBuilding`, L706-L722 & L1685-L1740):
+    - Dịch & thu gọn tháp cầu thang kín ĐB `D3` về đúng phần phía Đông (`cx = 420.85, shaftW = 9.2`, chiếm `X ∈ [416.25, 425.45]`, cửa mở tại `X ≈ 417.5`), mở hoàn toàn khoang khung xanh (`X ∈ [412.2, 416.25]`) nhìn thông thẳng xuống hành lang nối `D3 ↔ D3-5`.
+    - Lắp cột góc trắng + lan can đỏ (kèm collider `railing`) dọc mặt Bắc và mặt cạnh Tây của khoang khung xanh trên cả 5 tầng.
+    - Bổ sung đoạn lan can đỏ ngắn (kèm cột góc trắng & collider `railing`) chắn đầu Đông hành lang Bắc `D3` (`X = 428.95, Y ∈ [580.60, 582.48]`) trên đủ cả 5 tầng.
+  - `web/src/streetController.test.ts`: cập nhật kiểm chứng cửa vào buồng thang ĐB `D3` (`X = 417.5`), xác nhận khoang khung xanh (`X = 414.5`) thông thoáng ra tới lan can đỏ mặt Bắc (`Y = 586.3`), và xác nhận lan can đỏ ngắn đầu Đông (`X = 428.95`) chặn rơi khỏi hành lang tầng 2.
+- **Kiểm chứng**:
+  - `node --test web/src/streetController.test.ts web/src/buildings.test.ts web/src/camera.test.ts web/src/trafficLights.test.ts web/src/streetscape.test.ts web/src/campusStructures.test.ts` → PASS (28/28).
+  - `npm --prefix web run build` → PASS (`tsc --noEmit && vite build`).
+- **Ảnh hưởng / Lưu ý cho phiên sau**: Nhấn `Ctrl + F5` trên trình duyệt để nạp bundle mới từ `web/dist/`.
+
 ## [2026-12-03 09:15] Mở rộng Phố Trần Đại Nghĩa & nhánh Đông KTX, lấp kín 4 dải vỉa hè sát hàng rào ĐHBK và mặt tiền các tòa nhà phía Đông
 - **Yêu cầu / Nguyên nhân**: Người dùng gửi ảnh nhìn từ trên xuống ngã tư Trần Đại Nghĩa chỉ rõ 4 dải khoảng trống trắng thụt xuống nằm giữa vỉa hè với hàng rào ĐHBK (phía Tây) và các tòa nhà KTX/Highlands/ADCBook (phía Đông), yêu cầu đưa vỉa hè sát vào khu nhà/hàng rào, làm rộng vỉa hè và mở rộng thêm mặt đường đi.
 - **Files & Vùng đã sửa**:

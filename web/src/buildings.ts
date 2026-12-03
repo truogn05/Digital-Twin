@@ -705,14 +705,17 @@ function computeDClusterPlan(nameKey: string, outerXY: XY[], bbox: MapBBox): DCl
       // Main North corridor runs straight at Y in [580.6, 582.8] right behind the NE enclosed stairwell!
       const westCore = rectXY(minX + 0.25, 568.92, 413.40, 580.60);
       const eastCore = rectXY(416.20, 568.92, maxX - 0.25, 580.60);
+      // Enclosed NE stairwell sits strictly in the East (red-marked) portion X in [416.25, 425.45],
+      // leaving the West (cyan-marked) bay X in [412.18, 416.25] completely OPEN with red railings
+      // looking straight through the D3 <-> D3-5 connector corridor!
       const neStair: StairwellSpec = {
-        cx: 418.90,
+        cx: 420.85,
         cy: 584.50,
         tx: 1,
         ty: 0,
         nx: 0,
         ny: 1,
-        shaftW: 12.4,
+        shaftW: 9.2,
         shaftD: 3.40,
         buildingName: 'D3',
       };
@@ -1685,6 +1688,59 @@ function buildDCorridorBuilding(
     cornerOpening: neCorner ? { vx: neCorner.vx, vz: neCorner.vz, radius: 4.1 } : null,
     nav,
   });
+
+  // 3b. D3 explicit NE balcony railings (cyan-marked open hub X in [412.2, 416.2] looking straight down D3-5 corridor)
+  //     and short East-end corridor railings across all 5 floors (X=428.95, Y in [580.6, 582.55])
+  if (isD3 && outerXY.length > 4 && bbox.maxX - bbox.minX > 55) {
+    const [ox, oy] = origin;
+    const addMultiFloorRailingSpan = (
+      mx1: number,
+      my1: number,
+      mx2: number,
+      my2: number,
+      withEndColAtStart = false,
+    ) => {
+      const x1 = mx1 - ox;
+      const z1 = -(my1 - oy);
+      const x2 = mx2 - ox;
+      const z2 = -(my2 - oy);
+      const dx = x2 - x1;
+      const dz = z2 - z1;
+      const len = Math.hypot(dx, dz);
+      if (len < 0.4) return;
+      const tx = dx / len;
+      const tz = dz / len;
+      const mx = (x1 + x2) * 0.5;
+      const mz = (z1 + z2) * 0.5;
+      if (withEndColAtStart) {
+        buckets.hustWhiteMass.push(makeBox(x1, BASE_Y + height * 0.5, z1, 0.34, height, 0.34, tx, tz));
+      }
+      for (let f = 0; f < levels; f++) {
+        const floorY = BASE_Y + (f === 0 ? 0.85 : f * floorH + 0.16);
+        buckets.hustRedRailing.push(
+          makeBox(mx, floorY + 1.06, mz, len, 0.085, 0.085, tx, tz),
+          makeBox(mx, floorY + 0.78, mz, len, 0.036, 0.045, tx, tz),
+          makeBox(mx, floorY + 0.48, mz, len, 0.036, 0.045, tx, tz),
+          makeBox(mx, floorY + 0.18, mz, len, 0.055, 0.06, tx, tz),
+        );
+        const posts = Math.max(2, Math.round(len / 1.35));
+        for (let p = 0; p <= posts; p++) {
+          const s = (len * p) / posts;
+          buckets.hustRedRailing.push(
+            makeBox(x1 + tx * s, floorY + 0.62, z1 + tz * s, 0.045, 0.94, 0.055, tx, tz),
+          );
+        }
+        nav.wallSegments.push({ x1, z1, x2, z2, yMin: floorY, yMax: floorY + 1.08, kind: 'railing' });
+      }
+    };
+
+    // Cyan box open balcony: North front edge + West return edge on all 5 floors (looking straight down D3-5 corridor!)
+    addMultiFloorRailingSpan(412.35, 586.30, 416.25, 586.30, true);
+    addMultiFloorRailingSpan(412.35, 582.80, 412.35, 586.30, false);
+
+    // Image 2 short East-end corridor railing across all 5 floors (X=428.95, Y in [580.60, 582.50])
+    addMultiFloorRailingSpan(428.95, 582.48, 428.95, 580.60, true);
+  }
 
   // 4. D5 central North protruding porch (3-sided steps + flat white canopy on 2 round columns, solid classroom wall behind)
   if (d5Porch) {
