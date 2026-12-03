@@ -109,6 +109,7 @@ function makeCylinder(
 
 export interface WalkablePoly {
   ring: [number, number][]; // world (wx, wz)
+  holes?: [number, number][][]; // cut-out openings (e.g., stairwell shafts) in world (wx, wz)
   surfaceY: number;
   ceilingY: number;
   floorNum: number;
@@ -325,41 +326,36 @@ function classifyDEdgeRole(
   const { minX, maxX, minY, maxY } = bbox;
 
   if (nameKey === 'D3') {
-    // North corridor + recessed North returns; NE projecting bay is yellow staircase tower
-    if (ony > 0.5) {
-      if (mx > maxX - 17.5 && mx < maxX - 3.2 && my > maxY - 2.5 && maxX - minX > 55) {
-        return 'stair';
-      }
-      return 'corridor';
+    // NE projecting bay is an enclosed stairwell tower (handled by addEnclosedSwitchbackStairwell)
+    if (maxX - minX > 55 && mx > maxX - 17.5 && mx < maxX - 3.2 && my > maxY - 5.1) {
+      return 'stair';
     }
-    if (Math.abs(onx) > 0.5 && my > minY + 13.0 && len < 6.0) {
+    // North corridor + NW corner terrace returns
+    if (ony > 0.5) return 'corridor';
+    if (Math.abs(onx) > 0.5 && my > minY + 15.5 && len < 6.0) {
       return 'corridor';
     }
     return 'wall';
   }
 
   if (nameKey === 'D3-5' || nameKey === 'D35') {
-    // West courtyard-facing side is the open corridor connecting D3 <-> D5; middle SE stepped bay is single yellow staircase tower
-    if (onx < -0.5 && my > minY + 7.5) {
+    // West courtyard-facing side is the open corridor connecting D3 <-> D5; SE bay is enclosed stairwell
+    if (onx < -0.5 && my > minY + 6.5) {
       return 'corridor';
     }
-    if (onx > 0.5 && my > minY + 3.2 && my < minY + 7.5 && maxY - minY > 20) {
+    if (my < minY + 10.6 && mx > minX + 3.0) {
       return 'stair';
     }
     return 'wall';
   }
 
   if (nameKey === 'D5') {
-    // North courtyard-facing side is open corridor; NW jut-out block is yellow staircase tower
-    if (ony > 0.5) {
-      if (mx < minX + 12.5 && my > maxY - 2.0 && maxY - minY > 15.5 && len < 14.0) {
-        return 'stair';
-      }
-      return 'corridor';
+    // NW jut-out block is enclosed stairwell tower (skip open railing on all 3 outer sides of the tower)
+    if (maxY - minY > 15.5 && maxX - minX > 45 && mx < minX + 12.6 && my > maxY - 3.5) {
+      return 'stair';
     }
-    if (onx > 0.5 && my > maxY - 4.0 && len < 5.0) {
-      return 'corridor';
-    }
+    // North courtyard-facing side is open corridor
+    if (ony > 0.5) return 'corridor';
     return 'wall';
   }
 
@@ -372,13 +368,13 @@ function classifyDEdgeRole(
   }
 
   if (nameKey === 'D9') {
-    // North side (and North-side returns) has open corridor; NW corner block is yellow staircase tower
-    if (ony > 0.5) {
-      if (mx < minX + 12.5 && maxX - minX > 60) {
-        return 'stair';
-      }
-      return 'corridor';
+    // NW stair tower bay & SE stair tower bay are enclosed stairwells
+    if (maxX - minX > 60) {
+      if (mx < minX + 13.0 && my > maxY - 7.0) return 'stair';
+      if (mx > maxX - 13.0 && my < minY + 7.0) return 'stair';
     }
+    // North corridor + NE returns
+    if (ony > 0.5) return 'corridor';
     if (Math.abs(onx) > 0.5 && my > minY + 15.0 && len < 9.0) {
       return 'corridor';
     }
@@ -627,230 +623,560 @@ function addClassroomCoreWindows(
   }
 }
 
+interface StairwellSpec {
+  // Center & orientation in MAP XY coordinates
+  cx: number;
+  cy: number;
+  // Unit flight axis along stairs in MAP XY (lower flight climbs +t, upper return climbs -t)
+  tx: number;
+  ty: number;
+  // Unit outward normal in MAP XY (pointing from corridor outward toward exterior stairwell wall)
+  nx: number;
+  ny: number;
+  shaftW: number;
+  shaftD: number;
+  startAtGround?: boolean;
+  buildingName: string;
+}
+
+interface DClusterPlan {
+  classroomCoresXY: XY[][];
+  stairwells: StairwellSpec[];
+}
+
+function rectXY(minX: number, minY: number, maxX: number, maxY: number): XY[] {
+  return [
+    [minX, minY],
+    [maxX, minY],
+    [maxX, maxY],
+    [minX, maxY],
+  ];
+}
+
+function orientedRectXY(
+  cx: number,
+  cy: number,
+  ux: number,
+  uy: number,
+  vx: number,
+  vy: number,
+  u0: number,
+  u1: number,
+  v0: number,
+  v1: number,
+): XY[] {
+  const pt = (u: number, v: number): XY => [cx + ux * u + vx * v, cy + uy * u + vy * v];
+  return [pt(u0, v0), pt(u1, v0), pt(u1, v1), pt(u0, v1)];
+}
+
 /**
- * Builds a genuine visible 3D multi-floor switchback staircase (cầu thang lên tầng) inside a
- * recessed stairwell bay along an edge (p1 -> p2) with outward normal (nx, nz):
- * - Concrete switchback stair flights (lower flight + mid-floor landing + upper return flight)
- * - Crimson-red sloped/stepped stairwell handrails & safety bars
- * - White framing columns + crisp rooftop stair penthouse (tum cầu thang) above the roofline
+ * Builds a THREE.Shape from outerXY with rectangular stairwell cut-out holes punched cleanly
+ * through intermediate floor slabs (opposite CW winding enforced for holes).
  */
-function addMultiFloorSwitchbackStairwell(
-  midX: number,
-  midZ: number,
-  tx: number,
-  tz: number,
-  nx: number,
-  nz: number,
-  bayW: number,
-  bayDepth: number,
+function polygonShapeWithHoles(outerXY: XY[], holeRingsXY: XY[][], origin: XY): THREE.Shape | null {
+  const shape = polygonShape([outerXY], origin);
+  if (!shape) return null;
+  for (const hole of holeRingsXY) {
+    if (hole.length < 3) continue;
+    let area2 = 0;
+    for (let i = 0; i < hole.length; i++) {
+      const [x1, y1] = hole[i];
+      const [x2, y2] = hole[(i + 1) % hole.length];
+      area2 += x1 * y2 - x2 * y1;
+    }
+    // Outer ring is CCW (area2 > 0); punch holes with CW winding (area2 < 0)
+    const cw = area2 > 0 ? [...hole].reverse() : hole;
+    shape.holes.push(new THREE.Path(cw.map(([x, y]) => new THREE.Vector2(x - origin[0], y - origin[1]))));
+  }
+  return shape;
+}
+
+/**
+ * Computes clean rectangular classroom cores + enclosed stairwell placements for D3, D3-5, D5, D7, D9
+ * so corridors stay 100% straight, wide, and unobstructed with ZERO protruding classroom lumps.
+ */
+function computeDClusterPlan(nameKey: string, outerXY: XY[], bbox: MapBBox): DClusterPlan | null {
+  const { minX, maxX, minY, maxY } = bbox;
+  const spanX = maxX - minX;
+  const spanY = maxY - minY;
+
+  if (nameKey === 'D3') {
+    if (spanX > 55 && outerXY.length > 4) {
+      // Real OSM D3: straight rectangular classrooms separated by a 2.5m N-S connector corridor
+      // at X in [413.5, 416.0] linking D3 North corridor straight into D3-5 West corridor.
+      // Main North corridor runs straight at Y in [580.6, 582.8] right behind the NE enclosed stairwell!
+      const westCore = rectXY(minX + 0.25, 568.92, 413.50, 580.60);
+      const eastCore = rectXY(416.00, 568.92, maxX - 0.25, 580.60);
+      const neStair: StairwellSpec = {
+        cx: 418.90,
+        cy: 584.50,
+        tx: 1,
+        ty: 0,
+        nx: 0,
+        ny: 1,
+        shaftW: 12.4,
+        shaftD: 3.40,
+        buildingName: 'D3',
+      };
+      return { classroomCoresXY: [westCore, eastCore], stairwells: [neStair] };
+    }
+    // Simple synthetic rectangular D3 (e.g., unit test)
+    return {
+      classroomCoresXY: [rectXY(minX + 0.1, minY + 0.1, maxX - 0.1, maxY - 2.1)],
+      stairwells: [],
+    };
+  }
+
+  if (nameKey === 'D3-5' || nameKey === 'D35') {
+    if (spanY > 24 && outerXY.length > 4) {
+      // Real OSM D3-5: Floors 2..5 have ONE crisp rectangular classroom core on East side,
+      // straight 2.5m unobstructed West corridor connecting D3 <-> D5, and enclosed SE stairwell.
+      const core = rectXY(416.00, 540.45, maxX - 0.18, maxY - 0.12);
+      const seStair: StairwellSpec = {
+        cx: 419.45,
+        cy: 535.25,
+        tx: 0,
+        ty: -1, // lower flight climbs South, returns North back to West corridor hub
+        nx: 1,
+        ny: 0,  // outer wall faces East; open doorway faces West into West corridor
+        shaftW: 9.4,
+        shaftD: 4.3,
+        startAtGround: true,
+        buildingName: 'D3-5',
+      };
+      return { classroomCoresXY: [core], stairwells: [seStair] };
+    }
+    return {
+      classroomCoresXY: [rectXY(minX + 2.2, minY + 0.15, maxX - 0.15, maxY - 0.15)],
+      stairwells: [],
+    };
+  }
+
+  if (nameKey === 'D5') {
+    if (spanX > 45 && outerXY.length > 4) {
+      // Real OSM D5: ONE crisp straight rectangular classroom block (flush South/West/East),
+      // unobstructed 2.2m straight North corridor at Y in [534.6, 536.8], and enclosed NW stairwell in NW bay!
+      const core = rectXY(minX + 0.2, 523.60, maxX - 0.18, 534.60);
+      const nwStair: StairwellSpec = {
+        cx: 362.40,
+        cy: 538.35,
+        tx: -1, // lower flight climbs West, returns East back to main corridor
+        ty: 0,
+        nx: 0,
+        ny: 1,  // outer wall faces North; open doorway faces South into North corridor
+        shaftW: 11.2,
+        shaftD: 3.25,
+        buildingName: 'D5',
+      };
+      return { classroomCoresXY: [core], stairwells: [nwStair] };
+    }
+    return {
+      classroomCoresXY: [rectXY(minX + 0.1, minY + 0.1, maxX - 0.1, maxY - 2.1)],
+      stairwells: [],
+    };
+  }
+
+  if (nameKey === 'D9' && spanX > 60 && outerXY.length > 4) {
+    // Real OSM D9: clean oriented rectangular classroom blocks aligned to D9's true axis (~ -3 deg),
+    // unobstructed straight North corridor + East hallway return, and BOTH NW & SE enclosed stairwells!
+    const d9Cx = 302.81;
+    const d9Cy = 472.59;
+    const ux = 0.9986;
+    const uy = -0.0525;
+    const vx = 0.0525;
+    const vy = 0.9986;
+    const mainCore = orientedRectXY(d9Cx, d9Cy, ux, uy, vx, vy, -44.8, 32.6, -10.0, 1.50);
+    const eastCore = orientedRectXY(d9Cx, d9Cy, ux, uy, vx, vy, 32.6, 41.5, -7.4, 4.20);
+    const toMap = (u: number, v: number): [number, number] => [d9Cx + ux * u + vx * v, d9Cy + uy * u + vy * v];
+    const [nwCx, nwCy] = toMap(-39.3, 6.2);
+    const [seCx, seCy] = toMap(38.2, -9.9);
+    const nwStair: StairwellSpec = {
+      cx: nwCx,
+      cy: nwCy,
+      tx: -ux,
+      ty: -uy,
+      nx: vx,
+      ny: vy, // outer wall North (+v); open doorway South (-v) directly onto North corridor
+      shaftW: 10.4,
+      shaftD: 4.4,
+      buildingName: 'D9',
+    };
+    const seStair: StairwellSpec = {
+      cx: seCx,
+      cy: seCy,
+      tx: -ux,
+      ty: -uy,
+      nx: -vx,
+      ny: -vy, // outer wall South (-v); open doorway North (+v) onto East hallway return
+      shaftW: 10.2,
+      shaftD: 4.2,
+      buildingName: 'D9',
+    };
+    return { classroomCoresXY: [mainCore, eastCore], stairwells: [nwStair, seStair] };
+  }
+
+  return null;
+}
+
+/**
+ * Builds a properly ENCLOSED 3D multi-floor switchback stairwell tower:
+ * - Solid crisp white masonry exterior walls on outer, left & right sides (with vertical/banded translucent glass stairwell windows)
+ * - Solid interior corridor-side shield wall alongside the cut-out floor opening + wide 2.1m open doorway at the stair landing on every floor
+ * - Concrete switchback stair flights (lower flight + mid-landing + upper return flight) + interior crimson-red handrail + rooftop penthouse
+ * - Returns the exact rectangular stairwell cut-out hole (both map XY & world XZ) to punch cleanly through Floors 2..N slabs!
+ */
+function addEnclosedSwitchbackStairwell(
+  spec: StairwellSpec,
+  origin: XY,
   levels: number,
   totalHeight: number,
   buckets: GeometryBuckets,
   nav?: BuildingNavData,
-  buildingName?: string,
-) {
+): { holeMapXY: XY[]; holeWorldXZ: [number, number][] } {
+  const [ox, oy] = origin;
   const floors = Math.max(2, levels);
   const floorH = totalHeight / floors;
-  const usableW = Math.min(8.4, Math.max(3.2, bayW - 0.8));
-  const halfW = usableW * 0.5;
-  const flightW = Math.max(1.2, usableW * 0.44);
+  const halfW = spec.shaftW * 0.5;
+  const halfD = spec.shaftD * 0.5;
+  const wallT = 0.24;
+
+  // Convert center and orthonormal axes from MAP XY -> Three.js World XZ (wx = x - ox, wz = -(y - oy))
+  const shaftCx = spec.cx - ox;
+  const shaftCz = -(spec.cy - oy);
+  const tx = spec.tx;
+  const tz = -spec.ty;
+  const nx = spec.nx;
+  const nz = -spec.ny;
+
+  // Layout along flight axis t:
+  //   [-halfW + wallT .. entryEnd] : solid floor entry landing + open 2.1m corridor doorway
+  //   [entryEnd .. midStart]       : lower flight (+t, outer lane +n) & upper return flight (-t, inner lane -n)
+  //   [midStart .. halfW - wallT]  : mid-floor landing at midY
+  const entryLen = Math.min(2.35, Math.max(1.85, spec.shaftW * 0.22));
+  const midLen = Math.min(1.65, Math.max(1.35, spec.shaftW * 0.16));
+  const entryStart = -halfW + wallT;
+  const entryEnd = entryStart + entryLen;
+  const midEnd = halfW - wallT;
+  const midStart = midEnd - midLen;
+  const flightSpan = Math.max(2.0, midStart - entryEnd);
   const stepsPerFlight = 7;
 
-  // Center of recessed stairwell shaft (halfway into the bayDepth recess from outer edge)
-  const shaftCx = midX - nx * (bayDepth * 0.52);
-  const shaftCz = midZ - nz * (bayDepth * 0.52);
+  // 1. Cut-out hole strictly over the stair flights + mid-landing (leaves entry landing solid on every floor!)
+  const holeHalfL = (midEnd - entryEnd) * 0.5;
+  const holeCenterAlong = (entryEnd + midEnd) * 0.5;
+  const holeHalfD = halfD - wallT - 0.04;
+  const holeMapCenterX = spec.cx + spec.tx * holeCenterAlong;
+  const holeMapCenterY = spec.cy + spec.ty * holeCenterAlong;
+  const holeMapXY = orientedRectXY(
+    holeMapCenterX,
+    holeMapCenterY,
+    spec.tx,
+    spec.ty,
+    spec.nx,
+    spec.ny,
+    -holeHalfL,
+    holeHalfL,
+    -holeHalfD,
+    holeHalfD,
+  );
+  const holeWorldXZ = xyRingToWorldRing(holeMapXY, origin);
 
-  // Framing white corner columns along outer stairwell edge
+  // 2. SOLID ENCLOSING EXTERIOR WALLS (Outer +n, Right +t, Left -t) + stairwell glass windows!
+  const outerWallCx = shaftCx + nx * (halfD - wallT * 0.5);
+  const outerWallCz = shaftCz + nz * (halfD - wallT * 0.5);
+  const pierW = 0.85;
+  const winSpan = Math.max(1.2, spec.shaftW - 2 * pierW);
+  // Left & right full-height corner masonry piers on outer wall
   for (const side of [-1, 1]) {
     buckets.hustWhiteMass.push(
       makeBox(
-        midX + tx * (side * (halfW + 0.16)) - nx * 0.18,
+        outerWallCx + tx * (side * (halfW - pierW * 0.5)),
         BASE_Y + totalHeight * 0.5,
-        midZ + tz * (side * (halfW + 0.16)) - nz * 0.18,
-        0.38,
+        outerWallCz + tz * (side * (halfW - pierW * 0.5)),
+        pierW,
         totalHeight,
-        0.38,
+        wallT,
+        tx,
+        tz,
+      ),
+    );
+  }
+  // Per-floor masonry spandrel + translucent stairwell window + lintel on outer wall
+  for (let f = 0; f < floors; f++) {
+    const fBot = BASE_Y + f * floorH;
+    const spandrelH = 1.05;
+    const lintelH = 0.55;
+    const winH = Math.max(0.8, floorH - spandrelH - lintelH);
+    buckets.hustWhiteMass.push(
+      makeBox(outerWallCx, fBot + spandrelH * 0.5, outerWallCz, winSpan, spandrelH, wallT, tx, tz),
+      makeBox(outerWallCx, fBot + floorH - lintelH * 0.5, outerWallCz, winSpan, lintelH, wallT, tx, tz),
+    );
+    buckets.hustWindowGlass.push(
+      makeBox(outerWallCx, fBot + spandrelH + winH * 0.5, outerWallCz, winSpan - 0.12, winH, 0.08, tx, tz),
+    );
+    const mullionCount = Math.max(2, Math.round(winSpan / 1.8));
+    for (let m = 1; m < mullionCount; m++) {
+      const mAlong = -winSpan * 0.5 + (winSpan * m) / mullionCount;
+      buckets.hustWhiteMass.push(
+        makeBox(
+          outerWallCx + tx * mAlong,
+          fBot + spandrelH + winH * 0.5,
+          outerWallCz + tz * mAlong,
+          0.11,
+          winH,
+          wallT * 0.82,
+          tx,
+          tz,
+        ),
+      );
+    }
+  }
+
+  // Right (+t) and Left (-t) solid enclosing end walls (with subtle vertical glass stairwell slit on +t end)
+  for (const side of [-1, 1]) {
+    const endCx = shaftCx + tx * (side * (halfW - wallT * 0.5));
+    const endCz = shaftCz + tz * (side * (halfW - wallT * 0.5));
+    if (side === 1 && spec.shaftD >= 3.2) {
+      const stripW = 0.85;
+      const sidePierD = (spec.shaftD - stripW) * 0.5;
+      for (const nSide of [-1, 1]) {
+        buckets.hustWhiteMass.push(
+          makeBox(
+            endCx + nx * (nSide * (halfD - sidePierD * 0.5)),
+            BASE_Y + totalHeight * 0.5,
+            endCz + nz * (nSide * (halfD - sidePierD * 0.5)),
+            wallT,
+            totalHeight,
+            sidePierD,
+            tx,
+            tz,
+          ),
+        );
+      }
+      for (let f = 0; f < floors; f++) {
+        const fBot = BASE_Y + f * floorH;
+        buckets.hustWhiteMass.push(
+          makeBox(endCx, fBot + 0.55, endCz, wallT, 1.1, stripW, tx, tz),
+          makeBox(endCx, fBot + floorH - 0.30, endCz, wallT, 0.6, stripW, tx, tz),
+        );
+        buckets.hustWindowGlass.push(
+          makeBox(endCx, fBot + 1.1 + (floorH - 1.7) * 0.5, endCz, 0.08, Math.max(0.8, floorH - 1.7), stripW - 0.08, tx, tz),
+        );
+      }
+    } else {
+      buckets.hustWhiteMass.push(
+        makeBox(endCx, BASE_Y + totalHeight * 0.5, endCz, wallT, totalHeight, spec.shaftD, tx, tz),
+      );
+    }
+  }
+
+  // 3. Corridor-facing wall (-n): SOLID white wall alongside the cut-out shaft + WIDE OPEN DOORWAY at entry landing!
+  const corrWallOffset = -(halfD - wallT * 0.5);
+  const shieldStart = entryEnd;
+  const shieldLen = Math.max(0.5, midEnd - shieldStart);
+  const shieldMidAlong = (shieldStart + midEnd) * 0.5;
+  buckets.hustWhiteMass.push(
+    makeBox(
+      shaftCx + tx * shieldMidAlong + nx * corrWallOffset,
+      BASE_Y + totalHeight * 0.5,
+      shaftCz + tz * shieldMidAlong + nz * corrWallOffset,
+      shieldLen + wallT,
+      totalHeight,
+      wallT,
+      tx,
+      tz,
+    ),
+  );
+  // Doorway header beams on each floor over the open entry opening [entryStart .. entryEnd]
+  const doorMidAlong = (entryStart + entryEnd) * 0.5;
+  for (let f = 0; f < floors; f++) {
+    const fTop = BASE_Y + (f + 1) * floorH;
+    buckets.hustWhiteMass.push(
+      makeBox(
+        shaftCx + tx * doorMidAlong + nx * corrWallOffset,
+        fTop - 0.36,
+        shaftCz + tz * doorMidAlong + nz * corrWallOffset,
+        entryLen + 0.1,
+        0.72,
+        wallT,
         tx,
         tz,
       ),
     );
   }
 
-  // Ascending switchback concrete stair flights connecting Floor 1 -> 2 -> 3 -> 4 -> 5
+  // Register solid wall colliders for the 3 exterior enclosing walls + corridor-side shield wall
+  // (leaving the 2.1m entry doorway completely open on every floor!)
+  if (nav) {
+    const cPt = (a: number, d: number): [number, number] => [
+      shaftCx + tx * a + nx * d,
+      shaftCz + tz * a + nz * d,
+    ];
+    const [olX, olZ] = cPt(-halfW, halfD - wallT * 0.5);
+    const [orX, orZ] = cPt(halfW, halfD - wallT * 0.5);
+    const [ilX, ilZ] = cPt(-halfW, -halfD + wallT * 0.5);
+    const [irX, irZ] = cPt(halfW, -halfD + wallT * 0.5);
+    const [shX, shZ] = cPt(shieldStart, -halfD + wallT * 0.5);
+    nav.wallSegments.push(
+      { x1: olX, z1: olZ, x2: orX, z2: orZ, yMin: BASE_Y, yMax: BASE_Y + totalHeight, kind: 'wall' },
+      { x1: orX, z1: orZ, x2: irX, z2: irZ, yMin: BASE_Y, yMax: BASE_Y + totalHeight, kind: 'wall' },
+      { x1: olX, z1: olZ, x2: ilX, z2: ilZ, yMin: BASE_Y, yMax: BASE_Y + totalHeight, kind: 'wall' },
+      { x1: shX, z1: shZ, x2: irX, z2: irZ, yMin: BASE_Y, yMax: BASE_Y + totalHeight, kind: 'wall' },
+    );
+  }
+
+  // 4. Solid entry landing + ascending concrete switchback stair flights (Floor 1 -> 2 -> ... -> N)
+  const laneDepth = Math.max(1.05, (spec.shaftD - 2 * wallT) * 0.45);
+  const outerLaneOff = (spec.shaftD - 2 * wallT) * 0.24;
+  const innerLaneOff = -(spec.shaftD - 2 * wallT) * 0.24;
+
+  // Ensure Floor 1 entry landing is explicitly walkable (especially for D3-5 where Floor 1 starts at BASE_Y + 0.08)
+  if (nav) {
+    for (let f = 0; f < floors; f++) {
+      const landY = BASE_Y + (f === 0 ? (spec.startAtGround ? 0.08 : 0.85) : f * floorH + 0.16);
+      nav.walkablePolys.push({
+        ring: orientedRectRing(
+          shaftCx + tx * doorMidAlong,
+          shaftCz + tz * doorMidAlong,
+          tx,
+          tz,
+          nx,
+          nz,
+          entryLen * 0.5 + 0.18,
+          halfD - wallT * 0.5,
+        ),
+        surfaceY: landY,
+        ceilingY: BASE_Y + (f + 1) * floorH - 0.14,
+        floorNum: f + 1,
+        buildingName: spec.buildingName,
+      });
+    }
+  }
+
   for (let f = 0; f < floors - 1; f++) {
-    const baseY = BASE_Y + (f === 0 ? 0.85 : f * floorH + 0.16);
+    const baseY = BASE_Y + (f === 0 ? (spec.startAtGround ? 0.08 : 0.85) : f * floorH + 0.16);
     const topY = BASE_Y + (f + 1) * floorH + 0.16;
     const riseTotal = topY - baseY;
     const midY = baseY + riseTotal * 0.5;
     const stepH = (riseTotal * 0.5) / stepsPerFlight;
-    // Span cleanly from entry (-halfW + 0.4) right up to the mid-landing inner edge (halfW - 1.30)
-    const flightSpan = Math.max(2.0, usableW - 1.70);
     const stepRun = flightSpan / stepsPerFlight;
 
-    // Mid-floor landing slab on the right/outer half of the stairwell shaft
-    const landCx = shaftCx + tx * (halfW - 0.65);
-    const landCz = shaftCz + tz * (halfW - 0.65);
+    // Mid-floor landing slab at +t end of shaft
+    const landAlong = (midStart + midEnd) * 0.5;
+    const landCx = shaftCx + tx * landAlong;
+    const landCz = shaftCz + tz * landAlong;
     buckets.hustSubtleCap.push(
-      makeBox(
-        landCx,
-        midY - 0.09,
-        landCz,
-        1.35,
-        0.18,
-        bayDepth - 0.3,
-        tx,
-        tz,
-      ),
+      makeBox(landCx, midY - 0.09, landCz, midLen + 0.08, 0.18, spec.shaftD - 2 * wallT, tx, tz),
     );
 
     if (nav) {
-      // Walkable mid-floor landing connecting lower flight to upper return flight
       nav.walkablePolys.push({
-        ring: orientedRectRing(landCx, landCz, tx, tz, nx, nz, 0.95, bayDepth * 0.52),
+        ring: orientedRectRing(landCx, landCz, tx, tz, nx, nz, midLen * 0.5 + 0.25, halfD - wallT * 0.5),
         surfaceY: midY,
-        ceilingY: midY + 3.2,
+        ceilingY: midY + 3.4,
         floorNum: f + 1,
-        buildingName,
+        buildingName: spec.buildingName,
       });
-      // Lower flight ramp: climbs along (+tx, +tz) from baseY -> midY on outer half of shaft
-      const lowerCenterAlong = -halfW + 0.4 + flightSpan * 0.5;
-      const lowerDepthOff = bayDepth * 0.22;
+      const flightMidAlong = (entryEnd + midStart) * 0.5;
+      // Lower flight ramp: climbs +t on outer lane (+n) from baseY -> midY
       nav.stairRamps.push({
-        cx: shaftCx + tx * lowerCenterAlong + nx * lowerDepthOff,
-        cz: shaftCz + tz * lowerCenterAlong + nz * lowerDepthOff,
+        cx: shaftCx + tx * flightMidAlong + nx * outerLaneOff,
+        cz: shaftCz + tz * flightMidAlong + nz * outerLaneOff,
         fx: tx,
         fz: tz,
         halfL: flightSpan * 0.5 + 0.35,
-        halfW: Math.max(0.75, bayDepth * 0.28),
+        halfW: Math.max(0.75, laneDepth * 0.55),
         yLow: baseY,
         yHigh: midY,
         floorNum: f + 1,
-        label: buildingName ? `Cầu thang ${buildingName}` : 'Cầu thang',
+        label: `Cầu thang ${spec.buildingName}`,
       });
-      // Upper return flight ramp: climbs along (-tx, -tz) from midY -> topY on inner half of shaft
-      const upperCenterAlong = halfW - 1.35 - flightSpan * 0.5;
-      const upperDepthOff = -bayDepth * 0.20;
+      // Upper return flight ramp: climbs -t on inner lane (-n) from midY -> topY
       nav.stairRamps.push({
-        cx: shaftCx + tx * upperCenterAlong + nx * upperDepthOff,
-        cz: shaftCz + tz * upperCenterAlong + nz * upperDepthOff,
+        cx: shaftCx + tx * flightMidAlong + nx * innerLaneOff,
+        cz: shaftCz + tz * flightMidAlong + nz * innerLaneOff,
         fx: -tx,
         fz: -tz,
         halfL: flightSpan * 0.5 + 0.35,
-        halfW: Math.max(0.75, bayDepth * 0.28),
+        halfW: Math.max(0.75, laneDepth * 0.55),
         yLow: midY,
         yHigh: topY,
         floorNum: f + 2,
-        label: buildingName ? `Cầu thang ${buildingName}` : 'Cầu thang',
-      });
-      // Outer safety guardrail preventing falling out the outer edge of the stairwell
-      nav.wallSegments.push({
-        x1: midX - tx * halfW - nx * 0.14,
-        z1: midZ - tz * halfW - nz * 0.14,
-        x2: midX + tx * halfW - nx * 0.14,
-        z2: midZ + tz * halfW - nz * 0.14,
-        yMin: baseY,
-        yMax: topY + 0.9,
-        kind: 'railing',
-      });
-      // Far-end stairwell backstop guardrail behind mid-landing so player turns smoothly
-      nav.wallSegments.push({
-        x1: shaftCx + tx * (halfW + 0.08) - nx * (bayDepth * 0.52),
-        z1: shaftCz + tz * (halfW + 0.08) - nz * (bayDepth * 0.52),
-        x2: shaftCx + tx * (halfW + 0.08) + nx * (bayDepth * 0.52),
-        z2: shaftCz + tz * (halfW + 0.08) + nz * (bayDepth * 0.52),
-        yMin: midY - 0.2,
-        yMax: midY + 1.4,
-        kind: 'railing',
+        label: `Cầu thang ${spec.buildingName}`,
       });
     }
 
-    // Lower flight (outer lane, climbing left -> right toward mid-landing)
+    // Lower flight concrete steps (+t, outer lane +n) + center red handrail
     for (let s = 0; s < stepsPerFlight; s++) {
       const sy = baseY + (s + 0.5) * stepH;
-      const along = -halfW + 0.4 + (s + 0.5) * stepRun;
-      const depthOff = bayDepth * 0.22; // closer to outer face so clearly visible!
+      const along = entryEnd + (s + 0.5) * stepRun;
       buckets.hustSubtleCap.push(
         makeBox(
-          shaftCx + tx * along + nx * depthOff,
+          shaftCx + tx * along + nx * outerLaneOff,
           sy,
-          shaftCz + tz * along + nz * depthOff,
+          shaftCz + tz * along + nz * outerLaneOff,
           stepRun + 0.06,
-          stepH + 0.06,
-          flightW * 0.42,
+          stepH + 0.08,
+          laneDepth,
           tx,
           tz,
         ),
       );
-      // Crimson-red handrail post & bar following the lower flight
       buckets.hustRedRailing.push(
         makeBox(
-          shaftCx + tx * along + nx * (depthOff + flightW * 0.22),
-          sy + 0.78,
-          shaftCz + tz * along + nz * (depthOff + flightW * 0.22),
+          shaftCx + tx * along + nx * 0.06,
+          sy + 0.82,
+          shaftCz + tz * along + nz * 0.06,
           stepRun + 0.08,
           0.075,
-          0.065,
+          0.06,
           tx,
           tz,
         ),
       );
     }
 
-    // Upper return flight (inner lane, climbing right -> left up to next floor slab)
+    // Upper return flight concrete steps (-t, inner lane -n) + center red handrail
     for (let s = 0; s < stepsPerFlight; s++) {
       const sy = midY + (s + 0.5) * stepH;
-      const along = halfW - 1.35 - (s + 0.5) * stepRun;
-      const depthOff = -bayDepth * 0.20;
+      const along = midStart - (s + 0.5) * stepRun;
       buckets.hustSubtleCap.push(
         makeBox(
-          shaftCx + tx * along + nx * depthOff,
+          shaftCx + tx * along + nx * innerLaneOff,
           sy,
-          shaftCz + tz * along + nz * depthOff,
+          shaftCz + tz * along + nz * innerLaneOff,
           stepRun + 0.06,
-          stepH + 0.06,
-          flightW * 0.42,
+          stepH + 0.08,
+          laneDepth,
           tx,
           tz,
         ),
       );
       buckets.hustRedRailing.push(
         makeBox(
-          shaftCx + tx * along + nx * (depthOff + flightW * 0.20),
-          sy + 0.78,
-          shaftCz + tz * along + nz * (depthOff + flightW * 0.20),
+          shaftCx + tx * along - nx * 0.06,
+          sy + 0.82,
+          shaftCz + tz * along - nz * 0.06,
           stepRun + 0.08,
           0.075,
-          0.065,
+          0.06,
           tx,
           tz,
         ),
       );
     }
-
-    // Outer stairwell crimson-red safety guardrails across the open stairwell bay
-    const railX = midX - nx * 0.14;
-    const railZ = midZ - nz * 0.14;
-    for (const barOff of [0.22, 0.62, 1.02]) {
-      buckets.hustRedRailing.push(
-        makeBox(railX, baseY + barOff, railZ, usableW, 0.055, 0.055, tx, tz),
-      );
-    }
-    // Mid-landing horizontal red safety rail on outer face
-    buckets.hustRedRailing.push(
-      makeBox(railX, midY + 0.92, railZ, usableW, 0.075, 0.065, tx, tz),
-    );
   }
 
-  // Crisp white rooftop stair penthouse (tum cầu thang) above the stairwell tower
-  const tumH = 1.85;
+  // 5. Crisp white rooftop stair penthouse (tum cầu thang) sealing the stairwell shaft above the roofline
+  const tumH = 2.05;
   buckets.hustWhiteMass.push(
     makeBox(
       shaftCx,
-      BASE_Y + totalHeight + tumH * 0.5 + 0.15,
+      BASE_Y + totalHeight + tumH * 0.5 + 0.14,
       shaftCz,
-      usableW + 0.4,
+      spec.shaftW + 0.25,
       tumH,
-      bayDepth + 0.4,
+      spec.shaftD + 0.25,
       tx,
       tz,
     ),
@@ -860,13 +1186,15 @@ function addMultiFloorSwitchbackStairwell(
       shaftCx,
       BASE_Y + totalHeight + tumH + 0.22,
       shaftCz,
-      usableW + 0.7,
+      spec.shaftW + 0.55,
       0.16,
-      bayDepth + 0.7,
+      spec.shaftD + 0.55,
       tx,
       tz,
     ),
   );
+
+  return { holeMapXY, holeWorldXZ };
 }
 
 /**
@@ -943,22 +1271,8 @@ function addOuterFacadeByRole(
     );
 
     if (role === 'stair') {
-      // Yellow staircase zone: genuine 3D switchback stairs + red handrails + rooftop penthouse
-      addMultiFloorSwitchbackStairwell(
-        midX,
-        midZ,
-        tx,
-        tz,
-        nx,
-        nz,
-        len,
-        2.6,
-        levels,
-        totalHeight,
-        buckets,
-        nav,
-        nameKey,
-      );
+      // Enclosed stairwell towers are built explicitly by addEnclosedSwitchbackStairwell
+      // with solid exterior walls + glass stairwell windows + floor-slab cut-out openings.
       continue;
     }
 
@@ -1227,16 +1541,38 @@ function buildDCorridorBuilding(
 
   const bbox = getMapBBox(outerXY.length >= 3 ? outerXY : building.polygons[0] || []);
   const outerWorldRing = outerXY.length >= 3 ? xyRingToWorldRing(outerXY, origin) : getWorldOuterRing(building.polygons, origin);
-  const edgeDists = outerXY.length >= 3 ? computeSelectiveInsets(nameKey, outerXY, bbox) : [];
-  const innerXY = outerXY.length >= 3 ? insetPolygonSelectiveXY(outerXY, edgeDists) : [];
-  const innerShape = innerXY.length >= 3 ? polygonShape([innerXY], origin) : null;
-  const innerWorldRing = innerXY.length >= 3 ? xyRingToWorldRing(innerXY, origin) : [];
+
+  // Prefer clean rectangular classroom cores + enclosed stairwells (D3, D5, D9);
+  // fall back to selective inset for diagonal D7.
+  const plan = outerXY.length >= 3 ? computeDClusterPlan(nameKey, outerXY, bbox) : null;
+  const classroomCoresXY: XY[][] = plan
+    ? plan.classroomCoresXY
+    : (() => {
+        const edgeDists = outerXY.length >= 3 ? computeSelectiveInsets(nameKey, outerXY, bbox) : [];
+        const inner = outerXY.length >= 3 ? insetPolygonSelectiveXY(outerXY, edgeDists) : [];
+        return inner.length >= 3 ? [inner] : [];
+      })();
 
   const anchor = isD3 && outerWorldRing.length >= 3 ? findD3NorthPorchAnchor(outerWorldRing) : null;
   const halfOpen = 4.8;
   const neCorner = isD3 && outerWorldRing.length >= 3 ? findD3NECornerPocket(outerWorldRing) : null;
 
-  // 1. Elevated ground corridor podium (0.85m) + cantilevered white floor slabs (Floors 2..N) + roof slab
+  // 0. Build enclosed 3D switchback stairwell towers first & collect floor-slab cut-out holes!
+  const holeMapRings: XY[][] = [];
+  const holeWorldRings: [number, number][][] = [];
+  if (plan) {
+    for (const st of plan.stairwells) {
+      const { holeMapXY, holeWorldXZ } = addEnclosedSwitchbackStairwell(st, origin, levels, height, buckets, nav);
+      holeMapRings.push(holeMapXY);
+      holeWorldRings.push(holeWorldXZ);
+    }
+  }
+  const upperSlabShape =
+    holeMapRings.length > 0 && outerXY.length >= 3
+      ? polygonShapeWithHoles(outerXY, holeMapRings, origin) ?? outerShape
+      : outerShape;
+
+  // 1. Elevated ground corridor podium (0.85m) + cantilevered floor slabs WITH stairwell cut-outs (Floors 2..N) + solid roof slab
   buckets.hustSubtleCap.push(extrudeShape(outerShape, BASE_Y, 0.85));
   if (outerWorldRing.length >= 3) {
     nav.walkablePolys.push({
@@ -1248,10 +1584,11 @@ function buildDCorridorBuilding(
     });
   }
   for (let f = 1; f < levels; f++) {
-    buckets.hustWhiteMass.push(extrudeShape(outerShape, BASE_Y + f * floorH - 0.14, 0.30));
+    buckets.hustWhiteMass.push(extrudeShape(upperSlabShape, BASE_Y + f * floorH - 0.14, 0.30));
     if (outerWorldRing.length >= 3) {
       nav.walkablePolys.push({
         ring: outerWorldRing,
+        holes: holeWorldRings.length > 0 ? holeWorldRings : undefined,
         surfaceY: BASE_Y + f * floorH + 0.16,
         ceilingY: BASE_Y + (f + 1) * floorH - 0.14,
         floorNum: f + 1,
@@ -1261,22 +1598,45 @@ function buildDCorridorBuilding(
   }
   buckets.hustWhiteMass.push(extrudeShape(outerShape, BASE_Y + height - 0.18, 0.36));
 
-  // 2. Selectively recessed inner classroom core (inset ONLY on corridor/stair sides, flush on window-only sides!)
-  if (innerShape && innerWorldRing.length >= 3) {
+  // 2. Clean rectangular classroom core(s) — zero protruding room lumps blocking corridors!
+  if (classroomCoresXY.length > 0) {
     if (isD3 && anchor) {
-      buckets.hustWhiteMass.push(extrudeShape(innerShape, BASE_Y + floorH, Math.max(3.0, height - floorH)));
-      pushRingWalls(innerWorldRing, BASE_Y + floorH, BASE_Y + height, nav, 'wall');
-
       const cutMapX = anchor.cx + origin[0];
-      const westInner = clipRingByX(innerXY, cutMapX - halfOpen, true);
-      const eastInner = clipRingByX(innerXY, cutMapX + halfOpen, false);
-      for (const wingRing of [westInner, eastInner]) {
-        if (wingRing.length < 3) continue;
-        const wingShape = polygonShape([wingRing], origin);
-        if (wingShape) {
-          buckets.hustWhiteMass.push(extrudeShape(wingShape, BASE_Y + 0.85, floorH - 0.85));
+      for (const coreXY of classroomCoresXY) {
+        const coreShape = polygonShape([coreXY], origin);
+        const coreWorld = xyRingToWorldRing(coreXY, origin);
+        if (!coreShape || coreWorld.length < 3) continue;
+
+        // Check if this classroom rectangle straddles D3's hollow central lobby
+        let cMinX = Infinity,
+          cMaxX = -Infinity;
+        for (const [x] of coreXY) {
+          if (x < cMinX) cMinX = x;
+          if (x > cMaxX) cMaxX = x;
         }
-        pushRingWalls(xyRingToWorldRing(wingRing, origin), BASE_Y, BASE_Y + floorH, nav, 'wall');
+        const straddlesLobby = cMinX < cutMapX - halfOpen && cMaxX > cutMapX + halfOpen;
+
+        if (straddlesLobby) {
+          buckets.hustWhiteMass.push(extrudeShape(coreShape, BASE_Y + floorH, Math.max(3.0, height - floorH)));
+          pushRingWalls(coreWorld, BASE_Y + floorH, BASE_Y + height, nav, 'wall');
+          const westInner = clipRingByX(coreXY, cutMapX - halfOpen, true);
+          const eastInner = clipRingByX(coreXY, cutMapX + halfOpen, false);
+          for (const wingRing of [westInner, eastInner]) {
+            if (wingRing.length < 3) continue;
+            const wingShape = polygonShape([wingRing], origin);
+            if (wingShape) {
+              buckets.hustWhiteMass.push(extrudeShape(wingShape, BASE_Y + 0.85, floorH - 0.85));
+            }
+            pushRingWalls(xyRingToWorldRing(wingRing, origin), BASE_Y, BASE_Y + floorH, nav, 'wall');
+          }
+          addClassroomCoreWindows(coreWorld, levels, height, buckets, {
+            hollowCenterX: { cx: anchor.cx, halfW: halfOpen },
+          });
+        } else {
+          buckets.hustWhiteMass.push(extrudeShape(coreShape, BASE_Y + 0.85, Math.max(3.0, height - 0.85)));
+          pushRingWalls(coreWorld, BASE_Y, BASE_Y + height, nav, 'wall');
+          addClassroomCoreWindows(coreWorld, levels, height, buckets);
+        }
       }
 
       // Picking/selection blocks for D3 preserve hollow ground center
@@ -1289,15 +1649,16 @@ function buildDCorridorBuilding(
         if (wingShape) solidBlocks.push(extrudeShape(wingShape, BASE_Y, floorH));
       }
     } else {
-      buckets.hustWhiteMass.push(extrudeShape(innerShape, BASE_Y + 0.85, Math.max(3.0, height - 0.85)));
-      pushRingWalls(innerWorldRing, BASE_Y, BASE_Y + height, nav, 'wall');
+      for (const coreXY of classroomCoresXY) {
+        const coreShape = polygonShape([coreXY], origin);
+        const coreWorld = xyRingToWorldRing(coreXY, origin);
+        if (!coreShape || coreWorld.length < 3) continue;
+        buckets.hustWhiteMass.push(extrudeShape(coreShape, BASE_Y + 0.85, Math.max(3.0, height - 0.85)));
+        pushRingWalls(coreWorld, BASE_Y, BASE_Y + height, nav, 'wall');
+        addClassroomCoreWindows(coreWorld, levels, height, buckets);
+      }
       solidBlocks.push(extrudeShape(outerShape, BASE_Y, height));
     }
-
-    // Bright white-framed translucent glass classroom windows mounted on the inner core (both recessed corridor walls AND flush classroom walls!)
-    addClassroomCoreWindows(innerWorldRing, levels, height, buckets, {
-      hollowCenterX: anchor ? { cx: anchor.cx, halfW: halfOpen } : null,
-    });
   } else {
     const fallback = extrudeShape(outerShape, BASE_Y, height);
     buckets.hustWhiteMass.push(fallback.clone());
@@ -1305,20 +1666,12 @@ function buildDCorridorBuilding(
     if (outerWorldRing.length >= 3) pushRingWalls(outerWorldRing, BASE_Y, BASE_Y + height, nav, 'wall');
   }
 
-  // 3. Role-driven exterior facade: corridors get columns + red railings, yellow zones get 3D stairs, other sides stay window-only!
+  // 3. Role-driven exterior facade: corridors get columns + red railings, other sides stay window-only!
   addOuterFacadeByRole(nameKey, outerWorldRing, origin, bbox, levels, height, buckets, {
     hollowCenterX: anchor ? { cx: anchor.cx, halfW: halfOpen } : null,
     cornerOpening: neCorner ? { vx: neCorner.vx, vz: neCorner.vz, radius: 4.1 } : null,
     nav,
   });
-
-  // 4. D9 SE corner yellow staircase tower (explicit 2nd stairwell in Diagram 2 bottom-right!)
-  if (isD9 && bbox.maxX - bbox.minX > 60) {
-    const [ox, oy] = origin;
-    const stairX = bbox.maxX - 4.8 - ox;
-    const stairZ = -(bbox.minY + 3.2 - oy);
-    addMultiFloorSwitchbackStairwell(stairX, stairZ, 1, 0, 0, 1, 8.2, 2.6, levels, height, buckets, nav, nameKey);
-  }
 
   // 5. D3 special entrance features (hollow center lobby, 3-sided wrap-around steps North & South, NE corner steps)
   if (isD3 && anchor) {
@@ -1471,21 +1824,40 @@ function buildD35HollowGroundBuilding(
   const floorH = height / levels;
   const solidBlocks: THREE.BufferGeometry[] = [];
 
-  // 1. Upper floors (Floors 2..N): selective corridor on West side + flush classroom wall on East side
-  const edgeDists = outerXY.length >= 3 ? computeSelectiveInsets('D3-5', outerXY, bbox) : [];
-  const innerXY = outerXY.length >= 3 ? insetPolygonSelectiveXY(outerXY, edgeDists) : [];
-  const innerShape = innerXY.length >= 3 ? polygonShape([innerXY], origin) : null;
-  const innerWorldRing = innerXY.length >= 3 ? xyRingToWorldRing(innerXY, origin) : [];
+  // 1. Upper floors (Floors 2..N): crisp rectangular classroom core + unobstructed straight West corridor + enclosed SE stairwell
+  const plan = outerXY.length >= 3 ? computeDClusterPlan('D3-5', outerXY, bbox) : null;
+  const classroomCoresXY: XY[][] = plan
+    ? plan.classroomCoresXY
+    : (() => {
+        const edgeDists = outerXY.length >= 3 ? computeSelectiveInsets('D3-5', outerXY, bbox) : [];
+        const inner = outerXY.length >= 3 ? insetPolygonSelectiveXY(outerXY, edgeDists) : [];
+        return inner.length >= 3 ? [inner] : [];
+      })();
+
+  const holeMapRings: XY[][] = [];
+  const holeWorldRings: [number, number][][] = [];
+  if (plan) {
+    for (const st of plan.stairwells) {
+      const { holeMapXY, holeWorldXZ } = addEnclosedSwitchbackStairwell(st, origin, levels, height, buckets, nav);
+      holeMapRings.push(holeMapXY);
+      holeWorldRings.push(holeWorldXZ);
+    }
+  }
+  const upperSlabShape =
+    holeMapRings.length > 0 && outerXY.length >= 3
+      ? polygonShapeWithHoles(outerXY, holeMapRings, origin) ?? outerShape
+      : outerShape;
 
   // Picking/selection block covers upper floors (Floors 2..N) cleanly while keeping Floor 1 hollow
   solidBlocks.push(extrudeShape(outerShape, BASE_Y + floorH, Math.max(3.0, height - floorH)));
 
-  // Cantilevered corridor floor slabs (Floors 2..N) + roof slab
+  // Cantilevered corridor floor slabs WITH stairwell cut-outs (Floors 2..N) + solid roof slab
   for (let f = 1; f < levels; f++) {
-    buckets.hustWhiteMass.push(extrudeShape(outerShape, BASE_Y + f * floorH - 0.14, 0.30));
+    buckets.hustWhiteMass.push(extrudeShape(upperSlabShape, BASE_Y + f * floorH - 0.14, 0.30));
     if (worldRing.length >= 3) {
       nav.walkablePolys.push({
         ring: worldRing,
+        holes: holeWorldRings.length > 0 ? holeWorldRings : undefined,
         surfaceY: BASE_Y + f * floorH + 0.16,
         ceilingY: BASE_Y + (f + 1) * floorH - 0.14,
         floorNum: f + 1,
@@ -1495,10 +1867,15 @@ function buildD35HollowGroundBuilding(
   }
   buckets.hustWhiteMass.push(extrudeShape(outerShape, BASE_Y + height - 0.18, 0.36));
 
-  if (innerShape && innerWorldRing.length >= 3) {
-    buckets.hustWhiteMass.push(extrudeShape(innerShape, BASE_Y + floorH, Math.max(3.0, height - floorH)));
-    pushRingWalls(innerWorldRing, BASE_Y + floorH, BASE_Y + height, nav, 'wall');
-    addClassroomCoreWindows(innerWorldRing, levels, height, buckets, { skipGroundFloor: true });
+  if (classroomCoresXY.length > 0) {
+    for (const coreXY of classroomCoresXY) {
+      const coreShape = polygonShape([coreXY], origin);
+      const coreWorld = xyRingToWorldRing(coreXY, origin);
+      if (!coreShape || coreWorld.length < 3) continue;
+      buckets.hustWhiteMass.push(extrudeShape(coreShape, BASE_Y + floorH, Math.max(3.0, height - floorH)));
+      pushRingWalls(coreWorld, BASE_Y + floorH, BASE_Y + height, nav, 'wall');
+      addClassroomCoreWindows(coreWorld, levels, height, buckets, { skipGroundFloor: true });
+    }
   } else {
     buckets.hustWhiteMass.push(extrudeShape(outerShape, BASE_Y + floorH, Math.max(3.0, height - floorH)));
     if (worldRing.length >= 3) {

@@ -15,6 +15,20 @@
 
 ---
 
+## [2026-12-03 08:10] Xếp đều phòng học hình chữ nhật, hành lang thông thẳng sau tháp thang, khoét lỗ sàn cầu thang & xây tường che kín 5 buồng thang cụm D
+- **Yêu cầu / Nguyên nhân**: Người dùng gửi ảnh chụp góc ĐB nhà D3 chỉ ra 3 lỗi cần khắc phục: (1) một số phòng học theo viền OSM bị nhô ra ăn mất hành lang (ví dụ ngay sau tháp thang ĐB D3 — chỗ gạch đỏ); (2) bản sàn các tầng chưa khoét lỗ mở cho cầu thang lên tầng; (3) cầu thang bộ đang để hở hoàn toàn bên ngoài, cần xây tường che kín (có cửa sổ buồng thang & mở cửa đi vào từ hành lang).
+- **Files & Vùng đã sửa**:
+  - `web/src/buildings.ts` (`WalkablePoly.holes`, `computeDClusterPlan`, `polygonShapeWithHoles`, `addEnclosedSwitchbackStairwell`, `classifyDEdgeRole`, `buildDCorridorBuilding`, `buildD35HollowGroundBuilding`):
+    - **Phòng học chữ nhật thẳng đều (`computeDClusterPlan`)**: thay phần giật lùi theo viền lồi lõm OSM bằng các khối phòng học hình chữ nhật chuẩn cho `D3` (tách 2 khối Tây/Đông chừa hành lang nối Bắc–Nam `2.5m` thông thẳng sang `D3-5`, giữ sảnh rỗng tầng 1 ở giữa), `D3-5` (1 khối chữ nhật tầng 2–5, hành lang Tây thẳng `2.5m`), `D5` (1 khối chữ nhật, hành lang Bắc thẳng `2.2m`) và `D9` (2 khối chữ nhật xoay chuẩn trục tòa nhà, hành lang Bắc thẳng + hành lang nhánh Đông nối 2 buồng thang). Không còn phòng nào nhô ra chặn hành lang.
+    - **Khoét lỗ bản sàn cầu thang (`polygonShapeWithHoles` + `WalkablePoly.holes`)**: đục lỗ chữ nhật đúng vị trí vế thang + chiếu nghỉ trên mọi bản sàn tầng 2–5 (giữ đặc chiếu tới cửa ra vào từng tầng) để cả hình học 3D lẫn vật lý leo thang không bị đụng trần bản sàn.
+    - **Xây tường che kín 5 buồng thang (`addEnclosedSwitchbackStairwell`)**: dựng tường bê tông trắng kín 3 mặt ngoài kèm ô cửa sổ kính buồng thang có đố trắng + tường chắn phía hành lang dọc khoang lỗ mở + chừa cửa ra vào rộng `2.1–2.35m` thông thẳng ra hành lang trên từng tầng, bỏ lan can đỏ hở bao ngoài tháp thang.
+  - `web/src/streetWorld.ts` (`IndexedWorldPoly.holes`, `sampleSupport`): bỏ qua bản sàn phẳng tại vùng lỗ khoét cầu thang để nhân vật leo liền mạch qua lỗ mở tầng trên.
+  - `web/src/streetController.test.ts`: bổ sung test kiểm chứng lỗ khoét sàn tầng 2–5 trên cả `D3`, `D3-5`, `D5`, `D9`, hành lang Bắc D3 thông suốt sau tháp thang ĐB không va tường, và đi qua cửa mở vào buồng thang kín có tường ngoài chặn.
+- **Kiểm chứng**:
+  - `node --test web/src/streetController.test.ts web/src/buildings.test.ts web/src/camera.test.ts web/src/trafficLights.test.ts web/src/streetscape.test.ts web/src/campusStructures.test.ts` → PASS (28/28).
+  - `npm --prefix web run build` → PASS (`tsc --noEmit && vite build`).
+- **Ảnh hưởng / Lưu ý cho phiên sau**: Nhấn `Ctrl + F5` trên trình duyệt để nạp bundle mới từ `web/dist/`. Khi đi ở Chế độ đường phố có thể đi thẳng hành lang Bắc D3 từ Tây sang Đông (ngay phía sau tháp thang ĐB), rẽ vào cửa buồng thang leo xuyên lỗ sàn lên tầng 2–5 và đi thông sang D3-5 → D5.
+
 ## [2026-12-03 00:34] Chế độ đường phố góc nhìn thứ 3 (nhân vật đỏ HUST, WASD + Chuột, leo bậc/cầu thang nhiều tầng, Space nhảy, Shift ngồi ghế đá/bậc thềm, va chạm tường & SUMO)
 - **Yêu cầu / Nguyên nhân**: Người dùng yêu cầu triển khai kế hoạch `/plan` bổ sung nút hình người mở **Chế độ đường phố** điều khiển 1 nhân vật màu đỏ cố định khởi tạo bên trái cổng Trần Đại Nghĩa, góc nhìn thứ 3 kết hợp chuột + WASD (hoạt động cả khi SUMO chạy hoặc dừng), đầy đủ animation di chuyển/chạy/leo thang/nhảy/ngồi ghế đá & bậc thềm/va chạm tường & phương tiện SUMO.
 - **Files & Vùng đã sửa**:

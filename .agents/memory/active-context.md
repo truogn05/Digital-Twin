@@ -2,15 +2,15 @@
 
 > **Đọc file này đầu tiên ở mọi phiên làm việc** (giữ ngắn < 80 dòng). Cập nhật sau mỗi lần hoàn thành sửa đổi bằng skill `context-sync`.
 
-- **Cập nhật lần cuối**: 2026-12-03 00:34 (+07:00)
+- **Cập nhật lần cuối**: 2026-12-03 08:10 (+07:00)
 - **Nhánh / Commit gần nhất trước phiên này**: `84ccec2` (`2026-11-24`: *sửa logic giao thông trong sumo*)
 
 ## 1. Lần cuối đã làm gì
-- Hoàn thiện **Chế độ đường phố góc nhìn thứ 3 ("Đường phố")** theo kế hoạch `/plan` đã được duyệt:
-  - Nút biểu tượng hình người **`#street-mode` ("Đường phố")** trên `.map-tools` bật/tắt chế độ bất kể SUMO đang dừng hay chạy, kèm HUD hiển thị tầng/vị trí, gợi ý `[Shift]` ngồi/đứng, toast va chạm và phím tắt.
-  - Nhân vật đỏ HUST (`web/src/streetPlayerModel.ts`) cố định khởi tạo trên vỉa hè bên trái Cổng Trần Đại Nghĩa hướng Tây (`web/src/streetWorld.ts`), hỗ trợ đủ 11 trạng thái animation (`idle`, `walk`, `run`, `climb`, `jump_up`, `airborne`, `land`, `sit_bench`, `sit_step`, `bump_wall`, `bump_agent`).
-  - Hệ thống va chạm & điều hướng 3D đa tầng (`web/src/buildings.ts` `navData` + `web/src/streetWorld.ts` + `web/src/streetController.ts`): leo vỉa hè, bậc thềm 3 phía D3, đi xuyên sảnh tầng 1 rỗng D3 / D3-5, leo 5 tháp cầu thang zic-zac lên hành lang tầng 2–5, trượt tường, va chạm người/xe máy/ô tô SUMO, nhảy `Space`, ngồi/đứng `Shift` trên 30 ghế đá & bậc thềm D3, camera spring-arm tránh xuyên tường.
-- Kiểm chứng: 27/27 unit test PASS (`streetController.test.ts` + `buildings`/`camera`/`trafficLights`/`streetscape`/`campusStructures`) và build sạch `web/dist/`.
+- Nâng cấp kiến trúc cụm nhà `D3`, `D3-5`, `D5`, `D9` trong `web/src/buildings.ts` & `web/src/streetWorld.ts` theo phản hồi thực tế từ ảnh chụp Chế độ đường phố:
+  - **Khối phòng học hình chữ nhật thẳng đều (`computeDClusterPlan`)**: xóa hoàn toàn các góc phòng nhô ra ăn mất hành lang; mở thẳng hành lang Bắc D3 ngay sau tháp thang ĐB (chỗ gạch đỏ) kèm hành lang nối Bắc–Nam `2.5m` thông liền `D3 ↔ D3-5 ↔ D5`.
+  - **Khoét lỗ bản sàn cầu thang (`polygonShapeWithHoles` + `WalkablePoly.holes`)**: đục lỗ mở trên các bản sàn tầng 2–5 tại cả 5 buồng thang (cả mesh 3D lẫn vật lý `StreetWorld.sampleSupport`), giữ chiếu tới đặc ngay trước cửa ra vào.
+  - **Xây tường che kín 5 buồng thang (`addEnclosedSwitchbackStairwell`)**: 3 mặt tường trắng kín có cửa sổ kính buồng thang + vách ngăn dọc khoang lỗ mở phía hành lang + cửa mở rộng `2.1–2.35m` ra hành lang trên từng tầng.
+- Kiểm chứng: 28/28 unit test PASS (`streetController.test.ts` + 5 test 3D liên quan) và build sạch `web/dist/`.
 
 ## 2. Trạng thái hiện tại của dự án
 - **Backend (`simulation.py`, `run.py`, `scripts/build_network.py`)**: 4 kịch bản (`normal`, `morning`, `noon`, `afternoon`), chuyển tiếp mượt 24s, điều tiết phát sinh xe TĐN, điều khiển đèn TĐN 3 chế độ (`fixed`, `adaptive`, `manual`), SUMO SL2015 sublane (`lateral-resolution="0.64"`), 30 ghế đá / 90 `dwellPoints`, `roadMarkings` (286 lines, 50 arrows — 0 mũi tên & 0 vạch dừng trong trường), `fences` (28), `gates` (7) trong `map.json`.

@@ -22,6 +22,7 @@ const GRID_CELL = 16;
 
 interface IndexedWorldPoly {
   ring: [number, number][];
+  holes?: [number, number][][];
   minX: number;
   maxX: number;
   minZ: number;
@@ -81,6 +82,7 @@ function indexPoly(
   ceilingY = Infinity,
   floorNum = 0,
   buildingName?: string,
+  holes?: [number, number][][],
 ): IndexedWorldPoly {
   let minX = Infinity,
     maxX = -Infinity,
@@ -92,7 +94,7 @@ function indexPoly(
     if (z < minZ) minZ = z;
     if (z > maxZ) maxZ = z;
   }
-  return { ring, minX, maxX, minZ, maxZ, surfaceY, ceilingY, floorNum, buildingName };
+  return { ring, holes, minX, maxX, minZ, maxZ, surfaceY, ceilingY, floorNum, buildingName };
 }
 
 function closestPointOnSegment2D(
@@ -209,7 +211,7 @@ export class StreetWorld {
     if (buildingNav) {
       for (const wp of buildingNav.walkablePolys) {
         this.walkablePolys.push(
-          indexPoly(wp.ring, wp.surfaceY, wp.ceilingY, wp.floorNum, wp.buildingName),
+          indexPoly(wp.ring, wp.surfaceY, wp.ceilingY, wp.floorNum, wp.buildingName, wp.holes),
         );
       }
       this.stairRamps.push(...buildingNav.stairRamps);
@@ -386,10 +388,11 @@ export class StreetWorld {
       }
     }
 
-    // 3. Multi-floor walkable corridors, landings & decks
+    // 3. Multi-floor walkable corridors, landings & decks (skip cut-out stairwell holes)
     for (const wp of this.walkablePolys) {
       if (x < wp.minX || x > wp.maxX || z < wp.minZ || z > wp.maxZ) continue;
       if (!pointInRingXZ(x, z, wp.ring)) continue;
+      if (wp.holes && wp.holes.some((h) => pointInRingXZ(x, z, h))) continue;
       if (wp.surfaceY <= maxReachY && wp.surfaceY > bestY) {
         bestY = wp.surfaceY;
         surfaceKind = wp.floorNum > 0 ? 'corridor' : 'ground';

@@ -280,3 +280,48 @@ test('Shift sits on and stands up from both stone benches and D3 steps', () => {
   assert.equal(controller.getState().isSitting, false);
   controller.dispose();
 });
+
+test('D-cluster buildings have unobstructed straight corridors, cut-out stairwell floor holes, and enclosed stairwell walls with open doorway', () => {
+  const [ox, oy] = mapData.origin;
+
+  // 1. All 4 stair-tower buildings (D3, D3-5, D5, D9) punch cut-out stairwell holes in Floors 2..5 slabs
+  for (const bName of ['D3', 'D3-5', 'D5', 'D9']) {
+    const holedSlabs = buildingsLayer.navData.walkablePolys.filter(
+      (p) => p.buildingName === bName && p.floorNum >= 2 && p.holes && p.holes.length > 0,
+    );
+    assert.ok(holedSlabs.length >= 4, `expected cut-out stairwell holes on Floors 2..5 of ${bName}, got ${holedSlabs.length}`);
+  }
+
+  // 2. Straight unobstructed D3 Floor 2 North corridor directly behind the NE stairwell (map X=408..426, Y=581.7)
+  const { controller } = makeController();
+  const floor2Y = 0.34 + 3.6 + 0.16;
+  const corrZ = -(581.7 - oy);
+  const startX = 408.0 - ox;
+  const yawEast = -Math.PI / 2; // forward = (-sin(-PI/2), -cos(-PI/2)) = (+1, 0) East
+  controller.teleport(startX, floor2Y, corrZ, yawEast);
+  controller.setCameraAngles(yawEast, 0.24);
+  controller.setMoveInput(1, 0, true); // sprint East past NE stairwell (X=412..426)
+
+  let hitWallOnCorridor = false;
+  for (let i = 0; i < 140; i++) {
+    controller.update(0.02);
+    if (controller.getState().animState === 'bump_wall') hitWallOnCorridor = true;
+  }
+  const eastEnd = controller.getState();
+  assert.equal(hitWallOnCorridor, false, 'D3 North corridor behind NE stairwell must be completely unobstructed');
+  assert.ok(eastEnd.x > 425.0 - ox, `expected player to walk past NE stairwell to X>425, got mapX=${eastEnd.x + ox}`);
+
+  // 3. Enclosed D3 NE stairwell: open doorway lets player walk North from corridor into stairwell,
+  //    while outer North enclosing wall blocks exiting out the North side of the stair tower!
+  const doorX = 413.9 - ox;
+  controller.teleport(doorX, floor2Y, corrZ, 0); // yaw=0 faces North (-Z)
+  controller.setCameraAngles(0, 0.24);
+  controller.setMoveInput(1, 0, false);
+  for (let i = 0; i < 90; i++) controller.update(0.02);
+  const insideTower = controller.getState();
+  const mapYReached = oy - insideTower.z;
+  // Must have entered past doorway (Y > 583.5) AND been stopped by outer enclosing wall (Y < 586.3)
+  assert.ok(mapYReached > 583.5, `expected player to enter stairwell through open doorway, mapY=${mapYReached}`);
+  assert.ok(mapYReached < 586.3, `expected outer stairwell enclosing wall to stop player, mapY=${mapYReached}`);
+  controller.dispose();
+});
