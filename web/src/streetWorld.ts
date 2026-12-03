@@ -1,5 +1,5 @@
 import type { AgentPose } from './agentModels.ts';
-import { BENCH_SEAT_TOP_Y } from './benches.ts';
+import { BENCH_SEAT_HEIGHT, BENCH_SEAT_TOP_Y } from './benches.ts';
 import type {
   BuildingNavData,
   CylinderCollider,
@@ -280,12 +280,21 @@ export class StreetWorld {
       const cos = Math.cos(yaw);
       const sin = Math.sin(yaw);
       // Local X axis in Three.js after rotation.y = yaw: (cos, 0, -sin)
+      const onSw = this.sidewalkPolys.some(
+        (sw) =>
+          bx >= sw.minX &&
+          bx <= sw.maxX &&
+          bz >= sw.minZ &&
+          bz <= sw.maxZ &&
+          pointInRingXZ(bx, bz, sw.ring),
+      );
+      const seatTopY = onSw ? SIDEWALK_TOP_Y + BENCH_SEAT_HEIGHT : BENCH_SEAT_TOP_Y;
       const offsets = len >= 1.8 ? [-0.68, 0, 0.68] : [0];
       for (const off of offsets) {
         this.seats.push({
           x: bx + cos * off,
           z: bz - sin * off,
-          seatY: BENCH_SEAT_TOP_Y,
+          seatY: seatTopY,
           facingYaw: yaw,
           kind: 'bench',
           label: 'ghế đá',

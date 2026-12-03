@@ -15,6 +15,23 @@
 
 ---
 
+## [2026-12-03 09:06] Nâng lát gạch toàn bộ sân trước D3 & tỉa thưa 1/2 cây, bỏ khối thừa ĐN D3-5, chuyển cầu thang góc D35–D5 sang ĐB D5, tường thang đặc không kính + collider lan can thang, thêm sảnh bậc thềm nhô ra giữa D5
+- **Yêu cầu / Nguyên nhân**: Người dùng gửi 5 ảnh chụp 3D yêu cầu 5 điều chỉnh cụ thể: (1) bỏ khối phòng tầng 1 thừa nhô ra góc ĐN D3-5; (2) nâng và lát gạch vỉa hè toàn bộ sân trước nhà D3, chỉ chừa ô vuông trồng cây và giảm một nửa số cây hàng trước D3; (3) cầu thang bộ xây tường ngoài đặc kín (không lắp kính nhìn xuyên), phía hành lang dùng lan can đỏ thay vì tường kín, và bổ sung collider cho lan can giữa vế thang để không bị rơi; (4) thay vị trí cầu thang góc D35–D5 cũ (bị đánh X) thành phòng học và dời cầu thang sang góc ĐB nhà D5 (nhìn từ hành lang D3 sang thấy rõ); (5) thêm bậc thềm nhô ra chính giữa mặt Bắc nhà D5 giống D3 nhưng không thông ra mặt sau.
+- **Files & Vùng đã sửa**:
+  - `web/src/buildings.ts` (`classifyDEdgeRole`, `computeDClusterPlan`, `addEnclosedSwitchbackStairwell`, `buildDCorridorBuilding`, `buildD35HollowGroundBuilding`):
+    - Cắt gọn phòng tầng 1 phía Đông `D3-5` nằm khít trong biên giật cấp (`Y ≥ 540.5` cho khối chính và `X ≤ 422.15` cho phần góc ĐN), bỏ hoàn toàn khối nhô thừa (ảnh 1).
+    - Chuyển toàn bộ 3 mặt tường ngoài của 5 buồng thang sang **tường bê tông trắng đặc kín** (bỏ kính nhìn xuyên), đổi vách phía hành lang sang **lan can đỏ an toàn** (ảnh 3) kèm collider `railing`, và bổ sung **collider `railing` cho tay vịn giữa 2 vế thang** chống rơi cầu thang (ảnh 4).
+    - Bỏ cầu thang góc ĐN `D3-5` và thay bằng phòng học chữ nhật (`seCore`); dời cầu thang góc `D35–D5` sang góc ĐB tòa `D5` (`cx=410.8, cy=532.35`, mở cửa + lan can đỏ hướng Bắc ra hành lang `D5` nhìn thẳng sang từ `D3`, ảnh 5) kèm lỗ khoét sàn tầng 2–5.
+    - Bổ sung sảnh **bậc thềm 3 phía nhô ra chính giữa mặt Bắc `D5`** (`mapX = 388.5`, 5 bậc + mái đua trắng + 2 cột tròn + điểm ngồi `[Shift]`, giữ tường phòng học phía sau kín không thông ra mặt Nam).
+  - `scripts/build_network.py` (`export_map`), `web/public/map.json`, `web/dist/map.json`: nâng và lát gạch toàn bộ sân trước `D3` (`X ∈ [356.5, 431.4], Y ∈ [582.4, 599.8]` trừ footprint `D3`) nối liền vỉa hè Đường đôi; tỉa thưa 1/2 hàng cây trước `D3` (giữ cách quãng mỗi 2 cây); giữ lại ô bồn cây đá vuông tự động quanh từng gốc cây còn lại.
+  - `web/src/benches.ts`, `web/src/scene.ts`, `web/src/streetWorld.ts`, `web/src/streetscape.ts`: nâng ghế đá (cả mesh 3D lẫn cao độ ngồi `[Shift]`) đứng trên vỉa hè mới lên `SIDEWALK_TOP_Y = 0.38m` và tránh đặt đèn đường sát tường `D3`.
+  - `tests/test_surfaces.py`, `web/src/streetController.test.ts`: cập nhật test xác minh sân gạch trước `D3`, 2 lỗ khoét cầu thang `D5` (gồm góc D35–D5 mới) và bậc thềm nhô ra giữa `D5`.
+- **Kiểm chứng**:
+  - `python -m unittest discover -s tests -p "test_surfaces.py" -v` → PASS (8/8).
+  - `node --test web/src/streetController.test.ts web/src/buildings.test.ts web/src/camera.test.ts web/src/trafficLights.test.ts web/src/streetscape.test.ts web/src/campusStructures.test.ts` → PASS (28/28).
+  - `npm --prefix web run build` → PASS (`tsc --noEmit && vite build`).
+- **Ảnh hưởng / Lưu ý cho phiên sau**: Nhấn `Ctrl + F5` trên trình duyệt để nạp cả `map.json` lẫn bundle JS mới.
+
 ## [2026-12-03 08:29] Cắt bỏ vỉa hè chắn lối vào Nhà xe D3–D5 & uốn cong 2 cánh vỉa hè về bậc góc ĐB D3 và trụ Nam Cổng TĐN
 - **Yêu cầu / Nguyên nhân**: Người dùng gửi ảnh Chế độ đường phố đánh dấu X đoạn vỉa hè chắn ngang cửa vào Nhà xe D3–D5 và vẽ 2 đường cong uốn vỉa hè: một nhánh bo tròn dẫn thẳng về bậc thềm góc ĐB nhà D3, một nhánh bo gọn quanh trụ đá Nam Cổng Trần Đại Nghĩa về đầu hàng rào sắt.
 - **Files & Vùng đã sửa**:

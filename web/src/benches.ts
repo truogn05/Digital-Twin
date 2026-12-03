@@ -64,7 +64,11 @@ function buildBenchGeometry(): THREE.BufferGeometry {
   return merged;
 }
 
-export function buildBenchesMesh(benches: BenchSpec[], origin: XY): THREE.InstancedMesh | null {
+export function buildBenchesMesh(
+  benches: BenchSpec[],
+  origin: XY,
+  getBaseY?: (x: number, y: number) => number,
+): THREE.InstancedMesh | null {
   if (!benches.length) return null;
   const geometry = buildBenchGeometry();
   const material = new THREE.MeshStandardMaterial({
@@ -81,7 +85,8 @@ export function buildBenchesMesh(benches: BenchSpec[], origin: XY): THREE.Instan
     const wx = bench.x - origin[0];
     const wz = -(bench.y - origin[1]);
     const scaleX = (bench.length || BENCH_NOMINAL_LENGTH) / BENCH_NOMINAL_LENGTH;
-    dummy.position.set(wx, PLAZA_GROUND_Y, wz);
+    const baseY = getBaseY ? getBaseY(bench.x, bench.y) : PLAZA_GROUND_Y;
+    dummy.position.set(wx, baseY, wz);
     dummy.rotation.set(0, (-bench.angle * Math.PI) / 180, 0);
     dummy.scale.set(scaleX, 1, 1);
     dummy.updateMatrix();

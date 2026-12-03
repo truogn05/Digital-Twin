@@ -657,6 +657,9 @@ export function buildSidewalkDetailsGroup(
         const lx = x0 + ux * d + nx * inset;
         const ly = y0 + uy * d + ny * inset;
 
+        // Keep wide D3 front tiled sidewalk clear of street lamps along its building-facing inner edge
+        if (lx > 356.0 && lx < 431.0 && ly < 596.5) continue;
+
         if (!pointInIndexedPolygons(lx, ly, sidewalkPolys)) continue;
 
         let tooClose = false;

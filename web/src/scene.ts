@@ -15,7 +15,7 @@ import {
   type BuildingsLayerResult,
 } from './buildings.ts';
 import { buildCrosswalksMesh, buildRoadMarkingsMesh } from './markings.ts';
-import { buildBenchesMesh } from './benches.ts';
+import { buildBenchesMesh, PLAZA_GROUND_Y } from './benches.ts';
 import { buildFencesMesh, buildGatesGroup } from './campusStructures.ts';
 import {
   buildRaisedMediansGroup,
@@ -310,7 +310,11 @@ export class TrafficScene {
     const gatesGroup = buildGatesGroup(data.gates, origin);
     if (gatesGroup) this.scene.add(gatesGroup);
 
-    const benchesMesh = buildBenchesMesh(data.benches ?? [], origin);
+    const benchesMesh = buildBenchesMesh(
+      data.benches ?? [],
+      origin,
+      (x, y) => (pointInIndexedPolygons(x, y, sidewalkDetails.sidewalkPolys) ? SIDEWALK_TOP_Y : PLAZA_GROUND_Y),
+    );
     if (benchesMesh) this.scene.add(benchesMesh);
 
     this.buildingsLayer = buildBuildingsLayer(data.buildings, origin);

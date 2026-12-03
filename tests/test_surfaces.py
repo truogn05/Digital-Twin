@@ -92,9 +92,10 @@ class SurfaceTests(unittest.TestCase):
         # Driveway mouth across Nhà xe D3-D5 entrance must be flush road (no raised sidewalk)
         self.assertFalse(self.surfaces["sidewalk"].covers(Point(438.2, 598.8)))
         self.assertTrue(self.surfaces["road"].covers(Point(438.2, 598.8)))
-        # West curved sidewalk apron leads smoothly South toward D3 NE corner steps
+        # West curved sidewalk apron + raised tiled D3 front plaza
         self.assertTrue(self.surfaces["sidewalk"].covers(Point(430.8, 592.0)))
         self.assertTrue(self.surfaces["sidewalk"].covers(Point(430.0, 585.0)))
+        self.assertTrue(self.surfaces["sidewalk"].covers(Point(390.0, 592.0)))
         # East curved sidewalk apron wraps cleanly past Cổng TĐN South pillar toward fence
         self.assertTrue(self.surfaces["sidewalk"].covers(Point(449.0, 596.0)))
         self.assertTrue(self.surfaces["sidewalk"].covers(Point(450.29, 599.27)))

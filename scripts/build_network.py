@@ -3691,6 +3691,20 @@ def export_map(net):
             data["buildings"].append(obj)
             coverage.append(geometry)
     all_buildings_union = unary_union(coverage)
+    # Expand raised tiled sidewalk across the entire D3 front plaza (between D3 facade & Đường đôi Bách khoa),
+    # subtracting D3's exact building footprint and roadway while keeping trees/benches intact with planter pits!
+    d3_front_apron = (
+        box(356.5, 582.4, 431.4, 599.8)
+        .difference(all_buildings_union)
+        .difference(surf_map["road"])
+        .difference(D3_PARKING_DRIVEWAY_CUT)
+    )
+    if not d3_front_apron.is_empty:
+        surf_map["sidewalk"] = unary_union([surf_map["sidewalk"], d3_front_apron]).buffer(0)
+        data["surfaces"] = []
+        for kind, geometry in surf_map.items():
+            for rings in polygons(set_precision(geometry, .000001), minimum_area=1e-9, precision=6):
+                data["surfaces"].append({"kind": kind, "polygons": rings})
     data["campusZones"] = []
     for zkind, zpolys in osm_zones.items():
         if not zpolys:
@@ -3731,12 +3745,19 @@ def export_map(net):
             data["campusPaths"].append({"kind": pkind, "polygons": rings})
     blocked_for_trees = unary_union([all_buildings_union.buffer(1.8), sumo_surfaces.buffer(1.2), service_union.buffer(1.0)])
     tree_pts = []
+    d3_front_trees = []
     for n in source.findall("node"):
         if any(t.attrib["k"] == "natural" and t.attrib["v"] == "tree" for t in n.findall("tag")):
             tx, ty = net.convertLonLat2XY(float(n.attrib["lon"]), float(n.attrib["lat"]))
             pt = Point(tx, ty)
             if context.contains(pt) and not blocked_for_trees.contains(pt):
-                tree_pts.append([round(tx, 2), round(ty, 2)])
+                if 356.0 <= tx <= 431.5 and 587.0 <= ty <= 597.0:
+                    d3_front_trees.append([round(tx, 2), round(ty, 2)])
+                else:
+                    tree_pts.append([round(tx, 2), round(ty, 2)])
+    # Thin trees along D3's front raised tiled plaza by half (keep every 2nd tree sorted West -> East)
+    d3_front_trees.sort(key=lambda p: p[0])
+    tree_pts.extend(d3_front_trees[::2])
     data["trees"] = tree_pts
     parking_union = unary_union(osm_zones["parking"]) if osm_zones["parking"] else Polygon()
     water_union = unary_union([covered_water] + [wp for _, wp, _ in osm_waters]) if (not covered_water.is_empty or osm_waters) else Polygon()

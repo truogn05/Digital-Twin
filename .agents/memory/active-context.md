@@ -2,14 +2,17 @@
 
 > **Đọc file này đầu tiên ở mọi phiên làm việc** (giữ ngắn < 80 dòng). Cập nhật sau mỗi lần hoàn thành sửa đổi bằng skill `context-sync`.
 
-- **Cập nhật lần cuối**: 2026-12-03 08:29 (+07:00)
-- **Nhánh / Commit gần nhất trước phiên này**: `fa7b99e` (`2026-12-03`: *fix: nối liền bậc thềm giữa D3, chặn xuyên bục cao, thông hành lang D3-D35 và thêm phòng tầng 1 D3-5*)
+- **Cập nhật lần cuối**: 2026-12-03 09:06 (+07:00)
+- **Nhánh / Commit gần nhất trước phiên này**: `90f4a43` (`2026-12-03`: *fix: cắt bỏ vỉa hè chắn lối vào nhà xe D3-D5 và uốn cong vỉa hè về bậc góc D3 và trụ cổng TĐN*)
 
 ## 1. Lần cuối đã làm gì
-- Cắt bỏ đoạn vỉa hè chắn ngang lối vào Nhà xe D3–D5 và tạo 2 cánh vỉa hè bo cong theo đúng nét vẽ của người dùng trong `scripts/build_network.py` (`D3_PARKING_DRIVEWAY_CUT`, `_shape_d3_parking_sidewalk`):
-  - Cắt vỉa hè nâng tại miệng lối xe (`X ∈ [431.8, 447.8]`) thay bằng mặt đường nhựa phẳng nối thẳng Đường đôi Bách khoa vào Nhà xe D3–D5.
-  - Bo cong cánh vỉa hè Tây từ `X ≈ 431.5` men bên Đông gốc cây `(428.23, 592.47)` xuống bậc thềm góc ĐB `D3`; bo cong cánh vỉa hè Đông quanh trụ Nam Cổng TĐN xuống đầu hàng rào sắt (giữ nguyên điểm spawn bên trái Cổng TĐN).
-- Xuất lại `web/public/map.json` & `web/dist/map.json` (giữ nguyên `networkId`). Kiểm chứng: `test_surfaces.py` (8/8 PASS) và 28/28 unit test frontend PASS. Đã commit theo yêu cầu người dùng.
+- Hoàn thành 5 chỉnh sửa lớn theo 5 ảnh chụp 3D của người dùng:
+  1. **Sân trước `D3` (`scripts/build_network.py`, `web/public/map.json`, `benches.ts`, `streetscape.ts`, `streetWorld.ts`)**: nâng và lát gạch toàn bộ khu sân trước `D3` thành vỉa hè liền khối, tỉa thưa 1/2 hàng cây (còn lại các ô bồn cây đá vuông quanh gốc), nâng ghế đá trên vùng vỉa hè mới lên `0.38m`.
+  2. **Bỏ khối thừa góc ĐN `D3-5`**: cắt gọn phòng tầng 1 phía Đông `D3-5` khít trong biên giật cấp của tòa nhà (không nhô ra ngoài).
+  3. **Buồng cầu thang kín không kính + lan can đỏ + collider chống rơi**: toàn bộ tường ngoài 5 buồng thang là tường trắng đặc kín, phía hành lang lắp lan can đỏ an toàn kèm collider, và thêm collider cho tay vịn giữa 2 vế thang.
+  4. **Dời cầu thang góc `D35–D5`**: thay chỗ cầu thang cũ (góc ĐN `D3-5`) thành phòng học chữ nhật và đặt cầu thang mới ở góc ĐB `D5` mở hướng Bắc ra hành lang (nhìn thẳng từ `D3` sang thấy rõ).
+  5. **Bậc thềm nhô ra giữa `D5`**: thêm sảnh 5 bậc 3 phía + mái đua + 2 cột tròn mặt Bắc `D5` (không thông ra mặt sau).
+- Kiểm chứng: `test_surfaces.py` (8/8 PASS), frontend unit tests (28/28 PASS), `npm --prefix web run build` PASS. Đã commit theo yêu cầu người dùng.
 
 ## 2. Trạng thái hiện tại của dự án
 - **Backend (`simulation.py`, `run.py`, `scripts/build_network.py`)**: 4 kịch bản (`normal`, `morning`, `noon`, `afternoon`), chuyển tiếp mượt 24s, điều tiết phát sinh xe TĐN, điều khiển đèn TĐN 3 chế độ (`fixed`, `adaptive`, `manual`), SUMO SL2015 sublane (`lateral-resolution="0.64"`), 30 ghế đá / 90 `dwellPoints`, `roadMarkings` (286 lines, 50 arrows — 0 mũi tên & 0 vạch dừng trong trường), `fences` (28), `gates` (7) trong `map.json`.

@@ -284,13 +284,20 @@ test('Shift sits on and stands up from both stone benches and D3 steps', () => {
 test('D-cluster buildings have unobstructed straight corridors, cut-out stairwell floor holes, and enclosed stairwell walls with open doorway', () => {
   const [ox, oy] = mapData.origin;
 
-  // 1. All 4 stair-tower buildings (D3, D3-5, D5, D9) punch cut-out stairwell holes in Floors 2..5 slabs
-  for (const bName of ['D3', 'D3-5', 'D5', 'D9']) {
+  // 1. All stair-tower buildings (D3, D5 [2 towers incl. D35-D5 corner], D9 [2 towers]) punch cut-out stairwell holes in Floors 2..5 slabs
+  for (const bName of ['D3', 'D5', 'D9']) {
     const holedSlabs = buildingsLayer.navData.walkablePolys.filter(
       (p) => p.buildingName === bName && p.floorNum >= 2 && p.holes && p.holes.length > 0,
     );
     assert.ok(holedSlabs.length >= 4, `expected cut-out stairwell holes on Floors 2..5 of ${bName}, got ${holedSlabs.length}`);
+    if (bName === 'D5' || bName === 'D9') {
+      assert.equal(holedSlabs[0].holes!.length, 2, `expected 2 stairwell cutouts on ${bName}`);
+    }
   }
+
+  // Verify D5 central North protruding porch steps exist in navData
+  const d5FrontRamp = buildingsLayer.navData.stairRamps.find((r) => r.label?.includes('D5'));
+  assert.ok(d5FrontRamp, 'expected D5 central protruding porch step ramp in navData');
 
   // 2. Straight unobstructed D3 Floor 2 North corridor directly behind the NE stairwell (map X=408..426, Y=581.7)
   const { controller } = makeController();
