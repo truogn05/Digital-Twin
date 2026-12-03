@@ -15,6 +15,21 @@
 
 ---
 
+## [2026-12-03 08:17] Nối liền bậc thềm giữa D3, chặn xuyên bục cao, thông hành lang D3↔D3-5 tầng 1–5, kéo dài thềm D3-5 đến 2 cột & thêm phòng tầng 1 che góc nhìn TĐN
+- **Yêu cầu / Nguyên nhân**: Người dùng gửi 3 ảnh Chế độ đường phố yêu cầu: (1) xóa khoảng hở tại bậc thềm nhô ra giữa D3; (2) chặn tuyệt đối nhân vật đi xuyên vào các bục/nền cao hơn tầm bước mà không phải bậc thang; (3) bảo đảm hành lang D3 thông thẳng sang hành lang D3-5; (4) kéo dài bậc thềm tầng 1 D3-5 chạm tới hàng 2 cột tròn và thêm phòng kín phía bên trái (phía Đông) tầng 1 D3-5 để không nhìn xuyên ra hàng rào/phố Trần Đại Nghĩa.
+- **Files & Vùng đã sửa**:
+  - `web/src/buildings.ts` (`addWrapAround3SideSteps`, `computeDClusterPlan`, `addOuterFacadeByRole`, `addEnclosedSwitchbackStairwell`, `buildD35HollowGroundBuilding`):
+    - Lồng mép sau bậc thềm 3 phía giữa `D3` sâu thêm `0.70m` vào bục nền tầng 1 (`backOverlap = 0.70`) xóa hoàn toàn khe hở cả mặt Bắc lẫn mặt Nam.
+    - Mở rộng hành lang nối `D3 ↔ D3-5` thành `2.8m` (`X ∈ [413.4, 416.2]`), bỏ cột trang trí chắn miệng nối mặt Nam D3 trên mọi tầng 1–5; căn mép Tây bậc thềm Bắc tầng 1 `D3-5` khít `minX` (`landingD = 4.8m`) để thông liền tầng 1 `D3 → D3-5`.
+    - Kéo dài bậc thềm Nam tầng 1 `D3-5` (`landingD = 6.8m`) vươn thẳng tới hàng 2 cột tròn, thêm collider mép đứng hai bên thềm; dựng **phòng kín tầng 1 phía Đông Nam `D3-5`** (tường trắng + cửa sổ kính khung trắng hướng vào sảnh xe + tường kín phía Đông/Nam + wall collider) che kín góc nhìn xuyên ra hàng rào/đường TĐN.
+    - Bổ sung thanh trụ đứng cho tay vịn đỏ bên trong 5 buồng thang.
+  - `web/src/streetWorld.ts` (`isBlockedByRaisedSlab`), `web/src/streetController.ts` (`update`): bổ sung cơ chế chống xuyên nền/bục cao (`surfaceY ∈ (feetY + MAX_STEP_UP, feetY + PLAYER_HEIGHT)`) khi không đứng trên cầu thang/bậc thềm — tự trượt dọc mép bục và phát hoạt ảnh `bump_wall` (vẫn cho phép bấm `Space` nhảy lên bục).
+  - `web/src/streetController.test.ts`: bổ sung kiểm chứng chặn xuyên bục D3 `1.19m` + `bump_wall`, đi thông tầng 1 `D3 → D3-5`, và tường phòng tầng 1 phía Đông `D3-5` chặn đi xuyên sang hướng TĐN.
+- **Kiểm chứng**:
+  - `node --test web/src/streetController.test.ts web/src/buildings.test.ts web/src/camera.test.ts web/src/trafficLights.test.ts web/src/streetscape.test.ts web/src/campusStructures.test.ts` → PASS (28/28).
+  - `npm --prefix web run build` → PASS (`tsc --noEmit && vite build`).
+- **Ảnh hưởng / Lưu ý cho phiên sau**: Nhấn `Ctrl + F5` trên trình duyệt để nạp bundle mới từ `web/dist/`. Người dùng yêu cầu trong conversation này luôn tự động commit bằng commit message tiếng Việt sau mỗi tác vụ.
+
 ## [2026-12-03 08:10] Xếp đều phòng học hình chữ nhật, hành lang thông thẳng sau tháp thang, khoét lỗ sàn cầu thang & xây tường che kín 5 buồng thang cụm D
 - **Yêu cầu / Nguyên nhân**: Người dùng gửi ảnh chụp góc ĐB nhà D3 chỉ ra 3 lỗi cần khắc phục: (1) một số phòng học theo viền OSM bị nhô ra ăn mất hành lang (ví dụ ngay sau tháp thang ĐB D3 — chỗ gạch đỏ); (2) bản sàn các tầng chưa khoét lỗ mở cho cầu thang lên tầng; (3) cầu thang bộ đang để hở hoàn toàn bên ngoài, cần xây tường che kín (có cửa sổ buồng thang & mở cửa đi vào từ hành lang).
 - **Files & Vùng đã sửa**:

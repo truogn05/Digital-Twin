@@ -323,5 +323,48 @@ test('D-cluster buildings have unobstructed straight corridors, cut-out stairwel
   // Must have entered past doorway (Y > 583.5) AND been stopped by outer enclosing wall (Y < 586.3)
   assert.ok(mapYReached > 583.5, `expected player to enter stairwell through open doorway, mapY=${mapYReached}`);
   assert.ok(mapYReached < 586.3, `expected outer stairwell enclosing wall to stop player, mapY=${mapYReached}`);
+
+  // 4. Walking from ground into elevated D3 podium away from steps is blocked cleanly (no clipping inside slab!)
+  const outsideX = 403.0 - ox; // east of D3 front steps, where podium is sheer 1.19m high
+  const outsideZ = -(584.2 - oy);
+  controller.teleport(outsideX, 0.08, outsideZ, Math.PI); // yaw=PI faces South (+Z) into D3 podium
+  controller.setCameraAngles(Math.PI, 0.24);
+  controller.setMoveInput(1, 0, false);
+  let bumpedPodium = false;
+  for (let i = 0; i < 45; i++) {
+    controller.update(0.02);
+    if (controller.getState().animState === 'bump_wall') bumpedPodium = true;
+  }
+  const stoppedPodium = controller.getState();
+  const stoppedMapY = oy - stoppedPodium.z;
+  assert.ok(stoppedMapY >= 582.7, `player must NOT clip into sheer 1.19m D3 podium, got mapY=${stoppedMapY}`);
+  assert.equal(bumpedPodium, true, 'expected bump_wall when walking into sheer raised podium');
+
+  // 5. D3 Floor 1 connector corridor (X=414.8) walks seamlessly South onto D3-5 North landing & down into D3-5 Floor 1,
+  //    and East-side Floor-1 room blocks walking straight through toward TĐN fence
+  const connX = 414.8 - ox;
+  const connStartZ = -(581.5 - oy);
+  const floor1Y = 0.34 + 0.85;
+  controller.teleport(connX, floor1Y, connStartZ, Math.PI); // walk South (+Z) from D3 North corridor into D3-5
+  controller.setCameraAngles(Math.PI, 0.24);
+  controller.setMoveInput(1, 0, true);
+  for (let i = 0; i < 200; i++) controller.update(0.02);
+  const inD35 = controller.getState();
+  const inD35MapY = oy - inD35.z;
+  assert.ok(inD35MapY < 562.0, `expected player to walk seamlessly from D3 into D3-5 Floor 1, got mapY=${inD35MapY}`);
+
+  // Try walking East (+X) into D3-5 South-East Floor-1 enclosed room at map Y=544 (z ≈ -51.5)
+  const hallX = 416.0 - ox;
+  const hallZ = -(544.0 - oy);
+  controller.teleport(hallX, 0.42, hallZ, -Math.PI / 2); // face East (+X)
+  controller.setCameraAngles(-Math.PI / 2, 0.24);
+  controller.setMoveInput(1, 0, false);
+  for (let i = 0; i < 120; i++) controller.update(0.02);
+  const stoppedRoom = controller.getState();
+  const stoppedRoomMapX = stoppedRoom.x + ox;
+  assert.ok(
+    stoppedRoomMapX < 421.8,
+    `expected D3-5 East Floor-1 room wall to block player from walking through to TĐN, got mapX=${stoppedRoomMapX}`,
+  );
   controller.dispose();
 });

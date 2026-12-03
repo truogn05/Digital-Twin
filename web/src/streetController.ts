@@ -696,7 +696,28 @@ export class StreetController {
       }
     }
 
-    // 3. Support height, step-up & vertical jump/gravity physics
+    // 3. Raised podium/ledge body-collision guard (prevents clipping into high non-stair platforms!)
+    if (this.world.isBlockedByRaisedSlab(this.x, this.z, this.y)) {
+      const xSlideOk = !this.world.isBlockedByRaisedSlab(this.x, prevZ, this.y);
+      const zSlideOk = !this.world.isBlockedByRaisedSlab(prevX, this.z, this.y);
+      if (xSlideOk) {
+        this.z = prevZ;
+      } else if (zSlideOk) {
+        this.x = prevX;
+      } else {
+        this.x = prevX;
+        this.z = prevZ;
+      }
+      if (moveMag > 0.25 && this.wallBumpCooldown <= 0) {
+        this.bumpKind = 'wall';
+        this.bumpDuration = WALL_BUMP_DURATION;
+        this.bumpTimer = WALL_BUMP_DURATION;
+        this.wallBumpCooldown = WALL_BUMP_COOLDOWN;
+        this.bumpDirLocalX = 0;
+      }
+    }
+
+    // 4. Support height, step-up & vertical jump/gravity physics
     let support = this.world.sampleSupport(this.x, this.z, this.y);
     if (this.onGround && support.groundY - this.y > MAX_STEP_UP) {
       // Unclimable sheer ledge without stair ramp: revert horizontal displacement

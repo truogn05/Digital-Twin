@@ -426,6 +426,48 @@ export class StreetWorld {
   }
 
   /**
+   * Returns true if (x, z, feetY) would clip horizontally into a solid elevated platform/podium
+   * (surfaceY > feetY + MAX_STEP_UP and below player's head) without an accompanying stair ramp.
+   * Prevents walking through elevated building podiums or non-stair ledges anywhere in the map.
+   */
+  isBlockedByRaisedSlab(x: number, z: number, feetY: number, radius = 0.22): boolean {
+    for (const ramp of this.stairRamps) {
+      const dx = x - ramp.cx;
+      const dz = z - ramp.cz;
+      const along = dx * ramp.fx + dz * ramp.fz;
+      if (Math.abs(along) > ramp.halfL + 0.18) continue;
+      const across = -dx * ramp.fz + dz * ramp.fx;
+      if (Math.abs(across) > ramp.halfW + 0.15) continue;
+      const t = Math.max(0, Math.min(1, (along + ramp.halfL) / (2 * ramp.halfL)));
+      const rampY = ramp.yLow + t * (ramp.yHigh - ramp.yLow);
+      if (rampY <= feetY + MAX_STEP_UP + 0.15 && rampY >= feetY - 0.9) {
+        return false;
+      }
+    }
+
+    const minBlockY = feetY + MAX_STEP_UP;
+    const maxBlockY = feetY + PLAYER_HEIGHT - 0.05;
+    const probes: [number, number][] = [
+      [x, z],
+      [x + radius, z],
+      [x - radius, z],
+      [x, z + radius],
+      [x, z - radius],
+    ];
+
+    for (const wp of this.walkablePolys) {
+      if (wp.surfaceY <= minBlockY || wp.surfaceY >= maxBlockY) continue;
+      for (const [px, pz] of probes) {
+        if (px < wp.minX || px > wp.maxX || pz < wp.minZ || pz > wp.maxZ) continue;
+        if (!pointInRingXZ(px, pz, wp.ring)) continue;
+        if (wp.holes && wp.holes.some((h) => pointInRingXZ(px, pz, h))) continue;
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
    * Resolve horizontal static collisions (walls, railings, fences, columns, trees) with smooth wall-sliding.
    */
   resolveStaticCollisions(

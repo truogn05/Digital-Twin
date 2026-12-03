@@ -2,15 +2,16 @@
 
 > **Đọc file này đầu tiên ở mọi phiên làm việc** (giữ ngắn < 80 dòng). Cập nhật sau mỗi lần hoàn thành sửa đổi bằng skill `context-sync`.
 
-- **Cập nhật lần cuối**: 2026-12-03 08:10 (+07:00)
-- **Nhánh / Commit gần nhất trước phiên này**: `84ccec2` (`2026-11-24`: *sửa logic giao thông trong sumo*)
+- **Cập nhật lần cuối**: 2026-12-03 08:17 (+07:00)
+- **Nhánh / Commit gần nhất trước phiên này**: `948380d` (`2026-12-03`: *fix: chuẩn hóa phòng học hình chữ nhật thông hành lang cụm D, khoét lỗ sàn và xây tường che kín 5 buồng cầu thang*)
 
 ## 1. Lần cuối đã làm gì
-- Nâng cấp kiến trúc cụm nhà `D3`, `D3-5`, `D5`, `D9` trong `web/src/buildings.ts` & `web/src/streetWorld.ts` theo phản hồi thực tế từ ảnh chụp Chế độ đường phố:
-  - **Khối phòng học hình chữ nhật thẳng đều (`computeDClusterPlan`)**: xóa hoàn toàn các góc phòng nhô ra ăn mất hành lang; mở thẳng hành lang Bắc D3 ngay sau tháp thang ĐB (chỗ gạch đỏ) kèm hành lang nối Bắc–Nam `2.5m` thông liền `D3 ↔ D3-5 ↔ D5`.
-  - **Khoét lỗ bản sàn cầu thang (`polygonShapeWithHoles` + `WalkablePoly.holes`)**: đục lỗ mở trên các bản sàn tầng 2–5 tại cả 5 buồng thang (cả mesh 3D lẫn vật lý `StreetWorld.sampleSupport`), giữ chiếu tới đặc ngay trước cửa ra vào.
-  - **Xây tường che kín 5 buồng thang (`addEnclosedSwitchbackStairwell`)**: 3 mặt tường trắng kín có cửa sổ kính buồng thang + vách ngăn dọc khoang lỗ mở phía hành lang + cửa mở rộng `2.1–2.35m` ra hành lang trên từng tầng.
-- Kiểm chứng: 28/28 unit test PASS (`streetController.test.ts` + 5 test 3D liên quan) và build sạch `web/dist/`.
+- Hoàn thiện 4 tinh chỉnh kiến trúc & vật lý Chế độ đường phố theo 3 ảnh chụp thực tế của người dùng:
+  - **Nối liền bậc thềm giữa `D3`** (`backOverlap = 0.70m`) xóa hoàn toàn khe hở giữa sảnh nhô ra và nền tầng 1 D3.
+  - **Chặn xuyên bục/nền cao (`StreetWorld.isBlockedByRaisedSlab` + `StreetController.update`)**: chặn mọi trường hợp đi xuyên vào bục/nền cao hơn `MAX_STEP_UP` không có bậc thang (trượt mép + `bump_wall`; vẫn nhảy `Space` lên được).
+  - **Thông hành lang `D3 ↔ D3-5` toàn bộ tầng 1–5**: mở rộng lối nối `2.8m` (`X ∈ [413.4, 416.2]`), bỏ cột trang trí chắn miệng nối, căn khít thềm Bắc tầng 1 `D3-5` nối liền `D3`.
+  - **Tầng 1 `D3-5`**: kéo dài bậc thềm Nam (`6.8m`) chạm hàng 2 cột tròn và thêm **phòng kín tầng 1 phía Đông Nam** (tường trắng + cửa sổ kính khung trắng + collider) che kín góc nhìn xuyên ra phố Trần Đại Nghĩa.
+- Kiểm chứng: 28/28 unit test PASS và build sạch `web/dist/`. Đã commit lên nhánh hiện tại theo yêu cầu người dùng.
 
 ## 2. Trạng thái hiện tại của dự án
 - **Backend (`simulation.py`, `run.py`, `scripts/build_network.py`)**: 4 kịch bản (`normal`, `morning`, `noon`, `afternoon`), chuyển tiếp mượt 24s, điều tiết phát sinh xe TĐN, điều khiển đèn TĐN 3 chế độ (`fixed`, `adaptive`, `manual`), SUMO SL2015 sublane (`lateral-resolution="0.64"`), 30 ghế đá / 90 `dwellPoints`, `roadMarkings` (286 lines, 50 arrows — 0 mũi tên & 0 vạch dừng trong trường), `fences` (28), `gates` (7) trong `map.json`.
