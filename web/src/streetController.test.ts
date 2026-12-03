@@ -1,0 +1,282 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import * as THREE from 'three';
+import { buildBuildingsLayer } from './buildings.ts';
+import { SIDEWALK_TOP_Y } from './streetscape.ts';
+import { StreetWorld, computeTdnLeftSpawn } from './streetWorld.ts';
+import { StreetController } from './streetController.ts';
+import type { AgentPose } from './agentModels.ts';
+import type { MapData } from './types.ts';
+
+const mapPath = path.resolve(import.meta.dirname, '..', 'public', 'map.json');
+const mapData: MapData = JSON.parse(fs.readFileSync(mapPath, 'utf8'));
+const buildingsLayer = buildBuildingsLayer(mapData.buildings, mapData.origin);
+const streetWorld = new StreetWorld(mapData, buildingsLayer.navData);
+
+function makeController() {
+  const camera = new THREE.PerspectiveCamera(54, 16 / 9, 0.15, 3500);
+  const controller = new StreetController(camera, null, streetWorld);
+  controller.activate(true);
+  return { camera, controller };
+}
+
+test('spawn is fixed on the left side of Cổng Trần Đại Nghĩa sidewalk facing West', () => {
+  const spawn = computeTdnLeftSpawn(mapData);
+  assert.ok(Math.abs(spawn.y - SIDEWALK_TOP_Y) < 0.02, `expected sidewalk Y=${SIDEWALK_TOP_Y}, got ${spawn.y}`);
+  assert.ok(Math.abs(spawn.yaw - Math.PI / 2) < 0.05, `expected West yaw ~PI/2, got ${spawn.yaw}`);
+
+  const { controller } = makeController();
+  const st = controller.getState();
+  assert.ok(Math.hypot(st.x - spawn.x, st.z - spawn.z) < 0.05);
+  assert.ok(Math.abs(st.y - SIDEWALK_TOP_Y) < 0.05);
+  assert.equal(st.animState, 'idle');
+  assert.equal(st.onGround, true);
+  // Spawn point must not be colliding with any static obstacle
+  const col = streetWorld.resolveStaticCollisions(st.x, st.z, st.y);
+  assert.equal(col.hit, false, 'spawn point should be clear of static colliders');
+  controller.dispose();
+});
+
+test('WASD moves relative to cameraYaw and Space executes full jump -> airborne -> land cycle', () => {
+  const { controller } = makeController();
+  // Face West (cameraYaw = PI/2 -> forward = -X)
+  controller.setCameraAngles(Math.PI / 2, 0.24);
+  const start = controller.getState();
+
+  controller.setMoveInput(1, 0, false);
+  for (let i = 0; i < 20; i++) controller.update(0.02);
+  const moved = controller.getState();
+  assert.ok(moved.x < start.x - 0.8, `expected movement West (-X), got dx=${moved.x - start.x}`);
+  assert.equal(moved.animState, 'walk');
+
+  // Stop & jump
+  controller.setMoveInput(0, 0, false);
+  controller.pressJump();
+  controller.update(0.02);
+  const jumped = controller.getState();
+  assert.equal(jumped.onGround, false);
+  assert.equal(jumped.animState, 'jump_up');
+
+  let peakY = jumped.y;
+  let sawAirborne = false;
+  let sawLand = false;
+  for (let i = 0; i < 120; i++) {
+    controller.update(0.02);
+    const s = controller.getState();
+    if (s.y > peakY) peakY = s.y;
+    if (s.animState === 'airborne') sawAirborne = true;
+    if (s.animState === 'land') sawLand = true;
+  }
+  const landed = controller.getState();
+  assert.ok(peakY > start.y + 0.9, `expected jump peak > ${start.y + 0.9}, got ${peakY}`);
+  assert.equal(sawAirborne, true, 'expected airborne anim state');
+  assert.equal(sawLand, true, 'expected land anim state on touch down');
+  assert.equal(landed.onGround, true);
+  assert.ok(Math.abs(landed.y - start.y) < 0.05);
+  controller.dispose();
+});
+
+test('player climbs D3 front steps, walks through D3 hollow lobby, and ascends multi-floor switchback stairs to Floor 2+', () => {
+  const { controller } = makeController();
+
+  // 1. Climb D3 front steps ramp from ground/plaza (BASE_Y=0.34m) to top deck (~1.19m)
+  const d3FrontRamp = buildingsLayer.navData.stairRamps.find(
+    (r) => r.label.includes('D3') && r.yLow < 0.5 && r.yHigh > 1.0 && r.yHigh < 1.5,
+  );
+  assert.ok(d3FrontRamp, 'expected D3 exterior step ramp in navData');
+
+  const ux = d3FrontRamp.fx;
+  const uz = d3FrontRamp.fz;
+  const yawUp = Math.atan2(-ux, -uz);
+  const startX = d3FrontRamp.cx - ux * (d3FrontRamp.halfL - 0.15);
+  const startZ = d3FrontRamp.cz - uz * (d3FrontRamp.halfL - 0.15);
+
+  controller.teleport(startX, d3FrontRamp.yLow, startZ, yawUp);
+  controller.setCameraAngles(yawUp, 0.24);
+  controller.setMoveInput(1, 0, false);
+
+  let sawClimb = false;
+  for (let i = 0; i < 40; i++) {
+    controller.update(0.02);
+    if (controller.getState().animState === 'climb') sawClimb = true;
+  }
+  const topStep = controller.getState();
+  assert.equal(sawClimb, true, 'expected climb animation on D3 steps');
+  assert.ok(topStep.y > 0.95, `expected player elevated on D3 steps, got y=${topStep.y}`);
+
+  // 2. Climb a real multi-floor switchback staircase (Floor 1 -> mid-landing -> Floor 2)
+  const lowerFlight = buildingsLayer.navData.stairRamps.find(
+    (r) => r.floorNum === 1 && r.yLow > 0.85 && r.yHigh > 2.3 && r.yHigh < 3.4,
+  );
+  assert.ok(lowerFlight, 'expected D-cluster switchback lower flight ramp');
+  const upperFlight = buildingsLayer.navData.stairRamps.find(
+    (r) =>
+      r.floorNum === 2 &&
+      Math.abs(r.yLow - lowerFlight.yHigh) < 0.2 &&
+      Math.hypot(r.cx - lowerFlight.cx, r.cz - lowerFlight.cz) < 6.0 &&
+      r.yHigh > lowerFlight.yHigh + 1.0,
+  );
+  assert.ok(upperFlight, 'expected D-cluster switchback upper return flight ramp');
+
+  // Walk up lower flight (enough ticks to traverse full 2*halfL at 3.4 m/s)
+  const lYaw = Math.atan2(-lowerFlight.fx, -lowerFlight.fz);
+  controller.teleport(
+    lowerFlight.cx - lowerFlight.fx * (lowerFlight.halfL - 0.15),
+    lowerFlight.yLow,
+    lowerFlight.cz - lowerFlight.fz * (lowerFlight.halfL - 0.15),
+    lYaw,
+  );
+  controller.setCameraAngles(lYaw, 0.24);
+  controller.setMoveInput(1, 0, false);
+  const lowerTicks = Math.ceil((2 * lowerFlight.halfL) / (3.4 * 0.02)) + 8;
+  for (let i = 0; i < lowerTicks; i++) controller.update(0.02);
+  const mid = controller.getState();
+  assert.ok(mid.y >= lowerFlight.yHigh - 0.35, `expected player to reach mid-landing ~${lowerFlight.yHigh}, got ${mid.y}`);
+
+  // Walk up upper return flight to Floor 2
+  const uYaw = Math.atan2(-upperFlight.fx, -upperFlight.fz);
+  controller.teleport(
+    upperFlight.cx - upperFlight.fx * (upperFlight.halfL - 0.15),
+    upperFlight.yLow,
+    upperFlight.cz - upperFlight.fz * (upperFlight.halfL - 0.15),
+    uYaw,
+  );
+  controller.setCameraAngles(uYaw, 0.24);
+  controller.setMoveInput(1, 0, false);
+  const upperTicks = Math.ceil((2 * upperFlight.halfL) / (3.4 * 0.02)) + 8;
+  for (let i = 0; i < upperTicks; i++) controller.update(0.02);
+  const floor2 = controller.getState();
+  assert.ok(floor2.y >= 4.0, `expected player on Floor 2+ (y >= 4.0), got y=${floor2.y}`);
+  assert.ok(floor2.floorNum >= 2, `expected floorNum >= 2, got ${floor2.floorNum}`);
+  controller.dispose();
+});
+
+test('static wall collision blocks penetration, allows diagonal wall-sliding, and triggers bump_wall', () => {
+  const { controller } = makeController();
+  // Pick a long solid outer wall segment of D3 or any building
+  const wall = buildingsLayer.navData.wallSegments.find(
+    (w) => w.kind === 'wall' && w.yMin < 0.5 && Math.hypot(w.x2 - w.x1, w.z2 - w.z1) > 8,
+  );
+  assert.ok(wall, 'expected a long ground-level wall segment');
+
+  const mx = (wall.x1 + wall.x2) * 0.5;
+  const mz = (wall.z1 + wall.z2) * 0.5;
+  const segDx = wall.x2 - wall.x1;
+  const segDz = wall.z2 - wall.z1;
+  const segLen = Math.hypot(segDx, segDz);
+  const tx = segDx / segLen;
+  const tz = segDz / segLen;
+  const nx = -tz;
+  const nz = tx;
+
+  // Position player 0.65m off one side of the wall and walk straight into it
+  const startX = mx + nx * 0.65;
+  const startZ = mz + nz * 0.65;
+  const yawIntoWall = Math.atan2(nx, nz); // forward = (-sin, -cos) = (-nx, -nz)
+  controller.teleport(startX, 0.1, startZ, yawIntoWall);
+  controller.setCameraAngles(yawIntoWall, 0.24);
+  controller.setMoveInput(1, 0, false);
+
+  let sawWallBump = false;
+  for (let i = 0; i < 25; i++) {
+    controller.update(0.02);
+    if (controller.getState().animState === 'bump_wall') sawWallBump = true;
+  }
+  const hitState = controller.getState();
+  const signedDist = (hitState.x - mx) * nx + (hitState.z - mz) * nz;
+  assert.ok(signedDist >= 0.20, `player should not tunnel through wall, signedDist=${signedDist}`);
+  assert.equal(sawWallBump, true, 'expected bump_wall animation on head-on wall impact');
+
+  // Diagonal movement (45°) should slide smoothly along wall tangent
+  const beforeSlideProj = (hitState.x - mx) * tx + (hitState.z - mz) * tz;
+  controller.setMoveInput(1, 1, false);
+  for (let i = 0; i < 25; i++) controller.update(0.02);
+  const slidState = controller.getState();
+  const afterSlideProj = (slidState.x - mx) * tx + (slidState.z - mz) * tz;
+  assert.ok(Math.abs(afterSlideProj - beforeSlideProj) > 0.35, 'expected smooth wall-sliding along tangent');
+  controller.dispose();
+});
+
+test('dynamic collision with SUMO pedestrian & motorcycle pushes player back and plays bump_agent', () => {
+  const { controller } = makeController();
+  const st = controller.getState();
+
+  const pedAgent: AgentPose = {
+    entity: { id: 'ped_1', type: 'pedestrian', x: 0, y: 0, angle: 0, speed: 1.3 },
+    x: st.x + 0.15,
+    z: st.z,
+    yaw: 0,
+    groundY: st.y,
+  };
+  controller.update(0.02, [pedAgent]);
+  const afterPed = controller.getState();
+  assert.equal(afterPed.animState, 'bump_agent');
+  assert.ok(afterPed.x < st.x, 'expected pushback away from pedestrian');
+  assert.equal(controller.getHudState().bumpToast, 'Chạm người đi bộ!');
+
+  // Wait out cooldown and test motorcycle hard collision
+  for (let i = 0; i < 45; i++) controller.update(0.02, []);
+  const st2 = controller.getState();
+  const motoAgent: AgentPose = {
+    entity: { id: 'moto_1', type: 'motorcycle', x: 0, y: 0, angle: 0, speed: 8.0 },
+    x: st2.x,
+    z: st2.z + 0.3,
+    yaw: 0,
+    groundY: 0.08,
+  };
+  controller.update(0.02, [motoAgent]);
+  const afterMoto = controller.getState();
+  assert.equal(afterMoto.animState, 'bump_agent');
+  assert.equal(controller.getHudState().bumpToast, 'Cẩn thận! Va chạm xe máy');
+  controller.dispose();
+});
+
+test('Shift sits on and stands up from both stone benches and D3 steps', () => {
+  const { controller } = makeController();
+
+  // 1. Stone bench
+  const benchSeat = streetWorld.seats.find((s) => s.kind === 'bench');
+  assert.ok(benchSeat, 'expected stone bench seat spots');
+  const nearX = benchSeat.x + -Math.sin(benchSeat.facingYaw) * 0.85;
+  const nearZ = benchSeat.z + -Math.cos(benchSeat.facingYaw) * 0.85;
+  controller.teleport(nearX, SIDEWALK_TOP_Y, nearZ);
+  controller.update(0.02);
+
+  const hudBefore = controller.getHudState();
+  assert.ok(hudBefore.seatPrompt?.includes('Shift'), `expected Shift prompt near bench, got ${hudBefore.seatPrompt}`);
+
+  assert.equal(controller.pressSit(), true);
+  controller.update(0.02);
+  const satBench = controller.getState();
+  assert.equal(satBench.isSitting, true);
+  assert.equal(satBench.animState, 'sit_bench');
+  assert.ok(Math.hypot(satBench.x - benchSeat.x, satBench.z - benchSeat.z) < 0.05);
+
+  assert.equal(controller.pressSit(), true);
+  controller.update(0.02);
+  const stoodBench = controller.getState();
+  assert.equal(stoodBench.isSitting, false);
+  assert.equal(stoodBench.animState, 'idle');
+  assert.ok(Math.hypot(stoodBench.x - benchSeat.x, stoodBench.z - benchSeat.z) > 0.35);
+
+  // 2. D3 step seat
+  const stepSeat = streetWorld.seats.find((s) => s.kind === 'step');
+  assert.ok(stepSeat, 'expected D3 step seat spots');
+  const stepNearX = stepSeat.x + -Math.sin(stepSeat.facingYaw) * 0.7;
+  const stepNearZ = stepSeat.z + -Math.cos(stepSeat.facingYaw) * 0.7;
+  controller.teleport(stepNearX, Math.max(0.08, stepSeat.seatY - 0.35), stepNearZ);
+  controller.update(0.02);
+
+  assert.equal(controller.pressSit(), true);
+  controller.update(0.02);
+  const satStep = controller.getState();
+  assert.equal(satStep.isSitting, true);
+  assert.equal(satStep.animState, 'sit_step');
+
+  assert.equal(controller.pressSit(), true);
+  controller.update(0.02);
+  assert.equal(controller.getState().isSitting, false);
+  controller.dispose();
+});

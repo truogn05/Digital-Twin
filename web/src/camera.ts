@@ -280,6 +280,7 @@ export class MapCameraController {
   private domElement: HTMLElement;
   private pickPivot?: (ndc: THREE.Vector2) => THREE.Vector3 | null;
   private onInteraction?: () => void;
+  private enabled = true;
 
   constructor(
     camera: THREE.PerspectiveCamera,
@@ -305,6 +306,26 @@ export class MapCameraController {
     this.bounds = bounds;
   }
 
+  setEnabled(enabled: boolean) {
+    this.enabled = enabled;
+    if (!enabled) {
+      this.cancelInertia();
+      this.mode = 'none';
+      this.activePointerId = null;
+      this.activeTouches.clear();
+      this.orbitStarted = false;
+    } else {
+      this.lastTickTime = performance.now();
+    }
+  }
+
+  getPose(): CameraPose {
+    return {
+      position: this.camera.position.clone(),
+      target: this.target.clone(),
+    };
+  }
+
   setView(position: THREE.Vector3, target: THREE.Vector3) {
     this.cancelInertia();
     this.camera.position.copy(position);
@@ -326,6 +347,10 @@ export class MapCameraController {
   }
 
   update(now = performance.now()): boolean {
+    if (!this.enabled) {
+      this.lastTickTime = now;
+      return false;
+    }
     const dt = Math.min(0.1, Math.max(0.001, (now - this.lastTickTime) / 1000));
     this.lastTickTime = now;
 
@@ -430,6 +455,7 @@ export class MapCameraController {
   };
 
   private handlePointerDown = (e: PointerEvent) => {
+    if (!this.enabled) return;
     if (e.pointerType === 'touch') {
       this.activeTouches.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (this.activeTouches.size === 1) {
@@ -462,6 +488,7 @@ export class MapCameraController {
   };
 
   private handlePointerMove = (e: PointerEvent) => {
+    if (!this.enabled) return;
     if (e.pointerType === 'touch' && this.activeTouches.has(e.pointerId)) {
       this.activeTouches.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (this.activeTouches.size === 2) {
@@ -578,6 +605,7 @@ export class MapCameraController {
   }
 
   private handleWheel = (e: WheelEvent) => {
+    if (!this.enabled) return;
     e.preventDefault();
     if (!e.deltaY) return;
     const modeScale = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 120 : 1;

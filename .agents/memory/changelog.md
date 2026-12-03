@@ -15,6 +15,22 @@
 
 ---
 
+## [2026-12-03 00:34] Chế độ đường phố góc nhìn thứ 3 (nhân vật đỏ HUST, WASD + Chuột, leo bậc/cầu thang nhiều tầng, Space nhảy, Shift ngồi ghế đá/bậc thềm, va chạm tường & SUMO)
+- **Yêu cầu / Nguyên nhân**: Người dùng yêu cầu triển khai kế hoạch `/plan` bổ sung nút hình người mở **Chế độ đường phố** điều khiển 1 nhân vật màu đỏ cố định khởi tạo bên trái cổng Trần Đại Nghĩa, góc nhìn thứ 3 kết hợp chuột + WASD (hoạt động cả khi SUMO chạy hoặc dừng), đầy đủ animation di chuyển/chạy/leo thang/nhảy/ngồi ghế đá & bậc thềm/va chạm tường & phương tiện SUMO.
+- **Files & Vùng đã sửa**:
+  - `web/src/buildings.ts` (`BuildingNavData`, `WalkablePoly`, `StairRamp`, `WallSegment`, `CylinderCollider`, `SeatSpot`, `addMultiFloorSwitchbackStairwell`, `addOuterFacadeByRole`, `addWrapAround3SideSteps`, `buildDCorridorBuilding`, `buildD35HollowGroundBuilding`, `buildBuildingsLayer`): xuất dữ liệu điều hướng 3D nhiều tầng (`navData`: sàn hành lang tầng 1–5, 5 tháp cầu thang zic-zac nối liền chiếu nghỉ không khe hở, bậc thềm 3 phía D3 & góc ĐB, cột tròn, tường, lan can đỏ và điểm ngồi bậc thềm).
+  - `web/src/streetWorld.ts` *(file mới)*: `computeTdnLeftSpawn` (vỉa hè bên trái cổng TĐN hướng Tây vào Đường đôi), `StreetWorld` với spatial hash grid `16m`, truy vấn cao độ sàn/vỉa hè/bậc thang/cầu thang/hành lang nhiều tầng (`sampleSupport`), trượt tường 3 vòng lặp (`resolveStaticCollisions`), va chạm động người đi bộ/xe máy/ô tô SUMO (`resolveDynamicCollisions`), tìm ghế đá & bậc thềm gần nhất (`findNearestSeat`), và spring-arm tránh xuyên tường cho camera (`resolveCameraDistance`).
+  - `web/src/streetPlayerModel.ts` *(file mới)*: `StreetPlayerAvatar` — nhân vật sinh viên ĐHBK áo đỏ khớp phân cấp + bóng tiếp đất động + hệ thống hoạt ảnh chuyển tiếp mượt (`idle`, `walk`, `run`, `climb`, `jump_up`, `airborne`, `land`, `sit_bench`, `sit_step`, `bump_wall`, `bump_agent`).
+  - `web/src/streetController.ts` *(file mới)*: `StreetController` — máy trạng thái điều khiển góc nhìn thứ 3 (Pointer Lock xoay 360° + kéo chuột fallback + cuộn zoom `2.2–7.5m`), `WASD`/phím mũi tên theo hướng camera, `F`/`Alt` chạy nhanh, `Space` nhảy (có coyote time + jump buffer + trọng lực + trần hành lang), `Shift` ngồi/đứng ghế đá & bậc thềm, `R` về cổng TĐN, `Esc` thả chuột/thoát.
+  - `web/src/camera.ts` (`MapCameraController.setEnabled`, `getPose`): thêm cơ chế bật/tắt điều khiển camera bản đồ và lưu/khôi phục góc nhìn khi vào/thoát Chế độ đường phố.
+  - `web/src/scene.ts` (`TrafficScene.setStreetMode`, `isStreetMode`, `resetStreetPlayer`, `load`, `drawTraffic`, `render`, `dispose`): tích hợp `StreetWorld` + `StreetController`, truyền `lastAgentPoses` từ SUMO theo từng khung hình, đổi `fov=54 / near=0.15` khi ở chế độ đường phố và đồng bộ la bàn.
+  - `web/src/main.ts`, `web/src/style.css`: thêm nút biểu tượng hình người **"Đường phố"** (`#street-mode`) trên `.map-tools` và thanh HUD gọn (tên tầng/khu vực, gợi ý khóa chuột, nút về cổng/thoát, toast va chạm, prompt `[Shift]` ngồi/đứng, thanh phím tắt).
+  - `web/src/streetController.test.ts` *(file mới)*: 6 bài kiểm thử tự động trên dữ liệu thật `web/public/map.json` (spawn cổng TĐN, WASD+Space, leo bậc D3 & cầu thang zic-zac lên tầng 2+, va chạm/trượt tường, va chạm SUMO, Shift ngồi/đứng ghế đá & bậc thềm).
+- **Kiểm chứng**:
+  - `node --test web/src/streetController.test.ts web/src/buildings.test.ts web/src/camera.test.ts web/src/trafficLights.test.ts web/src/streetscape.test.ts web/src/campusStructures.test.ts` → PASS (27/27).
+  - `npm --prefix web run build` → PASS (`tsc --noEmit && vite build`).
+- **Ảnh hưởng / Lưu ý cho phiên sau**: Chế độ đường phố chạy độc lập hoàn toàn với trạng thái SUMO (dừng/chạy đều điều khiển được). Bấm `Esc` lần 1 để thả chuột (thao tác sidebar SUMO), bấm `Esc` lần 2 hoặc nút `Thoát` / `Đường phố` để về góc nhìn bản đồ cũ.
+
 ## [2026-12-02 23:52] Bố trí chuẩn xác hành lang (nét đỏ), 5 tháp cầu thang lên tầng (vùng vàng) & mặt tường cửa sổ phẳng cho D3, D3-5, D5, D7, D9
 - **Yêu cầu / Nguyên nhân**: Người dùng gửi 2 sơ đồ mặt bằng nhìn từ trên xuống đánh dấu đỏ (hành lang hở có thể đi được kèm lan can đỏ), vàng (cầu thang lên các tầng), và yêu cầu các mặt còn lại không có hành lang & lan can mà chỉ là tường phẳng có cửa sổ phòng học.
 - **Files & Vùng đã sửa**:

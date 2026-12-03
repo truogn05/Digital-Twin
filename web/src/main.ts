@@ -8,6 +8,7 @@ import {
   SIM_SPEEDS,
 } from './scenarios.ts';
 import { TrafficScene } from './scene.ts';
+import type { StreetHudState } from './streetController.ts';
 import { networksMatch, Startup } from './startup.ts';
 import type { Demand, Kind, MapData, ScenarioId, SimSpeed, State, TlsGroup, TlsMode, TrafficLightState, TransitionState } from './types.ts';
 
@@ -100,7 +101,27 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
       </button>
       <div id="map"></div>
       <div id="map-loading" class="map-loading" role="status"><span class="spinner"></span> Đang tải bản đồ…</div>
-      <div class="map-tools"><button id="home" title="Trở về góc nhìn ban đầu">Góc nhìn mặc định</button><button id="top-view" title="Nhìn từ trên xuống">Nhìn từ trên</button><label><input id="buildings" type="checkbox" checked /> Khối nhà</label><label><input id="labels" type="checkbox" checked /> Địa danh</label></div>
+      <div class="map-tools"><button id="home" title="Trở về góc nhìn ban đầu">Góc nhìn mặc định</button><button id="top-view" title="Nhìn từ trên xuống">Nhìn từ trên</button><button type="button" id="street-mode" class="street-mode-btn" title="Chế độ đường phố — điều khiển nhân vật góc nhìn thứ 3 (WASD + Chuột)" aria-pressed="false" disabled><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="4.5" r="2.2"></circle><path d="M12 7.5v5.5"></path><path d="M8.5 10.5l3.5-1.5 3.5 1.5"></path><path d="M12 13l-2.6 6.5"></path><path d="M12 13l2.6 6.5"></path></svg><span>Đường phố</span></button><label><input id="buildings" type="checkbox" checked /> Khối nhà</label><label><input id="labels" type="checkbox" checked /> Địa danh</label></div>
+      <div id="street-hud" class="street-hud" hidden aria-live="polite">
+        <div class="street-hud-top">
+          <span class="street-floor-pill"><i class="street-player-dot"></i><strong id="street-floor">Vỉa hè · Cổng TĐN</strong></span>
+          <span id="street-lock-hint" class="street-lock-hint">Bấm bản đồ để xoay chuột 360° (hoặc kéo chuột)</span>
+          <div class="street-hud-actions">
+            <button type="button" id="street-respawn" title="Đưa nhân vật về bên trái cổng TĐN (phím R)">Về cổng TĐN (R)</button>
+            <button type="button" id="street-exit" class="street-exit-btn" title="Thoát chế độ đường phố">Thoát</button>
+          </div>
+        </div>
+        <div id="street-toast" class="street-toast" hidden></div>
+        <div id="street-prompt" class="street-prompt" hidden></div>
+        <div class="street-keys" aria-label="Phím điều khiển chế độ đường phố">
+          <span><kbd>WASD</kbd> Di chuyển</span>
+          <span><kbd>Chuột</kbd> Xoay góc nhìn</span>
+          <span><kbd>Space</kbd> Nhảy</span>
+          <span><kbd>Shift</kbd> Ngồi / Đứng</span>
+          <span id="street-sprint-chip"><kbd>F</kbd> Chạy</span>
+          <span><kbd>R</kbd> Về cổng</span>
+        </div>
+      </div>
       <div id="building-card" class="building-card" role="region" aria-label="Thông tin tòa nhà đang chọn" hidden>
         <div class="building-card-header">
           <div>
@@ -543,6 +564,13 @@ el('find-entity').addEventListener('click', () => {
 });
 el('home').addEventListener('click', () => { startup.cancelFocus(); scene?.home(); });
 el('top-view').addEventListener('click', () => { startup.cancelFocus(); scene?.home(true); });
+el('street-mode').addEventListener('click', () => {
+  if (!scene) return;
+  startup.cancelFocus();
+  scene.setStreetMode(!scene.isStreetMode());
+});
+el('street-respawn').addEventListener('click', () => scene?.resetStreetPlayer());
+el('street-exit').addEventListener('click', () => scene?.setStreetMode(false));
 el('buildings').addEventListener('change', () => scene?.setBuildings(el<HTMLInputElement>('buildings').checked));
 el('labels').addEventListener('change', () => scene?.setLabels(el<HTMLInputElement>('labels').checked));
 
@@ -594,6 +622,37 @@ window.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') scene?.selectBuilding(null);
 });
 
+function renderStreetHud(hud: StreetHudState) {
+  const btn = el<HTMLButtonElement>('street-mode');
+  btn.classList.toggle('active', hud.active);
+  btn.setAttribute('aria-pressed', String(hud.active));
+  const panel = el('street-hud');
+  panel.hidden = !hud.active;
+  if (!hud.active) return;
+
+  el('street-floor').textContent = hud.floorLabel;
+  el('street-lock-hint').textContent = hud.pointerLocked
+    ? 'Đang xoay 360° · Bấm Esc để thả chuột'
+    : 'Bấm vào bản đồ để xoay 360° · hoặc giữ chuột kéo';
+  el('street-sprint-chip').classList.toggle('is-running', hud.running);
+
+  const promptEl = el('street-prompt');
+  if (hud.seatPrompt) {
+    promptEl.textContent = hud.seatPrompt;
+    promptEl.hidden = false;
+  } else {
+    promptEl.hidden = true;
+  }
+
+  const toastEl = el('street-toast');
+  if (hud.bumpToast) {
+    toastEl.textContent = hud.bumpToast;
+    toastEl.hidden = false;
+  } else {
+    toastEl.hidden = true;
+  }
+}
+
 async function initMap() {
   try {
     scene = new TrafficScene(
@@ -634,6 +693,7 @@ async function initMap() {
         `;
         card.hidden = false;
       },
+      (hud) => renderStreetHud(hud),
     );
     const response = await fetch('/map.json', { cache: 'no-store' });
     if (!response.ok) throw new Error('Thiếu dữ liệu map.json; hãy chạy bước tạo mạng đường.');
@@ -642,6 +702,7 @@ async function initMap() {
       throw new Error('Bản đồ thiếu dữ liệu mặt đường hoặc phiên bản mạng. Chạy lại bước tạo mạng và tải lại trang.');
     }
     scene.load(data);
+    el<HTMLButtonElement>('street-mode').disabled = false;
     mapNetworkId = data.networkId;
     scene.setConnected(connected);
     if (latest) renderState(latest);

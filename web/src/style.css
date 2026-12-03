@@ -179,6 +179,163 @@ input[type=number] { width: 88px; padding: 7px 8px; min-height: 36px; text-align
 .workspace.sidebar-collapsed .map-tools { left: 60px; }
 .map-tools > * { pointer-events: auto; }
 .map-tools button { font-size: 13px; background: #fff; }
+.map-tools button.street-mode-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+  border-color: #d7b2b2;
+  color: #991b1b;
+}
+.map-tools button.street-mode-btn:hover:not(:disabled) {
+  background: #fef2f2;
+  border-color: #dc2626;
+}
+.map-tools button.street-mode-btn.active {
+  background: #dc2626;
+  border-color: #b91c1c;
+  color: #fff;
+  box-shadow: 0 2px 10px rgba(220, 38, 38, 0.28);
+}
+.street-hud {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 16;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: center;
+  padding: 62px 16px 16px;
+}
+.street-hud[hidden] { display: none; }
+.street-hud-top {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding: 6px 10px 6px 12px;
+  background: rgba(15, 23, 42, 0.84);
+  backdrop-filter: blur(8px);
+  color: #f8fafc;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 999px;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.22);
+  font-size: 12.5px;
+  max-width: calc(100% - 16px);
+}
+.street-floor-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  white-space: nowrap;
+}
+.street-player-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #ef4444;
+  box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.28);
+  flex-shrink: 0;
+}
+.street-lock-hint {
+  color: #cbd5e1;
+  font-size: 11.5px;
+}
+.street-hud-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.street-hud-actions button {
+  min-height: 26px;
+  padding: 3px 10px;
+  font-size: 11.5px;
+  font-weight: 600;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.12);
+  color: #f8fafc;
+}
+.street-hud-actions button:hover {
+  background: rgba(255, 255, 255, 0.24);
+}
+.street-hud-actions button.street-exit-btn {
+  background: rgba(220, 38, 38, 0.85);
+  border-color: rgba(248, 113, 113, 0.55);
+}
+.street-hud-actions button.street-exit-btn:hover {
+  background: #dc2626;
+}
+.street-toast {
+  position: absolute;
+  top: 112px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(185, 28, 28, 0.92);
+  color: #fff;
+  font-size: 12.5px;
+  font-weight: 600;
+  box-shadow: 0 6px 18px rgba(185, 28, 28, 0.3);
+}
+.street-toast[hidden] { display: none; }
+.street-prompt {
+  position: absolute;
+  bottom: 58px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.88);
+  border: 1px solid rgba(248, 250, 252, 0.24);
+  color: #fef08a;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.32);
+  white-space: nowrap;
+}
+.street-prompt[hidden] { display: none; }
+.street-keys {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px 12px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.78);
+  backdrop-filter: blur(6px);
+  color: #e2e8f0;
+  font-size: 11.5px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+.street-keys span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.street-keys kbd {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.26);
+  color: #fff;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 700;
+}
+.street-keys span.is-running {
+  color: #fde047;
+  font-weight: 600;
+}
+.street-keys span.is-running kbd {
+  background: #dc2626;
+  border-color: #fca5a5;
+}
 .map-tools label { display: flex; align-items: center; gap: 5px; padding: 8px; font-size: 13px; background: #ffffffec; border-radius: 3px; }
 .map-tools input { accent-color: var(--accent); margin: 0; width: 14px; height: 14px; }
 .compass { position: absolute; right: 22px; bottom: 92px; text-align: center; color: #515e6b; font-size: 12px; pointer-events: none; }

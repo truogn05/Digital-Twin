@@ -7,7 +7,7 @@ import {
   RoadSurfaceMask,
   type ChaosAgentState,
 } from './chaosTraffic.ts';
-import { MapCameraController, type WorldBounds } from './camera.ts';
+import { MapCameraController, type CameraPose, type WorldBounds } from './camera.ts';
 import {
   buildBuildingsLayer,
   createBuildingSelectionFrame,
@@ -28,6 +28,8 @@ import {
 } from './streetscape.ts';
 import { TrafficLightLayer } from './trafficLights.ts';
 import { AgentRenderer, type AgentPose } from './agentModels.ts';
+import { StreetWorld } from './streetWorld.ts';
+import { StreetController, type StreetHudState } from './streetController.ts';
 
 export class TrafficScene {
   private scene = new THREE.Scene();
@@ -57,6 +59,11 @@ export class TrafficScene {
   private trafficDirty = true;
   private chaosTimeSec = 0;
   private lastFrameMs = performance.now();
+  private lastRenderMs = performance.now();
+  private lastAgentPoses: AgentPose[] = [];
+  private streetWorld?: StreetWorld;
+  private streetController?: StreetController;
+  private savedBirdPose?: CameraPose;
   private animation = 0;
   private resizeObserver: ResizeObserver;
 
@@ -65,6 +72,7 @@ export class TrafficScene {
     private onHeading?: (radians: number) => void,
     private onInteraction?: () => void,
     private onSelectBuilding?: (building: Footprint | null) => void,
+    private onStreetHudChange?: (hud: StreetHudState) => void,
   ) {
     this.scene.background = new THREE.Color(0xf2f4f6);
     this.scene.fog = new THREE.FogExp2(0xf2f4f6, 0.00017);
@@ -104,15 +112,29 @@ export class TrafficScene {
     this.resize();
     const render = () => {
       this.animation = requestAnimationFrame(render);
-      this.controls.update();
-      const heading = this.controls.getAzimuthalAngle();
-      if (Math.abs(heading - this.lastHeading) > 1e-4) {
-        this.lastHeading = heading;
-        this.onHeading?.(heading);
-      }
+      const nowMs = performance.now();
+      const frameDt = Math.min(0.05, Math.max(0.001, (nowMs - this.lastRenderMs) * 0.001));
+      this.lastRenderMs = nowMs;
+
       if (this.trafficDirty || (!this.paused && !this.frozen && this.current.length)) {
         this.drawTraffic();
         this.trafficDirty = false;
+      }
+
+      if (this.streetController?.isActive()) {
+        this.streetController.update(frameDt, this.lastAgentPoses);
+        const heading = this.streetController.getCameraYaw();
+        if (Math.abs(heading - this.lastHeading) > 1e-4) {
+          this.lastHeading = heading;
+          this.onHeading?.(heading);
+        }
+      } else {
+        this.controls.update(nowMs);
+        const heading = this.controls.getAzimuthalAngle();
+        if (Math.abs(heading - this.lastHeading) > 1e-4) {
+          this.lastHeading = heading;
+          this.onHeading?.(heading);
+        }
       }
       this.renderer.render(this.scene, this.camera);
     };
@@ -120,6 +142,7 @@ export class TrafficScene {
   }
 
   private handleCanvasClick(clientX: number, clientY: number) {
+    if (this.streetController?.isActive()) return;
     if (!this.buildingsLayer) return;
     const rect = this.renderer.domElement.getBoundingClientRect();
     if (!rect.width || !rect.height) return;
@@ -162,6 +185,9 @@ export class TrafficScene {
   }
 
   home(topDown = false) {
+    if (this.streetController?.isActive()) {
+      this.setStreetMode(false, false);
+    }
     const origin = this.map?.origin ?? [459.23, 606.87];
     const tdnAssembly = this.map?.signalAssemblies?.find((a) => a.id === 'GS_283127795');
     const tdnSumoX = tdnAssembly?.x ?? 459.23;
@@ -379,11 +405,61 @@ export class TrafficScene {
       parabolGroup.position.set(data.parabol.x - origin[0], 0.18, -(data.parabol.y - origin[1]));
       this.buildingGroup.add(parabolGroup);
     }
+    this.streetWorld = new StreetWorld(data, this.buildingsLayer.navData);
+    this.streetController = new StreetController(
+      this.camera,
+      this.renderer.domElement,
+      this.streetWorld,
+      {
+        onHudChange: (hud) => this.onStreetHudChange?.(hud),
+        onExitRequest: () => this.setStreetMode(false),
+      },
+    );
+    this.scene.add(this.streetController.avatar.group);
     this.home();
+  }
+
+  isStreetMode(): boolean {
+    return Boolean(this.streetController?.isActive());
+  }
+
+  setStreetMode(enabled: boolean, restorePose = true) {
+    if (!this.streetController) return;
+    if (enabled === this.streetController.isActive()) return;
+    if (enabled) {
+      this.savedBirdPose = this.controls.getPose();
+      this.selectBuilding(null);
+      this.controls.setEnabled(false);
+      this.camera.fov = 54;
+      this.camera.near = 0.15;
+      this.camera.far = 3500;
+      this.camera.updateProjectionMatrix();
+      this.streetController.activate(true);
+    } else {
+      this.streetController.deactivate();
+      this.camera.fov = 42;
+      this.camera.near = 1;
+      this.camera.far = 12000;
+      this.camera.updateProjectionMatrix();
+      this.controls.setEnabled(true);
+      if (restorePose && this.savedBirdPose) {
+        this.controls.setView(this.savedBirdPose.position, this.savedBirdPose.target);
+      }
+      this.savedBirdPose = undefined;
+    }
+  }
+
+  resetStreetPlayer() {
+    if (this.streetController?.isActive()) {
+      this.streetController.resetToSpawn();
+    }
   }
 
   focus(entity: Entity) {
     if (!this.map) return;
+    if (this.streetController?.isActive()) {
+      this.setStreetMode(false, false);
+    }
     const [x, z] = bodyPosition(entity, this.map.origin);
     this.controls.setView(
       new THREE.Vector3(x + 22, 36, z + 28),
@@ -395,6 +471,7 @@ export class TrafficScene {
     this.current = [];
     this.previous.clear();
     this.chaosState.clear();
+    this.lastAgentPoses = [];
     this.lastSimTime = -1;
     this.frozen = undefined;
     this.trafficDirty = true;
@@ -474,12 +551,14 @@ export class TrafficScene {
       const groundY = entity.type === 'pedestrian' ? this.roadMask?.getPedestrianGroundY(x, z) : undefined;
       return { entity, x, z, yaw: -entity.angle * Math.PI / 180, groundY };
     });
+    this.lastAgentPoses = agentPoses;
     this.agents.update(agentPoses, this.frozen ? 0 : dt);
   }
 
   dispose() {
     cancelAnimationFrame(this.animation);
     this.resizeObserver.disconnect();
+    this.streetController?.dispose();
     this.buildingsLayer?.dispose();
     this.trafficLights?.dispose();
     this.agents.dispose();
