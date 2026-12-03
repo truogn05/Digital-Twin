@@ -1,0 +1,94 @@
+\section{Mạng lưới giao thông và mô hình SUMO}
+
+\subsection{Quy trình chuyển đổi từ OpenStreetMap sang mạng SUMO}
+
+Hệ thống sử dụng một quy trình tiền xử lý tự động bằng Python để chuyển đổi bản đồ thô sang mạng mô phỏng SUMO và dữ liệu hình học hiển thị 3D. Quy trình gồm năm bước nối tiếp:
+\begin{enumerate}
+  \item Lọc các tuyến đường từ dữ liệu OpenStreetMap nằm trong phạm vi khu vực nghiên cứu và bổ sung thêm các nhánh xe máy vào bãi đỗ cùng lối đi bộ nội khu.
+  \item Biên dịch mạng đường bằng công cụ của SUMO, chuyển từ tọa độ địa lý sang hệ tọa độ phẳng UTM và quy về gốc tọa độ cục bộ của khu vực, tự động sinh vỉa hè liên tục và tắt thao tác quay đầu tự động tại các nút giao.
+  \item Hiệu chỉnh mạng phẳng: bổ sung các nút tách giữa đoạn phục vụ cầu dải phân cách và điểm sang đường nội khu, chặn quyền ô tô đi vào đường nội bộ Bách khoa và Ký túc xá, đồng thời lược bỏ các nút đèn ngoài vùng lõi để giữ duy nhất cụm đèn chủ động tại ngã tư Cổng Trần Đại Nghĩa.
+  \item Chuẩn hóa chương trình đèn tại ngã tư Cổng Trần Đại Nghĩa thành các pha xanh chính xen kẽ pha chuyển tiếp vàng và giải tỏa nút.
+  \item Sinh cấu hình mô phỏng, danh sách phân loại phương tiện, tập lộ trình đã kiểm tra và tệp dữ liệu bản đồ 3D cho trình duyệt.
+\end{enumerate}
+
+\subsection{Tách biệt mạng hiển thị 3D và mạng mô phỏng SUMO}
+
+Nếu xuất trực tiếp hình học 3D từ mạng mô phỏng SUMO, các nút cắt giữa đoạn phục vụ cầu dải phân cách và điểm băng qua đường sẽ làm mặt đường hiển thị bị răng cưa và biến dạng tại chỗ nối. Do đó, quy trình xuất dữ liệu tách thành hai nhánh độc lập như Hình~\ref{fig:dualnet}: mạng mô phỏng giữ nguyên nút tách để SUMO dẫn đường, còn mặt đường, vỉa hè, vạch kẻ và vạch sang đường 3D được sinh từ mạng hiển thị gốc chưa cắt nhỏ.
+
+\begin{figure}[htbp]
+  \centering
+  \resizebox{\textwidth}{!}{%
+  \begin{tikzpicture}[
+    node distance=0.8cm and 1.0cm,
+    stepbox/.style={rectangle, draw=black, line width=0.7pt,
+      fill=white, align=center, font=\footnotesize, inner sep=6pt, minimum width=3.5cm, minimum height=1.05cm},
+    outbox/.style={stepbox, line width=1.1pt, fill=tint},
+    arrow/.style={-{Stealth[length=2.3mm]}, line width=0.8pt, color=black}
+  ]
+    \node[stepbox] (osm) {Dữ liệu bản đồ gốc\\{\scriptsize OpenStreetMap và bổ sung nội khu}};
+    \node[stepbox, right=1.0cm of osm] (netc) {Biên dịch mạng gốc\\{\scriptsize Hệ tọa độ phẳng UTM}};
+
+    \node[stepbox, above right=0.6cm and 1.1cm of netc] (patch) {Hiệu chỉnh mạng mô phỏng\\{\scriptsize Thêm nút sang đường và đèn}};
+    \node[outbox, right=1.0cm of patch] (simnet) {Mạng và lộ trình SUMO\\{\scriptsize Dùng cho động cơ mô phỏng}};
+
+    \node[stepbox, below right=0.6cm and 1.1cm of netc] (visnet) {Mạng hiển thị liền mạch\\{\scriptsize Mở rộng đường TĐN và KTX}};
+    \node[outbox, right=1.0cm of visnet] (mapjson) {Dữ liệu bản đồ 3D\\{\scriptsize Mặt đường, khối nhà và điểm ngồi}};
+
+    \draw[arrow] (osm.east) -- (netc.west);
+    \draw[arrow] (netc.east) -- ++(0.45,0) |- (patch.west);
+    \draw[arrow] (netc.east) -- ++(0.45,0) |- (visnet.west);
+    \draw[arrow] (patch.east) -- (simnet.west);
+    \draw[arrow] (visnet.east) -- (mapjson.west);
+    \draw[arrow, dashed, color=black] (simnet.south) -- node[right, font=\scriptsize, color=black] {Đồng bộ phiên bản và ghế đá} (mapjson.north);
+  \end{tikzpicture}%
+  }
+  \caption{Tách nhánh giữa mạng mô phỏng SUMO và mạng hình học hiển thị 3D}
+  \label{fig:dualnet}
+\end{figure}
+
+Cơ chế tách nhánh này cho phép mở rộng mặt đường và vỉa hè hiển thị tại phố Trần Đại Nghĩa cùng nhánh Đông Ký túc xá, lấp kín các dải vỉa hè sát hàng rào Bách khoa và cắt vỉa hè mở lối vào nhà xe D3-D5 mà không làm thay đổi mạng giao thông SUMO hay tính đồng bộ của phiên chạy.
+
+\subsection{Cấu hình làn phụ và 11 nhóm tác nhân}
+
+Mô phỏng sử dụng bước thời gian rời rạc ngắn, bật mô hình làn phụ cho phép nhiều xe máy chạy song song và vượt phải trên cùng một làn đường. Người đi bộ dùng mô hình chia dải kèm độ dao động bước đi tự nhiên và cơ chế giải tỏa khi chờ lâu. Tính năng tự dịch chuyển xe khi ùn tắc bị tắt hoàn toàn để mọi điểm nghẽn bộc lộ trực tiếp trên mô hình.
+
+Trong quá trình tinh chỉnh mô hình làn phụ cho các nhánh đường nội bộ hẹp, hệ thống giữ căn lề theo nhóm quy chuẩn thay vì vị trí ngang tùy ý để tránh xe máy bị kẹt ở cuối làn chuyển tiếp trong nút giao, đồng thời không bật thời gian chuyển làn cứng song song với bước phân giải ngang.
+
+Bảng~\ref{tab:vtypes} tổng hợp các nhóm tác nhân tham gia mô phỏng. Khi phát sinh xe máy, hệ thống xoay vòng đều giữa bốn biến thể tiêu chuẩn, đi nhanh, luồn lách và đi chậm để phản ánh sự khác biệt tốc độ và thói quen bám làn ngoài thực tế.
+
+\begin{table}[htbp]
+  \centering\small
+  \caption{Thông số động học của 11 nhóm tác nhân trong mô phỏng SUMO}
+  \label{tab:vtypes}
+  \begin{tabularx}{\textwidth}{|L{3.2cm}|L{2.0cm}|R{1.2cm}|R{1.2cm}|R{1.7cm}|Y|}
+    \hline
+    \textbf{Nhóm tác nhân} & \textbf{Loại chính} & \textbf{Dài (m)} & \textbf{Rộng (m)} & \textbf{Tốc độ tối đa} & \textbf{Đặc tính hành vi} \\
+    \hline
+    Ô tô con & Ô tô & 3,80 & 1,52 & 16,5 m/s & Bám tâm làn đường, giữ khoảng cách an toàn lớn hơn xe máy. \\
+    \hline
+    Xe máy tiêu chuẩn & Xe máy & 1,60 & 0,56 & 16,0 m/s & Bám làn linh hoạt, ưu tiên giữ khoảng trống thuận tiện để vượt. \\
+    \hline
+    Xe máy đi nhanh & Xe máy & 1,60 & 0,56 & 18,5 m/s & Gia tốc cao, chạy vượt tốc độ trung bình dòng xe và chủ động vượt. \\
+    \hline
+    Xe máy luồn lách & Xe máy & 1,60 & 0,56 & 17,0 m/s & Xếp gọn về biên làn, ưu tiên luồn qua khoảng trống hẹp khi đông. \\
+    \hline
+    Xe máy đi chậm & Xe máy & 1,60 & 0,56 & 13,5 m/s & Bám sát lề phải, gia tốc thấp và ít chuyển hướng ngang. \\
+    \hline
+    Người đi bộ cơ sở & Người đi bộ & 0,44 & 0,44 & 1,40 m/s & Cấu hình đi bộ chuẩn dùng trên các tuyến vỉa hè ngoài trường. \\
+    \hline
+    Người đi bộ trung bình & Người đi bộ & 0,44 & 0,44 & 1,35 m/s & Tốc độ ổn định, có độ phân tán tự nhiên giữa các cá thể. \\
+    \hline
+    Sinh viên đi nhanh & Người đi bộ & 0,44 & 0,44 & 1,65 m/s & Bước đi nhanh và khoảng cách đệm nhỏ hơn người bình thường. \\
+    \hline
+    Người đi bộ chậm & Người đi bộ & 0,44 & 0,44 & 1,05 m/s & Tốc độ chậm và giữ khoảng cách đệm rộng hơn với người xung quanh. \\
+    \hline
+    Người sang đường tự do & Người đi bộ & 0,44 & 0,44 & 1,45 m/s & Chấp nhận khoảng trống nhỏ hơn khi qua đường trong khuôn viên. \\
+    \hline
+    Người sang đường vội & Người đi bộ & 0,44 & 0,44 & 1,60 m/s & Bước nhanh và băng qua khoảng trống hẹp trên trục nội bộ. \\
+    \hline
+  \end{tabularx}
+\end{table}
+
+\subsection{Tập lộ trình giao thông}
+
+Bộ lộ trình mô phỏng đã được kiểm tra kết nối đầy đủ cho cả ba nhóm xe máy, ô tô và người đi bộ. Riêng với người đi bộ, hệ thống dựng đồ thị di chuyển trên mạng vỉa hè, lối đi bộ nội khu và vạch qua đường để nối thông khu Ký túc xá, các bãi gửi xe, các dãy giảng đường và cửa Thư viện Tạ Quang Bửu. Mỗi tuyến đường được gắn thông tin hướng lưu thông, vai trò chuyến đi và bãi đỗ liên quan để tầng điều phối chọn tuyến phù hợp theo từng khung giờ trong ngày.

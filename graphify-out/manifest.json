@@ -42,9 +42,9 @@
     "semantic_hash": "65505b36a15d200814eddff51f5f87f1"
   },
   "simulation.py": {
-    "mtime": 1795678120.607356,
-    "seen": 1795678191.6704137,
-    "ast_hash": "500520ee6cf64bf7ddc0a2ef08a930b0",
+    "mtime": 1796285873.1896584,
+    "seen": 1796286644.442056,
+    "ast_hash": "9157387de6ad2d9b4d8d1f0ab49116a0",
     "semantic_hash": ""
   },
   "tests/check_web.py": {
@@ -150,10 +150,10 @@
     "semantic_hash": "2c390ffd2b50caa0e3c37a0ea9ea42cb"
   },
   "web/src/scenarios.ts": {
-    "mtime": 1795483241.1228192,
-    "seen": 1795513664.7444403,
-    "ast_hash": "ac3ae5dae31426d661d29d47a1b92e81",
-    "semantic_hash": "ac3ae5dae31426d661d29d47a1b92e81"
+    "mtime": 1796285873.3333616,
+    "seen": 1796286644.442056,
+    "ast_hash": "fa7ebd22a0542f66da917f057726c636",
+    "semantic_hash": ""
   },
   "web/src/scene.ts": {
     "mtime": 1796263389.8558552,
@@ -210,21 +210,21 @@
     "semantic_hash": "453e159335b906ae03a003b3bb33d3aa"
   },
   ".agents/memory/active-context.md": {
-    "mtime": 1796276626.9469264,
-    "seen": 1796276672.4315085,
-    "ast_hash": "a8b9ef7b004cd5e6462c13b675dd80a1",
+    "mtime": 1796286596.433665,
+    "seen": 1796286644.442056,
+    "ast_hash": "90a6c70d4b73b0a7521f661425ce4cc5",
     "semantic_hash": ""
   },
   ".agents/memory/changelog.md": {
-    "mtime": 1796276625.768102,
-    "seen": 1796276672.4315085,
-    "ast_hash": "ed0e2ed48106cb8445266d1cc1a3da4e",
+    "mtime": 1796286595.6015942,
+    "seen": 1796286644.442056,
+    "ast_hash": "ed9ccdb886c5fd3a67c389928289a647",
     "semantic_hash": ""
   },
   ".agents/memory/codebase-map.md": {
-    "mtime": 1796232843.836151,
-    "seen": 1796232921.5475352,
-    "ast_hash": "f58c21717dea9863824cf2b6720d57f9",
+    "mtime": 1796279203.0588815,
+    "seen": 1796286644.442056,
+    "ast_hash": "3d26c2b485d7da73b65d17139f6ef844",
     "semantic_hash": ""
   },
   ".agents/memory/workflow.md": {
@@ -435,6 +435,30 @@
     "mtime": 1796263393.870421,
     "seen": 1796263637.6170433,
     "ast_hash": "3cd4735e8c5d6306ef6bf9728fec5cda",
+    "semantic_hash": ""
+  },
+  "baocao/2026-12-03_bao-cao-tong-hop/build.ps1": {
+    "mtime": 1796279041.0819771,
+    "seen": 1796286644.442056,
+    "ast_hash": "b122089a015320a78ca8e40660278e7d",
+    "semantic_hash": ""
+  },
+  "baocao/2026-12-03_bao-cao-tong-hop/data/benchmarks.json": {
+    "mtime": 1796286233.817503,
+    "seen": 1796286644.442056,
+    "ast_hash": "cfd582499c69922fbef8347f3e9e2858",
+    "semantic_hash": ""
+  },
+  "baocao/README.md": {
+    "mtime": 1796278553.2870772,
+    "seen": 1796286644.442056,
+    "ast_hash": "98847864e8e0fa5a628e2477b328d291",
+    "semantic_hash": ""
+  },
+  "baocao/2026-12-03_bao-cao-tong-hop/main.pdf": {
+    "mtime": 1796286540.4568355,
+    "seen": 1796286644.442056,
+    "ast_hash": "4a0687c7a01553781bb915cbf9ac5053",
     "semantic_hash": ""
   },
   "web/package-lock.json": {

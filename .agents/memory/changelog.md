@@ -15,6 +15,69 @@
 
 ---
 
+## [2026-12-03 16:49] Loại bỏ số liệu chi tiết khỏi văn xuôi báo cáo, thiết kế lại sơ đồ kiến trúc 4 tầng và chỉnh chú giải Hình 3
+- **Yêu cầu / Nguyên nhân**: Người dùng yêu cầu bỏ các con số kỹ thuật chi tiết khỏi phần văn xuôi báo cáo (chỉ giữ số liệu trong bảng và biểu đồ), đồng thời làm chi tiết hơn sơ đồ kiến trúc tổng thể theo đúng cấu trúc dự án và không đưa skill, test hay công cụ AI vào sơ đồ.
+- **Files & Vùng đã sửa**:
+  - `baocao/2026-12-03_bao-cao-tong-hop/chapters/01_tong_quan.tex`..`06_ket_qua_han_che.tex`: lược bỏ toàn bộ số liệu chi tiết (bề rộng, chiều cao, vận tốc, bán kính, ngưỡng đếm, thời lượng từng pha, số cổng mạng, số lượng đối tượng) khỏi văn xuôi, giữ đầy đủ trong Bảng 1–4 và Hình 3–5; giữ nguyên `main.tex` và các đoạn sửa tay của người dùng.
+  - `baocao/2026-12-03_bao-cao-tong-hop/chapters/02_kien_truc_cong_cu.tex` (`fig:architecture`): thiết kế lại sơ đồ kiến trúc 4 tầng gồm 12 khối mô tả đầy đủ các module của dự án (Nguồn GIS và tiền xử lý, Dữ liệu chuẩn hóa, Động cơ SUMO và máy chủ điều phối, Trực quan 3D và lưu trữ), tách nhãn tầng sang cột trái và định tuyến lại mũi tên không chồng chéo.
+  - `baocao/2026-12-03_bao-cao-tong-hop/chapters/04_kich_ban_logic.tex` (`fig:transition`): dời hộp chú giải xuống dưới trục hoành để không đè lên nhãn `Pha 3: tăng mới`.
+  - `baocao/2026-12-03_bao-cao-tong-hop/main.pdf`: biên dịch lại sạch (13 trang, 146,7 KB).
+- **Kiểm chứng**:
+  - `powershell -ExecutionPolicy Bypass -File baocao/2026-12-03_bao-cao-tong-hop/build.ps1` → PASS (13 trang, 0 cảnh báo, 0 lỗi, 0 Overfull).
+  - Kiểm tra trực quan cả 13 trang `main.pdf` qua `read_file` → đạt, không đè chữ ở sơ đồ và đồ thị.
+- **Ảnh hưởng / Lưu ý cho phiên sau**: Nếu mở sẵn `main.pdf` trên trình duyệt theo `file:///`, nhấn `Ctrl + R` hoặc `F5` để nạp bản mới.
+
+## [2026-12-03 15:29] Tăng x1.5 lưu lượng kịch bản, chạy lại benchmark 600s và hoàn thiện báo cáo theo phản hồi
+- **Yêu cầu / Nguyên nhân**: Người dùng yêu cầu giữ nguyên các chỉnh sửa tay trong báo cáo, bỏ mục tiến trình phát triển, sửa lỗi cắt chữ trên sơ đồ kiến trúc tổng thể, tăng x1.5 lưu lượng trong dự án và báo cáo, bỏ raw ID OSM/Overture, bỏ tên hàm và bỏ công thức toán học.
+- **Files & Vùng đã sửa**:
+  - `simulation.py` (`SCENARIOS`, L34-L53): tăng x1.5 lưu lượng cho cả 4 kịch bản (`normal`: 2400/270/2250, `morning`: 5400/495/4500, `noon`: 6300/630/4950, `afternoon`: 5400/495/4500).
+  - `web/src/scenarios.ts` (`SCENARIOS`, L22-L43): tăng x1.5 lưu lượng hiển thị đồng bộ cho cả 4 kịch bản (`normal`: 1800/150/1500, `morning`: 4800/420/3900, `noon`: 5100/450/4200, `afternoon`: 4800/420/3900) và build lại `web/dist/`.
+  - `baocao/2026-12-03_bao-cao-tong-hop/data/`: cập nhật `benchmarks.json`, `scenarios_series.csv`, `tls_compare_series.csv` theo 6 phiên SUMO headless 600s mới (`seed=42`, `0` teleport).
+  - `baocao/2026-12-03_bao-cao-tong-hop/chapters/01_tong_quan.tex`..`06_ket_qua_han_che.tex` & `main.pdf`: giữ nguyên `main.tex` và các mục người dùng sửa tay; sửa định tuyến sơ đồ TikZ `fig:architecture` hết chồng mũi tên; bỏ toàn bộ công thức, tên hàm/class/biến, raw ID OSM/Overture/SUMO; cập nhật số liệu x1.5 trong bảng kịch bản và phân tích thực nghiệm.
+- **Kiểm chứng**:
+  - `npm --prefix web run build` → PASS (`tsc --noEmit && vite build`).
+  - `python scripts/script.py` (6 phiên SUMO headless 600s) → PASS (`0` teleport).
+  - `powershell -ExecutionPolicy Bypass -File baocao/2026-12-03_bao-cao-tong-hop/build.ps1` → PASS (13 trang, 0 cảnh báo, 0 Overfull, 0 công thức/tên hàm/raw ID).
+- **Ảnh hưởng / Lưu ý cho phiên sau**: Nhấn `Ctrl + F5` trên trình duyệt để nạp `web/dist/` với lưu lượng mới. Dưới mức x1.5, kịch bản `noon` chế độ đèn `adaptive` bị nghẽn do các nhánh cạnh tranh áp lực liên tục (tốc độ TB `5.91 km/h`), trong khi `morning` `adaptive` cải thiện rõ (`16.55 -> 22.69 km/h`).
+
+## [2026-12-03 14:43] Rút gọn báo cáo 2026-12-03 sang mẫu kỹ thuật 13 trang đen trắng, kẻ đủ ô mọi bảng và bỏ toàn bộ phần test/kiểm thử
+- **Yêu cầu / Nguyên nhân**: Người dùng yêu cầu thu gọn thành tài liệu kỹ thuật chỉ giữ thông tin cần thiết (không làm báo cáo đồ án rườm rà), bỏ kiểu viết chú thích trong ngoặc hoặc khung đặt chỗ chèn ảnh, kẻ rõ đầy đủ ô cho mọi bảng và bỏ hoàn toàn phần kiểm thử/test.
+- **Files & Vùng đã sửa**:
+  - `baocao/2026-12-03_bao-cao-tong-hop/main.tex`: chuyển từ `report` sang `article` (11pt, A4), bỏ trang bìa, tóm tắt, danh mục hình/bảng, tài liệu tham khảo và phụ lục.
+  - `baocao/2026-12-03_bao-cao-tong-hop/chapters/01_tong_quan.tex`..`06_ket_qua_han_che.tex`: viết gọn theo 6 mục cốt lõi, bỏ toàn bộ khung đặt chỗ ảnh và ghi chú ngoặc đơn dư thừa, bỏ hoàn toàn mục kiểm thử, chuyển toàn bộ 5 bảng sang `tabularx` kẻ đủ đường dọc và ngang từng ô.
+  - Xóa các tệp không còn dùng: `00_mo_dau.tex`, `06_kiem_thu_danh_gia.tex`, `07_han_che_huong_phat_trien.tex`, `08_tai_lieu_phu_luc.tex`, `figures/README.md`.
+  - `baocao/2026-12-03_bao-cao-tong-hop/main.pdf`: biên dịch hoàn chỉnh (13 trang, 0 cảnh báo).
+- **Kiểm chứng**:
+  - `build.ps1` + lượt ổn định mục lục `xelatex` → PASS (13 trang, 0 cảnh báo, 0 lỗi bảng tràn cột, 0 chuỗi `kiểm thử`/`unittest`/`Khung chèn ảnh`).
+- **Ảnh hưởng / Lưu ý cho phiên sau**: Mọi tài liệu sau này trong `baocao/` giữ phong cách `article` gọn đen trắng, kẻ đủ ô bảng và không chèn nội dung test hay khung đặt chỗ.
+
+## [2026-12-03 14:06] Đổi mẫu báo cáo LaTeX sang giao diện đơn giản đen trắng
+- **Yêu cầu / Nguyên nhân**: Người dùng yêu cầu bỏ toàn bộ màu trang trí (đỏ, xanh navy, màu biểu đồ) trong báo cáo `baocao/2026-12-03_bao-cao-tong-hop/`, chuyển sang mẫu đơn giản đen trắng.
+- **Files & Vùng đã sửa**:
+  - `baocao/2026-12-03_bao-cao-tong-hop/main.tex` (L49-L176): bỏ bảng màu học thuật, chuyển trang bìa sang 1 viền đen đơn mảnh, tiêu đề chương, đầu/chân trang, hộp mã nguồn và khung đặt chỗ ảnh sang đen trắng.
+  - `baocao/2026-12-03_bao-cao-tong-hop/chapters/02_kien_truc_cong_cu.tex`, `03_mang_sumo.tex`: chuyển 2 sơ đồ TikZ sang nét đen nền trắng.
+  - `baocao/2026-12-03_bao-cao-tong-hop/chapters/04_kich_ban_logic.tex`, `06_kiem_thu_danh_gia.tex`: chuyển 3 biểu đồ `pgfplots` sang đơn sắc đen/xám phân biệt bằng kiểu nét (`solid`, `dashed`, `dashdotted`, `dotted`) và ký hiệu điểm (`*`, `square`, `triangle*`, `diamond*`).
+  - `baocao/2026-12-03_bao-cao-tong-hop/main.pdf`: biên dịch lại (267.1 KB).
+- **Kiểm chứng**:
+  - `powershell -ExecutionPolicy Bypass -File baocao/2026-12-03_bao-cao-tong-hop/build.ps1` → PASS (0 lỗi, 0 màu thừa trong `.tex`).
+- **Ảnh hưởng / Lưu ý cho phiên sau**: Các đợt báo cáo mới sau này trong `baocao/` giữ phong cách đơn giản đen trắng mặc định này.
+
+## [2026-12-03 13:26] Khởi tạo thư mục `baocao/` phân chia theo thời gian và biên dịch báo cáo LaTeX tổng hợp (`2026-12-03_bao-cao-tong-hop`)
+- **Yêu cầu / Nguyên nhân**: Người dùng yêu cầu tạo thư mục `baocao/` chia theo mốc thời gian để lưu trữ các đợt báo cáo về sau và biên soạn báo cáo LaTeX đầy đủ cho dự án từ đầu đến hiện tại theo phong cách Humanizer.
+- **Files & Vùng đã sửa**:
+  - `baocao/README.md`, `baocao/.gitignore` *(tạo mới)*: quy ước lưu trữ theo `YYYY-MM-DD_ten-bao-cao/` và bỏ qua tệp trung gian khi biên dịch LaTeX.
+  - `baocao/2026-12-03_bao-cao-tong-hop/main.tex`, `build.ps1`, `chapters/00_mo_dau.tex`..`08_tai_lieu_phu_luc.tex`, `figures/README.md` *(tạo mới)*: báo cáo LaTeX 7 chương + phụ lục dùng `XeLaTeX` (chỉ dùng gói đã cài sẵn trong MiKTeX 25.12), kèm sơ đồ TikZ kiến trúc & tách mạng 3D/SUMO, đồ thị `pgfplots` chuyển tiếp 3 pha, vận tốc 4 kịch bản và so sánh đèn `fixed` với `adaptive`.
+  - `baocao/2026-12-03_bao-cao-tong-hop/data/benchmarks.json`, `scenarios_series.csv`, `tls_compare_series.csv` *(tạo mới)*: số liệu thực nghiệm 600 giây mô phỏng (`seed=42`) đo trực tiếp từ SUMO cho 4 kịch bản `fixed` cùng `morning`/`noon` ở chế độ `adaptive`.
+  - `baocao/2026-12-03_bao-cao-tong-hop/main.pdf`: bản PDF biên dịch hoàn chỉnh (270.4 KB).
+- **Kiểm chứng**:
+  - `python scripts/script.py` (6 phiên benchmark 600s SUMO headless) → PASS (`0` teleport).
+  - `python -m unittest discover -s tests -p "test_surfaces.py" -v` → PASS (9/9).
+  - `python -m unittest discover -s net-build -p "test_*.py" -v` → PASS (7/7).
+  - `node --test` trên 10 suite frontend (`streetController`, `buildings`, `camera`, `trafficLights`, `streetscape`, `campusStructures`, `agentModels`, `chaosTraffic`, `spatial`, `startup`) → PASS (45/45).
+  - `npm --prefix web run build` → PASS (`tsc --noEmit && vite build`).
+  - `powershell -ExecutionPolicy Bypass -File baocao/2026-12-03_bao-cao-tong-hop/build.ps1` → PASS (0 lỗi, 0 cảnh báo tham chiếu, xuất `main.pdf`).
+- **Ảnh hưởng / Lưu ý cho phiên sau**: Mọi báo cáo mới sau này đặt trong `baocao/YYYY-MM-DD_ten-bao-cao/` và cập nhật bảng chỉ mục trong `baocao/README.md`. MiKTeX trên máy đang để `AutoInstall=2` và chưa có `kvsetkeys.sty`, nên `main.tex` dùng `url` thay cho `hyperref` và chạy `xelatex --disable-installer`.
+
 ## [2026-12-03 12:43] Bổ sung lan can đỏ mặt Tây góc TB D3, xây tường kín mặt hành lang cầu thang ĐB D3 & đảo chiều vế thang lên sang bên phải
 - **Yêu cầu / Nguyên nhân**: Người dùng gửi 2 ảnh chụp 3D yêu cầu: (1) bổ sung lan can đỏ mặt bên phải (mặt Tây góc TB) tòa D3 đang bị trống cả 5 tầng; (2) che mặt hành lang bên trong cầu thang ĐB D3 bằng tường trắng kín thay vì lan can đỏ; (3) đảo chiều vế cầu thang D3 từ lên bên trái sang lên bên phải.
 - **Files & Vùng đã sửa**:

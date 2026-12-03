@@ -1,0 +1,18 @@
+\section{Tổng quan dự án và phạm vi khu vực}
+
+\subsection{Mục tiêu và bối cảnh}
+
+Khu vực Bách - Kinh - Xây tập trung lượng lớn sinh viên đi lại giữa Đại học Bách khoa Hà Nội, Đại học Kinh tế Quốc dân và Đại học Xây dựng Hà Nội. Vào khung giờ vào lớp buổi sáng, đổi ca buổi trưa và tan học buổi chiều, dòng xe máy ra vào các bãi gửi xe giao cắt trực tiếp với sinh viên đi bộ từ khu Ký túc xá và dòng phương tiện trên phố Trần Đại Nghĩa. Điểm xung đột lớn nhất nằm tại ngã tư Cổng Trần Đại Nghĩa, nơi kết nối phố Trần Đại Nghĩa, Đường đôi Đại học Bách khoa Hà Nội và nhánh sang khu Ký túc xá.
+
+Dự án xây dựng bản sao số giao thông chạy cục bộ nhằm giải quyết ba yêu cầu chính:
+\begin{itemize}
+  \item Mô phỏng vi mô đồng thời xe máy, ô tô và người đi bộ bằng Eclipse SUMO theo đặc thù luồn lách trên cùng làn đường.
+  \item Điều chỉnh trực tiếp lưu lượng từng nhóm tác nhân, chuyển đổi mượt giữa các kịch bản giờ cao điểm và thay đổi chiến lược điều khiển đèn tín hiệu ngay lúc đang chạy.
+  \item Hiển thị không gian đô thị 3D thời gian thực trên trình duyệt bằng Three.js, giữ khớp tọa độ giữa mặt đường, cột đèn tín hiệu, cụm giảng đường và vị trí phương tiện phát ra từ SUMO.
+\end{itemize}
+
+\subsection{Phạm vi địa lý và quy tắc lưu thông}
+
+Dữ liệu đường bộ được trích xuất từ bản đồ OpenStreetMap bao phủ năm trục chính gồm Trần Đại Nghĩa, Tạ Quang Bửu, Lê Thanh Nghị, Đại Cồ Việt và Giải Phóng cùng hệ thống đường nội bộ Đại học Bách khoa Hà Nội và khu Ký túc xá. Hầm Kim Liên, tuyến đường sắt và các ngõ nhỏ ngoài ranh giới không tham gia mạng chủ động.
+
+Khi mô phỏng chạy, hệ thống áp dụng chế độ tập trung vùng lõi để dồn lưu lượng vào khu vực ngã tư Trần Đại Nghĩa, Đường đôi Bách khoa, khu Ký túc xá và các cụm bãi gửi xe chính gồm D4-D6-D8, D7-D9, D3-D5, C7, B1, B6 và B13. Mạng lưới tuân thủ quy định giao thông nội bộ của Đại học Bách khoa Hà Nội áp dụng từ ngày 01/04/2025: cấm hoàn toàn ô tô trên Đường đôi và qua Cổng Trần Đại Nghĩa. Ngõ 30 Tạ Quang Bửu giữ chiều ô tô một chiều từ Tạ Quang Bửu sang Trần Đại Nghĩa còn xe máy đi hai chiều; phố Nguyễn Hiền không dùng làm đường tắt cho ô tô.

@@ -2,15 +2,12 @@
 
 > **Đọc file này đầu tiên ở mọi phiên làm việc** (giữ ngắn < 80 dòng). Cập nhật sau mỗi lần hoàn thành sửa đổi bằng skill `context-sync`.
 
-- **Cập nhật lần cuối**: 2026-12-03 12:43 (+07:00)
-- **Nhánh / Commit gần nhất trước phiên này**: `df71cac` (`2026-12-03`: *fix: thu gọn cầu thang kín ĐB D3 về nửa Đông, mở khoang lan can đỏ thông sang D3-5 và thêm lan can ngắn đầu Đông cả 5 tầng*)
+- **Cập nhật lần cuối**: 2026-12-03 16:49 (+07:00)
+- **Nhánh / Commit gần nhất trước phiên này**: `3c22b02` (`2026-12-03`: *fix: thêm lan can góc TB D3, che tường mặt hành lang cầu thang D3 và đổi chiều lên cầu thang sang bên phải*)
 
 ## 1. Lần cuối đã làm gì
-- Hoàn thiện 3 điểm chi tiết cuối cho tòa `D3` trong `web/src/buildings.ts`:
-  - Bổ sung lan can đỏ + collider `railing` mặt Tây góc TB `D3` (`X = 357.12, Y ∈ [580.60, 587.85]`) trên cả 5 tầng.
-  - Bật `corridorSideWall: true` cho cầu thang ĐB `D3` (dựng tường trắng đặc kín che dọc mặt hành lang thay vì lan can đỏ).
-  - Bật `flipFlights: true` cho cầu thang ĐB `D3` để vế đi lên nằm bên phải (cùng tay vịn đỏ & ramp vật lý tương ứng).
-- Kiểm chứng: 28/28 unit test PASS và build sạch `web/dist/`. Đã commit theo yêu cầu người dùng.
+- Rà soát toàn bộ 6 chương trong `baocao/2026-12-03_bao-cao-tong-hop/chapters/` để lược bỏ các con số kỹ thuật chi tiết khỏi phần văn xuôi (chỉ giữ số liệu trong Bảng 1–4 và Hình 3–5), giữ nguyên `main.tex` và các phần sửa tay của người dùng.
+- Thiết kế lại sơ đồ kiến trúc tổng thể (`fig:architecture`) thành sơ đồ 4 tầng 12 khối chi tiết theo đúng các module thực tế của dự án (không chứa skill, test hay công cụ AI), dời chú giải Hình 3 xuống dưới trục X để hết đè chữ, và biên dịch lại sạch `main.pdf` (13 trang, 146,7 KB, 0 cảnh báo/Overfull).
 
 ## 2. Trạng thái hiện tại của dự án
 - **Backend (`simulation.py`, `run.py`, `scripts/build_network.py`)**: 4 kịch bản (`normal`, `morning`, `noon`, `afternoon`), chuyển tiếp mượt 24s, điều tiết phát sinh xe TĐN, điều khiển đèn TĐN 3 chế độ (`fixed`, `adaptive`, `manual`), SUMO SL2015 sublane (`lateral-resolution="0.64"`), 30 ghế đá / 90 `dwellPoints`, `roadMarkings` (286 lines, 50 arrows — 0 mũi tên & 0 vạch dừng trong trường), `fences` (28), `gates` (7) trong `map.json`.

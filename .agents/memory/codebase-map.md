@@ -56,6 +56,7 @@
   - `memory/` — `workflow.md`, `codebase-map.md`, `active-context.md`, `changelog.md`.
   - `skills/` — `graphify`, `change-router`, `context-sync`, cùng bộ `speckit-*`.
 - **`graphify-out/`**: Đồ thị tri thức mã nguồn sinh tự động bởi Graphify (`graph.json`, `GRAPH_REPORT.md`, `graph.html`).
+- **`baocao/`**: Lưu trữ các phiên bản báo cáo kỹ thuật LaTeX theo mốc thời gian (`YYYY-MM-DD_ten-bao-cao/`), chỉ mục tại `baocao/README.md`.
 
 ---
 

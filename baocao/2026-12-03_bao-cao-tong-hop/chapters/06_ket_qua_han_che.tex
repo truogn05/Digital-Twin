@@ -1,0 +1,122 @@
+\section{Kết quả chạy mô phỏng và hạn chế hiện tại}
+
+\subsection{So sánh số liệu 4 kịch bản và 2 chế độ đèn}
+
+Hệ thống đã chạy thử nghiệm sáu phiên mô phỏng không giao diện ở mức lưu lượng tăng gấp 1,5 lần như Bảng~\ref{tab:scenarios}, gồm bốn kịch bản ở chế độ đèn cố định và hai kịch bản cao điểm ở chế độ đèn thích ứng. Giá trị vận tốc trung bình và số xe dừng trung bình trong Bảng~\ref{tab:benchmarks} được tổng hợp sau giai đoạn làm đầy mạng lưới ban đầu.
+
+\begin{table}[htbp]
+  \centering\small
+  \caption{Kết quả chạy mô phỏng 600 giây với mức lưu lượng tăng gấp 1,5 lần}
+  \label{tab:benchmarks}
+  \begin{tabularx}{\textwidth}{|L{3.0cm}|R{1.5cm}|R{1.9cm}|R{1.6cm}|R{1.5cm}|R{2.6cm}|Y|}
+    \hline
+    \textbf{Trường hợp} & \textbf{Tốc độ thực} & \textbf{Vận tốc TB (km/h)} & \textbf{Xe dừng TB} & \textbf{Xe dừng đỉnh} & \textbf{Lượt phát (XM / ÔT / N)} & \textbf{Sự cố nội khu} \\
+    \hline
+    Bình thường, cố định & 17,09x & 27,80 & 11,31 & 21 & 400 / 45 / 363 & 702 \\
+    \hline
+    Sáng, cố định & 11,93x & 16,55 & 34,19 & 62 & 499 / 45 / 532 & 1.173 \\
+    \hline
+    Trưa, cố định & 9,91x & 17,39 & 39,96 & 57 & 556 / 55 / 556 & 1.178 \\
+    \hline
+    Chiều, cố định & 10,19x & 9,73 & 89,58 & 153 & 515 / 47 / 488 & 1.056 \\
+    \hline
+    Sáng, thích ứng & 11,43x & 22,69 & 20,64 & 46 & 691 / 63 / 536 & 1.780 \\
+    \hline
+    Trưa, thích ứng & 11,41x & 5,91 & 69,59 & 82 & 250 / 25 / 542 & 316 \\
+    \hline
+  \end{tabularx}
+\end{table}
+
+Toàn bộ các phiên chạy đều không phát sinh lượt dịch chuyển cưỡng bức nào dù cơ chế tự giải tỏa kẹt của SUMO đã tắt. Tốc độ tính toán vượt nhiều lần thời gian thực ở cả trạng thái thưa lẫn giờ cao điểm, đủ biên hiệu năng cho giao diện web vận hành mượt mà. Nhờ bộ điều tiết mật độ theo tải thực tế, hàng đợi xe chờ chèn vào mạng được giữ ở mức rất thấp trong hầu hết các kịch bản, chỉ tăng nhẹ ở kịch bản Chiều cố định do dòng thoát dồn mạnh về cổng trường.
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}
+    \begin{axis}[
+      width=0.90\textwidth,
+      height=5.6cm,
+      xlabel={Thời gian mô phỏng (giây)},
+      ylabel={Vận tốc trung bình toàn mạng (km/h)},
+      xmin=30, xmax=600,
+      ymin=0, ymax=44,
+      xtick={30,90,150,210,270,330,390,450,510,570},
+      grid=major,
+      grid style={dashed, black!20},
+      legend pos=north east,
+      legend columns=2,
+      legend style={font=\footnotesize, draw=black!60, fill=white},
+      tick label style={font=\footnotesize},
+      label style={font=\small}
+    ]
+      \addplot[black, thick, solid, mark=*, mark size=1.4pt] table[x=t, y=normal_speed, col sep=comma] {data/scenarios_series.csv};
+      \addlegendentry{Bình thường}
+
+      \addplot[black, thick, dashed, mark=square, mark size=1.5pt, mark options={solid}] table[x=t, y=morning_speed, col sep=comma] {data/scenarios_series.csv};
+      \addlegendentry{Sáng}
+
+      \addplot[black!55, thick, dashdotted, mark=triangle*, mark size=1.7pt, mark options={solid}] table[x=t, y=noon_speed, col sep=comma] {data/scenarios_series.csv};
+      \addlegendentry{Trưa}
+
+      \addplot[black, very thick, dotted, mark=diamond*, mark size=1.7pt, mark options={solid}] table[x=t, y=afternoon_speed, col sep=comma] {data/scenarios_series.csv};
+      \addlegendentry{Chiều}
+    \end{axis}
+  \end{tikzpicture}
+  \caption{Diễn biến vận tốc trung bình của 4 kịch bản ở chế độ đèn cố định}
+  \label{fig:scenario-speed}
+\end{figure}
+
+Trên Hình~\ref{fig:scenario-speed}, kịch bản Bình thường duy trì vận tốc ổn định với số xe dừng thấp. Kịch bản Trưa có lưu lượng đặt lớn nhất nhưng nhờ dòng xe phân bố đều cả hai chiều nên vận tốc vẫn giữ ở mức trung bình khá. Ngược lại, kịch bản Chiều giảm tốc độ mạnh và số xe dừng tăng vọt như số liệu trong Bảng~\ref{tab:benchmarks} do lượng xe máy lớn từ các bãi gửi xe cùng dồn thoát qua một nhánh Cổng Trần Đại Nghĩa trong khi pha xanh cố định cho cổng bị giới hạn.
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}
+    \begin{axis}[
+      width=0.90\textwidth,
+      height=5.6cm,
+      xlabel={Thời gian mô phỏng (giây)},
+      ylabel={Số phương tiện đang dừng},
+      xmin=30, xmax=600,
+      ymin=0, ymax=96,
+      xtick={30,90,150,210,270,330,390,450,510,570},
+      grid=major,
+      grid style={dashed, black!20},
+      legend pos=north west,
+      legend columns=2,
+      legend style={font=\footnotesize, draw=black!60, fill=white},
+      tick label style={font=\footnotesize},
+      label style={font=\small}
+    ]
+      \addplot[black, very thick, dashed, mark=square, mark size=1.5pt, mark options={solid}] table[x=t, y=morning_fixed_halt, col sep=comma] {data/tls_compare_series.csv};
+      \addlegendentry{Sáng cố định}
+
+      \addplot[black, very thick, solid, mark=*, mark size=1.5pt] table[x=t, y=morning_adaptive_halt, col sep=comma] {data/tls_compare_series.csv};
+      \addlegendentry{Sáng thích ứng}
+
+      \addplot[black!55, thick, dashed, mark=triangle, mark size=1.7pt, mark options={solid}] table[x=t, y=noon_fixed_halt, col sep=comma] {data/tls_compare_series.csv};
+      \addlegendentry{Trưa cố định}
+
+      \addplot[black!55, thick, solid, mark=diamond*, mark size=1.6pt] table[x=t, y=noon_adaptive_halt, col sep=comma] {data/tls_compare_series.csv};
+      \addlegendentry{Trưa thích ứng}
+    \end{axis}
+  \end{tikzpicture}
+  \caption{So sánh số phương tiện dừng chờ giữa chế độ đèn cố định và thích ứng}
+  \label{fig:tls-compare}
+\end{figure}
+
+Hình~\ref{fig:tls-compare} thể hiện sự phân hóa rõ rệt giữa hai cấu trúc dòng xe khi tăng lưu lượng lên 1,5 lần:
+\begin{itemize}
+  \item Trong kịch bản Sáng, dòng xe đổ vào bất đối xứng mạnh từ phố Trần Đại Nghĩa nên đèn thích ứng cắt xanh sớm ở nhánh ít xe và dồn thời gian cho hướng đông. Nhờ đó vận tốc trung bình tăng mạnh, số xe dừng trung bình giảm đáng kể và tổng lượng xe thông qua tăng lên rõ rệt như thể hiện trong Bảng~\ref{tab:benchmarks}.
+  \item Trong kịch bản Trưa, khi cả hai chiều vào ra cùng chạm ngưỡng bão hòa ở mức lưu lượng mới, bốn nhóm pha cạnh tranh áp lực liên tục khiến đèn thích ứng đổi pha thường xuyên hơn, làm hàng đợi tích tụ ở ngã tư. Kết quả này cho thấy chu kỳ cố định vẫn giữ nhịp thoát đều hơn trong tình huống bão hòa đa hướng, đồng thời gợi ý cần nâng ngưỡng thời gian giữ pha tối thiểu cho bộ điều khiển thích ứng khi tải cao toàn phần.
+\end{itemize}
+
+\subsection{Hạn chế hiện tại và hướng phát triển}
+
+Phiên bản hiện tại còn bốn điểm giới hạn chính cần tiếp tục hoàn thiện:
+\begin{itemize}
+  \item Nhu cầu giao thông theo giờ, ma trận điểm đi và điểm đến cùng chu kỳ đèn gốc hiện vẫn dựa trên mức giả định, chưa hiệu chỉnh bằng số liệu đếm thực địa.
+  \item Phạm vi mạng mới tập trung vào khuôn viên Đại học Bách khoa Hà Nội, khu Ký túc xá và trục Trần Đại Nghĩa; chưa mở rộng chi tiết vào khuôn viên Đại học Kinh tế Quốc dân, Đại học Xây dựng Hà Nội và chưa đưa tuyến xe buýt công cộng vào mô phỏng.
+  \item Bộ điều khiển đèn thích ứng chưa tối ưu khi tất cả các nhánh cùng bão hòa đồng thời như kịch bản Trưa ở mức lưu lượng nhân 1,5 lần.
+  \item Các công trình ngoài cụm giảng đường D và Thư viện Tạ Quang Bửu đang dựng dạng khối đa giác cơ bản.
+\end{itemize}
+
+Hướng phát triển tiếp theo tập trung vào hiệu chỉnh lưu lượng bằng dữ liệu khảo sát thực tế, bổ sung xe buýt dọc trục Giải Phóng, Đại Cồ Việt và Lê Thanh Nghị, hiệu chỉnh ngưỡng chuyển pha hoặc thử nghiệm học tăng cường cho điều khiển đèn khi mạng bão hòa, và tối ưu kỹ thuật vẽ gộp nhiều phương tiện trên WebGL khi mở rộng quy mô toàn khu vực.

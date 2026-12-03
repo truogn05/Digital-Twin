@@ -1,0 +1,118 @@
+\section{Kiến trúc hệ thống, framework và công cụ}
+
+\subsection{Tech stack và các thành phần chính}
+
+Hệ thống vận hành thuần cục bộ trên nền tảng Windows. Bảng~\ref{tab:techstack} liệt kê các framework, thư viện và công cụ sử dụng theo từng tầng chức năng của dự án.
+
+\begin{table}[htbp]
+  \centering\small
+  \caption{Các framework, thư viện và công cụ sử dụng trong dự án}
+  \label{tab:techstack}
+  \begin{tabularx}{\textwidth}{|L{2.7cm}|L{5.0cm}|Y|}
+    \hline
+    \textbf{Tầng hệ thống} & \textbf{Công cụ và nền tảng} & \textbf{Vai trò chính} \\
+    \hline
+    Mô phỏng giao thông & Eclipse SUMO 1.28.0, \mbox{netconvert}, sumo, sumo-gui, netedit & Biên dịch mạng từ OpenStreetMap, tính động học phương tiện, làn phụ SL2015, đi bộ theo dải và đèn tín hiệu. \\
+    \hline
+    Giao tiếp mô phỏng & TraCI và thư viện bản đồ SUMO & Đọc cấu trúc mạng, chạy từng bước mô phỏng, chèn tác nhân và điều khiển pha đèn qua kết nối TCP cục bộ. \\
+    \hline
+    Xử lý không gian & Python 3.12, Shapely, PyProj & Chiếu tọa độ địa lý sang mặt phẳng, hợp nhất đa giác mặt đường có lỗ, tách vỉa hè và dải phân cách. \\
+    \hline
+    Máy chủ cục bộ & Máy chủ HTTP, WebSocket, giao diện Tkinter & Phục vụ giao diện web tĩnh, phát trạng thái thời gian thực qua mạng nội bộ và cung cấp bảng điều khiển desktop. \\
+    \hline
+    Đồ họa web 3D & Three.js, TypeScript, Vite & Kết xuất cảnh 3D WebGL, dựng hình thủ tục, hoạt ảnh tác nhân và đóng gói mã nguồn frontend. \\
+    \hline
+    Dữ liệu địa lý & OpenStreetMap, Overture Maps & Cung cấp hình học mạng đường, mặt nước, mảng xanh, bãi đỗ xe và hình khối tòa nhà. \\
+    \hline
+    Công cụ phụ trợ & Trình biên tập SVG cục bộ, bản đồ tra cứu HTML & Biên tập lộ trình SUMO trực quan trên trình duyệt và xuất bản đồ độc lập để tra cứu mã tuyến đường. \\
+    \hline
+  \end{tabularx}
+\end{table}
+
+\subsection{Kiến trúc tổng thể và ba chế độ vận hành}
+
+Toàn bộ vòng đời tiến trình SUMO được quản lý tập trung tại một lõi điều phối duy nhất trên nền Python. Mỗi phiên làm việc chỉ giữ một kết nối TraCI nhằm tránh xung đột trạng thái, đồng thời hỗ trợ ba chế độ vận hành:
+\begin{enumerate}
+  \item Chế độ desktop: mở trực tiếp giao diện đồ họa của SUMO cùng cửa sổ điều khiển Tkinter để chỉnh lưu lượng, chọn kịch bản và theo dõi thông số cơ bản.
+  \item Chế độ web 3D: chạy SUMO ở chế độ nền, bật máy chủ web phục vụ giao diện 3D và máy chủ WebSocket trên địa chỉ nội bộ máy tính.
+  \item Chế độ chạy không giao diện: thực thi liên tục theo tốc độ tối đa của bộ xử lý để thu thập số liệu đánh giá.
+\end{enumerate}
+
+Hình~\ref{fig:architecture} mô tả kiến trúc bốn tầng của hệ thống từ nguồn dữ liệu đầu vào, lớp chuẩn hóa mạng và bản đồ, tầng điều phối động cơ SUMO đến tầng hiển thị WebGL, tương tác người dùng và lưu vết phiên chạy.
+
+\begin{figure}[htbp]
+  \centering
+  \resizebox{\textwidth}{!}{%
+  \begin{tikzpicture}[
+    box/.style={rectangle, draw=black, line width=0.7pt,
+      fill=white, align=center, font=\small, inner sep=5pt,
+      minimum width=4.15cm, text width=3.9cm, minimum height=1.18cm},
+    accent/.style={box, line width=1.2pt, fill=tint},
+    tierlbl/.style={align=left, font=\scriptsize\bfseries, text width=2.45cm, inner sep=2pt},
+    arrow/.style={-{Stealth[length=2.3mm]}, line width=0.8pt, color=black},
+    biarrow/.style={{Stealth[length=2.1mm]}-{Stealth[length=2.1mm]}, line width=0.8pt, color=black}
+  ]
+    % Tầng 1: Nguồn dữ liệu và tiền xử lý
+    \node[box] (gis) {Dữ liệu GIS nguồn\\{\footnotesize OpenStreetMap và Overture}};
+    \node[box, right=1.25cm of gis] (builder) {Bộ dựng mạng và bản đồ\\{\footnotesize \mbox{netconvert} và Shapely}};
+    \node[box, right=1.25cm of builder] (editor) {Trình biên tập lộ trình\\{\footnotesize Giao diện SVG và tra cứu tuyến}};
+    \node[tierlbl, left=0.35cm of gis] (lbl1) {Tầng 1\\Nguồn dữ liệu\\và tiền xử lý};
+
+    % Tầng 2: Dữ liệu chuẩn hóa
+    \node[box, below=1.45cm of gis] (map3d) {Bản đồ hình học 3D\\{\footnotesize Mặt đường, tòa nhà, ghế đá}};
+    \node[box, below=1.45cm of builder] (simnet) {Mạng mô phỏng SUMO\\{\footnotesize Nút giao, làn phụ, quyền đi lại}};
+    \node[box, below=1.45cm of editor] (routes) {Tập lộ trình và tác nhân\\{\footnotesize Tuyến xe máy, ô tô, đi bộ}};
+    \node[tierlbl, left=0.35cm of map3d] (lbl2) {Tầng 2\\Dữ liệu mạng\\và bản đồ};
+
+    % Tầng 3: Động cơ và máy chủ điều phối
+    \node[box, below=1.45cm of map3d] (server) {Máy chủ và điều khiển\\{\footnotesize HTTP, WebSocket, Tkinter}};
+    \node[accent, below=1.45cm of simnet] (core) {Lõi điều phối mô phỏng\\{\footnotesize Kịch bản, điều tiết, đèn TĐN}};
+    \node[box, below=1.45cm of routes] (sumo) {Động cơ Eclipse SUMO\\{\footnotesize SL2015 và Striping}};
+    \node[tierlbl, left=0.35cm of server] (lbl3) {Tầng 3\\Động cơ SUMO\\và máy chủ};
+
+    % Tầng 4: Giao diện web 3D, tương tác và lưu vết
+    \node[box, below=1.45cm of server] (web3d) {Cảnh 3D \mbox{WebGL}\\{\footnotesize Three.js, đèn 3D, nhà D, nội suy}};
+    \node[box, below=1.45cm of core] (interact) {Tương tác trực quan\\{\footnotesize Tách va chạm 2D và Đường phố}};
+    \node[box, below=1.45cm of sumo] (logs) {Lưu vết phiên chạy\\{\footnotesize Lưu lượng, thống kê, tổng hợp}};
+    \node[tierlbl, left=0.35cm of web3d] (lbl4) {Tầng 4\\Trực quan 3D\\và lưu trữ};
+
+    % Khung phân tầng nét đứt nhẹ
+    \draw[dashed, black!45] ($(lbl1.west|-gis.north)+(-0.18,0.20)$) rectangle ($(editor.south east)+(0.22,-0.20)$);
+    \draw[dashed, black!45] ($(lbl2.west|-map3d.north)+(-0.18,0.20)$) rectangle ($(routes.south east)+(0.22,-0.20)$);
+    \draw[dashed, black!45] ($(lbl3.west|-server.north)+(-0.18,0.20)$) rectangle ($(sumo.south east)+(0.22,-0.20)$);
+    \draw[dashed, black!45] ($(lbl4.west|-web3d.north)+(-0.18,0.20)$) rectangle ($(logs.south east)+(0.22,-0.20)$);
+
+    % Kết nối trong Tầng 1 và Tầng 1 -> Tầng 2
+    \draw[arrow] (gis.east) -- (builder.west);
+    \draw[arrow] (builder.south) -- ++(0,-0.55) -| (map3d.north);
+    \draw[arrow] (builder.south) -- (simnet.north);
+    \draw[arrow] (builder.south) -- ++(0,-0.55) -| ([xshift=-7mm]routes.north);
+    \draw[arrow] ([xshift=7mm]editor.south) -- node[right, font=\scriptsize] {Cập nhật} ([xshift=7mm]routes.north);
+
+    % Kết nối Tầng 2 -> Tầng 3
+    \draw[arrow] (map3d.south) -- (server.north);
+    \draw[arrow] (simnet.south) -- (core.north);
+    \draw[arrow] (routes.south) -- (sumo.north);
+
+    % Kết nối ngang trong Tầng 3
+    \draw[biarrow] (server.east) -- node[above, font=\scriptsize] {Đồng bộ} (core.west);
+    \draw[biarrow] (core.east) -- node[above, font=\scriptsize] {TraCI} (sumo.west);
+
+    % Kết nối Tầng 3 -> Tầng 4 và trong Tầng 4
+    \draw[biarrow] (server.south) -- node[right, font=\scriptsize] {HTTP / WS} (web3d.north);
+    \draw[biarrow] (web3d.east) -- (interact.west);
+    \draw[arrow] (core.south) -- ++(0,-0.55) -| ([xshift=-7mm]logs.north);
+    \draw[arrow] ([xshift=7mm]sumo.south) -- ([xshift=7mm]logs.north);
+  \end{tikzpicture}%
+  }
+  \caption{Sơ đồ kiến trúc tổng thể bốn tầng và luồng dữ liệu trong hệ thống}
+  \label{fig:architecture}
+\end{figure}
+
+\subsection{Giao thức đồng bộ và lưu vết phiên chạy}
+
+Trong chế độ máy chủ web, mọi lệnh điều khiển từ người dùng và mỗi bước mô phỏng đều được đồng bộ bằng cơ chế khóa luồng và chạy trên luồng nền để không làm nghẽn kênh WebSocket. Giao diện web gửi các nhóm lệnh điều khiển gồm bắt đầu, tạm dừng, tiếp tục, đặt lại phiên, đổi lưu lượng, đổi kịch bản, đổi tốc độ chạy và điều chỉnh chế độ đèn giao thông.
+
+Ở chiều ngược lại, máy chủ phát gói trạng thái liên tục theo từng bước mô phỏng về trình duyệt. Mỗi bản tin cung cấp đồng hồ mô phỏng, kịch bản hiện hành, tiến độ chuyển tiếp giữa hai kịch bản, danh sách tọa độ và vận tốc từng tác nhân, các chỉ số tổng hợp lưu lượng, chuỗi trạng thái từng mắt đèn tại ngã tư và mã phiên bản dữ liệu mạng.
+
+Khi khởi động, máy chủ kiểm tra tính đồng nhất giữa mạng mô phỏng và bản đồ hiển thị. Nếu bản đồ 3D trên trình duyệt lệch phiên bản với mạng đang chạy, giao diện tự động khóa nút điều khiển và yêu cầu tải lại trang. Mỗi phiên mô phỏng tạo một thư mục lưu trữ riêng chứa lịch sử thay đổi lưu lượng, danh sách lượt xuất phát, bảng thống kê và báo cáo tổng hợp cuối phiên; ba nhóm tác nhân dùng bộ sinh số ngẫu nhiên tách biệt theo cùng một giá trị khởi tạo để tái lập chính xác cùng kịch bản thí nghiệm.

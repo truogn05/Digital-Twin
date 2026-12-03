@@ -1,0 +1,110 @@
+\section{Các kịch bản giao thông và logic vận hành}
+
+\subsection{Bốn kịch bản thời điểm và phân bổ lưu lượng}
+
+Lõi mô phỏng thiết lập các kịch bản đại diện cho bốn khung giờ sinh hoạt tại khu vực Đại học Bách khoa Hà Nội và khu Ký túc xá. Mức lưu lượng đầu vào tính theo tổng lượt khởi hành toàn mạng mỗi giờ. Bảng~\ref{tab:scenarios} trình bày cấu hình hiện đang vận hành ở mức lưu lượng đã tăng gấp 1,5 lần so với bộ thông số ban đầu.
+
+\begin{table}[htbp]
+  \centering\small
+  \caption{Cấu hình 4 kịch bản thời điểm trong ngày}
+  \label{tab:scenarios}
+  \begin{tabularx}{\textwidth}{|L{2.5cm}|L{3.1cm}|R{1.6cm}|R{1.3cm}|R{1.6cm}|R{1.3cm}|Y|}
+    \hline
+    \textbf{Kịch bản} & \textbf{Khung giờ} & \textbf{Xe máy/h} & \textbf{Ô tô/h} & \textbf{Người/h} & \textbf{Tỷ lệ ngồi} & \textbf{Chiều ưu tiên} \\
+    \hline
+    Bình thường & 09:30 đến 11:00 và 14:30 đến 16:00 & 2.400 & 270 & 2.250 & 0,35 & Cân bằng hai chiều, ít xe qua lại \\
+    \hline
+    Sáng & 06:30 đến 08:30 & 5.400 & 495 & 4.500 & 0,55 & Sinh viên đến trường đông đúc \\
+    \hline
+    Trưa & 11:25 đến 13:15 & 6.300 & 630 & 4.950 & 1,00 & Đông đúc ở cả 2 chiều \\
+    \hline
+    Chiều & 16:30 đến 18:30 & 5.400 & 495 & 4.500 & 0,40 & Sinh viên chủ yếu rời trường ra về \\
+    \hline
+  \end{tabularx}
+\end{table}
+
+Mỗi kịch bản tự động điều chỉnh xác suất chọn lộ trình theo đặc thù dòng người và xe trong ngày. Hệ thống ưu tiên cao hơn cho các tuyến đi qua ngã tư Cổng Trần Đại Nghĩa so với các nhánh ngoại vi:
+\begin{itemize}
+  \item Kịch bản Sáng dồn phần lớn luồng xe máy từ phố Trần Đại Nghĩa và hướng cổng Parabol vào ba bãi gửi xe trọng điểm gồm D3-D5, D7-D9 và C7, trong đó duy trì một phần lượng xe vào bãi D3-D5 rẽ ngược chiều đoạn ngắn ngay sát cổng như thói quen thực tế. Người đi bộ tập trung chủ yếu về Thư viện Tạ Quang Bửu, từ bãi gửi xe vào giảng đường và từ khu Ký túc xá qua cổng vào trường.
+  \item Kịch bản Trưa duy trì mật độ cao cân bằng ở cả hai chiều vào và ra giữa bãi xe, khu Ký túc xá, giảng đường và Thư viện để tái hiện dòng sinh viên ca sáng tan học giao cắt với ca chiều vào lớp, đồng thời lấp đầy các điểm ngồi nghỉ quanh quảng trường.
+  \item Kịch bản Chiều đảo ngược chiều ưu tiên so với buổi sáng: phần lớn xe máy thoát từ ba bãi gửi xe trọng điểm ra trục Trần Đại Nghĩa, còn người đi bộ rời các tòa giảng đường và Thư viện tỏa về bãi xe, khu Ký túc xá và cổng trường.
+\end{itemize}
+
+\subsection{Chuyển tiếp kịch bản }
+
+Khi người dùng chuyển từ một kịch bản sang kịch bản khác trong lúc mô phỏng đang chạy, hệ thống không khởi động lại mà chuyển tiếp mượt dần theo ba giai đoạn liên tiếp nhau:
+\begin{enumerate}
+  \item Giai đoạn đầu rút dần tỷ trọng các tuyến thuộc kịch bản cũ về trạng thái trung tính theo đường cong trơn để tránh cắt dòng đột ngột.
+  \item Giai đoạn giữa duy trì nền trung tính chiếm ưu thế để các phương tiện thuộc hướng cũ kịp thoát khỏi khu vực ngã tư trước khi luồng đối hướng mới dâng cao.
+  \item Giai đoạn cuối giảm dần nền trung tính và tăng trơn tỷ trọng kịch bản đích lên toàn phần. Đồng thời, xe máy và người đi bộ đang chạy theo hướng của kịch bản cũ được đẩy nhẹ tốc độ nhằm giải tỏa nhanh giao lộ.
+\end{enumerate}
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}
+    \begin{axis}[
+      width=0.88\textwidth,
+      height=5.2cm,
+      xlabel={Thời gian chuyển tiếp (giây mô phỏng)},
+      ylabel={Tỷ trọng phối trộn},
+      xmin=0, xmax=24,
+      ymin=0, ymax=1.14,
+      xtick={0,4,8.4,12,15.6,20,24},
+      ytick={0,0.2,0.4,0.6,0.8,1.0},
+      grid=major,
+      grid style={dashed, black!20},
+      legend style={at={(0.5,-0.28)}, anchor=north, legend columns=3,
+                    font=\footnotesize, draw=black!60, fill=white},
+      tick label style={font=\footnotesize},
+      label style={font=\small}
+    ]
+      \addplot[black, very thick, solid] coordinates {
+        (0,1.00) (1.2,0.951) (2.4,0.836) (3.6,0.669) (4.8,0.481) (6.0,0.314) (7.2,0.199) (8.4,0.150)
+        (10.2,0.113) (12.0,0.075) (13.8,0.038) (15.6,0.000) (24.0,0.000)
+      };
+      \addlegendentry{Kịch bản nguồn}
+
+      \addplot[black!60, very thick, dashed] coordinates {
+        (0,0.00) (1.2,0.049) (2.4,0.164) (3.6,0.331) (4.8,0.519) (6.0,0.686) (7.2,0.801) (8.4,0.850)
+        (12.0,0.850) (15.6,0.850) (16.8,0.801) (18.0,0.686) (19.2,0.519) (20.4,0.331) (21.6,0.164) (22.8,0.049) (24.0,0.000)
+      };
+      \addlegendentry{Nền trung tính}
+
+      \addplot[black, very thick, dashdotted] coordinates {
+        (0,0.00) (8.4,0.000) (10.2,0.038) (12.0,0.075) (13.8,0.113) (15.6,0.150)
+        (16.8,0.199) (18.0,0.314) (19.2,0.481) (20.4,0.669) (21.6,0.836) (22.8,0.951) (24.0,1.000)
+      };
+      \addlegendentry{Kịch bản đích}
+
+      \draw[dotted, black!60] (axis cs:8.4,0) -- (axis cs:8.4,1.10);
+      \draw[dotted, black!60] (axis cs:15.6,0) -- (axis cs:15.6,1.10);
+      \node[font=\scriptsize, color=black] at (axis cs:4.2,1.06) {Pha 1: rút dần};
+      \node[font=\scriptsize, color=black] at (axis cs:12.0,1.06) {Pha 2: trung tính};
+      \node[font=\scriptsize, color=black] at (axis cs:19.8,1.06) {Pha 3: tăng mới};
+    \end{axis}
+  \end{tikzpicture}
+  \caption{Ba pha tỷ trọng trong quá trình chuyển tiếp kịch bản}
+  \label{fig:transition}
+\end{figure}
+
+\subsection{Điều tiết mật độ phát sinh phương tiện}
+
+Khi nhu cầu đầu vào tăng cao, việc phát sinh xe liên tục lúc ngã tư đã quá tải sẽ gây kẹt cứng cục bộ. Do đó, trước mỗi bước thêm tác nhân mới, bộ điều tiết mật độ đánh giá đồng thời lượng phương tiện quanh ngã tư Trần Đại Nghĩa, số xe đang chờ vào mạng, tổng số xe đang lưu thông và tổng tác nhân di chuyển trên toàn mạng.
+
+Với mỗi chỉ tiêu, tốc độ phát sinh giữ nguyên ở mức tối đa khi mật độ còn dưới ngưỡng mềm, giảm tuyến tính khi vượt ngưỡng mềm và tạm dừng sinh mới nếu chạm ngưỡng cứng. Các giới hạn này được tách riêng cho nhóm phương tiện cơ giới quanh ngã tư, nhóm người đi bộ quanh vạch sang đường và tổng lưu lượng đang chuyển động toàn mạng; sinh viên ngồi tĩnh trên ghế đá không tính vào mật độ cản trở.
+
+\subsection{Bộ điều khiển đèn tín hiệu ngã tư Trần Đại Nghĩa}
+
+Cụm đèn tín hiệu tại ngã tư Cổng Trần Đại Nghĩa chia thành bốn nhóm pha xanh gồm Trục Trần Đại Nghĩa, Cổng Trần Đại Nghĩa, Nhánh Ký túc xá và pha Đi bộ toàn hướng, xen kẽ các pha chuyển tiếp vàng và giải tỏa nút. Người dùng có thể chuyển đổi qua lại giữa ba chế độ điều khiển:
+
+\begin{enumerate}
+  \item Chế độ cố định: chạy theo chu kỳ thời lượng định sẵn cho bốn nhóm pha, đồng thời cho phép người dùng chỉnh trực tiếp thời gian xanh từng pha trong biên hợp lệ trên giao diện điều khiển.
+  \item Chế độ thích ứng: liên tục đếm số xe di chuyển chậm trên các nhánh tiếp cận và số người đi bộ đang chờ quanh vạch qua đường. Mức ưu tiên của từng nhánh được tính dựa trên chiều dài hàng đợi kết hợp với thời gian chờ để tránh một nhánh ít xe phải đợi quá lâu. Riêng pha đi bộ chỉ được kích hoạt áp lực khi đủ lượng người chờ hoặc đã chờ đủ lâu nhằm hạn chế cắt cả ba hướng xe liên tục. Sau khi giữ hết thời gian xanh tối thiểu, bộ điều khiển chuyển sang hướng ưu tiên nhất nếu nhánh hiện tại đã hết xe, khi chạm thời gian xanh tối đa, khi có hướng chờ quá lâu hoặc khi mức áp lực chênh lệch vượt ngưỡng.
+  \item Chế độ thủ công: giữ nguyên pha xanh hiện tại cho tới khi người vận hành chọn thẳng một nhóm pha đích hoặc bấm chuyển pha kế tiếp, luôn đi qua pha chuyển tiếp an toàn trước khi bật xanh hướng mới.
+\end{enumerate}
+
+\subsection{Logic nội khu, sinh viên ngồi tĩnh và nhịp tốc độ}
+
+Bên trong khuôn viên trường, hệ thống theo dõi lưu lượng theo từng đoạn trên Đường đôi Bách khoa. Khi phát hiện nhiều xe dồn chậm cục bộ trên hành lang, mô phỏng tạm hạn chế sinh thêm người đi bộ băng ngang giữa đường. Với các cặp xe máy đang chạy nhanh tiến sát người đi bộ ở khu vực nội khu ngoài vùng sát ngã tư Cổng Trần Đại Nghĩa, hệ thống ghi nhận sự cố, giảm tốc tạm thời cho xe máy và điều chỉnh bước tránh cho người đi bộ kèm thời gian hồi trước khi xét lại.
+
+Cùng lúc đó, bộ điều phối phân bổ sinh viên ngồi tĩnh lên hệ thống ghế đá dọc quảng trường và vỉa hè theo tỷ lệ ngồi của từng kịch bản và lưu lượng người đi bộ. Trên giao diện điều khiển, các mức tốc độ khác nhau thay đổi trực tiếp số bước mô phỏng thực thi trên mỗi nhịp đồng hồ thực tế mà không cần dừng hay đặt lại phiên đang chạy.

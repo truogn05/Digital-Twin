@@ -1,0 +1,95 @@
+\documentclass[11pt,a4paper]{article}
+
+% Font Unicode tiếng Việt (XeLaTeX)
+\usepackage{fontspec}
+\setmainfont{Times New Roman}
+\setsansfont{Arial}
+\setmonofont[Scale=0.86]{Consolas}
+
+% Gói toán học, bảng kẻ đủ ô và đồ thị (đã cài sẵn trong MiKTeX)
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{calc}
+\usepackage{ragged2e}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usepackage{url}
+\def\UrlBreaks{\do\/\do-\do\_\do\.\do\=}
+
+% Khổ giấy A4 chuẩn (lề trái 2.5cm, phải 2.0cm, trên 2.2cm, dưới 2.2cm)
+\setlength{\paperwidth}{210mm}
+\setlength{\paperheight}{297mm}
+\setlength{\hoffset}{-1in}
+\setlength{\voffset}{-1in}
+\setlength{\oddsidemargin}{25mm}
+\setlength{\evensidemargin}{25mm}
+\setlength{\textwidth}{165mm}
+\setlength{\topmargin}{14mm}
+\setlength{\headheight}{14pt}
+\setlength{\headsep}{6mm}
+\setlength{\textheight}{248mm}
+\setlength{\footskip}{10mm}
+
+% Giãn dòng và căn lề gọn
+\linespread{1.2}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5pt}
+\setlength{\emergencystretch}{2em}
+
+% Chỉ dùng màu đen và sắc xám trung tính
+\definecolor{tint}{HTML}{F2F2F2}
+
+% Việt hóa nhãn
+\renewcommand{\contentsname}{Mục lục}
+\renewcommand{\figurename}{Hình}
+\renewcommand{\tablename}{Bảng}
+
+% Cài đặt bảng kẻ khung đủ ô rõ ràng
+\setlength{\tabcolsep}{5pt}
+\renewcommand{\arraystretch}{1.32}
+\newcolumntype{L}[1]{>{\RaggedRight\arraybackslash}p{#1}}
+\newcolumntype{R}[1]{>{\RaggedLeft\arraybackslash}p{#1}}
+\newcolumntype{C}[1]{>{\Centering\arraybackslash}p{#1}}
+\newcolumntype{Y}{>{\RaggedRight\arraybackslash}X}
+
+% Đầu trang và chân trang đơn giản đen trắng
+\makeatletter
+\def\ps@simplebw{%
+  \def\@oddhead{\footnotesize\textit{Báo cáo dự án Digital Twin Bách Khoa}\hfill\textit{12/2026}}%
+  \def\@evenhead{\@oddhead}%
+  \def\@oddfoot{\hfill\footnotesize\thepage\hfill}%
+  \def\@evenfoot{\@oddfoot}%
+}
+\makeatother
+\pagestyle{simplebw}
+
+\begin{document}
+
+% Tiêu đề đầu trang gọn, không dùng trang bìa rườm rà
+\begin{center}
+  {\Large\bfseries HỆ THỐNG DIGITAL TWIN GIAO THÔNG KHU VỰC BÁCH - KINH - XÂY}\\[4pt]
+  {\normalsize Báo cáo tổng hợp kiến trúc, mô hình SUMO, kịch bản vận hành và giao diện web 3D}\\[4pt]
+\end{center}
+\vspace{-4pt}
+\hrule height 0.8pt
+\vspace{6pt}
+
+\tableofcontents
+\vspace{8pt}
+\hrule height 0.5pt
+\vspace{6pt}
+
+\input{chapters/01_tong_quan}
+\input{chapters/02_kien_truc_cong_cu}
+\input{chapters/03_mang_sumo}
+\input{chapters/04_kich_ban_logic}
+\input{chapters/05_truc_quan_3d}
+\input{chapters/06_ket_qua_han_che}
+
+\end{document}

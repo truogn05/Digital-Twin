@@ -1,0 +1,17 @@
+# Bỏ qua tệp trung gian khi biên dịch LaTeX, giữ lại .tex, .pdf, .csv, hình ảnh và script build
+*.aux
+*.log
+*.out
+*.toc
+*.lof
+*.lot
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+*.bbl
+*.blg
+*.bcf
+*.run.xml
+*.nav
+*.snm
+*.vrb

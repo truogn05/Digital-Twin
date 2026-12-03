@@ -19,28 +19,28 @@ export const SCENARIOS: Record<ScenarioId, ScenarioMetadata> = {
     label: 'Bình thường',
     timeRange: '09:30–11:00 · 14:30–16:00',
     summary: 'xe qua lại thưa thớt hơn',
-    demand: { motorcycle: 1200, car: 100, pedestrian: 1000 },
+    demand: { motorcycle: 1800, car: 150, pedestrian: 1500 },
   },
   morning: {
     id: 'morning',
     label: 'Sáng',
     timeRange: '06:30–08:30',
     summary: 'Cao điểm sinh viên vào trường, đổ về nhà xe D3–D5, D7–D9, C7 và các tòa giảng đường',
-    demand: { motorcycle: 3200, car: 280, pedestrian: 2600 },
+    demand: { motorcycle: 4800, car: 420, pedestrian: 3900 },
   },
   noon: {
     id: 'noon',
     label: 'Trưa',
     timeRange: '11:25–13:15',
     summary: 'Cao điểm đan xen hai chiều: sinh viên ca sáng ra về và ca chiều đổ vào D3–D5, D7–D9, C7',
-    demand: { motorcycle: 3400, car: 300, pedestrian: 2800 },
+    demand: { motorcycle: 5100, car: 450, pedestrian: 4200 },
   },
   afternoon: {
     id: 'afternoon',
     label: 'Chiều',
     timeRange: '16:30–18:30',
     summary: 'Cao điểm tan học: sinh viên ùa ra từ D3, D9, Thư viện, C7 và đổ ra khỏi các bãi gửi xe',
-    demand: { motorcycle: 3200, car: 280, pedestrian: 2600 },
+    demand: { motorcycle: 4800, car: 420, pedestrian: 3900 },
   },
 };
 

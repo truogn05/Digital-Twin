@@ -1,0 +1,1220 @@
+{
+  "normal_fixed": {
+    "tag": "normal_fixed",
+    "scenario": "normal",
+    "tls_mode": "fixed",
+    "duration_s": 600.0,
+    "seed": 42,
+    "wall_s": 35.11,
+    "realtime_x": 17.09,
+    "mean_speed_kmh": 27.8,
+    "mean_halting": 11.31,
+    "max_halting": 21,
+    "mean_pending": 0.01,
+    "mean_active_moto": 0.0,
+    "mean_active_car": 0.0,
+    "mean_active_ped": 0.0,
+    "issued_moto": 400,
+    "issued_car": 45,
+    "issued_ped": 363,
+    "campus_collisions": 702,
+    "teleports": 0,
+    "samples": [
+      {
+        "t": 30,
+        "speed_kmh": 34.55,
+        "halting": 3,
+        "active_veh": 22,
+        "active_ped": 49,
+        "pending": 0,
+        "collisions": 1
+      },
+      {
+        "t": 60,
+        "speed_kmh": 28.06,
+        "halting": 10,
+        "active_veh": 34,
+        "active_ped": 68,
+        "pending": 0,
+        "collisions": 5
+      },
+      {
+        "t": 90,
+        "speed_kmh": 33.54,
+        "halting": 8,
+        "active_veh": 45,
+        "active_ped": 87,
+        "pending": 0,
+        "collisions": 17
+      },
+      {
+        "t": 120,
+        "speed_kmh": 29.05,
+        "halting": 13,
+        "active_veh": 48,
+        "active_ped": 105,
+        "pending": 0,
+        "collisions": 37
+      },
+      {
+        "t": 150,
+        "speed_kmh": 22.42,
+        "halting": 16,
+        "active_veh": 41,
+        "active_ped": 120,
+        "pending": 0,
+        "collisions": 51
+      },
+      {
+        "t": 180,
+        "speed_kmh": 24.4,
+        "halting": 11,
+        "active_veh": 48,
+        "active_ped": 131,
+        "pending": 0,
+        "collisions": 71
+      },
+      {
+        "t": 210,
+        "speed_kmh": 32.43,
+        "halting": 7,
+        "active_veh": 45,
+        "active_ped": 144,
+        "pending": 0,
+        "collisions": 104
+      },
+      {
+        "t": 240,
+        "speed_kmh": 30.09,
+        "halting": 11,
+        "active_veh": 49,
+        "active_ped": 156,
+        "pending": 0,
+        "collisions": 136
+      },
+      {
+        "t": 270,
+        "speed_kmh": 30.66,
+        "halting": 11,
+        "active_veh": 51,
+        "active_ped": 169,
+        "pending": 0,
+        "collisions": 188
+      },
+      {
+        "t": 300,
+        "speed_kmh": 21.47,
+        "halting": 18,
+        "active_veh": 45,
+        "active_ped": 181,
+        "pending": 0,
+        "collisions": 245
+      },
+      {
+        "t": 330,
+        "speed_kmh": 26.0,
+        "halting": 15,
+        "active_veh": 52,
+        "active_ped": 178,
+        "pending": 0,
+        "collisions": 302
+      },
+      {
+        "t": 360,
+        "speed_kmh": 29.56,
+        "halting": 5,
+        "active_veh": 46,
+        "active_ped": 183,
+        "pending": 0,
+        "collisions": 358
+      },
+      {
+        "t": 390,
+        "speed_kmh": 27.05,
+        "halting": 12,
+        "active_veh": 50,
+        "active_ped": 183,
+        "pending": 0,
+        "collisions": 385
+      },
+      {
+        "t": 420,
+        "speed_kmh": 31.12,
+        "halting": 13,
+        "active_veh": 53,
+        "active_ped": 191,
+        "pending": 0,
+        "collisions": 413
+      },
+      {
+        "t": 450,
+        "speed_kmh": 23.97,
+        "halting": 17,
+        "active_veh": 48,
+        "active_ped": 195,
+        "pending": 0,
+        "collisions": 460
+      },
+      {
+        "t": 480,
+        "speed_kmh": 26.81,
+        "halting": 17,
+        "active_veh": 51,
+        "active_ped": 192,
+        "pending": 0,
+        "collisions": 507
+      },
+      {
+        "t": 510,
+        "speed_kmh": 28.84,
+        "halting": 10,
+        "active_veh": 52,
+        "active_ped": 195,
+        "pending": 0,
+        "collisions": 554
+      },
+      {
+        "t": 540,
+        "speed_kmh": 26.17,
+        "halting": 14,
+        "active_veh": 47,
+        "active_ped": 194,
+        "pending": 0,
+        "collisions": 614
+      },
+      {
+        "t": 570,
+        "speed_kmh": 35.18,
+        "halting": 5,
+        "active_veh": 51,
+        "active_ped": 200,
+        "pending": 0,
+        "collisions": 642
+      },
+      {
+        "t": 600,
+        "speed_kmh": 29.6,
+        "halting": 9,
+        "active_veh": 49,
+        "active_ped": 208,
+        "pending": 0,
+        "collisions": 702
+      }
+    ]
+  },
+  "morning_fixed": {
+    "tag": "morning_fixed",
+    "scenario": "morning",
+    "tls_mode": "fixed",
+    "duration_s": 600.0,
+    "seed": 42,
+    "wall_s": 50.31,
+    "realtime_x": 11.93,
+    "mean_speed_kmh": 16.55,
+    "mean_halting": 34.19,
+    "max_halting": 62,
+    "mean_pending": 0.01,
+    "mean_active_moto": 0.0,
+    "mean_active_car": 0.0,
+    "mean_active_ped": 0.0,
+    "issued_moto": 499,
+    "issued_car": 45,
+    "issued_ped": 532,
+    "campus_collisions": 1173,
+    "teleports": 0,
+    "samples": [
+      {
+        "t": 30,
+        "speed_kmh": 37.14,
+        "halting": 4,
+        "active_veh": 46,
+        "active_ped": 87,
+        "pending": 0,
+        "collisions": 2
+      },
+      {
+        "t": 60,
+        "speed_kmh": 19.44,
+        "halting": 33,
+        "active_veh": 79,
+        "active_ped": 125,
+        "pending": 0,
+        "collisions": 17
+      },
+      {
+        "t": 90,
+        "speed_kmh": 15.6,
+        "halting": 14,
+        "active_veh": 81,
+        "active_ped": 161,
+        "pending": 0,
+        "collisions": 34
+      },
+      {
+        "t": 120,
+        "speed_kmh": 24.17,
+        "halting": 31,
+        "active_veh": 90,
+        "active_ped": 195,
+        "pending": 0,
+        "collisions": 81
+      },
+      {
+        "t": 150,
+        "speed_kmh": 12.44,
+        "halting": 53,
+        "active_veh": 85,
+        "active_ped": 227,
+        "pending": 0,
+        "collisions": 118
+      },
+      {
+        "t": 180,
+        "speed_kmh": 21.2,
+        "halting": 18,
+        "active_veh": 85,
+        "active_ped": 253,
+        "pending": 0,
+        "collisions": 190
+      },
+      {
+        "t": 210,
+        "speed_kmh": 18.79,
+        "halting": 36,
+        "active_veh": 96,
+        "active_ped": 270,
+        "pending": 0,
+        "collisions": 313
+      },
+      {
+        "t": 240,
+        "speed_kmh": 12.29,
+        "halting": 23,
+        "active_veh": 86,
+        "active_ped": 278,
+        "pending": 0,
+        "collisions": 394
+      },
+      {
+        "t": 270,
+        "speed_kmh": 14.68,
+        "halting": 49,
+        "active_veh": 84,
+        "active_ped": 278,
+        "pending": 0,
+        "collisions": 498
+      },
+      {
+        "t": 300,
+        "speed_kmh": 11.64,
+        "halting": 60,
+        "active_veh": 88,
+        "active_ped": 276,
+        "pending": 0,
+        "collisions": 545
+      },
+      {
+        "t": 330,
+        "speed_kmh": 20.82,
+        "halting": 11,
+        "active_veh": 82,
+        "active_ped": 276,
+        "pending": 0,
+        "collisions": 582
+      },
+      {
+        "t": 360,
+        "speed_kmh": 18.61,
+        "halting": 39,
+        "active_veh": 89,
+        "active_ped": 283,
+        "pending": 0,
+        "collisions": 666
+      },
+      {
+        "t": 390,
+        "speed_kmh": 16.25,
+        "halting": 11,
+        "active_veh": 83,
+        "active_ped": 279,
+        "pending": 0,
+        "collisions": 717
+      },
+      {
+        "t": 420,
+        "speed_kmh": 18.85,
+        "halting": 43,
+        "active_veh": 91,
+        "active_ped": 277,
+        "pending": 0,
+        "collisions": 799
+      },
+      {
+        "t": 450,
+        "speed_kmh": 11.23,
+        "halting": 52,
+        "active_veh": 83,
+        "active_ped": 276,
+        "pending": 0,
+        "collisions": 845
+      },
+      {
+        "t": 480,
+        "speed_kmh": 20.99,
+        "halting": 11,
+        "active_veh": 84,
+        "active_ped": 270,
+        "pending": 0,
+        "collisions": 888
+      },
+      {
+        "t": 510,
+        "speed_kmh": 19.47,
+        "halting": 35,
+        "active_veh": 86,
+        "active_ped": 271,
+        "pending": 0,
+        "collisions": 973
+      },
+      {
+        "t": 540,
+        "speed_kmh": 15.29,
+        "halting": 11,
+        "active_veh": 88,
+        "active_ped": 273,
+        "pending": 0,
+        "collisions": 1040
+      },
+      {
+        "t": 570,
+        "speed_kmh": 13.13,
+        "halting": 50,
+        "active_veh": 82,
+        "active_ped": 275,
+        "pending": 0,
+        "collisions": 1118
+      },
+      {
+        "t": 600,
+        "speed_kmh": 14.47,
+        "halting": 51,
+        "active_veh": 80,
+        "active_ped": 279,
+        "pending": 0,
+        "collisions": 1173
+      }
+    ]
+  },
+  "noon_fixed": {
+    "tag": "noon_fixed",
+    "scenario": "noon",
+    "tls_mode": "fixed",
+    "duration_s": 600.0,
+    "seed": 42,
+    "wall_s": 60.54,
+    "realtime_x": 9.91,
+    "mean_speed_kmh": 17.39,
+    "mean_halting": 39.96,
+    "max_halting": 57,
+    "mean_pending": 0.01,
+    "mean_active_moto": 0.0,
+    "mean_active_car": 0.0,
+    "mean_active_ped": 0.0,
+    "issued_moto": 556,
+    "issued_car": 55,
+    "issued_ped": 556,
+    "campus_collisions": 1178,
+    "teleports": 0,
+    "samples": [
+      {
+        "t": 30,
+        "speed_kmh": 33.34,
+        "halting": 7,
+        "active_veh": 56,
+        "active_ped": 131,
+        "pending": 0,
+        "collisions": 3
+      },
+      {
+        "t": 60,
+        "speed_kmh": 20.92,
+        "halting": 34,
+        "active_veh": 92,
+        "active_ped": 172,
+        "pending": 0,
+        "collisions": 17
+      },
+      {
+        "t": 90,
+        "speed_kmh": 10.88,
+        "halting": 43,
+        "active_veh": 86,
+        "active_ped": 210,
+        "pending": 0,
+        "collisions": 58
+      },
+      {
+        "t": 120,
+        "speed_kmh": 9.58,
+        "halting": 53,
+        "active_veh": 84,
+        "active_ped": 246,
+        "pending": 0,
+        "collisions": 110
+      },
+      {
+        "t": 150,
+        "speed_kmh": 19.88,
+        "halting": 44,
+        "active_veh": 91,
+        "active_ped": 282,
+        "pending": 0,
+        "collisions": 174
+      },
+      {
+        "t": 180,
+        "speed_kmh": 17.82,
+        "halting": 39,
+        "active_veh": 93,
+        "active_ped": 300,
+        "pending": 0,
+        "collisions": 235
+      },
+      {
+        "t": 210,
+        "speed_kmh": 18.54,
+        "halting": 41,
+        "active_veh": 88,
+        "active_ped": 322,
+        "pending": 0,
+        "collisions": 295
+      },
+      {
+        "t": 240,
+        "speed_kmh": 13.84,
+        "halting": 49,
+        "active_veh": 87,
+        "active_ped": 320,
+        "pending": 0,
+        "collisions": 366
+      },
+      {
+        "t": 270,
+        "speed_kmh": 18.59,
+        "halting": 39,
+        "active_veh": 89,
+        "active_ped": 327,
+        "pending": 0,
+        "collisions": 443
+      },
+      {
+        "t": 300,
+        "speed_kmh": 13.66,
+        "halting": 49,
+        "active_veh": 84,
+        "active_ped": 333,
+        "pending": 0,
+        "collisions": 523
+      },
+      {
+        "t": 330,
+        "speed_kmh": 12.54,
+        "halting": 53,
+        "active_veh": 82,
+        "active_ped": 330,
+        "pending": 0,
+        "collisions": 633
+      },
+      {
+        "t": 360,
+        "speed_kmh": 27.1,
+        "halting": 24,
+        "active_veh": 90,
+        "active_ped": 327,
+        "pending": 0,
+        "collisions": 696
+      },
+      {
+        "t": 390,
+        "speed_kmh": 20.13,
+        "halting": 43,
+        "active_veh": 98,
+        "active_ped": 317,
+        "pending": 0,
+        "collisions": 774
+      },
+      {
+        "t": 420,
+        "speed_kmh": 20.03,
+        "halting": 25,
+        "active_veh": 92,
+        "active_ped": 318,
+        "pending": 0,
+        "collisions": 850
+      },
+      {
+        "t": 450,
+        "speed_kmh": 17.71,
+        "halting": 45,
+        "active_veh": 93,
+        "active_ped": 312,
+        "pending": 0,
+        "collisions": 908
+      },
+      {
+        "t": 480,
+        "speed_kmh": 11.99,
+        "halting": 54,
+        "active_veh": 86,
+        "active_ped": 312,
+        "pending": 0,
+        "collisions": 959
+      },
+      {
+        "t": 510,
+        "speed_kmh": 28.81,
+        "halting": 14,
+        "active_veh": 93,
+        "active_ped": 314,
+        "pending": 0,
+        "collisions": 997
+      },
+      {
+        "t": 540,
+        "speed_kmh": 13.94,
+        "halting": 41,
+        "active_veh": 92,
+        "active_ped": 313,
+        "pending": 0,
+        "collisions": 1045
+      },
+      {
+        "t": 570,
+        "speed_kmh": 18.37,
+        "halting": 42,
+        "active_veh": 89,
+        "active_ped": 319,
+        "pending": 0,
+        "collisions": 1101
+      },
+      {
+        "t": 600,
+        "speed_kmh": 17.43,
+        "halting": 45,
+        "active_veh": 89,
+        "active_ped": 320,
+        "pending": 0,
+        "collisions": 1178
+      }
+    ]
+  },
+  "afternoon_fixed": {
+    "tag": "afternoon_fixed",
+    "scenario": "afternoon",
+    "tls_mode": "fixed",
+    "duration_s": 600.0,
+    "seed": 42,
+    "wall_s": 58.86,
+    "realtime_x": 10.19,
+    "mean_speed_kmh": 9.73,
+    "mean_halting": 89.58,
+    "max_halting": 153,
+    "mean_pending": 1.94,
+    "mean_active_moto": 0.0,
+    "mean_active_car": 0.0,
+    "mean_active_ped": 0.0,
+    "issued_moto": 515,
+    "issued_car": 47,
+    "issued_ped": 488,
+    "campus_collisions": 1056,
+    "teleports": 0,
+    "samples": [
+      {
+        "t": 30,
+        "speed_kmh": 28.14,
+        "halting": 10,
+        "active_veh": 48,
+        "active_ped": 73,
+        "pending": 0,
+        "collisions": 1
+      },
+      {
+        "t": 60,
+        "speed_kmh": 20.64,
+        "halting": 32,
+        "active_veh": 79,
+        "active_ped": 111,
+        "pending": 0,
+        "collisions": 14
+      },
+      {
+        "t": 90,
+        "speed_kmh": 11.77,
+        "halting": 55,
+        "active_veh": 93,
+        "active_ped": 148,
+        "pending": 0,
+        "collisions": 20
+      },
+      {
+        "t": 120,
+        "speed_kmh": 25.98,
+        "halting": 33,
+        "active_veh": 84,
+        "active_ped": 186,
+        "pending": 0,
+        "collisions": 45
+      },
+      {
+        "t": 150,
+        "speed_kmh": 10.93,
+        "halting": 55,
+        "active_veh": 90,
+        "active_ped": 214,
+        "pending": 0,
+        "collisions": 82
+      },
+      {
+        "t": 180,
+        "speed_kmh": 3.03,
+        "halting": 82,
+        "active_veh": 100,
+        "active_ped": 241,
+        "pending": 0,
+        "collisions": 193
+      },
+      {
+        "t": 210,
+        "speed_kmh": 12.2,
+        "halting": 59,
+        "active_veh": 96,
+        "active_ped": 260,
+        "pending": 0,
+        "collisions": 239
+      },
+      {
+        "t": 240,
+        "speed_kmh": 9.24,
+        "halting": 87,
+        "active_veh": 113,
+        "active_ped": 267,
+        "pending": 0,
+        "collisions": 343
+      },
+      {
+        "t": 270,
+        "speed_kmh": 11.5,
+        "halting": 76,
+        "active_veh": 114,
+        "active_ped": 276,
+        "pending": 0,
+        "collisions": 434
+      },
+      {
+        "t": 300,
+        "speed_kmh": 9.41,
+        "halting": 79,
+        "active_veh": 114,
+        "active_ped": 271,
+        "pending": 0,
+        "collisions": 498
+      },
+      {
+        "t": 330,
+        "speed_kmh": 6.68,
+        "halting": 107,
+        "active_veh": 137,
+        "active_ped": 258,
+        "pending": 0,
+        "collisions": 562
+      },
+      {
+        "t": 360,
+        "speed_kmh": 10.89,
+        "halting": 86,
+        "active_veh": 128,
+        "active_ped": 245,
+        "pending": 0,
+        "collisions": 679
+      },
+      {
+        "t": 390,
+        "speed_kmh": 7.79,
+        "halting": 107,
+        "active_veh": 140,
+        "active_ped": 223,
+        "pending": 0,
+        "collisions": 738
+      },
+      {
+        "t": 420,
+        "speed_kmh": 10.84,
+        "halting": 106,
+        "active_veh": 152,
+        "active_ped": 207,
+        "pending": 0,
+        "collisions": 835
+      },
+      {
+        "t": 450,
+        "speed_kmh": 4.97,
+        "halting": 109,
+        "active_veh": 152,
+        "active_ped": 208,
+        "pending": 0,
+        "collisions": 907
+      },
+      {
+        "t": 480,
+        "speed_kmh": 5.58,
+        "halting": 131,
+        "active_veh": 167,
+        "active_ped": 214,
+        "pending": 1,
+        "collisions": 960
+      },
+      {
+        "t": 510,
+        "speed_kmh": 6.37,
+        "halting": 137,
+        "active_veh": 164,
+        "active_ped": 231,
+        "pending": 6,
+        "collisions": 998
+      },
+      {
+        "t": 540,
+        "speed_kmh": 3.95,
+        "halting": 146,
+        "active_veh": 163,
+        "active_ped": 229,
+        "pending": 10,
+        "collisions": 1027
+      },
+      {
+        "t": 570,
+        "speed_kmh": 5.61,
+        "halting": 132,
+        "active_veh": 162,
+        "active_ped": 237,
+        "pending": 12,
+        "collisions": 1040
+      },
+      {
+        "t": 600,
+        "speed_kmh": 8.44,
+        "halting": 115,
+        "active_veh": 149,
+        "active_ped": 246,
+        "pending": 15,
+        "collisions": 1056
+      }
+    ]
+  },
+  "morning_adaptive": {
+    "tag": "morning_adaptive",
+    "scenario": "morning",
+    "tls_mode": "adaptive",
+    "duration_s": 600.0,
+    "seed": 42,
+    "wall_s": 52.51,
+    "realtime_x": 11.43,
+    "mean_speed_kmh": 22.69,
+    "mean_halting": 20.64,
+    "max_halting": 46,
+    "mean_pending": 0.02,
+    "mean_active_moto": 0.0,
+    "mean_active_car": 0.0,
+    "mean_active_ped": 0.0,
+    "issued_moto": 691,
+    "issued_car": 63,
+    "issued_ped": 536,
+    "campus_collisions": 1780,
+    "teleports": 0,
+    "samples": [
+      {
+        "t": 30,
+        "speed_kmh": 36.1,
+        "halting": 4,
+        "active_veh": 46,
+        "active_ped": 87,
+        "pending": 0,
+        "collisions": 1
+      },
+      {
+        "t": 60,
+        "speed_kmh": 27.79,
+        "halting": 12,
+        "active_veh": 80,
+        "active_ped": 125,
+        "pending": 0,
+        "collisions": 21
+      },
+      {
+        "t": 90,
+        "speed_kmh": 23.04,
+        "halting": 27,
+        "active_veh": 83,
+        "active_ped": 161,
+        "pending": 0,
+        "collisions": 62
+      },
+      {
+        "t": 120,
+        "speed_kmh": 17.98,
+        "halting": 30,
+        "active_veh": 88,
+        "active_ped": 194,
+        "pending": 0,
+        "collisions": 104
+      },
+      {
+        "t": 150,
+        "speed_kmh": 24.41,
+        "halting": 22,
+        "active_veh": 83,
+        "active_ped": 223,
+        "pending": 0,
+        "collisions": 217
+      },
+      {
+        "t": 180,
+        "speed_kmh": 24.73,
+        "halting": 6,
+        "active_veh": 95,
+        "active_ped": 255,
+        "pending": 0,
+        "collisions": 335
+      },
+      {
+        "t": 210,
+        "speed_kmh": 19.47,
+        "halting": 15,
+        "active_veh": 89,
+        "active_ped": 274,
+        "pending": 0,
+        "collisions": 446
+      },
+      {
+        "t": 240,
+        "speed_kmh": 27.46,
+        "halting": 12,
+        "active_veh": 94,
+        "active_ped": 274,
+        "pending": 0,
+        "collisions": 566
+      },
+      {
+        "t": 270,
+        "speed_kmh": 17.61,
+        "halting": 22,
+        "active_veh": 87,
+        "active_ped": 283,
+        "pending": 0,
+        "collisions": 653
+      },
+      {
+        "t": 300,
+        "speed_kmh": 27.94,
+        "halting": 4,
+        "active_veh": 96,
+        "active_ped": 282,
+        "pending": 0,
+        "collisions": 775
+      },
+      {
+        "t": 330,
+        "speed_kmh": 19.57,
+        "halting": 15,
+        "active_veh": 91,
+        "active_ped": 284,
+        "pending": 0,
+        "collisions": 880
+      },
+      {
+        "t": 360,
+        "speed_kmh": 21.33,
+        "halting": 28,
+        "active_veh": 89,
+        "active_ped": 275,
+        "pending": 0,
+        "collisions": 1003
+      },
+      {
+        "t": 390,
+        "speed_kmh": 23.7,
+        "halting": 17,
+        "active_veh": 86,
+        "active_ped": 279,
+        "pending": 0,
+        "collisions": 1097
+      },
+      {
+        "t": 420,
+        "speed_kmh": 18.53,
+        "halting": 26,
+        "active_veh": 93,
+        "active_ped": 277,
+        "pending": 0,
+        "collisions": 1195
+      },
+      {
+        "t": 450,
+        "speed_kmh": 22.15,
+        "halting": 15,
+        "active_veh": 80,
+        "active_ped": 272,
+        "pending": 0,
+        "collisions": 1283
+      },
+      {
+        "t": 480,
+        "speed_kmh": 19.76,
+        "halting": 10,
+        "active_veh": 87,
+        "active_ped": 275,
+        "pending": 0,
+        "collisions": 1369
+      },
+      {
+        "t": 510,
+        "speed_kmh": 26.97,
+        "halting": 14,
+        "active_veh": 85,
+        "active_ped": 268,
+        "pending": 0,
+        "collisions": 1467
+      },
+      {
+        "t": 540,
+        "speed_kmh": 25.8,
+        "halting": 14,
+        "active_veh": 89,
+        "active_ped": 271,
+        "pending": 0,
+        "collisions": 1576
+      },
+      {
+        "t": 570,
+        "speed_kmh": 26.77,
+        "halting": 20,
+        "active_veh": 91,
+        "active_ped": 267,
+        "pending": 0,
+        "collisions": 1673
+      },
+      {
+        "t": 600,
+        "speed_kmh": 20.75,
+        "halting": 30,
+        "active_veh": 91,
+        "active_ped": 276,
+        "pending": 0,
+        "collisions": 1780
+      }
+    ]
+  },
+  "noon_adaptive": {
+    "tag": "noon_adaptive",
+    "scenario": "noon",
+    "tls_mode": "adaptive",
+    "duration_s": 600.0,
+    "seed": 42,
+    "wall_s": 52.58,
+    "realtime_x": 11.41,
+    "mean_speed_kmh": 5.91,
+    "mean_halting": 69.59,
+    "max_halting": 82,
+    "mean_pending": 0.0,
+    "mean_active_moto": 0.0,
+    "mean_active_car": 0.0,
+    "mean_active_ped": 0.0,
+    "issued_moto": 250,
+    "issued_car": 25,
+    "issued_ped": 542,
+    "campus_collisions": 316,
+    "teleports": 0,
+    "samples": [
+      {
+        "t": 30,
+        "speed_kmh": 32.53,
+        "halting": 5,
+        "active_veh": 56,
+        "active_ped": 131,
+        "pending": 0,
+        "collisions": 3
+      },
+      {
+        "t": 60,
+        "speed_kmh": 22.29,
+        "halting": 27,
+        "active_veh": 93,
+        "active_ped": 172,
+        "pending": 0,
+        "collisions": 22
+      },
+      {
+        "t": 90,
+        "speed_kmh": 14.22,
+        "halting": 39,
+        "active_veh": 90,
+        "active_ped": 210,
+        "pending": 0,
+        "collisions": 42
+      },
+      {
+        "t": 120,
+        "speed_kmh": 13.2,
+        "halting": 47,
+        "active_veh": 87,
+        "active_ped": 249,
+        "pending": 0,
+        "collisions": 101
+      },
+      {
+        "t": 150,
+        "speed_kmh": 12.89,
+        "halting": 62,
+        "active_veh": 91,
+        "active_ped": 277,
+        "pending": 0,
+        "collisions": 150
+      },
+      {
+        "t": 180,
+        "speed_kmh": 8.47,
+        "halting": 55,
+        "active_veh": 88,
+        "active_ped": 288,
+        "pending": 0,
+        "collisions": 210
+      },
+      {
+        "t": 210,
+        "speed_kmh": 5.68,
+        "halting": 67,
+        "active_veh": 84,
+        "active_ped": 310,
+        "pending": 0,
+        "collisions": 216
+      },
+      {
+        "t": 240,
+        "speed_kmh": 9.35,
+        "halting": 64,
+        "active_veh": 87,
+        "active_ped": 316,
+        "pending": 0,
+        "collisions": 235
+      },
+      {
+        "t": 270,
+        "speed_kmh": 7.74,
+        "halting": 66,
+        "active_veh": 82,
+        "active_ped": 319,
+        "pending": 0,
+        "collisions": 261
+      },
+      {
+        "t": 300,
+        "speed_kmh": 8.5,
+        "halting": 68,
+        "active_veh": 86,
+        "active_ped": 323,
+        "pending": 0,
+        "collisions": 284
+      },
+      {
+        "t": 330,
+        "speed_kmh": 2.32,
+        "halting": 78,
+        "active_veh": 83,
+        "active_ped": 327,
+        "pending": 0,
+        "collisions": 308
+      },
+      {
+        "t": 360,
+        "speed_kmh": 3.14,
+        "halting": 76,
+        "active_veh": 83,
+        "active_ped": 327,
+        "pending": 0,
+        "collisions": 309
+      },
+      {
+        "t": 390,
+        "speed_kmh": 1.66,
+        "halting": 79,
+        "active_veh": 83,
+        "active_ped": 320,
+        "pending": 0,
+        "collisions": 316
+      },
+      {
+        "t": 420,
+        "speed_kmh": 2.13,
+        "halting": 80,
+        "active_veh": 83,
+        "active_ped": 314,
+        "pending": 0,
+        "collisions": 316
+      },
+      {
+        "t": 450,
+        "speed_kmh": 0.18,
+        "halting": 80,
+        "active_veh": 82,
+        "active_ped": 317,
+        "pending": 0,
+        "collisions": 316
+      },
+      {
+        "t": 480,
+        "speed_kmh": 1.95,
+        "halting": 81,
+        "active_veh": 84,
+        "active_ped": 317,
+        "pending": 0,
+        "collisions": 316
+      },
+      {
+        "t": 510,
+        "speed_kmh": 0.71,
+        "halting": 82,
+        "active_veh": 83,
+        "active_ped": 321,
+        "pending": 0,
+        "collisions": 316
+      },
+      {
+        "t": 540,
+        "speed_kmh": 0.0,
+        "halting": 82,
+        "active_veh": 82,
+        "active_ped": 323,
+        "pending": 0,
+        "collisions": 316
+      },
+      {
+        "t": 570,
+        "speed_kmh": 0.0,
+        "halting": 82,
+        "active_veh": 82,
+        "active_ped": 325,
+        "pending": 0,
+        "collisions": 316
+      },
+      {
+        "t": 600,
+        "speed_kmh": 0.0,
+        "halting": 82,
+        "active_veh": 82,
+        "active_ped": 318,
+        "pending": 0,
+        "collisions": 316
+      }
+    ]
+  }
+}

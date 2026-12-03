@@ -33,22 +33,22 @@ FOCUS_CORE_ONLY = True
 SCENARIOS = {
     "normal": {
         "label": "Bình thường",
-        "demand": {"motorcycle": 1600, "car": 180, "pedestrian": 1500},
+        "demand": {"motorcycle": 2400, "car": 270, "pedestrian": 2250},
         "dwellRatio": 0.35,
     },
     "morning": {
         "label": "Sáng",
-        "demand": {"motorcycle": 3600, "car": 330, "pedestrian": 3000},
+        "demand": {"motorcycle": 5400, "car": 495, "pedestrian": 4500},
         "dwellRatio": 0.55,
     },
     "noon": {
         "label": "Trưa",
-        "demand": {"motorcycle": 4200, "car": 420, "pedestrian": 3300},
+        "demand": {"motorcycle": 6300, "car": 630, "pedestrian": 4950},
         "dwellRatio": 1.00,
     },
     "afternoon": {
         "label": "Chiều",
-        "demand": {"motorcycle": 3600, "car": 330, "pedestrian": 3000},
+        "demand": {"motorcycle": 5400, "car": 495, "pedestrian": 4500},
         "dwellRatio": 0.40,
     },
 }

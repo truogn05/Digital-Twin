@@ -1,0 +1,30 @@
+\section{Giao diện web 3D, Chế độ đường phố và biên tập lộ trình}
+
+\subsection{Hệ tọa độ hiển thị và tách va chạm 2D}
+
+Giao diện web xây dựng trên Three.js nạp dữ liệu bản đồ tĩnh khi khởi chạy và quy đổi tọa độ phẳng từ SUMO sang không gian 3D theo trục đứng là chiều cao và mặt bằng nằm trên hai trục còn lại. Do SUMO trả về tọa độ tính tại cản trước của phương tiện, tầng hiển thị dịch lùi nửa chiều dài thân xe dọc theo hướng di chuyển để khối xe 3D khớp đúng tâm hình học. Giữa hai gói trạng thái gửi từ máy chủ, các phương tiện được nội suy vị trí và góc quay mượt theo từng khung hình và tự động đứng yên nếu kết nối bị ngắt.
+
+Mặt đường nhựa, vỉa hè nâng cao có thành bó vỉa tối màu, các dải phân cách nâng cao và toàn bộ khối nhà lấy từ Overture Maps kết hợp OpenStreetMap được dựng từ các đa giác có lỗ đã hợp nhất, tránh khe hở ở đoạn đường cong. Để xe máy không chồng lên nhau hoặc tràn lên vỉa hè khi xếp hàng dừng đèn đỏ, phía giao diện tạo một lưới mặt đường độ phân giải cao giúp kiểm tra ranh giới phần đường hợp lệ tức thì, kết hợp cơ chế tìm khoảng trống phía trước và bộ giải tách va chạm hai chiều cho cả xe máy lẫn ô tô.
+
+\subsection{Mô hình 3D thủ tục cho hạ tầng và cụm giảng đường D}
+
+Toàn bộ tác nhân giao thông và công trình kiến trúc trọng điểm được dựng hình thủ tục trực tiếp bằng mã TypeScript thay vì tải các tệp mô hình nặng từ bên ngoài:
+\begin{itemize}
+  \item Tác nhân giao thông: dựng người đi bộ thân đầu liền khối, tư thế người ngồi ghế đá, xe máy kèm người lái và ô tô với hoạt ảnh sải bước thay đổi theo tốc độ thực tế.
+  \item Đèn tín hiệu 3D: ghép các hướng xe tại ngã tư Trần Đại Nghĩa lên hai cột thép chữ L đặt ở hai góc đối diện, mỗi cột mang hai cần vươn vuông góc gắn bộ đèn ngang nhiều màu đồng bộ riêng từng hướng xe. Tại hai đầu các vạch sang đường bố trí đủ cột đèn đi bộ dọc cập nhật trực tiếp theo chuỗi trạng thái đèn từ SUMO.
+  \item Vạch kẻ đường và cảnh quan: vẽ hệ thống vạch kẻ và mũi tên chỉ hướng theo quy chuẩn QCVN 41:2019 sau khi đã loại bỏ vạch dừng và mũi tên bên trong khuôn viên trường, bổ sung vạch sang đường cho người đi bộ, hàng rào, các cổng trường gồm Cổng Parabol, Cổng Trần Đại Nghĩa và Nhà xe D3-D5 có mái tôn sóng, vỉa hè lát gạch, bồn cây, cột đèn chiếu sáng, thùng rác và ghế đá.
+  \item Kiến trúc cụm nhà D và Thư viện Tạ Quang Bửu: tái tạo khối giật cấp của Thư viện Tạ Quang Bửu cùng cụm giảng đường D3, D3-5, D5, D7 và D9. Các phòng học được chuẩn hóa thành khối chữ nhật thẳng đều, tách riêng mặt hành lang hở có cột trắng và lan can đỏ với mặt tường cửa sổ phẳng. Các buồng cầu thang bộ xây tường ngoài đặc kín và khoét lỗ bản sàn ở các tầng trên để đi thông tầng. Tầng trệt nhà D3 mở thông sảnh giữa với bậc thềm ba phía; tầng trệt nhà D3-5 để trống làm khu gửi xe máy có hai đầu bậc thang nối thông sang D3 và D5.
+\end{itemize}
+
+\subsection{Chế độ đường phố góc nhìn thứ 3}
+
+Chế độ đường phố cho phép người dùng chuyển từ góc nhìn bản đồ toàn cảnh sang điều khiển trực tiếp một nhân vật sinh viên áo đỏ khởi tạo tại vỉa hè bên trái Cổng Trần Đại Nghĩa. Tính năng này vận hành độc lập hoàn toàn với trạng thái chạy hay dừng của SUMO và gồm ba phần chính:
+\begin{itemize}
+  \item Không gian va chạm nhiều tầng: lập lưới phân vùng không gian cho toàn bộ vỉa hè, ghế đá, tường, cột tròn, lan can đỏ, sàn các tầng đã khoét lỗ cầu thang và dốc thang bộ của cụm giảng đường D. Hệ thống hỗ trợ bước lên xuống cầu thang, chặn đi xuyên bục cao, trượt dọc mép tường, va chạm động với xe máy, ô tô và người đi bộ từ SUMO, tự co khoảng cách camera tránh xuyên tường và nhận diện ghế đá hay bậc thềm gần nhất.
+  \item Nhân vật và hoạt ảnh: dựng mô hình khớp phân cấp kèm bóng tiếp đất động và chuyển đổi mượt giữa các trạng thái đứng yên, đi bộ, chạy, leo cầu thang, nhảy, đang trên không, tiếp đất, ngồi ghế đá, ngồi bậc thềm, va tường và va phương tiện.
+  \item Điều khiển tương tác: di chuyển bằng bốn phím WASD theo hướng nhìn kết hợp phím chạy nhanh, xoay camera toàn vòng bằng chuột có khóa con trỏ, cuộn thu phóng khoảng cách nhìn, nhảy bằng phím Space, ngồi hoặc đứng dậy trên ghế đá và bậc thềm bằng phím Shift, đưa nhân vật về cổng bằng phím R và thoát chế độ bằng phím Esc.
+\end{itemize}
+
+\subsection{Công cụ biên tập lộ trình trực quan và bản đồ tra cứu tuyến}
+
+Dự án đi kèm một trình biên tập lộ trình chạy trên máy chủ web cục bộ với giao diện bản đồ SVG hiển thị toàn bộ mạng cạnh của SUMO. Người dùng có thể chọn trực tiếp các cạnh trên bản đồ, tìm đường hợp lệ theo từng loại phương tiện, chạy rà soát thông suốt qua SUMO, quản lý lịch sử bản sao lưu và ghi kết quả vào bộ lộ trình chính thức. Ngoài ra, hệ thống còn xuất một bản đồ HTML độc lập dùng chung hệ tọa độ phẳng để tra cứu nhanh mã định danh của từng tuyến đường khi cần cập nhật quy tắc phân luồng.

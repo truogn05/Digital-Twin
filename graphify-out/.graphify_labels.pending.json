@@ -23,6 +23,7 @@
   "21": "package.json",
   "22": "math",
   "23": "types.ts",
+  "24": "build.ps1",
   "25": "compilerOptions",
   "26": "run.py",
   "27": "StreetController",
