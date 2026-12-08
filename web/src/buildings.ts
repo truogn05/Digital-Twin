@@ -257,6 +257,8 @@ interface GeometryBuckets {
   hustDarkFrame: THREE.BufferGeometry[];
   hustWarmBrick: THREE.BufferGeometry[];
   hustBronzeGold: THREE.BufferGeometry[];
+  hustLibraryBlue: THREE.BufferGeometry[];
+  hustDarkPlinth: THREE.BufferGeometry[];
 }
 
 interface PorchAnchor {
@@ -2483,18 +2485,236 @@ function addSymbolicFloorSlices(
 }
 
 /**
- * Builds the minimalist white stepped 3D architectural model for Tạ Quang Bửu Library
- * matching the reference screenshot:
- * - Central 10-story white tower with 9 horizontal gray slice bands
- * - West & East 4-story side wings with 3 horizontal gray slice bands
- * - South entrance canopy, columns & steps
- * - Rooftop elevator box (tum mái)
- * Returns the exact solid blocks of the library for tight 3D selection & raycasting.
+ * Creates a circular analog clock mesh facing North (-Z in Three.js world space)
+ * matching Tạ Quang Bửu Library's iconic central facade clock.
+ */
+function createTqbClockMesh(cx: number, cy: number, cz: number, radius: number): THREE.Mesh {
+  const geom = new THREE.CircleGeometry(radius, 36);
+  let mat: THREE.MeshStandardMaterial;
+  if (typeof document === 'undefined') {
+    mat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.35 });
+  } else {
+    const size = 512;
+    const canvas = document.createElement('canvas');
+    canvas.width = size;
+    canvas.height = size;
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+      const mid = size * 0.5;
+      ctx.fillStyle = '#f8fafc';
+      ctx.beginPath();
+      ctx.arc(mid, mid, mid - 6, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Royal-blue outer bezel ring & minute track
+      ctx.strokeStyle = '#244c8f';
+      ctx.lineWidth = 22;
+      ctx.beginPath();
+      ctx.arc(mid, mid, mid - 18, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.strokeStyle = '#334155';
+      for (let i = 0; i < 60; i++) {
+        const ang = (i * Math.PI) / 30 - Math.PI * 0.5;
+        const rIn = i % 5 === 0 ? mid - 58 : mid - 42;
+        const rOut = mid - 30;
+        ctx.lineWidth = i % 5 === 0 ? 7 : 3;
+        ctx.beginPath();
+        ctx.moveTo(mid + Math.cos(ang) * rIn, mid + Math.sin(ang) * rIn);
+        ctx.lineTo(mid + Math.cos(ang) * rOut, mid + Math.sin(ang) * rOut);
+        ctx.stroke();
+      }
+
+      // Bold 12, 3, 6, 9 numerals
+      ctx.fillStyle = '#0f172a';
+      ctx.font = '700 58px "Segoe UI", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('12', mid, mid - 148);
+      ctx.fillText('3', mid + 150, mid + 2);
+      ctx.fillText('6', mid, mid + 152);
+      ctx.fillText('9', mid - 150, mid + 2);
+
+      // Subtle library inscription on dial
+      ctx.fillStyle = '#334155';
+      ctx.font = '600 18px "Segoe UI", sans-serif';
+      ctx.fillText('ĐHBK HÀ NỘI', mid, mid + 66);
+
+      // Hour & minute hands (~2:38 matching photo)
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineCap = 'round';
+      ctx.lineWidth = 14;
+      ctx.beginPath();
+      ctx.moveTo(mid, mid);
+      ctx.lineTo(mid + Math.cos(-0.2) * 112, mid + Math.sin(-0.2) * 112);
+      ctx.stroke();
+
+      ctx.lineWidth = 10;
+      ctx.beginPath();
+      ctx.moveTo(mid, mid);
+      ctx.lineTo(mid + Math.cos(2.35) * 165, mid + Math.sin(2.35) * 165);
+      ctx.stroke();
+
+      ctx.fillStyle = '#244c8f';
+      ctx.beginPath();
+      ctx.arc(mid, mid, 14, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    mat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: texture,
+      roughness: 0.35,
+      emissive: 0x1e293b,
+      emissiveIntensity: 0.14,
+    });
+  }
+  const mesh = new THREE.Mesh(geom, mat);
+  mesh.position.set(cx, cy, cz);
+  mesh.rotation.y = Math.PI; // face North (-Z)
+  return mesh;
+}
+
+/**
+ * Creates crisp gold fascia signage ("THƯ VIỆN TẠ QUANG BỬU") facing North (-Z).
+ */
+function createTqbTitleSignMesh(
+  cx: number,
+  cy: number,
+  cz: number,
+  w: number,
+  h: number,
+): THREE.Mesh {
+  const geom = new THREE.PlaneGeometry(w, h);
+  let mat: THREE.MeshStandardMaterial;
+  if (typeof document === 'undefined') {
+    mat = new THREE.MeshStandardMaterial({ color: 0xc29b57, transparent: true, opacity: 0.95 });
+  } else {
+    const canvas = document.createElement('canvas');
+    canvas.width = 640;
+    canvas.height = 144;
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = '#b98f45';
+      ctx.shadowColor = 'rgba(15, 23, 42, 0.35)';
+      ctx.shadowBlur = 4;
+      ctx.shadowOffsetY = 2;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.font = '700 32px "Segoe UI", sans-serif';
+      ctx.fillText('THƯ VIỆN', 20, 42);
+      ctx.font = '800 54px "Segoe UI", sans-serif';
+      ctx.fillText('TẠ QUANG BỬU', 20, 102);
+    }
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    mat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: texture,
+      transparent: true,
+      alphaTest: 0.15,
+      roughness: 0.36,
+      metalness: 0.38,
+    });
+  }
+  const mesh = new THREE.Mesh(geom, mat);
+  mesh.position.set(cx, cy, cz);
+  mesh.rotation.y = Math.PI; // face North (-Z)
+  return mesh;
+}
+
+/**
+ * Adds the iconic bold red 3D "HUST" plaza monument sign on a dark granite plinth
+ * in front-left (East side toward D3) of Tạ Quang Bửu Library.
+ */
+function addHustMonumentSign(cx: number, cz: number, buckets: GeometryBuckets) {
+  // Viewer stands at North (-Z) looking South (+Z): left-to-right is ex = -1 (East -> West)
+  const ex = -1;
+  const ez = 0;
+  const plinthH = 0.48;
+  const plinthW = 6.8;
+  const plinthD = 0.68;
+  buckets.hustDarkPlinth.push(makeBox(cx, BASE_Y + plinthH * 0.5, cz, plinthW, plinthH, plinthD, ex, ez));
+
+  const letterY = BASE_Y + plinthH;
+  const lh = 1.48;
+  const lw = 1.12;
+  const st = 0.27;
+  const ld = 0.28;
+  const midY = letterY + lh * 0.5;
+
+  const at = (offset: number) => cx + ex * offset;
+
+  // 'H' (leftmost from North view)
+  const hx = at(-2.22);
+  buckets.hustRedRailing.push(makeBox(hx - ex * (lw * 0.5 - st * 0.5), midY, cz, st, lh, ld, ex, ez));
+  buckets.hustRedRailing.push(makeBox(hx + ex * (lw * 0.5 - st * 0.5), midY, cz, st, lh, ld, ex, ez));
+  buckets.hustRedRailing.push(makeBox(hx, midY, cz, lw, st, ld, ex, ez));
+
+  // 'U'
+  const ux = at(-0.74);
+  buckets.hustRedRailing.push(makeBox(ux - ex * (lw * 0.5 - st * 0.5), midY + st * 0.15, cz, st, lh - st * 0.3, ld, ex, ez));
+  buckets.hustRedRailing.push(makeBox(ux + ex * (lw * 0.5 - st * 0.5), midY + st * 0.15, cz, st, lh - st * 0.3, ld, ex, ez));
+  buckets.hustRedRailing.push(makeBox(ux, letterY + st * 0.5, cz, lw, st, ld, ex, ez));
+
+  // 'S'
+  const sx = at(0.74);
+  buckets.hustRedRailing.push(makeBox(sx, letterY + lh - st * 0.5, cz, lw, st, ld, ex, ez));
+  buckets.hustRedRailing.push(makeBox(sx, midY, cz, lw, st, ld, ex, ez));
+  buckets.hustRedRailing.push(makeBox(sx, letterY + st * 0.5, cz, lw, st, ld, ex, ez));
+  buckets.hustRedRailing.push(makeBox(sx - ex * (lw * 0.5 - st * 0.5), midY + lh * 0.24, cz, st, lh * 0.5, ld, ex, ez));
+  buckets.hustRedRailing.push(makeBox(sx + ex * (lw * 0.5 - st * 0.5), midY - lh * 0.24, cz, st, lh * 0.5, ld, ex, ez));
+
+  // 'T'
+  const txPos = at(2.22);
+  buckets.hustRedRailing.push(makeBox(txPos, letterY + lh - st * 0.5, cz, lw + 0.12, st, ld, ex, ez));
+  buckets.hustRedRailing.push(makeBox(txPos, midY - st * 0.25, cz, st, lh - st * 0.5, ld, ex, ez));
+}
+
+function addRibbonWindowStrip(
+  cx: number,
+  cy: number,
+  cz: number,
+  w: number,
+  h: number,
+  mullions: number,
+  ex: number,
+  ez: number,
+  nx: number,
+  nz: number,
+  buckets: GeometryBuckets,
+) {
+  const frameD = 0.11;
+  const frameT = 0.09;
+  const fx = cx + nx * 0.045;
+  const fz = cz + nz * 0.045;
+  buckets.hustWindowGlass.push(
+    makeBox(cx + nx * 0.02, cy, cz + nz * 0.02, Math.max(0.4, w - 0.1), Math.max(0.4, h - 0.1), 0.06, ex, ez),
+  );
+  buckets.hustFloorSlice.push(makeBox(fx, cy + h * 0.5 - frameT * 0.5, fz, w, frameT, frameD, ex, ez));
+  buckets.hustFloorSlice.push(makeBox(fx, cy - h * 0.5 + frameT * 0.5, fz, w, frameT, frameD, ex, ez));
+  buckets.hustFloorSlice.push(makeBox(fx, cy - h * 0.16, fz, w, 0.06, frameD, ex, ez));
+  for (let m = 0; m <= mullions; m++) {
+    const off = -w * 0.5 + (w * m) / Math.max(1, mullions);
+    buckets.hustFloorSlice.push(makeBox(fx + ex * off, cy, fz + ez * off, 0.08, h, frameD, ex, ez));
+  }
+}
+
+/**
+ * Builds the procedural 3D architectural model for Tạ Quang Bửu Library matching real photos:
+ * - Main clock portico & 10-story colonnade loggia facing NORTH (-Z) toward Đường đôi Bách khoa.
+ * - 8-story (~28.8m) East & West flanking wings with flat overhanging roof eaves.
+ * - Red 3D "HUST" monument plaza sign, dark granite plinth, full-height stair curtain glazing,
+ *   and rear South portico facing the motorcycle parking plaza.
  */
 function buildSymbolicLibrary(
   building: Footprint,
   origin: XY,
   buckets: GeometryBuckets,
+  visualGroup: THREE.Group,
+  nav: BuildingNavData,
 ): THREE.BufferGeometry[] {
   const worldRing = getWorldOuterRing(building.polygons, origin);
   if (worldRing.length < 3) return [];
@@ -2514,13 +2734,19 @@ function buildSymbolicLibrary(
   const spanX = maxX - minX;
   const spanZ = maxZ - minZ;
 
-  const towerW = spanX * 0.48; // ~40m
-  const towerD = spanZ * 0.9; // ~46.8m
-  const towerH = building.height || 36; // 10 floors
+  // Proportions aligned to TQB footprint: 10-story central tower projecting North (-Z),
+  // flanked by two 8-story wings stepped back ~11m from the North facade.
+  const towerW = spanX * 0.62; // ~51.6m
+  const towerD = spanZ * 0.96; // ~49.9m
+  const towerH = building.height || 36; // 10 floors (3.6m/floor)
+  const towerNorthZ = cz - towerD * 0.5;
+  const towerSouthZ = cz + towerD * 0.5;
 
-  const wingW = (spanX - towerW) * 0.5; // ~21.6m each side
-  const wingD = spanZ * 0.82; // ~42.6m
-  const wingH = towerH * 0.44; // ~16m (4 floors)
+  const wingW = (spanX - towerW) * 0.5; // ~15.8m each wing
+  const wingD = spanZ * 0.74; // ~38.5m, flush with South rear
+  const wingH = Math.max(16, towerH * 0.8); // 8 floors (~28.8m)
+  const wingCz = towerSouthZ - wingD * 0.5;
+  const wingNorthZ = towerSouthZ - wingD;
 
   const solidBlocks: THREE.BufferGeometry[] = [];
 
@@ -2529,74 +2755,274 @@ function buildSymbolicLibrary(
   buckets.hustWhiteMass.push(towerBlock.clone());
   solidBlocks.push(towerBlock);
 
-  // 9 symbolic horizontal floor slices on the central tower (front & back faces)
-  const towerBandW = towerW - 3.6;
-  const towerFloorH = towerH / 10;
-  for (let fl = 1; fl <= 9; fl++) {
-    const bandY = BASE_Y + fl * towerFloorH + 0.2;
-    for (const dir of [-1, 1]) {
+  // Subtle top parapet & signature royal-blue crown cornice facing North
+  buckets.hustWhiteMass.push(
+    makeBox(cx, BASE_Y + towerH + 0.35, towerNorthZ + 0.2, towerW, 0.7, 0.4),
+  );
+  buckets.hustLibraryBlue.push(
+    makeBox(cx, BASE_Y + towerH - 0.55, towerNorthZ - 0.14, towerW - 1.2, 0.52, 0.34),
+  );
+  // Dark granite base plinth wrapping central tower North exposed corners & sides
+  buckets.hustDarkPlinth.push(
+    makeBox(cx, BASE_Y + 0.62, cz, towerW + 0.24, 1.24, towerD + 0.24),
+  );
+
+  // 2. Protruding North Clock Portico (Floors 1-3, facing Đường đôi / -Z)
+  const porticoW = towerW * 0.66;
+  const porticoProj = Math.min(4.8, spanZ * 0.092);
+  const porticoFrontZ = towerNorthZ - porticoProj;
+  const porticoTopY = BASE_Y + 12.6;
+  const porticoFloor2Bot = BASE_Y + 5.2;
+  const porticoUpperH = porticoTopY - porticoFloor2Bot;
+
+  // Solid projecting upper volume of clock portico (Floors 2-3)
+  const porticoUpper = makeBox(
+    cx,
+    porticoFloor2Bot + porticoUpperH * 0.5,
+    towerNorthZ - porticoProj * 0.5,
+    porticoW,
+    porticoUpperH,
+    porticoProj,
+  );
+  buckets.hustWhiteMass.push(porticoUpper.clone());
+  solidBlocks.push(porticoUpper);
+
+  // Royal-blue stepped cornice & decorative center louver crest on top of portico
+  const leftCrestW = porticoW * 0.42;
+  buckets.hustLibraryBlue.push(
+    makeBox(cx - porticoW * 0.5 + leftCrestW * 0.5, porticoTopY + 0.2, porticoFrontZ + 0.3, leftCrestW, 0.42, 0.72),
+  );
+  buckets.hustLibraryBlue.push(
+    makeBox(cx + porticoW * 0.5 - leftCrestW * 0.5, porticoTopY + 0.2, porticoFrontZ + 0.3, leftCrestW, 0.42, 0.72),
+  );
+  for (let b = 0; b < 5; b++) {
+    buckets.hustLibraryBlue.push(
+      makeBox(cx, porticoTopY - 0.48 - b * 0.24, porticoFrontZ - 0.1, 4.2, 0.1, 0.22),
+    );
+  }
+  buckets.hustDarkFrame.push(makeBox(cx, porticoTopY + 0.48, porticoFrontZ + 0.1, 0.22, 0.95, 0.22));
+  buckets.hustDarkFrame.push(makeBox(cx, porticoTopY + 0.88, porticoFrontZ + 0.1, 1.4, 0.18, 0.22));
+
+  // Two horizontal sun-shading louver arrays flanking the central clock (10 blades each)
+  const louverW = porticoW * 0.39;
+  const louverY0 = BASE_Y + 6.15;
+  const louverY1 = BASE_Y + 10.45;
+  const louverH = louverY1 - louverY0;
+  for (const side of [-1, 1]) {
+    const lx = cx + side * (porticoW * 0.5 - louverW * 0.5 - 0.9);
+    buckets.hustWindowGlass.push(
+      makeBox(lx, (louverY0 + louverY1) * 0.5, porticoFrontZ - 0.04, louverW, louverH, 0.08),
+    );
+    for (let m = 0; m <= 4; m++) {
+      const mx = lx - louverW * 0.5 + (louverW * m) / 4;
+      buckets.hustDarkFrame.push(
+        makeBox(mx, (louverY0 + louverY1) * 0.5, porticoFrontZ - 0.1, 0.08, louverH, 0.16),
+      );
+    }
+    const slats = 10;
+    for (let s = 0; s < slats; s++) {
+      const sy = louverY0 + 0.2 + ((louverH - 0.4) * s) / (slats - 1);
       buckets.hustFloorSlice.push(
-        makeBox(cx, bandY, cz + dir * (towerD * 0.5 + 0.04), towerBandW, 1.45, 0.08),
+        makeBox(lx, sy, porticoFrontZ - 0.28, louverW + 0.3, 0.09, 0.56),
       );
     }
   }
 
-  // 2. West & East 4-story wings
+  // Iconic circular TQB Clock at center of portico
+  const clockY = BASE_Y + 8.3;
+  const clockR = Math.min(2.05, louverH * 0.48);
+  const rawBezel = new THREE.CylinderGeometry(clockR + 0.16, clockR + 0.16, 0.28, 32);
+  rawBezel.rotateX(Math.PI / 2);
+  const bezelGeom = normalizeGeometry(rawBezel);
+  bezelGeom.translate(cx, clockY, porticoFrontZ - 0.18);
+  buckets.hustLibraryBlue.push(bezelGeom);
+  visualGroup.add(createTqbClockMesh(cx, clockY, porticoFrontZ - 0.34, clockR));
+
+  // Crisp gold sign "THƯ VIỆN TẠ QUANG BỬU" above the right-hand (West, -X) louver wing
+  visualGroup.add(
+    createTqbTitleSignMesh(
+      cx - porticoW * 0.25,
+      BASE_Y + 11.45,
+      porticoFrontZ - 0.12,
+      porticoW * 0.35,
+      1.35,
+    ),
+  );
+
+  // Floor 1 recessed entrance lobby beneath clock box: dark granite steps, glazed wall, 4 cylindrical silver columns
+  for (let st = 0; st < 3; st++) {
+    const sh = 0.3;
+    const sd = porticoProj + 2.4 - st * 0.65;
+    buckets.hustDarkPlinth.push(
+      makeBox(cx, BASE_Y + sh * 0.5 + st * sh, towerNorthZ - sd * 0.5, porticoW + 4.4 - st * 0.8, sh, sd),
+    );
+  }
+  const lobbyWallZ = towerNorthZ - 0.35;
+  buckets.hustWindowGlass.push(
+    makeBox(cx, BASE_Y + 2.75, lobbyWallZ, porticoW - 4.2, 4.1, 0.1),
+  );
+  buckets.hustDarkFrame.push(makeBox(cx, BASE_Y + 4.82, lobbyWallZ - 0.04, porticoW - 4.0, 0.18, 0.16));
+  for (let m = -3; m <= 3; m++) {
+    buckets.hustDarkFrame.push(
+      makeBox(cx + m * ((porticoW - 4.2) / 6), BASE_Y + 2.75, lobbyWallZ - 0.04, 0.11, 4.1, 0.16),
+    );
+  }
+  for (const colOffset of [-0.43, -0.19, 0.19, 0.43]) {
+    buckets.hustFloorSlice.push(
+      makeCylinder(cx + porticoW * colOffset, BASE_Y + 2.6, porticoFrontZ + 0.72, 0.56, 0.56, 5.2, 16),
+    );
+  }
+
+  // Register wall colliders for projecting front portico
+  pushRingWalls(
+    rectRing(cx, towerNorthZ - porticoProj * 0.5, porticoW * 0.5, porticoProj * 0.5),
+    porticoFloor2Bot,
+    porticoTopY,
+    nav,
+    'wall',
+  );
+
+  // Red 3D "HUST" monument sign on front-left (+X) plaza toward D3
+  addHustMonumentSign(cx + porticoW * 0.68, porticoFrontZ - 2.4, buckets);
+
+  // 3. North Crown Colonnade (Floors 9-10 recessed 7-column loggia)
+  const loggiaW = towerW * 0.68;
+  const loggiaBot = BASE_Y + towerH - 6.8;
+  const loggiaTop = BASE_Y + towerH - 1.55;
+  const loggiaH = loggiaTop - loggiaBot;
+  const loggiaY = (loggiaBot + loggiaTop) * 0.5;
+  buckets.hustWindowGlass.push(makeBox(cx, loggiaY, towerNorthZ + 0.25, loggiaW, loggiaH, 0.12));
+  buckets.hustDarkFrame.push(makeBox(cx, loggiaTop - 0.08, towerNorthZ + 0.18, loggiaW, 0.18, 0.3));
+  buckets.hustDarkFrame.push(makeBox(cx, loggiaBot + 0.08, towerNorthZ + 0.18, loggiaW, 0.18, 0.3));
+  for (let i = 0; i < 7; i++) {
+    const colX = cx - loggiaW * 0.42 + (loggiaW * 0.84 * i) / 6;
+    buckets.hustWhiteMass.push(makeCylinder(colX, loggiaY, towerNorthZ + 0.02, 0.33, 0.33, loggiaH, 14));
+  }
+
+  // 4. North Middle Body Ribbon Windows (Floors 4-8 = 5 floors + thin partial floor above portico)
+  const floorH = towerH / 10;
+  const bodyW = towerW * 0.72;
+  const segW = bodyW * 0.145;
+  for (let fl = 3; fl <= 7; fl++) {
+    const wy = BASE_Y + fl * floorH + floorH * 0.54;
+    for (let s = 0; s < 6; s++) {
+      const sx = cx - bodyW * 0.44 + (bodyW * 0.88 * s) / 5;
+      addRibbonWindowStrip(sx, wy, towerNorthZ, segW, 1.85, 2, 1, 0, 0, -1, buckets);
+    }
+  }
+  const peekY = BASE_Y + 3 * floorH + 0.5;
+  for (let s = 0; s < 6; s++) {
+    const sx = cx - bodyW * 0.44 + (bodyW * 0.88 * s) / 5;
+    addRibbonWindowStrip(sx, peekY, towerNorthZ, segW, 1.15, 2, 1, 0, 0, -1, buckets);
+  }
+
+  // 5. Tower Side Exposed Curtain Walls & North-Corner Vertical Window Columns (Photo 5)
+  for (const side of [-1, 1]) {
+    const sideX = cx + side * (towerW * 0.5);
+    const stairZ = wingNorthZ - 2.3;
+    const stairH = towerH - 2.4;
+    addRibbonWindowStrip(sideX, BASE_Y + 1.2 + stairH * 0.5, stairZ, 3.2, stairH, 2, 0, side, side, 0, buckets);
+    for (let fl = 1; fl < 10; fl++) {
+      buckets.hustDarkFrame.push(
+        makeBox(sideX + side * 0.05, BASE_Y + fl * floorH, stairZ, 3.35, 0.22, 0.14, 0, 1),
+      );
+    }
+    const cornerZ = towerNorthZ + 3.1;
+    for (let fl = 1; fl < 9; fl++) {
+      addRibbonWindowStrip(
+        sideX,
+        BASE_Y + fl * floorH + floorH * 0.54,
+        cornerZ,
+        2.1,
+        1.85,
+        2,
+        0,
+        side,
+        side,
+        0,
+        buckets,
+      );
+    }
+  }
+
+  // 6. Central Tower South Rear Facade (8 upper floor ribbons, Floors 3-10)
+  for (let fl = 2; fl <= 9; fl++) {
+    const wy = BASE_Y + fl * floorH + floorH * 0.54;
+    for (let b = -1; b <= 1; b += 2) {
+      addRibbonWindowStrip(cx + b * (towerW * 0.23), wy, towerSouthZ, towerW * 0.39, 1.9, 5, -1, 0, 0, 1, buckets);
+    }
+  }
+  // Rear ground-floor portico facing motorcycle parking (Photo 6): 4 slender white columns + glazed doors
+  buckets.hustDarkPlinth.push(
+    makeBox(cx, BASE_Y + 0.55, towerSouthZ + 1.0, porticoW * 0.9, 1.1, 2.2),
+  );
+  buckets.hustWhiteMass.push(
+    makeBox(cx, BASE_Y + 5.15, towerSouthZ + 0.9, porticoW * 0.9, 0.55, 2.0),
+  );
+  buckets.hustWindowGlass.push(
+    makeBox(cx, BASE_Y + 2.85, towerSouthZ + 0.06, porticoW * 0.72, 3.8, 0.1),
+  );
+  for (const colOffset of [-0.36, -0.12, 0.12, 0.36]) {
+    buckets.hustWhiteMass.push(
+      makeCylinder(cx + porticoW * colOffset, BASE_Y + 2.95, towerSouthZ + 1.35, 0.33, 0.33, 4.3, 14),
+    );
+  }
+
+  // 7. East & West 8-Story Wings (~28.8m) with flat overhanging eaves & column corners (Photos 1, 5, 6)
   for (const side of [-1, 1]) {
     const wingX = cx + side * (towerW * 0.5 + wingW * 0.5);
-    const wingBlock = makeBox(wingX, BASE_Y + wingH * 0.5, cz, wingW, wingH, wingD);
+    const wingBlock = makeBox(wingX, BASE_Y + wingH * 0.5, wingCz, wingW, wingH, wingD);
     buckets.hustWhiteMass.push(wingBlock.clone());
     solidBlocks.push(wingBlock);
 
-    // 3 horizontal floor slices on each wing (front, back, and outer side face)
-    const wingFloorH = wingH / 4;
-    for (let fl = 1; fl <= 3; fl++) {
-      const bandY = BASE_Y + fl * wingFloorH + 0.15;
-      for (const zDir of [-1, 1]) {
-        buckets.hustFloorSlice.push(
-          makeBox(wingX, bandY, cz + zDir * (wingD * 0.5 + 0.04), wingW - 2.2, 1.3, 0.08),
-        );
+    // Overhanging flat roof eave (mái văng) on top of 8-story wing
+    buckets.hustWhiteMass.push(
+      makeBox(wingX + side * 0.9, BASE_Y + wingH - 0.25, wingCz, wingW + 1.8, 0.52, wingD + 3.4),
+    );
+    // Dark granite perimeter base plinth around wings
+    buckets.hustDarkPlinth.push(
+      makeBox(wingX + side * 0.1, BASE_Y + 0.62, wingCz, wingW + 0.2, 1.24, wingD + 0.24),
+    );
+
+    const wingFloorH = wingH / 8;
+    for (let fl = 2; fl <= 7; fl++) {
+      const bandY = BASE_Y + fl * wingFloorH + wingFloorH * 0.52;
+      addRibbonWindowStrip(wingX, bandY, wingNorthZ, wingW - 2.2, 1.75, 3, 1, 0, 0, -1, buckets);
+      addRibbonWindowStrip(wingX, bandY, towerSouthZ, wingW - 2.2, 1.75, 3, -1, 0, 0, 1, buckets);
+    }
+
+    const outerX = cx + side * (towerW * 0.5 + wingW);
+    const baySpan = (wingD - 5.2) * 0.45;
+    for (let fl = 2; fl <= 7; fl++) {
+      const bandY = BASE_Y + fl * wingFloorH + wingFloorH * 0.52;
+      addRibbonWindowStrip(outerX, bandY, wingCz - baySpan * 0.6, baySpan, 1.75, 3, 0, side, side, 0, buckets);
+      addRibbonWindowStrip(outerX, bandY, wingCz + baySpan * 0.6, baySpan, 1.75, 3, 0, side, side, 0, buckets);
+    }
+    buckets.hustFloorSlice.push(
+      makeCylinder(outerX + side * 0.22, BASE_Y + 3.55, wingCz - wingD * 0.12, 0.72, 0.72, 7.1, 16),
+    );
+    for (const flY of [BASE_Y + 2.3, BASE_Y + 4.9]) {
+      for (let w = 0; w < 6; w++) {
+        const wz = wingCz - wingD * 0.36 + (wingD * 0.2 * w) / 5;
+        buckets.hustDarkFrame.push(makeBox(outerX + side * 0.04, flY, wz, 0.62, 1.28, 0.14, 0, 1));
+        buckets.hustWindowGlass.push(makeBox(outerX + side * 0.02, flY, wz, 0.5, 1.15, 0.06, 0, 1));
       }
-      buckets.hustFloorSlice.push(
-        makeBox(
-          wingX + side * (wingW * 0.5 + 0.04),
-          bandY,
-          cz,
-          wingD - 3.0,
-          1.3,
-          0.08,
-          0,
-          1,
-        ),
-      );
     }
   }
 
-  // 3. Rooftop elevator/skylight box (tum mái)
-  const tumW = towerW * 0.4;
-  const tumD = towerD * 0.38;
-  const tumH = 2.8;
+  // 8. Rooftop mechanical penthouse (tum mái) + East-North telecom masts
+  const tumW = towerW * 0.36;
+  const tumD = towerD * 0.32;
+  const tumH = 2.6;
   const tumBlock = makeBox(cx, BASE_Y + towerH + tumH * 0.5, cz, tumW, tumH, tumD);
   buckets.hustSubtleCap.push(tumBlock.clone());
   solidBlocks.push(tumBlock);
 
-  // 4. South entrance canopy & steps facing Đài phun nước Bách Khoa (+wz direction)
-  const frontZ = cz + towerD * 0.5;
-  const canopyW = towerW * 0.65;
-  const canopyD = 3.8;
-  const canopyY = BASE_Y + 5.8;
-  const canopyBlock = makeBox(cx, canopyY, frontZ + canopyD * 0.5, canopyW, 0.55, canopyD);
-  buckets.hustWhiteMass.push(canopyBlock.clone());
-  solidBlocks.push(canopyBlock);
-
-  for (const colOffset of [-0.34, -0.11, 0.11, 0.34]) {
-    buckets.hustWhiteMass.push(
-      makeBox(cx + canopyW * colOffset, BASE_Y + 2.9, frontZ + canopyD - 0.5, 0.7, 5.8, 0.7),
+  for (const offsetX of [0.34, 0.4, 0.45]) {
+    buckets.hustFloorSlice.push(
+      makeCylinder(cx + towerW * offsetX, BASE_Y + towerH + 1.6, towerNorthZ + 1.6, 0.09, 0.12, 3.2, 8),
     );
   }
-  buckets.hustSubtleCap.push(
-    makeBox(cx, BASE_Y + 0.45, frontZ + canopyD * 0.55, canopyW + 2.4, 0.9, canopyD + 1.4),
-  );
 
   return solidBlocks;
 }
@@ -3232,6 +3658,8 @@ export function buildBuildingsLayer(buildings: Footprint[], origin: XY): Buildin
     hustDarkFrame: [],
     hustWarmBrick: [],
     hustBronzeGold: [],
+    hustLibraryBlue: [],
+    hustDarkPlinth: [],
   };
 
   const pickingGeometries: THREE.BufferGeometry[] = [];
@@ -3253,7 +3681,7 @@ export function buildBuildingsLayer(buildings: Footprint[], origin: XY): Buildin
       const worldRing = getWorldOuterRing(building.polygons, origin);
       if (worldRing.length >= 3) pushRingWalls(worldRing, BASE_Y, BASE_Y + height, navData, 'wall');
     } else if (building.archetype === 'hust_library') {
-      const libBlocks = buildSymbolicLibrary(building, origin, buckets);
+      const libBlocks = buildSymbolicLibrary(building, origin, buckets, visualGroup, navData);
       solidBlocks.push(...libBlocks);
       const worldRing = getWorldOuterRing(building.polygons, origin);
       if (worldRing.length >= 3) pushRingWalls(worldRing, BASE_Y, BASE_Y + height, navData, 'wall');
@@ -3356,6 +3784,8 @@ export function buildBuildingsLayer(buildings: Footprint[], origin: XY): Buildin
     { key: 'hustDarkFrame', params: { color: 0x414b59, roughness: 0.5, metalness: 0.25 } },
     { key: 'hustWarmBrick', params: { color: 0xd4aa6a, emissive: 0x161108, roughness: 0.86 } },
     { key: 'hustBronzeGold', params: { color: 0xc29b57, emissive: 0x241a08, roughness: 0.34, metalness: 0.58 } },
+    { key: 'hustLibraryBlue', params: { color: 0x244c8f, emissive: 0x0a1730, roughness: 0.42, metalness: 0.12 } },
+    { key: 'hustDarkPlinth', params: { color: 0x2a3038, roughness: 0.68, metalness: 0.1 } },
   ];
 
   for (const { key, params } of materialConfigs) {

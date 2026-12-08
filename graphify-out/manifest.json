@@ -90,15 +90,15 @@
     "semantic_hash": "fd702cdcc390fe1017ad04c534104daf"
   },
   "web/src/buildings.test.ts": {
-    "mtime": 1796711964.7986171,
-    "seen": 1796712706.7673862,
-    "ast_hash": "69e23ed9c143a802db92e332242d38a6",
+    "mtime": 1796715038.1420102,
+    "seen": 1796715111.262877,
+    "ast_hash": "d5830269865f514612a7284f3efb9fb8",
     "semantic_hash": ""
   },
   "web/src/buildings.ts": {
-    "mtime": 1796711953.5817015,
-    "seen": 1796712706.7673862,
-    "ast_hash": "768e4e529d4ed114025e7728849371ec",
+    "mtime": 1796715019.917709,
+    "seen": 1796715111.262877,
+    "ast_hash": "573c057b03a7e591c7816b12abdbc185",
     "semantic_hash": ""
   },
   "web/src/camera.test.ts": {
@@ -126,9 +126,9 @@
     "semantic_hash": ""
   },
   "web/src/main.ts": {
-    "mtime": 1796232233.1347768,
-    "seen": 1796232921.5475352,
-    "ast_hash": "7b0d1a8a5550e9c22bef353a122ae7ca",
+    "mtime": 1796712880.9455726,
+    "seen": 1796714008.687943,
+    "ast_hash": "bfdfc6fd9469821679b01aba17ec1ffd",
     "semantic_hash": ""
   },
   "web/src/markings.test.ts": {
@@ -156,9 +156,9 @@
     "semantic_hash": ""
   },
   "web/src/scene.ts": {
-    "mtime": 1796263389.8558552,
-    "seen": 1796263637.6170433,
-    "ast_hash": "362fbaedc1f04b67d0be2908870a13da",
+    "mtime": 1796712754.1027262,
+    "seen": 1796714008.687943,
+    "ast_hash": "09fd81da687e9371e56589ee8d2d89fd",
     "semantic_hash": ""
   },
   "web/src/spatial.test.ts": {
@@ -210,21 +210,21 @@
     "semantic_hash": "453e159335b906ae03a003b3bb33d3aa"
   },
   ".agents/memory/active-context.md": {
-    "mtime": 1796711554.465278,
-    "seen": 1796711577.565954,
-    "ast_hash": "e66a238c435ab4186c52d37a21d3636e",
+    "mtime": 1796715083.6531966,
+    "seen": 1796715111.262877,
+    "ast_hash": "c1beff158bef6f0daabc822212068f49",
     "semantic_hash": ""
   },
   ".agents/memory/changelog.md": {
-    "mtime": 1796711991.1206808,
-    "seen": 1796712706.7673862,
-    "ast_hash": "e91bbb53da041e7c68dc1e91a08f6289",
+    "mtime": 1796715083.6081169,
+    "seen": 1796715111.262877,
+    "ast_hash": "6a5e6792b38e4b8d6673148e6b895bc5",
     "semantic_hash": ""
   },
   ".agents/memory/codebase-map.md": {
-    "mtime": 1796711554.4907918,
-    "seen": 1796711577.565954,
-    "ast_hash": "ea36cdcc7f6ad306774d3351dab15761",
+    "mtime": 1796715083.69188,
+    "seen": 1796715111.262877,
+    "ast_hash": "f970f67734620c76e6b941947408707f",
     "semantic_hash": ""
   },
   ".agents/memory/workflow.md": {

@@ -15,6 +15,20 @@
 
 ---
 
+## [2026-12-08 14:31] Dựng lại kiến trúc 3D Thư viện Tạ Quang Bửu (TQB) theo 6 ảnh thực tế
+- **Yêu cầu / Nguyên nhân**: Người dùng cung cấp 6 ảnh chụp xung quanh Thư viện TQB và phê duyệt `/plan` dựng lại mô hình 3D: sửa hướng mặt tiền đồng hồ từ Nam (`+Z`) quay đúng về **Bắc (`-Z`)**, nâng chiều cao 2 cánh lên 8 tầng có mái văng, đồng bộ tông màu sáng với cụm D3/D5/C7.
+- **Files & Vùng đã sửa**:
+  - `web/src/buildings.ts`:
+    - `GeometryBuckets` & `materialConfigs` (`L260–261`, `L3745–3765`): thêm 2 bucket vật liệu `hustLibraryBlue` (`0x244c8f`) và `hustDarkPlinth` (`0x2a3038`).
+    - `createTqbClockMesh()`, `createTqbTitleSignMesh()`, `addHustMonumentSign()`, `addRibbonWindowStrip()`, `buildSymbolicLibrary()` (`L2486–2950`) & lời gọi trong `buildBuildingsLayer()`:
+      - Tháp giữa 10 tầng (`36 m`) nhô Bắc, 2 cánh Đông–Tây 8 tầng (`28,8 m`) căn thẳng mặt hậu + mái văng phẳng (`+1,8 m`), chân đế đá granite đen bao quanh tầng 1.
+      - Mặt tiền Bắc (`-Z`): phào xanh dương + hành lang 7 cột lùi sâu tầng 9–10; 5 tầng cửa sổ băng ngang 6 nhịp; khối sảnh đồng hồ nhô ra gồm 4 trụ tròn lớn ghi bạc, bậc tam cấp đá tối, 2 mảng lam chắn nắng 10 thanh, đồng hồ tròn `CanvasTexture` viền xanh chính giữa, bảng chữ vàng đồng `"THƯ VIỆN TẠ QUANG BỬU"`, và cụm chữ khối 3D đỏ `"HUST"` trên bệ đá phía trước bên trái (phía D3).
+      - Mặt hông Đông/Tây: vách kính đứng thông 10 tầng khe nối, cột trụ tròn lớn + hàng ô cửa đứng nhỏ tầng 1–2, băng cửa sổ 2 nhịp tầng 3–8.
+      - Mặt hậu Nam (`+Z`): băng cửa sổ liền mạch và sảnh hậu tầng 1 với 4 cột trụ trắng mảnh + bậc đá tối.
+  - `web/src/buildings.test.ts` (`L314–375`): thêm unit test kiểm tra vật liệu TQB, hướng mặt tiền quay Bắc (`-Z`), raycast lên sảnh đồng hồ và đỉnh hữu hạn.
+- **Kiểm chứng**: `node --test` (`31 / 31 PASS`), `npm --prefix web run build` (`tsc --noEmit` + Vite `1,94s` PASS).
+- **Ảnh hưởng / Lưu ý cho phiên sau**: Nhấn `Ctrl + F5` tại `http://127.0.0.1:5173`. Thay đổi đang ở working tree (chưa commit).
+
 ## [2026-12-08 13:53] Bỏ nút ẩn/hiện Địa danh, luôn ẩn
 - **Files**: `web/src/main.ts` (xóa checkbox `#labels` + listener), `web/src/scene.ts` (`labelGroup.visible = false`, xóa `setLabels`).
 - **Kiểm chứng**: `npm --prefix web run build` PASS; `npm --prefix web test` 51 pass / 4 fail (lỗi cũ `scenarios`/`markings` đã ghi trong active-context).

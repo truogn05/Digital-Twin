@@ -311,3 +311,65 @@ test('C7 renders multi-part modern complex with South tunnel, entrance canopy, w
 
   c7Layer.dispose();
 });
+
+test('Thư viện Tạ Quang Bửu renders North clock portico, blue cornice, dark plinth, 8-floor wings, and red HUST monument', () => {
+  const tqbFootprint: Footprint = {
+    id: 'hust-tqb-real',
+    name: 'Thư viện Tạ Quang Bửu',
+    isHust: true,
+    levels: 10,
+    height: 36,
+    archetype: 'hust_library',
+    polygons: [
+      [
+        [260.5, 514.1],
+        [343.7, 514.1],
+        [343.7, 566.1],
+        [260.5, 566.1],
+        [260.5, 514.1],
+      ],
+    ],
+  };
+
+  // origin [300, 540] -> center roughly at (2, 0), North facade near z = -25, portico further North around z = -29.5
+  const tqbLayer = buildBuildingsLayer([tqbFootprint], [300, 540]);
+  assert.ok(tqbLayer.navData.wallSegments.length >= 8, 'Expected wall colliders for TQB library and clock portico');
+
+  const hasColorMesh = (hex: number) =>
+    tqbLayer.visualGroup.children.some(
+      (c): c is THREE.Mesh => c instanceof THREE.Mesh && (c.material as THREE.MeshStandardMaterial).color.getHex() === hex,
+    );
+
+  assert.ok(hasColorMesh(0x244c8f), 'Expected signature royal-blue trim mesh on TQB library');
+  assert.ok(hasColorMesh(0x2a3038), 'Expected dark granite plinth and steps mesh on TQB library');
+  assert.ok(hasColorMesh(0xb92b2b), 'Expected red 3D HUST monument sign on TQB front plaza');
+
+  for (const child of tqbLayer.visualGroup.children) {
+    if (!(child instanceof THREE.Mesh)) continue;
+    const pos = child.geometry.getAttribute('position');
+    assert.ok(pos && pos.count > 0);
+    for (let i = 0; i < pos.count; i++) {
+      assert.ok(Number.isFinite(pos.getX(i)) && Number.isFinite(pos.getY(i)) && Number.isFinite(pos.getZ(i)));
+    }
+  }
+
+  // Verify the royal-blue clock bezel / facade sits on the NORTH side (z < -20), not reversed South (+Z)
+  const blueMesh = tqbLayer.visualGroup.children.find(
+    (c): c is THREE.Mesh => c instanceof THREE.Mesh && (c.material as THREE.MeshStandardMaterial).color.getHex() === 0x244c8f,
+  );
+  assert.ok(blueMesh);
+  const bluePos = blueMesh.geometry.getAttribute('position');
+  let maxBlueZ = -Infinity;
+  for (let i = 0; i < bluePos.count; i++) {
+    if (bluePos.getZ(i) > maxBlueZ) maxBlueZ = bluePos.getZ(i);
+  }
+  assert.ok(maxBlueZ < -20, `Expected clock & blue facade facing North (-Z), got maxBlueZ=${maxBlueZ}`);
+
+  // Raycast onto protruding North clock portico around world (2, -27)
+  const rayPortico = new THREE.Raycaster(new THREE.Vector3(2, 20, -27), new THREE.Vector3(0, -1, 0));
+  const hitPortico = tqbLayer.pickBuilding(rayPortico);
+  assert.ok(hitPortico && hitPortico.building.name === 'Thư viện Tạ Quang Bửu');
+  assert.ok(hitPortico.point.y > 11, `Expected raycast to hit projecting clock portico roof (~12.9m), got y=${hitPortico.point.y}`);
+
+  tqbLayer.dispose();
+});
