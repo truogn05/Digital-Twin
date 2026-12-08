@@ -96,9 +96,9 @@
     "semantic_hash": ""
   },
   "web/src/buildings.ts": {
-    "mtime": 1796276556.2870486,
-    "seen": 1796276672.4315085,
-    "ast_hash": "5783fa641a1ff76bd3422e6a042211d3",
+    "mtime": 1796699243.1987748,
+    "seen": 1796699339.5001993,
+    "ast_hash": "41dfd8ed716f48a54cf9e3ca769482ad",
     "semantic_hash": ""
   },
   "web/src/camera.test.ts": {
@@ -210,15 +210,15 @@
     "semantic_hash": "453e159335b906ae03a003b3bb33d3aa"
   },
   ".agents/memory/active-context.md": {
-    "mtime": 1796294643.0824833,
-    "seen": 1796294690.8985932,
-    "ast_hash": "c6f46f1e8618f1c071d9b28700781ba8",
+    "mtime": 1796699321.1475298,
+    "seen": 1796699339.5001993,
+    "ast_hash": "3d18eb293265342cbbf71300ee4480c8",
     "semantic_hash": ""
   },
   ".agents/memory/changelog.md": {
-    "mtime": 1796294642.0396793,
-    "seen": 1796294690.8985932,
-    "ast_hash": "b8c5c0619001427b4bcda1ec967b1630",
+    "mtime": 1796699321.0343022,
+    "seen": 1796699339.5001993,
+    "ast_hash": "3ef9fc0d15819b825e8a112eaaa8c3a1",
     "semantic_hash": ""
   },
   ".agents/memory/codebase-map.md": {
@@ -414,9 +414,9 @@
     "semantic_hash": ""
   },
   "web/src/streetController.test.ts": {
-    "mtime": 1796276523.876028,
-    "seen": 1796276672.4315085,
-    "ast_hash": "0a549140b31a744e73c6c8e1555c798a",
+    "mtime": 1796699243.299384,
+    "seen": 1796699339.5001993,
+    "ast_hash": "6c5cfd0f5397d32b54b095610ea4a361",
     "semantic_hash": ""
   },
   "web/src/streetController.ts": {
@@ -456,9 +456,9 @@
     "semantic_hash": ""
   },
   "baocao/2026-12-03_bao-cao-tong-hop/main.pdf": {
-    "mtime": 1796294485.5072973,
-    "seen": 1796294690.8985932,
-    "ast_hash": "5b2c2e2b60f871ac8959419c6d811779",
+    "mtime": 1796294738.733861,
+    "seen": 1796695546.8554866,
+    "ast_hash": "025041505a301eb892ccd3505bbcbffd",
     "semantic_hash": ""
   },
   "baocao/2026-12-03_bao-cao-tong-hop/figures/01.png": {

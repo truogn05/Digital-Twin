@@ -15,6 +15,55 @@
 
 ---
 
+## [2026-12-08 10:08] Đồng bộ cầu thang Tây Bắc đối xứng trên D3 và D5 (giữ nguyên cầu thang ĐB bên trái D5)
+- **Yêu cầu / Nguyên nhân**: Người dùng yêu cầu dựng cầu thang bên phải (góc Tây Bắc) tòa `D3` đối xứng y hệt cầu thang Đông Bắc vừa hoàn thiện (kín tường 3 phía, mở miệng Đông, lan can chéo liên tục, chắn ngang tầng 5, thu ngắn tường Bắc & nối dài lan can ban công), và áp dụng tương tự cho cầu thang góc Tây Bắc bên phải tòa `D5` mà không đụng tới cầu thang Đông Bắc bên trái hiện có của `D5`.
+- **Files & Vùng đã sửa**:
+  - `web/src/buildings.ts`:
+    - `classifyDEdgeRole()` (`D3`, L365–374): phân loại thêm mép khối nhô góc Tây Bắc `D3` là `'stair'` để bỏ khung lan can/cột xung đột quanh buồng thang.
+    - `computeDClusterPlan()` (`D3`, L751–786): bổ sung `nwStair` đối xứng gương với `neStair` (`cx: 361,75, cy: 585,60, tx: -1, corridorSideWall: true, flipFlights: true, openEntryEnd: true`).
+    - `computeDClusterPlan()` (`D5`, L810–827): cập nhật `nwStair` sang kiểu mở miệng Đông 3 vách tường kín giống `D3` (`cx: 361,30, cy: 538,55, tx: -1, shaftW: 9,2, corridorSideWall: true, flipFlights: true, openEntryEnd: true`); giữ nguyên `neCornerStair` của `D5`.
+    - `buildDCorridorBuilding()` (L1840–1910): bổ sung hệ lan can đỏ ban công mở góc Tây Bắc & lan can đầu hành lang Tây 5 tầng cho cả `D3` (`X = 364,18..368,20`, `Y = 583,10..587,85` và `X = 357,12`) và `D5` (`X = 363,72..368,38`, `Y = 536,96..540,15` và `X = 356,60`).
+  - `web/src/streetController.test.ts` (L292, L387–416): cập nhật kỳ vọng `D3` có 2 lỗ khoét sàn cầu thang ở tầng 2–5 và bổ sung kiểm chứng miệng thang mở, lan can ban công, lan can chắn tầng 5 cho cả cụm cầu thang Tây Bắc `D3` và `D5`.
+- **Kiểm chứng**:
+  - `node --test web/src/streetController.test.ts web/src/buildings.test.ts web/src/camera.test.ts web/src/trafficLights.test.ts web/src/streetscape.test.ts web/src/campusStructures.test.ts` → PASS (`29 / 29`).
+  - `npm --prefix web run build` → PASS (`tsc --noEmit` + Vite build `2,25s` ra `web/dist/`).
+- **Ảnh hưởng / Lưu ý cho phiên sau**: Nhấn `Ctrl + F5` tại `http://127.0.0.1:5173` để tải bundle 3D mới.
+
+## [2026-12-08 09:54] Nối liền lan can cầu thang thành thanh chéo liên tục (thay các đoạn ngang rời rạc từng bậc)
+- **Yêu cầu / Nguyên nhân**: Người dùng yêu cầu sửa lại lan can giữa/cạnh các cầu thang từ các thanh ngang tách rời theo từng bậc thành dạng thanh chéo nghiêng liền mạch theo độ dốc cầu thang.
+- **Files & Vùng đã sửa**:
+  - `web/src/buildings.ts`:
+    - Bổ sung hàm `makeSlopedBeam()` dựng dầm hộp nghiêng thuận tay phải nối trực tiếp giữa hai điểm 3D `(x0, y0, z0)` và `(x1, y1, z1)` (L42–L71).
+    - Trong `addEnclosedSwitchbackStairwell()` (`D3`, `D5`, `D9`): bỏ các đoạn tay vịn ngang rời trên từng bậc, thay bằng tay vịn trên (`+0,96m`) và 2 thanh bảo vệ song song (`+0,62m`, `+0,32m`) chạy chéo liên tục dọc hai vế thang lên/xuống, kèm trụ đứng nối khít lên tay vịn và thanh nối quay đầu tại chiếu nghỉ giữa tầng (L1170–L1247).
+    - Trong `buildD35HollowGroundBuilding()`: thay thanh lan can phẳng ở hai đầu cầu thang hở 5 bậc của `D3-5` bằng đoạn ngang trên chiếu nghỉ nối liền đoạn dốc chéo chạy dọc theo 5 bậc cùng 3 trụ đứng đầu/giữa/chân thang (L2277–L2293).
+- **Kiểm chứng**:
+  - `node --test web/src/streetController.test.ts web/src/buildings.test.ts web/src/camera.test.ts web/src/trafficLights.test.ts web/src/streetscape.test.ts web/src/campusStructures.test.ts` → PASS (`29 / 29`).
+  - `npm --prefix web run build` → PASS (`tsc --noEmit` + Vite build `2,17s` ra `web/dist/`).
+- **Ảnh hưởng / Lưu ý cho phiên sau**: Nhấn `Ctrl + F5` tại `http://127.0.0.1:5173` để tải bundle 3D mới.
+
+## [2026-12-08 09:44] Thêm lan can chắn tầng 5 ở hố cầu thang đi lên và thu ngắn tường Bắc + kéo dài lan can đỏ cầu thang D3
+- **Yêu cầu / Nguyên nhân**: Người dùng gửi ảnh tầng 5 cho thấy: (1) hố thang phía lối đi lên trên tầng 5 chưa có lan can chắn ngang dù không còn bậc đi lên tiếp; (2) tường chắn bên trái (mặt Bắc cầu thang ĐB D3) hơi thừa ra phía trước so với mép bậc thang nên cần thu ngắn lại và nối dài phần lan can đỏ sang cho khớp.
+- **Files & Vùng đã sửa**:
+  - `web/src/buildings.ts`:
+    - Trong `addEnclosedSwitchbackStairwell()`: thu ngắn tường ngoài (`+n`) và tum mái khi `openEntryEnd` bật về đúng phạm vi buồng thang từ `entryEnd` (`X ≈ 418,39`..`425,45`, L892–L918, L1030, L1271–L1294).
+    - Bổ sung mục `4b.` dựng lan can thép đỏ chắn ngang và collider `railing` ở tầng trên cùng (`floors - 1`) chắn bên vế thang đi lên (`laneSign`, tại `along = entryEnd`) mà vẫn chừa thoáng lối xuống từ tầng 5 (L1225–L1269).
+    - Trong `buildDCorridorBuilding()` (`D3`): kéo dài lan can đỏ mặt Bắc ban công ĐB từ `X = 416,25` tới `418,42` đủ cả 5 tầng để khép kín liền mạch với mép tường Bắc vừa thu ngắn (L1832).
+  - `web/src/streetController.test.ts` (L345–361): kiểm chứng trên tầng 5 lan can chắn ngang ngăn rơi tại mép `X < 418,45` và lan can đỏ mặt Bắc kéo dài chặn tại `X = 417,5` (`Y < 586,3`).
+- **Kiểm chứng**:
+  - `node --test web/src/streetController.test.ts web/src/buildings.test.ts web/src/camera.test.ts web/src/trafficLights.test.ts web/src/streetscape.test.ts web/src/campusStructures.test.ts` → PASS (`29 / 29`).
+  - `npm --prefix web run build` → PASS (`tsc --noEmit` + Vite build `2,28s` ra `web/dist/`).
+- **Ảnh hưởng / Lưu ý cho phiên sau**: Nhấn `Ctrl + F5` tại `http://127.0.0.1:5173` để tải bundle 3D mới.
+
+## [2026-12-08 09:24] Mở thoáng mặt vào/ra phía Tây cầu thang Đông Bắc tòa D3 (chỉ kín tường 3 phía)
+- **Yêu cầu / Nguyên nhân**: Người dùng gửi ảnh góc nhìn hành lang tầng trên nhà D3 phản ánh buồng cầu thang đang bị đóng kín 4 mặt như một căn phòng chỉ chừa ô cửa nhỏ; yêu cầu chỉ xây tường kín 3 phía và để mở thông hoàn toàn phía ra/vào cầu thang.
+- **Files & Vùng đã sửa**:
+  - `web/src/buildings.ts`: thêm `openEntryEnd?: boolean` vào `StairwellSpec` (L639) và bật cho `neStair` của `D3` (L724); trong `addEnclosedSwitchbackStairwell()` bỏ vách đầu `-t` phía Tây (chỉ giữ `side = 1` ở L914), bỏ dầm cửa phía trên miệng thang khi `openEntryEnd` bật (L945), bỏ collider tường đầu `-t` (L1044) và kéo dài vùng sàn đi bộ chiếu nghỉ tới sát mép `X = 416,25` (L1057-1076). Giữ nguyên 3 mặt tường kín còn lại (Bắc, Đông, và vách Nam dọc hai vế thang).
+  - `web/src/streetController.test.ts` (L335-343): bổ sung assertion đi bộ thẳng hướng Đông từ khoang ban công (`X = 414,5`) xuyên qua miệng thang mở tại `X = 416,25` vào chiếu nghỉ (`mapX > 417,5`).
+- **Kiểm chứng**:
+  - `node --test web/src/streetController.test.ts web/src/buildings.test.ts web/src/camera.test.ts web/src/trafficLights.test.ts web/src/streetscape.test.ts web/src/campusStructures.test.ts` → PASS (`29 / 29`).
+  - `npm --prefix web run build` → PASS (`tsc --noEmit` + Vite build `2,29s` ra `web/dist/`).
+- **Ảnh hưởng / Lưu ý cho phiên sau**: Nhấn `Ctrl + F5` tại `http://127.0.0.1:5173` để tải bundle 3D mới.
+
 ## [2026-12-03 17:43] Khôi phục 5 cây trước D3 và bổ sung 5 ô trồng cây nổi trên vỉa hè trước giảng đường D3
 - **Yêu cầu / Nguyên nhân**: Người dùng yêu cầu bổ sung các ô trồng cây cho hàng khoảng 5 cây xanh trên vỉa hè trước dãy giảng đường D3; đồng thời phát hiện dòng làm mới `sumo_surfaces` sau `extra_sidewalks` ở lần sửa trước đã làm `d3_front_apron` tự chặn mất 5 cây và 4 ghế đá trước D3.
 - **Files & Vùng đã sửa**:

@@ -290,9 +290,7 @@ test('D-cluster buildings have unobstructed straight corridors, cut-out stairwel
       (p) => p.buildingName === bName && p.floorNum >= 2 && p.holes && p.holes.length > 0,
     );
     assert.ok(holedSlabs.length >= 4, `expected cut-out stairwell holes on Floors 2..5 of ${bName}, got ${holedSlabs.length}`);
-    if (bName === 'D5' || bName === 'D9') {
-      assert.equal(holedSlabs[0].holes!.length, 2, `expected 2 stairwell cutouts on ${bName}`);
-    }
+    assert.equal(holedSlabs[0].holes!.length, 2, `expected 2 stairwell cutouts on ${bName}`);
   }
 
   // Verify D5 central North protruding porch steps exist in navData
@@ -332,6 +330,32 @@ test('D-cluster buildings have unobstructed straight corridors, cut-out stairwel
   assert.ok(mapYReached > 583.5, `expected player to enter stairwell through open doorway, mapY=${mapYReached}`);
   assert.ok(mapYReached < 586.3, `expected outer stairwell enclosing wall to stop player, mapY=${mapYReached}`);
 
+  // Verify West entry/exit mouth of D3 NE stairwell (X=416.25) is wide open (3-wall stairwell, no West wall):
+  // walking East from the open cyan balcony (X=414.5, Y=584.5) enters straight onto the stairwell landing (mapX > 417.5).
+  controller.teleport(414.5 - ox, floor2Y, -(584.5 - oy), -Math.PI / 2); // face East (+X)
+  controller.setCameraAngles(-Math.PI / 2, 0.24);
+  controller.setMoveInput(1, 0, false);
+  for (let i = 0; i < 65; i++) controller.update(0.02);
+  const enteredEastMapX = controller.getState().x + ox;
+  assert.ok(enteredEastMapX > 417.5, `expected open West stairwell mouth at X=416.25, got mapX=${enteredEastMapX}`);
+
+  // On Floor 5, the unguarded right-hand (South) drop-off where no further upper stairs exist must have a transverse red railing,
+  // and the extended North red balcony railing must guard X=417.5 along the shortened North wall.
+  const floor5Y = 0.34 + 4 * 3.6 + 0.16;
+  controller.teleport(417.4 - ox, floor5Y, -(583.7 - oy), -Math.PI / 2); // face East (+X) toward ascending-side drop-off
+  controller.setCameraAngles(-Math.PI / 2, 0.24);
+  controller.setMoveInput(1, 0, false);
+  for (let i = 0; i < 65; i++) controller.update(0.02);
+  const floor5StoppedMapX = controller.getState().x + ox;
+  assert.ok(floor5StoppedMapX < 418.45, `expected Floor 5 transverse stairwell railing to stop player, mapX=${floor5StoppedMapX}`);
+
+  controller.teleport(417.5 - ox, floor5Y, -(584.5 - oy), 0); // face North (-Z) toward extended balcony railing at X=417.5
+  controller.setCameraAngles(0, 0.24);
+  controller.setMoveInput(1, 0, false);
+  for (let i = 0; i < 65; i++) controller.update(0.02);
+  const floor5NorthMapY = oy - controller.getState().z;
+  assert.ok(floor5NorthMapY < 586.3, `expected extended North red railing at X=417.5, mapY=${floor5NorthMapY}`);
+
   // Verify cyan balcony (X=414.5) is open from corridor to North red railing (Y=586.3)
   controller.teleport(414.5 - ox, floor2Y, corrZ, 0);
   controller.setCameraAngles(0, 0.24);
@@ -348,13 +372,37 @@ test('D-cluster buildings have unobstructed straight corridors, cut-out stairwel
   const eastRailX = controller.getState().x + ox;
   assert.ok(eastRailX < 428.95, `expected short East-end red railing to block Floor 2 drop-off, mapX=${eastRailX}`);
 
-  // Verify D3 NW balcony West-face railing at X=357.12 blocks walking off West end on Floor 2
-  controller.teleport(358.8 - ox, floor2Y, -(584.5 - oy), Math.PI / 2); // face West (-X)
+  // Verify D3 NW corridor West-end railing at X=357.12 (Y in [580.60, 583.40]) blocks walking off West end on Floor 2
+  controller.teleport(358.8 - ox, floor2Y, -(581.8 - oy), Math.PI / 2); // face West (-X)
   controller.setCameraAngles(Math.PI / 2, 0.24);
   controller.setMoveInput(1, 0, false);
   for (let i = 0; i < 60; i++) controller.update(0.02);
   const westRailX = controller.getState().x + ox;
   assert.ok(westRailX > 357.12, `expected D3 NW West-face red railing to block Floor 2 drop-off, mapX=${westRailX}`);
+
+  // Verify mirror D3 NW 3-wall stairwell: open East mouth lets player walk West from East balcony (X=366.8, Y=585.6) into landing (mapX < 364.8),
+  // and on Floor 5 the transverse railing stops walking West into the South ascending-side drop-off (mapX > 364.15).
+  controller.teleport(366.8 - ox, floor2Y, -(585.6 - oy), Math.PI / 2); // face West (-X)
+  controller.setCameraAngles(Math.PI / 2, 0.24);
+  controller.setMoveInput(1, 0, false);
+  for (let i = 0; i < 65; i++) controller.update(0.02);
+  const d3NwEnteredMapX = controller.getState().x + ox;
+  assert.ok(d3NwEnteredMapX < 364.8, `expected open D3 NW East stairwell mouth, got mapX=${d3NwEnteredMapX}`);
+
+  controller.teleport(365.0 - ox, floor5Y, -(584.5 - oy), Math.PI / 2); // face West (-X) on Floor 5 toward ascending-side drop-off
+  controller.setCameraAngles(Math.PI / 2, 0.24);
+  controller.setMoveInput(1, 0, false);
+  for (let i = 0; i < 65; i++) controller.update(0.02);
+  const d3NwFloor5StoppedMapX = controller.getState().x + ox;
+  assert.ok(d3NwFloor5StoppedMapX > 364.15, `expected D3 NW Floor 5 transverse railing to stop player, got mapX=${d3NwFloor5StoppedMapX}`);
+
+  // Verify D5 NW 3-wall stairwell open East mouth (Y=538.5) lets player walk West onto landing (mapX < 364.2).
+  controller.teleport(366.5 - ox, floor2Y, -(538.5 - oy), Math.PI / 2);
+  controller.setCameraAngles(Math.PI / 2, 0.24);
+  controller.setMoveInput(1, 0, false);
+  for (let i = 0; i < 65; i++) controller.update(0.02);
+  const d5NwEnteredMapX = controller.getState().x + ox;
+  assert.ok(d5NwEnteredMapX < 364.2, `expected open D5 NW East stairwell mouth, got mapX=${d5NwEnteredMapX}`);
 
   // 4. Walking from ground into elevated D3 podium away from steps is blocked cleanly (no clipping inside slab!)
   const outsideX = 403.0 - ox; // east of D3 front steps, where podium is sheer 1.19m high
