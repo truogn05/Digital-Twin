@@ -15,6 +15,22 @@
 
 ---
 
+## [2026-12-08 11:25] Commit trước thay đổi và bịt kín toàn bộ góc giật cấp Đông Nam D3-5
+- **Yêu cầu / Nguyên nhân**: Người dùng yêu cầu commit các thay đổi trước đó rồi xử lý triệt để phần góc Đông Nam giật cấp của tòa `D3-5` (giáp cầu thang ĐB `D5`) đang bị hở rỗng, lòi dầm trần tầng 1 và lòi nền đất vàng ra ngoài biên giật cấp.
+- **Files & Vùng đã sửa**:
+  - Git commit `12cd823` (*feat: hoàn thiện cầu thang đối xứng D3/D5, mở nút nối D3-5 và thêm khối WC*, chưa push).
+  - `web/src/buildings.ts`:
+    - `computeDClusterPlan('D3-5')` (L797–809): đổi `wcCore` từ hình chữ nhật sang đa giác giật 3 cấp khớp toàn bộ góc Đông Nam `D3-5` (`X = 417,00` ra tới các bậc `422,15 / 424,20 / 426,42` từ `Y = 530,05` tới `540,45`).
+    - `buildD35HollowGroundBuilding()`:
+      - Thêm cửa thoáng trên cao và bệ cửa sổ dọc các mặt giật cấp của `wcCore` trên tầng 2–5, giữ nguyên cửa + ô kính WC hướng ra hành lang (`X = 416,98`, L2175–L2198).
+      - Cắt gọn sàn đỗ xe tầng 1 bằng `extrudeShape(outerShape, BASE_Y, 0.08)` thay cho hình hộp chữ nhật để không lòi góc giật cấp (L2247).
+      - Mở rộng phòng tầng 1 phía Đông Nam bằng đa giác giật 3 cấp khít toàn bộ biên (`Y ∈ [530,05, 540,50]`, L2270–L2289).
+      - Dừng dầm trần dọc hàng cột phía Đông ngay tại `roomZ1` (`Y = 540,5`) để không thò ra khoảng không góc Đông Nam (L2412–L2422).
+- **Kiểm chứng**:
+  - `node --test web/src/streetController.test.ts web/src/buildings.test.ts web/src/camera.test.ts web/src/trafficLights.test.ts web/src/streetscape.test.ts web/src/campusStructures.test.ts` → PASS (`29 / 29`).
+  - `npm --prefix web run build` → PASS (`tsc --noEmit` + Vite build `2,10s` ra `web/dist/`).
+- **Ảnh hưởng / Lưu ý cho phiên sau**: Thay đổi bịt kín góc ĐN D3-5 đang ở working tree (chưa commit). Nhấn `Ctrl + F5` tại `http://127.0.0.1:5173`.
+
 ## [2026-12-08 10:26] Mở thông nút giao D3-5 ↔ D5, xoay cầu thang ĐB D5 dọc theo D3-5, nới rộng hành lang & thêm khối WC ở D3-5
 - **Yêu cầu / Nguyên nhân**: Người dùng gửi 2 ảnh phản ánh lan can dọc hành lang Bắc `D5` kéo dài sang chặn ngang nút nối `D3-5`, yêu cầu cắt thông nút nối này, xoay lại buồng cầu thang bên trái (ĐB) của `D5` chạy dọc Bắc–Nam nối thẳng với hành lang `D3-5`, nới rộng hành lang `D3-5` cân xứng với 2 vế thang và bổ sung khu `WC` nhỏ ở góc Đông Nam `D3-5` quay cửa ra hành lang.
 - **Files & Vùng đã sửa**:

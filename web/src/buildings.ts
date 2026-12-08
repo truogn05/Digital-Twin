@@ -795,7 +795,16 @@ function computeDClusterPlan(nameKey: string, outerXY: XY[], bbox: MapBBox): DCl
       // Real OSM D3-5: Floors 2..5 have crisp rectangular classroom blocks (widened West corridor X in [413.5, 417.0]
       // matching both D3 connector and D5 N-S NE stairwell), plus compact WC block at SE facing the corridor.
       const mainCore = rectXY(417.00, 540.45, maxX - 0.18, maxY - 0.12);
-      const wcCore = rectXY(417.00, 534.60, 424.10, 540.45);
+      const wcCore: XY[] = [
+        [417.00, 530.05],
+        [422.15, 530.05],
+        [422.15, 532.95],
+        [424.20, 532.95],
+        [424.20, 536.92],
+        [426.42, 536.92],
+        [426.42, 540.45],
+        [417.00, 540.45],
+      ];
       return { classroomCoresXY: [mainCore, wcCore], stairwells: [] };
     }
     return {
@@ -2173,20 +2182,25 @@ function buildD35HollowGroundBuilding(
       buckets.hustWhiteMass.push(extrudeShape(coreShape, BASE_Y + floorH, Math.max(3.0, height - floorH)));
       pushRingWalls(coreWorld, BASE_Y + floorH, BASE_Y + height, nav, 'wall');
       if (coreIdx === 1 && classroomCoresXY.length >= 2) {
-        // Compact WC block facing D3-5 widened West corridor: doorway + transom glass on West, louver glass on East
+        // Stepped WC block sealing D3-5 SE corner: doorway + transom glass on West corridor, louver windows on stepped faces
         const [ox, oy] = origin;
         const doorX = 416.98 - ox;
         const doorZ = -(537.50 - oy);
-        const eastWinX = 424.12 - ox;
+        const louverWindows: [number, number, number, number, number, number][] = [
+          [426.44 - ox, -(538.70 - oy), 0.08, 1.80, 0.12, 1.92],
+          [424.22 - ox, -(534.90 - oy), 0.08, 2.00, 0.12, 2.12],
+          [422.17 - ox, -(531.50 - oy), 0.08, 1.50, 0.12, 1.62],
+          [419.60 - ox, -(530.03 - oy), 2.40, 0.08, 2.52, 0.12],
+        ];
         for (let f = 1; f < levels; f++) {
           const floorY = BASE_Y + f * floorH + 0.16;
           buckets.hustWhiteMass.push(makeBox(doorX, floorY + 1.15, doorZ, 0.10, 2.30, 1.30));
           buckets.hustFloorSlice.push(makeBox(doorX - 0.03, floorY + 0.98, doorZ, 0.08, 1.96, 1.04));
-          buckets.hustWindowGlass.push(
-            makeBox(doorX - 0.03, floorY + 2.12, doorZ, 0.08, 0.28, 1.04),
-            makeBox(eastWinX, floorY + 2.15, doorZ, 0.08, 0.65, 2.40),
-          );
-          buckets.hustWhiteMass.push(makeBox(eastWinX, floorY + 1.79, doorZ, 0.12, 0.08, 2.52));
+          buckets.hustWindowGlass.push(makeBox(doorX - 0.03, floorY + 2.12, doorZ, 0.08, 0.28, 1.04));
+          for (const [wx, wz, gw, gd, sw, sd] of louverWindows) {
+            buckets.hustWindowGlass.push(makeBox(wx, floorY + 2.15, wz, gw, 0.65, gd));
+            buckets.hustWhiteMass.push(makeBox(wx, floorY + 1.79, wz, sw, 0.08, sd));
+          }
         }
       } else {
         addClassroomCoreWindows(coreWorld, levels, height, buckets, { skipGroundFloor: true });
@@ -2240,9 +2254,7 @@ function buildD35HollowGroundBuilding(
   const northTotalD = northLandingD + runLen;
   const southTotalD = southLandingD + runLen;
 
-  buckets.hustParkingFloor.push(
-    makeBox(cx, BASE_Y + 0.04, czMid, spanX - 0.4, 0.08, spanZ - 0.6),
-  );
+  buckets.hustParkingFloor.push(extrudeShape(outerShape, BASE_Y, 0.08));
   nav.walkablePolys.push({
     ring: rectRing(cx, czMid, spanX * 0.5, spanZ * 0.5),
     surfaceY: BASE_Y + 0.08,
@@ -2267,18 +2279,23 @@ function buildD35HollowGroundBuilding(
     buckets.hustWhiteMass.push(makeBox(rcx, BASE_Y + floorH * 0.5, rcz, rw, floorH, rd));
     const roomRing = rectRing(rcx, rcz, rw * 0.5, rd * 0.5);
     pushRingWalls(roomRing, BASE_Y, BASE_Y + floorH, nav, 'wall');
-    // Flush South-East extension strictly under the stepped upper SE facade (map X <= 422.15, Y in [530.2, 540.5])
-    const seRoomX0 = Math.min(roomX0, 419.5 - origin[0]);
-    const seRoomX1 = 422.15 - origin[0];
-    const seRoomZ0 = roomZ1;
-    const seRoomZ1 = maxZ - 0.20;
-    if (seRoomX1 - seRoomX0 > 0.8 && seRoomZ1 - seRoomZ0 > 1.0) {
-      const sw = seRoomX1 - seRoomX0;
-      const sd = seRoomZ1 - seRoomZ0;
-      const scx = (seRoomX0 + seRoomX1) * 0.5;
-      const scz = (seRoomZ0 + seRoomZ1) * 0.5;
-      buckets.hustWhiteMass.push(makeBox(scx, BASE_Y + floorH * 0.5, scz, sw, floorH, sd));
-      pushRingWalls(rectRing(scx, scz, sw * 0.5, sd * 0.5), BASE_Y, BASE_Y + floorH, nav, 'wall');
+    // Flush stepped South-East room strictly filling all 3 stepped offsets on Floor 1 (Y in [530.05, 540.50])
+    const seRoomMapX0 = Math.min(roomX0 + origin[0], 419.5);
+    const seRoomXY: XY[] = [
+      [seRoomMapX0, 530.05],
+      [422.15, 530.05],
+      [422.15, 532.95],
+      [424.20, 532.95],
+      [424.20, 536.92],
+      [426.42, 536.92],
+      [426.42, 540.50],
+      [seRoomMapX0, 540.50],
+    ];
+    const seRoomShape = polygonShape([seRoomXY], origin);
+    const seRoomWorld = xyRingToWorldRing(seRoomXY, origin);
+    if (seRoomShape && seRoomWorld.length >= 3) {
+      buckets.hustWhiteMass.push(extrudeShape(seRoomShape, BASE_Y, floorH));
+      pushRingWalls(seRoomWorld, BASE_Y, BASE_Y + floorH, nav, 'wall');
     }
     // Bright white-framed translucent glass windows & doorway on the West (-X) and North (-Z) walls facing the hall
     const winH = Math.max(1.4, floorH - 1.55);
@@ -2404,9 +2421,17 @@ function buildD35HollowGroundBuilding(
       );
     }
     for (const colX of colXs) {
-      buckets.hustWhiteMass.push(
-        makeBox(colX, BASE_Y + floorH - 0.24, czMid, 0.46, 0.48, spanZ - 1.2),
-      );
+      if (hasEastGroundRoom && colX > roomX0 + 0.4) {
+        const beamZ0 = minZ + 0.6;
+        const beamLen = Math.max(1.0, roomZ1 - beamZ0);
+        buckets.hustWhiteMass.push(
+          makeBox(colX, BASE_Y + floorH - 0.24, (beamZ0 + roomZ1) * 0.5, 0.46, 0.48, beamLen),
+        );
+      } else {
+        buckets.hustWhiteMass.push(
+          makeBox(colX, BASE_Y + floorH - 0.24, czMid, 0.46, 0.48, spanZ - 1.2),
+        );
+      }
     }
   }
 

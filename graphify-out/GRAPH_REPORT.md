@@ -1,7 +1,7 @@
 # Graph Report - digitalTwin  (2026-12-08)
 
 ## Corpus Check
-- 47 files · ~166,258 words
+- 47 files · ~166,572 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 15 file(s) not represented in the graph (top: .tex 7, (none) 4, .csv 2)
 
@@ -11,7 +11,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `7722c2a2`
+- Built from commit: `12cd8231`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -252,10 +252,10 @@ _Questions this graph is uniquely positioned to answer:_
 - **Should `app.js` be split into smaller, more focused modules?**
   _Cohesion score 0.12074592074592075 - nodes in this community are weakly interconnected._
 - **Why does `Simulation` connect `Simulation` to `run.py`, `simulation.py`?**
-  _High betweenness centrality (0.028) - this node is a cross-community bridge._
+  _High betweenness centrality (0.026) - this node is a cross-community bridge._
 - **Are the 3 inferred relationships involving `RouteEngine` (e.g. with `make_handler()` and `NetBuildCompilerTests`) actually correct?**
   _`RouteEngine` has 3 INFERRED edges - model-reasoned connections that need verification._
 - **Should `main.ts` be split into smaller, more focused modules?**
   _Cohesion score 0.06223358908780904 - nodes in this community are weakly interconnected._
 - **Why does `StreetController` connect `StreetController` to `.update`, `streetWorld.ts`, `streetController.test.ts`, `.emitHud`, `StreetWorld`, `scene.ts`, `TrafficScene`?**
-  _High betweenness centrality (0.023) - this node is a cross-community bridge._
+  _High betweenness centrality (0.022) - this node is a cross-community bridge._

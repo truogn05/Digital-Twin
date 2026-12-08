@@ -2,12 +2,12 @@
 
 > **Đọc file này đầu tiên ở mọi phiên làm việc** (giữ ngắn < 80 dòng). Cập nhật sau mỗi lần hoàn thành sửa đổi bằng skill `context-sync`.
 
-- **Cập nhật lần cuối**: 2026-12-08 10:26 (+07:00)
-- **Nhánh / Commit gần nhất trước phiên này**: `55d81df` (`2026-12-03`: *feat: tăng 1,5 lần lưu lượng kịch bản và hoàn thiện báo cáo kỹ thuật 2026-12-03*)
+- **Cập nhật lần cuối**: 2026-12-08 11:25 (+07:00)
+- **Nhánh / Commit gần nhất trước phiên này**: `12cd823` (`2026-12-08`: *feat: hoàn thiện cầu thang đối xứng D3/D5, mở nút nối D3-5 và thêm khối WC*)
 
 ## 1. Lần cuối đã làm gì
-- Cắt lan can & cột hành lang Bắc `D5` tại `X = 413,42` để hết chắn ngang nút giao `D3-5 ↔ D5`; xoay lại cầu thang ĐB bên trái `D5` (`neCornerStair`) chạy thẳng dọc Bắc–Nam nối liền hành lang `D3-5` (`ty: -1`, mở miệng Bắc, vế phải đi lên về phía Nam, giữ đủ vách ngoài Đông nhờ `keepOuterWallFull: true`, lan can chéo & chắn tầng 5), giữ nguyên `nwStair` bên phải của `D5`; nới rộng hành lang Tây `D3-5` (và hành lang nối `D3`) lên `~3,53 m` (`X ∈ [413,47, 417,00]`) và bổ sung khối `WC` nhỏ ở góc ĐN `D3-5` mở cửa + ô kính hướng ra hành lang (`X = 417,00, Y = 537,50`). Đã kiểm chứng `29/29 PASS` và build sạch `web/dist/` (`1,87s`).
-- Các thay đổi khác từ sau commit `55d81df` đang ở working tree (chưa commit): cầu thang Tây Bắc đối xứng trên `D3`/`D5`, lan can chéo cầu thang, 5 ô trồng cây nổi trước `D3`, nắn thẳng vạch qua đường cổng TĐN và mục `6.2 Một số hình ảnh` trong `baocao/`.
+- Commit toàn bộ thay đổi trước đó (`12cd823`, chưa push), sau đó bịt kín triệt để góc Đông Nam giật cấp của tòa `D3-5` trong `web/src/buildings.ts`: thay `wcCore` và phòng ĐN tầng 1 bằng đa giác giật 3 cấp khớp toàn bộ biên ngoài (`Y ∈ [530,05, 540,50]`), bổ sung ô thoáng trên các mặt giật cấp tầng 2–5, cắt sàn tầng 1 theo `outerShape`, và dừng dầm trần hàng cột Đông tại `roomZ1` (`Y = 540,5`) để không lòi dầm/sàn ra ngoài. Đã kiểm chứng `node --test` (`29/29 PASS`) và build sạch `web/dist/` (`2,10s`).
+- Phần sửa bịt kín góc ĐN `D3-5` đang ở working tree (chưa commit).
 
 ## 2. Trạng thái hiện tại của dự án
 - **Backend (`simulation.py`, `run.py`, `scripts/build_network.py`)**: 4 kịch bản (`normal`, `morning`, `noon`, `afternoon`), chuyển tiếp mượt 24s, điều tiết phát sinh xe TĐN, điều khiển đèn TĐN 3 chế độ (`fixed`, `adaptive`, `manual`), SUMO SL2015 sublane (`lateral-resolution="0.64"`), 30 ghế đá / 90 `dwellPoints`, `roadMarkings` (286 lines, 50 arrows — 0 mũi tên & 0 vạch dừng trong trường), `fences` (28), `gates` (7) trong `map.json`.
