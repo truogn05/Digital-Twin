@@ -2,12 +2,12 @@
 
 > **Đọc file này đầu tiên ở mọi phiên làm việc** (giữ ngắn < 80 dòng). Cập nhật sau mỗi lần hoàn thành sửa đổi bằng skill `context-sync`.
 
-- **Cập nhật lần cuối**: 2026-12-08 10:08 (+07:00)
+- **Cập nhật lần cuối**: 2026-12-08 10:26 (+07:00)
 - **Nhánh / Commit gần nhất trước phiên này**: `55d81df` (`2026-12-03`: *feat: tăng 1,5 lần lưu lượng kịch bản và hoàn thiện báo cáo kỹ thuật 2026-12-03*)
 
 ## 1. Lần cuối đã làm gì
-- Bổ sung cầu thang góc Tây Bắc (`nwStair`) đối xứng gương với cầu thang Đông Bắc cho tòa `D3` và đồng bộ cầu thang Tây Bắc (`nwStair`) của tòa `D5` theo đúng chuẩn 3 vách kín + mở miệng Đông + lan can chéo + lan can chắn tầng 5 + ban công góc nối dài trong `web/src/buildings.ts` (giữ nguyên hoàn toàn cầu thang Đông Bắc bên trái của `D5`); cập nhật `web/src/streetController.test.ts` (`29/29 PASS`) và build sạch `web/dist/` (`2,25s`).
-- Các thay đổi khác đang ở working tree (chưa commit): nâng cấp lan can cầu thang chéo liên tục, chỉnh sửa cầu thang ĐB D3, 5 ô trồng cây nổi trước D3, nắn thẳng vạch qua đường cổng TĐN và mục `6.2 Một số hình ảnh` trong `baocao/`.
+- Cắt lan can & cột hành lang Bắc `D5` tại `X = 413,42` để hết chắn ngang nút giao `D3-5 ↔ D5`; xoay lại cầu thang ĐB bên trái `D5` (`neCornerStair`) chạy thẳng dọc Bắc–Nam nối liền hành lang `D3-5` (`ty: -1`, mở miệng Bắc, vế phải đi lên về phía Nam, giữ đủ vách ngoài Đông nhờ `keepOuterWallFull: true`, lan can chéo & chắn tầng 5), giữ nguyên `nwStair` bên phải của `D5`; nới rộng hành lang Tây `D3-5` (và hành lang nối `D3`) lên `~3,53 m` (`X ∈ [413,47, 417,00]`) và bổ sung khối `WC` nhỏ ở góc ĐN `D3-5` mở cửa + ô kính hướng ra hành lang (`X = 417,00, Y = 537,50`). Đã kiểm chứng `29/29 PASS` và build sạch `web/dist/` (`1,87s`).
+- Các thay đổi khác từ sau commit `55d81df` đang ở working tree (chưa commit): cầu thang Tây Bắc đối xứng trên `D3`/`D5`, lan can chéo cầu thang, 5 ô trồng cây nổi trước `D3`, nắn thẳng vạch qua đường cổng TĐN và mục `6.2 Một số hình ảnh` trong `baocao/`.
 
 ## 2. Trạng thái hiện tại của dự án
 - **Backend (`simulation.py`, `run.py`, `scripts/build_network.py`)**: 4 kịch bản (`normal`, `morning`, `noon`, `afternoon`), chuyển tiếp mượt 24s, điều tiết phát sinh xe TĐN, điều khiển đèn TĐN 3 chế độ (`fixed`, `adaptive`, `manual`), SUMO SL2015 sublane (`lateral-resolution="0.64"`), 30 ghế đá / 90 `dwellPoints`, `roadMarkings` (286 lines, 50 arrows — 0 mũi tên & 0 vạch dừng trong trường), `fences` (28), `gates` (7) trong `map.json`.

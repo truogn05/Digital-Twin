@@ -678,6 +678,7 @@ interface StairwellSpec {
   corridorSideWall?: boolean; // solid opaque white wall on corridor side instead of red railing
   flipFlights?: boolean;      // swap lower/upper flight lanes so lower flight ascends on the right-hand side
   openEntryEnd?: boolean;     // leave the -t entry/exit face open (3-wall stairwell instead of 4-wall room)
+  keepOuterWallFull?: boolean; // keep +n outer wall full shaftW even when openEntryEnd is true
   buildingName: string;
 }
 
@@ -748,7 +749,7 @@ function computeDClusterPlan(nameKey: string, outerXY: XY[], bbox: MapBBox): DCl
       // at X in [413.4, 416.2] linking D3 North corridor straight into D3-5 West corridor.
       // Main North corridor runs straight at Y in [580.6, 582.8] right behind the NE enclosed stairwell!
       const westCore = rectXY(minX + 0.25, 568.92, 413.40, 580.60);
-      const eastCore = rectXY(416.20, 568.92, maxX - 0.25, 580.60);
+      const eastCore = rectXY(417.00, 568.92, maxX - 0.25, 580.60);
       // Enclosed NE stairwell sits strictly in the East (red-marked) portion X in [416.25, 425.45],
       // leaving the West (cyan-marked) bay X in [412.18, 416.25] completely OPEN with red railings
       // looking straight through the D3 <-> D3-5 connector corridor!
@@ -791,11 +792,11 @@ function computeDClusterPlan(nameKey: string, outerXY: XY[], bbox: MapBBox): DCl
 
   if (nameKey === 'D3-5' || nameKey === 'D35') {
     if (spanY > 24 && outerXY.length > 4) {
-      // Real OSM D3-5: Floors 2..5 have crisp rectangular classroom blocks (including the SE corner where
-      // the old stairwell X was removed!) and a straight 2.5m unobstructed West corridor connecting D3 <-> D5.
-      const mainCore = rectXY(416.00, 540.45, maxX - 0.18, maxY - 0.12);
-      const seCore = rectXY(416.00, 530.15, 422.15, 540.45);
-      return { classroomCoresXY: [mainCore, seCore], stairwells: [] };
+      // Real OSM D3-5: Floors 2..5 have crisp rectangular classroom blocks (widened West corridor X in [413.5, 417.0]
+      // matching both D3 connector and D5 N-S NE stairwell), plus compact WC block at SE facing the corridor.
+      const mainCore = rectXY(417.00, 540.45, maxX - 0.18, maxY - 0.12);
+      const wcCore = rectXY(417.00, 534.60, 424.10, 540.45);
+      return { classroomCoresXY: [mainCore, wcCore], stairwells: [] };
     }
     return {
       classroomCoresXY: [rectXY(minX + 2.2, minY + 0.15, maxX - 0.15, maxY - 0.15)],
@@ -805,10 +806,9 @@ function computeDClusterPlan(nameKey: string, outerXY: XY[], bbox: MapBBox): DCl
 
   if (nameKey === 'D5') {
     if (spanX > 45 && outerXY.length > 4) {
-      // Real OSM D5: crisp rectangular classroom blocks, unobstructed 2.2m straight North corridor at Y in [534.6, 536.8],
-      // enclosed NW stairwell in NW bay, AND the D35-D5 corner stairwell shifted to D5 NE corner (visible from D3 corridor!).
-      const mainCore = rectXY(minX + 0.2, 523.60, 405.80, 534.60);
-      const seBackCore = rectXY(405.80, 523.60, maxX - 0.18, 530.15);
+      // Real OSM D5: crisp rectangular classroom blocks up to X=412.80, unobstructed 2.2m straight North corridor,
+      // NW open-entry stairwell on West end, and N-S open-entry NE stairwell inline with D3-5 corridor.
+      const mainCore = rectXY(minX + 0.2, 523.60, 412.80, 534.60);
       const nwStair: StairwellSpec = {
         cx: 361.30,
         cy: 538.55,
@@ -824,17 +824,21 @@ function computeDClusterPlan(nameKey: string, outerXY: XY[], bbox: MapBBox): DCl
         buildingName: 'D5',
       };
       const neCornerStair: StairwellSpec = {
-        cx: 410.80,
-        cy: 532.35,
-        tx: -1, // lower flight climbs West, returns East back to D35-D5 junction
-        ty: 0,
-        nx: 0,
-        ny: -1, // solid opaque back wall faces South; open doorway + red railing faces North onto D5 corridor (visible from D3!)
-        shaftW: 9.6,
-        shaftD: 4.15,
+        cx: 414.85,
+        cy: 529.10,
+        tx: 0,
+        ty: -1, // walk straight South from D3-5 corridor straight onto/up D5 NE stairs
+        nx: 1,
+        ny: 0,  // +n East outer wall (X=416.75), -n West wall against D5 classrooms (X=412.95)
+        shaftW: 11.0,
+        shaftD: 3.80,
+        corridorSideWall: true,
+        flipFlights: true,      // right-hand (-n / West) lane ascends South, left-hand (+n / East) returns North
+        openEntryEnd: true,     // open North (-t) entry mouth facing straight into D3-5 corridor
+        keepOuterWallFull: true, // keep East exterior wall full length up to Y=534.60 meeting D3-5 WC
         buildingName: 'D5',
       };
-      return { classroomCoresXY: [mainCore, seBackCore], stairwells: [nwStair, neCornerStair] };
+      return { classroomCoresXY: [mainCore], stairwells: [nwStair, neCornerStair] };
     }
     return {
       classroomCoresXY: [rectXY(minX + 0.1, minY + 0.1, maxX - 0.1, maxY - 2.1)],
@@ -953,8 +957,9 @@ function addEnclosedSwitchbackStairwell(
   const shieldLen = Math.max(0.5, midEnd - shieldStart);
   const shieldMidAlong = (shieldStart + midEnd) * 0.5;
   const doorMidAlong = (entryStart + entryEnd) * 0.5;
-  const outerAlong = spec.openEntryEnd ? shieldMidAlong : 0;
-  const outerWidth = spec.openEntryEnd ? shieldLen + wallT : spec.shaftW;
+  const shortenOuter = Boolean(spec.openEntryEnd && !spec.keepOuterWallFull);
+  const outerAlong = shortenOuter ? shieldMidAlong : 0;
+  const outerWidth = shortenOuter ? shieldLen + wallT : spec.shaftW;
 
   const outerWallCx = shaftCx + tx * outerAlong + nx * (halfD - wallT * 0.5);
   const outerWallCz = shaftCz + tz * outerAlong + nz * (halfD - wallT * 0.5);
@@ -1083,7 +1088,7 @@ function addEnclosedSwitchbackStairwell(
       shaftCx + tx * a + nx * d,
       shaftCz + tz * a + nz * d,
     ];
-    const [olX, olZ] = cPt(spec.openEntryEnd ? shieldStart : -halfW, halfD - wallT * 0.5);
+    const [olX, olZ] = cPt(shortenOuter ? shieldStart : -halfW, halfD - wallT * 0.5);
     const [orX, orZ] = cPt(halfW, halfD - wallT * 0.5);
     const [ilX, ilZ] = cPt(-halfW, -halfD + wallT * 0.5);
     const [irX, irZ] = cPt(halfW, -halfD + wallT * 0.5);
@@ -1403,32 +1408,34 @@ function addOuterFacadeByRole(
     const midMapY = oy - midZ;
     const role = classifyDEdgeRole(nameKey, midMapX, midMapY, nx, -nz, len, bbox);
 
-    // Rooftop white parapet rim along every exterior edge
-    const parapetIn = role === 'wall' ? 0.0 : -0.16;
-    buckets.hustWhiteMass.push(
-      makeBox(
-        midX + nx * parapetIn,
-        BASE_Y + totalHeight + 0.26,
-        midZ + nz * parapetIn,
-        len + 0.12,
-        0.52,
-        0.30,
-        tx,
-        tz,
-      ),
-    );
-    buckets.hustSubtleCap.push(
-      makeBox(
-        midX + nx * parapetIn,
-        BASE_Y + totalHeight + 0.54,
-        midZ + nz * parapetIn,
-        len + 0.16,
-        0.08,
-        0.34,
-        tx,
-        tz,
-      ),
-    );
+    // Rooftop white parapet rim along every exterior edge (skip across D5 <-> D3-5 open junction)
+    if (!(nameKey === 'D5' && role === 'corridor' && -nz > 0.5 && midMapX > 413.42)) {
+      const parapetIn = role === 'wall' ? 0.0 : -0.16;
+      buckets.hustWhiteMass.push(
+        makeBox(
+          midX + nx * parapetIn,
+          BASE_Y + totalHeight + 0.26,
+          midZ + nz * parapetIn,
+          len + 0.12,
+          0.52,
+          0.30,
+          tx,
+          tz,
+        ),
+      );
+      buckets.hustSubtleCap.push(
+        makeBox(
+          midX + nx * parapetIn,
+          BASE_Y + totalHeight + 0.54,
+          midZ + nz * parapetIn,
+          len + 0.16,
+          0.08,
+          0.34,
+          tx,
+          tz,
+        ),
+      );
+    }
 
     if (role === 'stair') {
       // Enclosed stairwell towers are built explicitly by addEnclosedSwitchbackStairwell
@@ -1453,8 +1460,8 @@ function addOuterFacadeByRole(
           if (f === 0 && hollowX && Math.abs(cxCol - hollowX.cx) < hollowX.halfW - 0.1) {
             continue;
           }
-          // Keep D3 -> D3-5 connector corridor opening (map X in [413.2, 416.4]) clear of pilasters on all floors
-          if (nameKey === 'D3' && nz > 0.5 && cxCol + ox > 413.2 && cxCol + ox < 416.4) {
+          // Keep D3 -> D3-5 connector corridor opening (map X in [413.2, 417.2]) clear of pilasters on all floors
+          if (nameKey === 'D3' && nz > 0.5 && cxCol + ox > 413.2 && cxCol + ox < 417.2) {
             continue;
           }
           buckets.hustWhiteMass.push(
@@ -1466,16 +1473,39 @@ function addOuterFacadeByRole(
     }
 
     // role === 'corridor' (RED walkable open-air corridor!): freestanding white columns + crimson-red railings
+    let corrX1 = x1;
+    let corrZ1 = z1;
+    let corrX2 = x2;
+    let corrZ2 = z2;
+    if (nameKey === 'D5' && -nz > 0.5) {
+      // Trim D5 North corridor columns/railings at X = 413.42 so D3-5 <-> D5 NE stairwell junction stays open
+      const maxCorrWorldX = 413.42 - ox;
+      if (corrX1 >= maxCorrWorldX && corrX2 >= maxCorrWorldX) continue;
+      if (corrX1 > maxCorrWorldX) {
+        const t = (maxCorrWorldX - corrX1) / (corrX2 - corrX1);
+        corrZ1 = corrZ1 + t * (corrZ2 - corrZ1);
+        corrX1 = maxCorrWorldX;
+      } else if (corrX2 > maxCorrWorldX) {
+        const t = (maxCorrWorldX - corrX1) / (corrX2 - corrX1);
+        corrZ2 = corrZ1 + t * (corrZ2 - corrZ1);
+        corrX2 = maxCorrWorldX;
+      }
+    }
+    const corrLen = Math.hypot(corrX2 - corrX1, corrZ2 - corrZ1);
+    if (corrLen < 0.4) continue;
+    const corrBayCount = Math.max(1, Math.round(corrLen / 4.3));
+    const corrBayLen = corrLen / corrBayCount;
+
     const inset = -0.18;
     for (let f = startFloor; f < floors; f++) {
       const floorY = BASE_Y + (f === 0 ? 0.85 : f * floorH + 0.16);
       const colBottomY = BASE_Y + f * floorH;
 
       // Freestanding vertical white structural columns along outer edge of corridor slab
-      for (let b = 0; b <= bayCount; b++) {
-        const s = b * bayLen;
-        const cxCol = x1 + tx * s;
-        const czCol = z1 + tz * s;
+      for (let b = 0; b <= corrBayCount; b++) {
+        const s = b * corrBayLen;
+        const cxCol = corrX1 + tx * s;
+        const czCol = corrZ1 + tz * s;
         if (f === 0 && hollowX && Math.abs(cxCol - hollowX.cx) < hollowX.halfW - 0.1) {
           continue;
         }
@@ -1494,12 +1524,12 @@ function addOuterFacadeByRole(
       }
 
       // Crimson-red horizontal railings spanning between outer columns
-      const bayInnerW = Math.max(0.8, bayLen - 0.36);
+      const bayInnerW = Math.max(0.8, corrBayLen - 0.36);
       const railOffset = inset + 0.06;
-      for (let b = 0; b < bayCount; b++) {
-        const sMid = (b + 0.5) * bayLen;
-        const bx = x1 + tx * sMid;
-        const bz = z1 + tz * sMid;
+      for (let b = 0; b < corrBayCount; b++) {
+        const sMid = (b + 0.5) * corrBayLen;
+        const bx = corrX1 + tx * sMid;
+        const bz = corrZ1 + tz * sMid;
 
         if (f === 0 && hollowX && Math.abs(bx - hollowX.cx) < hollowX.halfW + 0.4) {
           continue;
@@ -1511,7 +1541,7 @@ function addOuterFacadeByRole(
         const rx = bx + nx * railOffset;
         const rz = bz + nz * railOffset;
         if (nav) {
-          const halfBay = bayLen * 0.5;
+          const halfBay = corrBayLen * 0.5;
           nav.wallSegments.push({
             x1: rx - tx * halfBay,
             z1: rz - tz * halfBay,
@@ -2136,14 +2166,32 @@ function buildD35HollowGroundBuilding(
   buckets.hustWhiteMass.push(extrudeShape(outerShape, BASE_Y + height - 0.18, 0.36));
 
   if (classroomCoresXY.length > 0) {
-    for (const coreXY of classroomCoresXY) {
+    classroomCoresXY.forEach((coreXY, coreIdx) => {
       const coreShape = polygonShape([coreXY], origin);
       const coreWorld = xyRingToWorldRing(coreXY, origin);
-      if (!coreShape || coreWorld.length < 3) continue;
+      if (!coreShape || coreWorld.length < 3) return;
       buckets.hustWhiteMass.push(extrudeShape(coreShape, BASE_Y + floorH, Math.max(3.0, height - floorH)));
       pushRingWalls(coreWorld, BASE_Y + floorH, BASE_Y + height, nav, 'wall');
-      addClassroomCoreWindows(coreWorld, levels, height, buckets, { skipGroundFloor: true });
-    }
+      if (coreIdx === 1 && classroomCoresXY.length >= 2) {
+        // Compact WC block facing D3-5 widened West corridor: doorway + transom glass on West, louver glass on East
+        const [ox, oy] = origin;
+        const doorX = 416.98 - ox;
+        const doorZ = -(537.50 - oy);
+        const eastWinX = 424.12 - ox;
+        for (let f = 1; f < levels; f++) {
+          const floorY = BASE_Y + f * floorH + 0.16;
+          buckets.hustWhiteMass.push(makeBox(doorX, floorY + 1.15, doorZ, 0.10, 2.30, 1.30));
+          buckets.hustFloorSlice.push(makeBox(doorX - 0.03, floorY + 0.98, doorZ, 0.08, 1.96, 1.04));
+          buckets.hustWindowGlass.push(
+            makeBox(doorX - 0.03, floorY + 2.12, doorZ, 0.08, 0.28, 1.04),
+            makeBox(eastWinX, floorY + 2.15, doorZ, 0.08, 0.65, 2.40),
+          );
+          buckets.hustWhiteMass.push(makeBox(eastWinX, floorY + 1.79, doorZ, 0.12, 0.08, 2.52));
+        }
+      } else {
+        addClassroomCoreWindows(coreWorld, levels, height, buckets, { skipGroundFloor: true });
+      }
+    });
   } else {
     buckets.hustWhiteMass.push(extrudeShape(outerShape, BASE_Y + floorH, Math.max(3.0, height - floorH)));
     if (worldRing.length >= 3) {

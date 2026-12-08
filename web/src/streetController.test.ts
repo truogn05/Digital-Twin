@@ -404,6 +404,29 @@ test('D-cluster buildings have unobstructed straight corridors, cut-out stairwel
   const d5NwEnteredMapX = controller.getState().x + ox;
   assert.ok(d5NwEnteredMapX < 364.2, `expected open D5 NW East stairwell mouth, got mapX=${d5NwEnteredMapX}`);
 
+  // Verify D3-5 <-> D5 junction is unobstructed (D5 North railing stopped at X=413.42), walking straight South enters D5 N-S NE stairwell landing,
+  // and widened D3-5 West corridor reaches X > 416.3 before meeting the compact WC block wall at X=417.0.
+  controller.teleport(415.6 - ox, floor2Y, -(541.0 - oy), Math.PI); // face South (+Z) down D3-5 corridor
+  controller.setCameraAngles(Math.PI, 0.24);
+  controller.setMoveInput(1, 0, false);
+  for (let i = 0; i < 140; i++) controller.update(0.02);
+  const d5NeEnteredMapY = oy - controller.getState().z;
+  assert.ok(d5NeEnteredMapY < 534.0, `expected unobstructed D3-5 -> D5 NE stairwell entry, got mapY=${d5NeEnteredMapY}`);
+
+  controller.teleport(414.0 - ox, floor5Y, -(533.2 - oy), Math.PI); // Floor 5 right-hand ascending lane guard
+  controller.setCameraAngles(Math.PI, 0.24);
+  controller.setMoveInput(1, 0, false);
+  for (let i = 0; i < 60; i++) controller.update(0.02);
+  const d5NeFloor5StoppedY = oy - controller.getState().z;
+  assert.ok(d5NeFloor5StoppedY > 531.9, `expected D5 NE Floor 5 transverse railing to stop player, got mapY=${d5NeFloor5StoppedY}`);
+
+  controller.teleport(414.5 - ox, floor2Y, -(537.5 - oy), -Math.PI / 2); // face East (+X) toward WC wall at X=417.0
+  controller.setCameraAngles(-Math.PI / 2, 0.24);
+  controller.setMoveInput(1, 0, false);
+  for (let i = 0; i < 55; i++) controller.update(0.02);
+  const wcWallMapX = controller.getState().x + ox;
+  assert.ok(wcWallMapX > 416.3 && wcWallMapX < 417.0, `expected widened D3-5 corridor up to WC wall at X=417.0, got mapX=${wcWallMapX}`);
+
   // 4. Walking from ground into elevated D3 podium away from steps is blocked cleanly (no clipping inside slab!)
   const outsideX = 403.0 - ox; // east of D3 front steps, where podium is sheer 1.19m high
   const outsideZ = -(584.2 - oy);

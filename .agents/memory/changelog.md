@@ -15,6 +15,20 @@
 
 ---
 
+## [2026-12-08 10:26] Mở thông nút giao D3-5 ↔ D5, xoay cầu thang ĐB D5 dọc theo D3-5, nới rộng hành lang & thêm khối WC ở D3-5
+- **Yêu cầu / Nguyên nhân**: Người dùng gửi 2 ảnh phản ánh lan can dọc hành lang Bắc `D5` kéo dài sang chặn ngang nút nối `D3-5`, yêu cầu cắt thông nút nối này, xoay lại buồng cầu thang bên trái (ĐB) của `D5` chạy dọc Bắc–Nam nối thẳng với hành lang `D3-5`, nới rộng hành lang `D3-5` cân xứng với 2 vế thang và bổ sung khu `WC` nhỏ ở góc Đông Nam `D3-5` quay cửa ra hành lang.
+- **Files & Vùng đã sửa**:
+  - `web/src/buildings.ts`:
+    - `StairwellSpec` / `addEnclosedSwitchbackStairwell()` (L681, L956–964, L1087): thêm cờ `keepOuterWallFull?: boolean` để giữ nguyên toàn chiều dài vách tường ngoài phía Đông (`X = 416,75`) của cầu thang ĐB `D5` khớp tới `Y = 534,60` dù miệng vào phía Bắc mở thoáng (`openEntryEnd: true`).
+    - `computeDClusterPlan()` (`D3`, `D3-5`, `D5`, L747, L790–847): nới hành lang Tây `D3-5` (và hành lang nối phía Nam `D3`) lên `X ∈ [413,47, 417,00]` (`~3,53 m`); tách khối `wcCore` (`X ∈ [417,00, 424,10], Y ∈ [534,60, 540,45]`) tại góc Đông Nam `D3-5`; kéo dài khối phòng học `D5` đến `X = 412,80` và xoay `neCornerStair` của `D5` dọc Bắc–Nam (`cx: 414,85, cy: 529,10, tx: 0, ty: -1, nx: 1, ny: 0, shaftW: 11,0, shaftD: 3,80, corridorSideWall: true, flipFlights: true, openEntryEnd: true, keepOuterWallFull: true`), giữ nguyên `nwStair` bên phải của `D5`.
+    - `addOuterFacadeByRole()` (L1433–1530): cắt gọn lan can & cột hành lang Bắc `D5` tại `X = 413,42` (và bỏ dải lan can mái tại nút nối) để mở thông hoàn toàn nút giao `D3-5 ↔ D5` trên đủ cả 5 tầng; mở khoảng cột thông nối `D3` khớp tới `X = 417,2`.
+    - `buildD35HollowGroundBuilding()` (L2180–2205): dựng khối `wcCore` từ tầng 2 đến tầng 5 kèm khung cửa WC + ô kính lấy sáng phía trên hướng ra hành lang (`X = 416,98, Y = 537,50`) và cửa thông gió trên cao mặt Đông (`X = 424,12`).
+  - `web/src/streetController.test.ts` (L407–430): bổ sung kiểm chứng đi thẳng hướng Nam từ hành lang `D3-5` (`X = 415,6`) qua nút giao `Y = 536,75` vào thẳng buồng cầu thang ĐB `D5` (`mapY < 534,0`), kiểm chứng thanh chắn tầng 5 ở vế thang lên (`mapY > 531,9`), và kiểm chứng bề rộng hành lang mới đạt `X > 416,3` tới tường `WC` (`X = 417,0`).
+- **Kiểm chứng**:
+  - `node --test web/src/streetController.test.ts web/src/buildings.test.ts web/src/camera.test.ts web/src/trafficLights.test.ts web/src/streetscape.test.ts web/src/campusStructures.test.ts` → PASS (`29 / 29`).
+  - `npm --prefix web run build` → PASS (`tsc --noEmit` + Vite build `1,87s` ra `web/dist/`).
+- **Ảnh hưởng / Lưu ý cho phiên sau**: Nhấn `Ctrl + F5` tại `http://127.0.0.1:5173` để tải bundle 3D mới.
+
 ## [2026-12-08 10:08] Đồng bộ cầu thang Tây Bắc đối xứng trên D3 và D5 (giữ nguyên cầu thang ĐB bên trái D5)
 - **Yêu cầu / Nguyên nhân**: Người dùng yêu cầu dựng cầu thang bên phải (góc Tây Bắc) tòa `D3` đối xứng y hệt cầu thang Đông Bắc vừa hoàn thiện (kín tường 3 phía, mở miệng Đông, lan can chéo liên tục, chắn ngang tầng 5, thu ngắn tường Bắc & nối dài lan can ban công), và áp dụng tương tự cho cầu thang góc Tây Bắc bên phải tòa `D5` mà không đụng tới cầu thang Đông Bắc bên trái hiện có của `D5`.
 - **Files & Vùng đã sửa**:
