@@ -1,4 +1,4 @@
-import assert from 'node:assert/strict';
+﻿import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as THREE from 'three';
 import { buildBuildingsLayer, createBuildingSelectionFrame } from './buildings.ts';
@@ -232,4 +232,82 @@ test('D-cluster buildings render red railings, D3 protruding porch, and D3-5 hol
   d5Only.dispose();
 
   layer.dispose();
+});
+
+test('C7 renders multi-part modern complex with South tunnel, entrance canopy, warm brick plinth, and 3D bronze lettering', () => {
+  const c7Footprint: Footprint = {
+    id: 'hust-c7',
+    name: 'C7',
+    isHust: true,
+    levels: 9,
+    height: 32.4,
+    archetype: 'hust_modern_complex',
+    polygons: [
+      [
+        [365.7, 621.9],
+        [425.4, 622.1],
+        [425.4, 714.2],
+        [366.0, 714.2],
+        [365.7, 621.9],
+      ],
+    ],
+    parts: [
+      {
+        levels: 8,
+        height: 28.8,
+        polygons: [
+          [
+            [365.7, 621.9],
+            [425.4, 622.1],
+            [425.4, 642.2],
+            [365.7, 642.2],
+            [365.7, 621.9],
+          ],
+        ],
+      },
+      {
+        levels: 9,
+        height: 32.4,
+        polygons: [
+          [
+            [402.1, 632.9],
+            [425.3, 632.9],
+            [425.3, 659.1],
+            [402.1, 659.1],
+            [402.1, 632.9],
+          ],
+        ],
+      },
+    ],
+  };
+
+  const c7Layer = buildBuildingsLayer([c7Footprint], [400, 620]);
+  assert.equal(c7Layer.badgeGroup.children.length, 1, 'Expected C7 rooftop badge');
+  assert.ok(c7Layer.navData.wallSegments.length >= 8, 'Expected wall colliders for C7 parts');
+
+  const hasColorMesh = (hex: number) =>
+    c7Layer.visualGroup.children.some(
+      (c): c is THREE.Mesh => c instanceof THREE.Mesh && (c.material as THREE.MeshStandardMaterial).color.getHex() === hex,
+    );
+
+  assert.ok(hasColorMesh(0x414b59), 'Expected dark charcoal frame/canopy/tunnel mesh on C7');
+  assert.ok(hasColorMesh(0xd4aa6a), 'Expected warm ochre brick plinth mesh on C7');
+  assert.ok(hasColorMesh(0xc29b57), 'Expected bronze-gold 3D C7 lettering mesh');
+
+  // Verify finite vertices across all merged visual meshes
+  for (const child of c7Layer.visualGroup.children) {
+    if (!(child instanceof THREE.Mesh)) continue;
+    const pos = child.geometry.getAttribute('position');
+    assert.ok(pos && pos.count > 0);
+    for (let i = 0; i < pos.count; i++) {
+      assert.ok(Number.isFinite(pos.getX(i)) && Number.isFinite(pos.getY(i)) && Number.isFinite(pos.getZ(i)));
+    }
+  }
+
+  // Raycast onto South wing (map (390, 630) -> world (x=-10, z=-10))
+  const raySouthWing = new THREE.Raycaster(new THREE.Vector3(-10, 60, -10), new THREE.Vector3(0, -1, 0));
+  const hitSouthWing = c7Layer.pickBuilding(raySouthWing);
+  assert.ok(hitSouthWing && hitSouthWing.building.name === 'C7');
+
+  c7Layer.dispose();
 });

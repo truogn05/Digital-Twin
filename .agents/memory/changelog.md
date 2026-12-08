@@ -15,6 +15,27 @@
 
 ---
 
+## [2026-12-08 13:40] Sửa C7: hầm xe + cửa chính không hiện, lệch tông với D3/D5
+- **Yêu cầu / Nguyên nhân**: C7 thiếu hầm gửi xe & sảnh chính, màu quá tối so với D3/D5. Nguyên nhân: mặt Nam thật bị chia thành nhiều cạnh ngắn (22, 24, 1.6, 1.7, 10 m), không cạnh nào ≥ 25 m nên `buildC7ModernBuilding` không tìm được mặt chính.
+- **Files**: `web/src/buildings.ts` (`buildC7ModernBuilding`: gom các cạnh thẳng hàng quay Nam thành một dải `mainMinX..mainMaxX`; `addC7PunchedWindow`/`addC7TallBaseBay` dùng `hustFloorSlice` xám sáng thay khung đen; `hustDarkFrame` đổi `0x414b59`), `web/src/buildings.test.ts` (màu mới).
+- **Kiểm chứng**: dữ liệu `map.json` thật có bucket `c29b57` (chữ C7/barie) → PASS; `node --test` 30/30, `npm --prefix web run build` PASS.
+- **Lưu ý**: Ctrl+F5 tại `http://127.0.0.1:5173`.
+
+## [2026-12-08 13:32] Nâng cấp kiến trúc 3D thủ tục tòa C7 khớp ảnh thực tế từ hướng D3
+- **Yêu cầu / Nguyên nhân**: Người dùng gửi 2 ảnh chụp thực tế mặt Nam tòa `C7` nhìn từ hướng `D3` qua Đường đôi Bách khoa và yêu cầu dựng lại `C7` trong 3D cho giống ảnh thực tế theo cùng phong cách thủ tục đã làm với cụm `D3`/`D5`.
+- **Files & Vùng đã sửa**:
+  - `web/src/buildings.ts`:
+    - `GeometryBuckets` & `materialConfigs` (`L257–259`, `L3225–3238`): thêm 3 bucket vật liệu `hustDarkFrame` (`0x2b333d`, khung kính/mái sảnh/nan chớp/hầm xe), `hustWarmBrick` (`0xd4aa6a`, bồn gạch vàng thấp chân tòa), `hustBronzeGold` (`0xc29b57`, bộ chữ nổi `C7` đồng vàng & thanh chắn barie).
+    - `buildC7ModernBuilding()`, `addC7PunchedWindow()`, `addC7TallBaseBay()`, `addC7Letters3D()` (`L2626–3054`) & điều hướng `else if (nameKey === 'C7')` (`L3149–3150`):
+      - Dựng toàn bộ các khối chữ E 8–9 tầng kèm lan can viền mái và hộp kỹ thuật mái phía Tây; kiểm tra giao cắt `isCoveredByOtherPart` để không sinh cửa sổ trùng bên trong khớp nối.
+      - Mặt tiền Nam chính diện `D3`: khối đế 2 tầng gồm bồn gạch vàng nhạt ngắt mạch tại hầm xe và tam cấp sảnh chính; hầm gửi xe phía Tây (`Hầm gửi xe C7`, cửa hầm tối recessed + barie đồng + nan chớp dọc bên cạnh + mảng kính toàn cảnh tầng 2 ngay phía trên); sảnh chính giữa–Đông gồm 3 bậc tam cấp, vách kính thông tầng, mái sảnh đen nhô ra ngoài (`canopyProj = 2,4 m`) và bộ chữ 3D `C7` đồng vàng nổi trên băng tường trắng; 3 khoang kính cao 2 tầng hai bên (ô ngoài cùng phía Đông có nan chớp tầng 1); chỉ phào ngang tầng 2 (`y = BASE_Y + 7,12 m`) và lưới 15 cột × 6 tầng cửa sổ vuông khung tối trên các tầng 3–8.
+      - Các mặt ngoài còn lại của 5 khối thuộc `C7` đồng bộ hóa theo cùng ngôn ngữ khung kính tối, đế gạch vàng và lưới cửa sổ tầng trên.
+  - `web/src/buildings.test.ts` (`L236–313`): thêm unit test cho tổ hợp nhiều khối `C7`, xác nhận vật liệu mới, đỉnh hữu hạn, tường va chạm và raycast chọn tòa nhà.
+- **Kiểm chứng**:
+  - `node --test web/src/streetController.test.ts web/src/buildings.test.ts web/src/camera.test.ts web/src/trafficLights.test.ts web/src/streetscape.test.ts web/src/campusStructures.test.ts` → PASS (`30 / 30`).
+  - `npm --prefix web run build` → PASS (`tsc --noEmit` + Vite build `2,64s` ra `web/dist/`).
+- **Ảnh hưởng / Lưu ý cho phiên sau**: Thay đổi `D3-5` góc ĐN và nâng cấp `C7` đang ở working tree (chưa commit). Nhấn `Ctrl + F5` tại `http://127.0.0.1:5173`.
+
 ## [2026-12-08 11:25] Commit trước thay đổi và bịt kín toàn bộ góc giật cấp Đông Nam D3-5
 - **Yêu cầu / Nguyên nhân**: Người dùng yêu cầu commit các thay đổi trước đó rồi xử lý triệt để phần góc Đông Nam giật cấp của tòa `D3-5` (giáp cầu thang ĐB `D5`) đang bị hở rỗng, lòi dầm trần tầng 1 và lòi nền đất vàng ra ngoài biên giật cấp.
 - **Files & Vùng đã sửa**:

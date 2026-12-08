@@ -2,12 +2,12 @@
 
 > **Đọc file này đầu tiên ở mọi phiên làm việc** (giữ ngắn < 80 dòng). Cập nhật sau mỗi lần hoàn thành sửa đổi bằng skill `context-sync`.
 
-- **Cập nhật lần cuối**: 2026-12-08 11:25 (+07:00)
+- **Cập nhật lần cuối**: 2026-12-08 13:32 (+07:00)
 - **Nhánh / Commit gần nhất trước phiên này**: `12cd823` (`2026-12-08`: *feat: hoàn thiện cầu thang đối xứng D3/D5, mở nút nối D3-5 và thêm khối WC*)
 
 ## 1. Lần cuối đã làm gì
-- Commit toàn bộ thay đổi trước đó (`12cd823`, chưa push), sau đó bịt kín triệt để góc Đông Nam giật cấp của tòa `D3-5` trong `web/src/buildings.ts`: thay `wcCore` và phòng ĐN tầng 1 bằng đa giác giật 3 cấp khớp toàn bộ biên ngoài (`Y ∈ [530,05, 540,50]`), bổ sung ô thoáng trên các mặt giật cấp tầng 2–5, cắt sàn tầng 1 theo `outerShape`, và dừng dầm trần hàng cột Đông tại `roomZ1` (`Y = 540,5`) để không lòi dầm/sàn ra ngoài. Đã kiểm chứng `node --test` (`29/29 PASS`) và build sạch `web/dist/` (`2,10s`).
-- Phần sửa bịt kín góc ĐN `D3-5` đang ở working tree (chưa commit).
+- Nâng cấp kiến trúc 3D thủ tục cho **tòa `C7`** (`buildC7ModernBuilding()` trong `web/src/buildings.ts`) khớp 2 ảnh chụp thực tế từ hướng `D3`: mặt Nam gồm bồn gạch vàng thấp chân tường, hầm gửi xe phía Tây + mảng kính tầng 2 ngay trên cửa hầm + nan chớp dọc, các khoang kính đứng 2 tầng khung tối, sảnh chính có bậc thềm + vách kính + mái sảnh đen nhô + bộ chữ 3D `C7` màu đồng vàng, chỉ ngang trắng và lưới 15×6 cửa sổ vuông các tầng 3–8; đồng bộ mặt bên/sau 5 khối chữ E. Bổ sung unit test trong `web/src/buildings.test.ts`, đã kiểm chứng `30/30 PASS` và `tsc --noEmit && vite build` sạch (`web/dist/`).
+- Phần sửa bịt kín góc ĐN `D3-5` và nâng cấp tòa `C7` đang ở working tree (chưa commit).
 
 ## 2. Trạng thái hiện tại của dự án
 - **Backend (`simulation.py`, `run.py`, `scripts/build_network.py`)**: 4 kịch bản (`normal`, `morning`, `noon`, `afternoon`), chuyển tiếp mượt 24s, điều tiết phát sinh xe TĐN, điều khiển đèn TĐN 3 chế độ (`fixed`, `adaptive`, `manual`), SUMO SL2015 sublane (`lateral-resolution="0.64"`), 30 ghế đá / 90 `dwellPoints`, `roadMarkings` (286 lines, 50 arrows — 0 mũi tên & 0 vạch dừng trong trường), `fences` (28), `gates` (7) trong `map.json`.
