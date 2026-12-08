@@ -2,12 +2,12 @@
 
 > **Đọc file này đầu tiên ở mọi phiên làm việc** (giữ ngắn < 80 dòng). Cập nhật sau mỗi lần hoàn thành sửa đổi bằng skill `context-sync`.
 
-- **Cập nhật lần cuối**: 2026-12-03 16:49 (+07:00)
-- **Nhánh / Commit gần nhất trước phiên này**: `3c22b02` (`2026-12-03`: *fix: thêm lan can góc TB D3, che tường mặt hành lang cầu thang D3 và đổi chiều lên cầu thang sang bên phải*)
+- **Cập nhật lần cuối**: 2026-12-03 17:43 (+07:00)
+- **Nhánh / Commit gần nhất trước phiên này**: `55d81df` (`2026-12-03`: *feat: tăng 1,5 lần lưu lượng kịch bản và hoàn thiện báo cáo kỹ thuật 2026-12-03*)
 
 ## 1. Lần cuối đã làm gì
-- Rà soát toàn bộ 6 chương trong `baocao/2026-12-03_bao-cao-tong-hop/chapters/` để lược bỏ các con số kỹ thuật chi tiết khỏi phần văn xuôi (chỉ giữ số liệu trong Bảng 1–4 và Hình 3–5), giữ nguyên `main.tex` và các phần sửa tay của người dùng.
-- Thiết kế lại sơ đồ kiến trúc tổng thể (`fig:architecture`) thành sơ đồ 4 tầng 12 khối chi tiết theo đúng các module thực tế của dự án (không chứa skill, test hay công cụ AI), dời chú giải Hình 3 xuống dưới trục X để hết đè chữ, và biên dịch lại sạch `main.pdf` (13 trang, 146,7 KB, 0 cảnh báo/Overfull).
+- Sửa lỗi hồi quy xuất `sumo_surfaces` trong `scripts/build_network.py` để khôi phục đủ `471` cây (5 cây trên vỉa hè trước dãy D3), `30` ghế đá và `90` `dwellPoints`, đồng thời dựng 5 ô trồng cây nổi `3,0m × 2,6m` (bó vỉa bê tông mũ trắng, thảm cỏ xanh, ô đất gốc cây, 4 bụi cây góc) tại `web/src/streetscape.ts` và bề mặt đứng tương thích trong `web/src/streetWorld.ts`; đã tái tạo `map.json`, build sạch `web/dist/` và kiểm chứng `test_surfaces.py` (`11/11 PASS`) cùng `node --test` (`29/29 PASS`).
+- Trước đó trong cùng phiên: commit báo cáo & lưu lượng x1,5 (`55d81df`), nắn thẳng vạch qua đường + bo góc vỉa hè cổng TĐN và bổ sung mục `6.2 Một số hình ảnh` (`01.png`–`05.png`) vào báo cáo LaTeX (`main.pdf` 16 trang). Toàn bộ các thay đổi sau `55d81df` đang ở working tree (chưa commit).
 
 ## 2. Trạng thái hiện tại của dự án
 - **Backend (`simulation.py`, `run.py`, `scripts/build_network.py`)**: 4 kịch bản (`normal`, `morning`, `noon`, `afternoon`), chuyển tiếp mượt 24s, điều tiết phát sinh xe TĐN, điều khiển đèn TĐN 3 chế độ (`fixed`, `adaptive`, `manual`), SUMO SL2015 sublane (`lateral-resolution="0.64"`), 30 ghế đá / 90 `dwellPoints`, `roadMarkings` (286 lines, 50 arrows — 0 mũi tên & 0 vạch dừng trong trường), `fences` (28), `gates` (7) trong `map.json`.

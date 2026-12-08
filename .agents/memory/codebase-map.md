@@ -14,7 +14,7 @@
 | **Chỉnh chu kỳ đèn gốc trong mạng SUMO** | `scripts/build_network.py` | `_tune_tls_pedestrian_greens` (L868-L1061) | `simulation.py` (`_init_tls_controller`, `_apply_fixed_tls_logic`) |
 | **Tạo / lọc / kiểm định bộ route xe máy, ô tô, người đi bộ** | `scripts/build_network.py` | `_build_pedestrian_graph`..`_ped_via_path` (L1219-L1430), `route_pools` (L1452-L2217), `check_coverage` (L2220-L2289), `validate_routes` (L2292-L2322) | `sumo/pilot.routes.json`, `simulation.py`, `net-build/` |
 | **Cấu hình SUMO Sublane SL2015, `vType` xe máy/ô tô/người đi bộ, `pilot.sumocfg`** | `scripts/build_network.py` | `write_config` (L1119-1195) | `sumo/pilot.sumocfg`, `sumo/pilot.types.rou.xml`, `simulation.py` |
-| **Mặt đường 3D, vỉa hè, vạch qua đường, cột đèn 3D, ghế đá `benches` & `dwellPoints`, xuất `map.json`** | `scripts/build_network.py` | `surface_geometries` (L2420-2447), `_select_visual_crosswalks` (L2557-2656), `_build_signal_assemblies` (L2659-2777), `build_visual_net` (L2780-2858), `_build_plaza_benches_and_dwell_points` (L2860-2985), `export_map` (L2988-3272) | `tests/test_surfaces.py`, `web/src/scene.ts`, `web/src/benches.ts`, `web/src/markings.ts`, `web/src/trafficLights.ts` |
+| **Mặt đường 3D, vỉa hè, bo góc cổng TĐN, vạch qua đường, cột đèn 3D, ghế đá `benches` & `dwellPoints`, xuất `map.json`** | `scripts/build_network.py` | `_build_tdn_gate_corner_geometries` / `_shape_tdn_gate_corners` (L2428-2467), `_shape_d3_parking_sidewalk` (L2470-2514), `surface_geometries` (L2517-2544), `_tuck_tdn_crosswalk_shape` (L2618-2633), `_select_visual_crosswalks` (L2636-2735), `_build_signal_assemblies` (L2738-2856), `build_visual_net` (L2859-2937), `export_map` (L3525-3875) | `tests/test_surfaces.py`, `web/src/scene.ts`, `web/src/benches.ts`, `web/src/markings.ts`, `web/src/trafficLights.ts` |
 | **Kịch bản thời điểm (`normal`/`morning`/`noon`/`afternoon`) & tỉ lệ phân bổ route** | `simulation.py` | `SCENARIOS` (L33-L54), `_moto_route_weight` (L422-L519), `_ped_route_weight` (L522-L607), `scenario_route_weight` (L622-L638), `_transition_blend` (L644-L660) | `web/src/scenarios.ts`, `tests/test_simulation.py`, `web/src/scenarios.test.ts` |
 | **Điều tiết phát sinh xe khi đông (spawn throttle) & xử lý va chạm/tắc nội khu** | `simulation.py` | `_crowd_scale` (L137-L142), `compute_spawn_throttle` (L145-L185), `_update_corridor_congestion` (L1371-L1394), `_release_paused_pedestrians` (L1396-L1404), `_resolve_campus_collisions` (L1406-L1460) | `tests/test_simulation.py` |
 | **Điều khiển đèn giao thông ngã tư TĐN (tự động / thông minh / thủ công)** | `simulation.py` | `validate_tls_*` (L218-L245), `compute_tdn_approach_queues` (L248-L274), `select_adaptive_next_group` (L277-L314), `Simulation._init_tls_controller`..`_tls_snapshot` (L1062-L1324) | `run.py` (`handle_command`), `web/src/main.ts` (`renderTrafficLightUi`), `web/src/types.ts` |
@@ -40,7 +40,7 @@
 
 - **Root**: `run.py`, `simulation.py`, `AGENTS.md`, `README.md`, `requirements.txt`, `way-id-map.html`.
 - **`scripts/`**:
-  - `build_network.py` (3.226 dòng) — Pipeline OSM → SUMO `pilot.*` + `web/public/map.json`.
+  - `build_network.py` (3.902 dòng) — Pipeline OSM → SUMO `pilot.*` + `web/public/map.json`.
   - `build_way_id_map.py` (490 dòng) — Sinh `way-id-map.html`.
   - `script.py` *(gitignored)* — File chạy script Python tạm duy nhất được phép dùng.
 - **`web/`**: Frontend Three.js + TypeScript + Vite (`src/*.ts`, `src/*.test.ts`, `public/map.json`, `dist/`).

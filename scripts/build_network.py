@@ -2425,6 +2425,48 @@ def lane_kind(lane, original_sidewalks, suppress_internal_crossings=False, activ
 D3_PARKING_DRIVEWAY_CUT = box(431.8, 596.2, 447.8, 600.6)
 
 
+def _build_tdn_gate_corner_geometries():
+    """Build smooth rounded NW/SW sidewalk corners and protruding tip cuts at Cổng Trần Đại Nghĩa."""
+    n_arc = 15
+    nw_arc = [
+        (
+            451.60 + 3.42 * math.cos(-0.5 * math.pi * i / (n_arc - 1)),
+            615.60 + 3.25 * math.sin(-0.5 * math.pi * i / (n_arc - 1)),
+        )
+        for i in range(n_arc)
+    ]
+    nw_corner_fill = Polygon([(448.30, 612.35), (448.30, 617.00), (455.02, 617.00), *nw_arc]).buffer(0)
+    nw_road_cut = box(448.30, 608.0, 458.5, 615.65).difference(nw_corner_fill)
+
+    sw_arc = [
+        (
+            451.40 + 3.04 * math.cos(0.5 * math.pi * (1.0 - i / (n_arc - 1))),
+            596.86 + 2.94 * math.sin(0.5 * math.pi * (1.0 - i / (n_arc - 1))),
+        )
+        for i in range(n_arc)
+    ]
+    sw_corner_fill = Polygon([(448.20, 594.20), (448.20, 599.80), *sw_arc, (454.44, 594.20)]).buffer(0)
+    sw_road_cut = box(448.20, 596.86, 456.0, 602.0).difference(sw_corner_fill)
+
+    return unary_union([nw_road_cut, sw_road_cut]).buffer(0), unary_union([nw_corner_fill, sw_corner_fill]).buffer(0)
+
+
+TDN_GATE_CORNER_CUT, TDN_GATE_CORNER_FILL = _build_tdn_gate_corner_geometries()
+
+
+def _shape_tdn_gate_corners(surf_map):
+    """Smooth NW/SW sidewalk corners and keep asphalt continuous under the West crosswalk at Cổng ĐHBK."""
+    sidewalk = surf_map["sidewalk"].difference(TDN_GATE_CORNER_CUT)
+    sidewalk = unary_union([sidewalk, TDN_GATE_CORNER_FILL]).buffer(0)
+    road_parts = [surf_map["road"].difference(TDN_GATE_CORNER_FILL), TDN_GATE_CORNER_CUT]
+    crossing = surf_map.get("crossing")
+    if crossing is not None and not crossing.is_empty:
+        road_parts.append(crossing.difference(sidewalk))
+    road = unary_union(road_parts).buffer(0)
+    surf_map["sidewalk"] = sidewalk
+    surf_map["road"] = road
+
+
 def _shape_d3_parking_sidewalk(surf_map):
     """Carve out the raised sidewalk across Nhà xe D3-D5 driveway and add curved flank aprons."""
     sidewalk = surf_map["sidewalk"]
@@ -2580,8 +2622,9 @@ def _tuck_tdn_crosswalk_shape(cx, cy, pts):
     n1, n2 = (-uy, ux), (uy, -ux)
     nx, ny = n1 if ((mx - cx) * n1[0] + (my - cy) * n1[1] >= 0.0) else n2
     if nx < -0.7:
-        shift = 3.0  # West arm (Cổng ĐHBK) sits closest to junction center
-    elif ny > 0.7:
+        # West arm right in front of Cổng ĐHBK runs strictly North–South
+        return [(452.0, 612.35), (452.0, 599.80)]
+    if ny > 0.7:
         shift = 2.3  # North arm (Trần Đại Nghĩa)
     elif nx > 0.7:
         shift = 2.2  # East arm (hướng Tạ Quang Bửu)
@@ -3516,6 +3559,7 @@ def export_map(net):
     tdn_crossover = box(437.5, 602.0, 453.2, 610.2).difference(Point(437.5, 606.1).buffer(3.0))
     surf_map["road"] = unary_union([surf_map["road"], tdn_crossover.difference(surf_map["sidewalk"])])
     _shape_d3_parking_sidewalk(surf_map)
+    _shape_tdn_gate_corners(surf_map)
     data["raisedMedians"] = []
     road_pieces = [surf_map["road"]] if surf_map["road"].geom_type == "Polygon" else list(getattr(surf_map["road"], "geoms", []))
     for rp in road_pieces:
@@ -3714,6 +3758,7 @@ def export_map(net):
         .difference(all_buildings_union)
         .difference(surf_map["road"])
         .difference(D3_PARKING_DRIVEWAY_CUT)
+        .difference(TDN_GATE_CORNER_CUT)
     )
     tdn_east_flush = (
         unary_union([
@@ -3728,6 +3773,7 @@ def export_map(net):
     extra_sidewalks = [g for g in (d3_front_apron, tdn_west_flush, tdn_east_flush) if not g.is_empty]
     if extra_sidewalks:
         surf_map["sidewalk"] = unary_union([surf_map["sidewalk"], *extra_sidewalks]).buffer(0)
+        _shape_tdn_gate_corners(surf_map)
         data["surfaces"] = []
         for kind, geometry in surf_map.items():
             for rings in polygons(set_precision(geometry, .000001), minimum_area=1e-9, precision=6):

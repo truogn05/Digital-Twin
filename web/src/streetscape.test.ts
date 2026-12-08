@@ -85,3 +85,41 @@ test('buildSidewalkDetailsGroup places tree pits, street lamps, and bins on side
   assert.ok(!pointInIndexedPolygons(12, 20, result.sidewalkPolys));
   assert.ok(result.group.children.length >= 4);
 });
+
+test('buildSidewalkDetailsGroup creates 5 raised D3 front tree planter beds with finite vertices', () => {
+  const surfaces: MapData['surfaces'] = [
+    {
+      kind: 'sidewalk',
+      polygons: [
+        [
+          [356.5, 582.4],
+          [431.4, 582.4],
+          [431.4, 599.8],
+          [356.5, 599.8],
+        ],
+      ],
+    },
+  ];
+  const d3Trees: XY[] = [
+    [362.47, 592.65],
+    [383.19, 592.59],
+    [400.73, 592.55],
+    [415.26, 592.5],
+    [428.23, 592.47],
+  ];
+
+  const result = buildSidewalkDetailsGroup(surfaces, d3Trees, [], [395, 590]);
+  assert.equal(result.d3PlanterCount, 5);
+  assert.equal(result.treePitCount, 5);
+  assert.ok(result.group.children.length >= 5);
+  for (const child of result.group.children) {
+    assert.ok(child instanceof THREE.Mesh);
+    const pos = child.geometry.getAttribute('position');
+    assert.ok(pos.count > 0);
+    for (let i = 0; i < pos.count; i++) {
+      assert.ok(Number.isFinite(pos.getX(i)));
+      assert.ok(Number.isFinite(pos.getY(i)));
+      assert.ok(Number.isFinite(pos.getZ(i)));
+    }
+  }
+});

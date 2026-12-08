@@ -109,13 +109,58 @@ Hình~\ref{fig:tls-compare} thể hiện sự phân hóa rõ rệt giữa hai c�
   \item Trong kịch bản Trưa, khi cả hai chiều vào ra cùng chạm ngưỡng bão hòa ở mức lưu lượng mới, bốn nhóm pha cạnh tranh áp lực liên tục khiến đèn thích ứng đổi pha thường xuyên hơn, làm hàng đợi tích tụ ở ngã tư. Kết quả này cho thấy chu kỳ cố định vẫn giữ nhịp thoát đều hơn trong tình huống bão hòa đa hướng, đồng thời gợi ý cần nâng ngưỡng thời gian giữ pha tối thiểu cho bộ điều khiển thích ứng khi tải cao toàn phần.
 \end{itemize}
 
+\subsection{Một số hình ảnh}
+
+Các hình từ Hình~\ref{fig:demo-tdn-gate} đến Hình~\ref{fig:demo-d-courtyard} ghi lại giao diện trực quan 3D của hệ thống tại khu vực Cổng Trần Đại Nghĩa, điểm trông giữ xe và cụm giảng đường nhà D.
+
+\begin{figure}[htbp]
+  \centering
+  \setlength{\fboxsep}{0pt}\setlength{\fboxrule}{0.4pt}%
+  \fbox{\includegraphics[width=0.90\textwidth]{figures/01.png}}
+  \caption{Giao diện web 3D và ngã tư Cổng Trần Đại Nghĩa Đại học Bách khoa Hà Nội}
+  \label{fig:demo-tdn-gate}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \setlength{\fboxsep}{0pt}\setlength{\fboxrule}{0.4pt}%
+  \fbox{\includegraphics[width=0.90\textwidth]{figures/02.png}}
+  \caption{Khu vực lối vào và mái che Điểm trông giữ xe D3--D5}
+  \label{fig:demo-parking-gate}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \setlength{\fboxsep}{0pt}\setlength{\fboxrule}{0.4pt}%
+  \fbox{\includegraphics[width=0.90\textwidth]{figures/03.png}}
+  \caption{Góc nhìn kết nối giữa nhà xe D3--D5, vỉa hè lát gạch và cụm giảng đường D3}
+  \label{fig:demo-parking-d3}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \setlength{\fboxsep}{0pt}\setlength{\fboxrule}{0.4pt}%
+  \fbox{\includegraphics[width=0.90\textwidth]{figures/04.png}}
+  \caption{Mặt tiền giảng đường D3 với hành lang lan can đỏ, sảnh đón và ghế đá}
+  \label{fig:demo-d3-facade}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \setlength{\fboxsep}{0pt}\setlength{\fboxrule}{0.4pt}%
+  \fbox{\includegraphics[width=0.90\textwidth]{figures/05.png}}
+  \caption{Không gian sân trong cụm giảng đường nhà D cùng cầu thang bộ và hành lang nhiều tầng}
+  \label{fig:demo-d-courtyard}
+\end{figure}
+
+\clearpage
 \subsection{Hạn chế hiện tại và hướng phát triển}
 
 Phiên bản hiện tại còn bốn điểm giới hạn chính cần tiếp tục hoàn thiện:
 \begin{itemize}
   \item Nhu cầu giao thông theo giờ, ma trận điểm đi và điểm đến cùng chu kỳ đèn gốc hiện vẫn dựa trên mức giả định, chưa hiệu chỉnh bằng số liệu đếm thực địa.
   \item Phạm vi mạng mới tập trung vào khuôn viên Đại học Bách khoa Hà Nội, khu Ký túc xá và trục Trần Đại Nghĩa; chưa mở rộng chi tiết vào khuôn viên Đại học Kinh tế Quốc dân, Đại học Xây dựng Hà Nội và chưa đưa tuyến xe buýt công cộng vào mô phỏng.
-  \item Bộ điều khiển đèn thích ứng chưa tối ưu khi tất cả các nhánh cùng bão hòa đồng thời như kịch bản Trưa ở mức lưu lượng nhân 1,5 lần.
+  \item Bộ điều khiển đèn thích ứng chưa tối ưu khi tất cả các nhánh cùng bão hòa đồng thời.
   \item Các công trình ngoài cụm giảng đường D và Thư viện Tạ Quang Bửu đang dựng dạng khối đa giác cơ bản.
 \end{itemize}
 

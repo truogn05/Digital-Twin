@@ -13,6 +13,16 @@ export const MEDIAN_BASE_Y = 0.08;
 export const MEDIAN_DEPTH = 0.24;
 export const MEDIAN_TOP_Y = MEDIAN_BASE_Y + MEDIAN_DEPTH; // 0.32m (clean white curb matching HUST Đường đôi)
 
+export const D3_PLANTER_W = 3.0;
+export const D3_PLANTER_D = 2.6;
+export const D3_PLANTER_CURB_H = 0.22;
+export const D3_PLANTER_GRASS_H = 0.14;
+
+/** Return true for trees standing on the raised paved plaza directly in front of Building D3. */
+export function isD3FrontSidewalkTree(tx: number, ty: number): boolean {
+  return tx >= 356.5 && tx <= 431.5 && ty >= 587.0 && ty <= 598.5;
+}
+
 const UNIT_BOX = new THREE.BoxGeometry(1, 1, 1).toNonIndexed();
 UNIT_BOX.deleteAttribute('uv');
 
@@ -568,12 +578,13 @@ export interface SidewalkDetailsResult {
   sidewalkPolys: IndexedPolygon[];
   lampCount: number;
   treePitCount: number;
+  d3PlanterCount: number;
   binCount: number;
 }
 
 /**
  * Build rich sidewalk details (all merged into compact static meshes):
- * - Stone tree-pit surrounds & soil beds around trees on sidewalks
+ * - Stone tree-pit surrounds & soil beds around trees on sidewalks (raised green planter beds in front of D3)
  * - Sleek cantilevered street lamps spaced neatly along sidewalk curbs
  * - Civic green/slate trash bins beside selected lamp intervals
  */
@@ -589,6 +600,10 @@ export function buildSidewalkDetailsGroup(
 
   const pitRimGeoms: THREE.BufferGeometry[] = [];
   const pitSoilGeoms: THREE.BufferGeometry[] = [];
+  const d3CurbBaseGeoms: THREE.BufferGeometry[] = [];
+  const d3CurbCapGeoms: THREE.BufferGeometry[] = [];
+  const d3GrassGeoms: THREE.BufferGeometry[] = [];
+  const d3ShrubGeoms: THREE.BufferGeometry[] = [];
   const poleGeoms: THREE.BufferGeometry[] = [];
   const lampHeadGeoms: THREE.BufferGeometry[] = [];
   const lampGlowGeoms: THREE.BufferGeometry[] = [];
@@ -598,19 +613,45 @@ export function buildSidewalkDetailsGroup(
   unitPole.deleteAttribute('uv');
   const unitBase = new THREE.CylinderGeometry(0.14, 0.18, 0.42, 8).toNonIndexed();
   unitBase.deleteAttribute('uv');
+  const unitShrub = new THREE.IcosahedronGeometry(1, 0).toNonIndexed();
+  unitShrub.deleteAttribute('uv');
 
-  // 1. Stone tree pits for all trees standing on raised sidewalks
+  // 1. Tree planter beds & stone tree pits for all trees standing on raised sidewalks
   let treePitCount = 0;
+  let d3PlanterCount = 0;
   for (const [tx, ty] of trees ?? []) {
     if (!pointInIndexedPolygons(tx, ty, sidewalkPolys)) continue;
     const wx = tx - ox;
     const wz = -(ty - oy);
-    // Raised square concrete border (1.30m x 1.30m) + dark soil inset
-    pitRimGeoms.push(makeBox(wx, SIDEWALK_TOP_Y + 0.032, wz - 0.58, 1.30, 0.064, 0.14));
-    pitRimGeoms.push(makeBox(wx, SIDEWALK_TOP_Y + 0.032, wz + 0.58, 1.30, 0.064, 0.14));
-    pitRimGeoms.push(makeBox(wx - 0.58, SIDEWALK_TOP_Y + 0.032, wz, 0.14, 0.064, 1.02));
-    pitRimGeoms.push(makeBox(wx + 0.58, SIDEWALK_TOP_Y + 0.032, wz, 0.14, 0.064, 1.02));
-    pitSoilGeoms.push(makeBox(wx, SIDEWALK_TOP_Y + 0.018, wz, 1.02, 0.036, 1.02));
+    if (isD3FrontSidewalkTree(tx, ty)) {
+      // Prominent 3.0m x 2.6m raised planter bed matching D3's wide front plaza
+      for (const sz of [-1.21, 1.21]) {
+        d3CurbBaseGeoms.push(makeBox(wx, SIDEWALK_TOP_Y + 0.08, wz + sz, D3_PLANTER_W, 0.16, 0.18));
+        d3CurbCapGeoms.push(makeBox(wx, SIDEWALK_TOP_Y + 0.19, wz + sz, D3_PLANTER_W + 0.04, 0.06, 0.22));
+      }
+      for (const sx of [-1.41, 1.41]) {
+        d3CurbBaseGeoms.push(makeBox(wx + sx, SIDEWALK_TOP_Y + 0.08, wz, 0.18, 0.16, 2.24));
+        d3CurbCapGeoms.push(makeBox(wx + sx, SIDEWALK_TOP_Y + 0.19, wz, 0.22, 0.06, 2.20));
+      }
+      d3GrassGeoms.push(makeBox(wx, SIDEWALK_TOP_Y + D3_PLANTER_GRASS_H * 0.5, wz, 2.64, D3_PLANTER_GRASS_H, 2.24));
+      pitSoilGeoms.push(makeBox(wx, SIDEWALK_TOP_Y + 0.078, wz, 1.04, 0.156, 1.04));
+      let cornerIdx = 0;
+      for (const sx of [-0.92, 0.92]) {
+        for (const sz of [-0.74, 0.74]) {
+          const angleY = hash2(tx + cornerIdx * 3.7, ty) * Math.PI * 2;
+          d3ShrubGeoms.push(makeTransformedGeom(unitShrub, wx + sx, SIDEWALK_TOP_Y + 0.24, wz + sz, 0.34, 0.24, 0.34, angleY));
+          cornerIdx++;
+        }
+      }
+      d3PlanterCount++;
+    } else {
+      // Raised square concrete border (1.30m x 1.30m) + dark soil inset
+      pitRimGeoms.push(makeBox(wx, SIDEWALK_TOP_Y + 0.032, wz - 0.58, 1.30, 0.064, 0.14));
+      pitRimGeoms.push(makeBox(wx, SIDEWALK_TOP_Y + 0.032, wz + 0.58, 1.30, 0.064, 0.14));
+      pitRimGeoms.push(makeBox(wx - 0.58, SIDEWALK_TOP_Y + 0.032, wz, 0.14, 0.064, 1.02));
+      pitRimGeoms.push(makeBox(wx + 0.58, SIDEWALK_TOP_Y + 0.032, wz, 0.14, 0.064, 1.02));
+      pitSoilGeoms.push(makeBox(wx, SIDEWALK_TOP_Y + 0.018, wz, 1.02, 0.036, 1.02));
+    }
     treePitCount++;
   }
 
@@ -738,11 +779,16 @@ export function buildSidewalkDetailsGroup(
 
   unitPole.dispose();
   unitBase.dispose();
+  unitShrub.dispose();
 
   const group = new THREE.Group();
   const buckets: { geoms: THREE.BufferGeometry[]; params: THREE.MeshStandardMaterialParameters }[] = [
     { geoms: pitRimGeoms, params: { color: 0xbec7d2, roughness: 0.86 } },
     { geoms: pitSoilGeoms, params: { color: 0x524234, roughness: 0.96 } },
+    { geoms: d3CurbBaseGeoms, params: { color: 0x8d97a5, roughness: 0.86 } },
+    { geoms: d3CurbCapGeoms, params: { color: 0xf1f5f9, roughness: 0.74 } },
+    { geoms: d3GrassGeoms, params: { color: 0x6ab05a, roughness: 0.92 } },
+    { geoms: d3ShrubGeoms, params: { color: 0x488238, roughness: 0.86 } },
     { geoms: poleGeoms, params: { color: 0x334155, roughness: 0.48, metalness: 0.45 } },
     { geoms: lampHeadGeoms, params: { color: 0x475569, roughness: 0.42, metalness: 0.35 } },
     { geoms: lampGlowGeoms, params: { color: 0xfff8dc, emissive: 0xffe8a3, emissiveIntensity: 0.45, roughness: 0.3 } },
@@ -763,6 +809,7 @@ export function buildSidewalkDetailsGroup(
     sidewalkPolys,
     lampCount: placedLamps.length,
     treePitCount,
+    d3PlanterCount,
     binCount,
   };
 }

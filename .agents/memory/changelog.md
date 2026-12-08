@@ -15,6 +15,44 @@
 
 ---
 
+## [2026-12-03 17:43] Khôi phục 5 cây trước D3 và bổ sung 5 ô trồng cây nổi trên vỉa hè trước giảng đường D3
+- **Yêu cầu / Nguyên nhân**: Người dùng yêu cầu bổ sung các ô trồng cây cho hàng khoảng 5 cây xanh trên vỉa hè trước dãy giảng đường D3; đồng thời phát hiện dòng làm mới `sumo_surfaces` sau `extra_sidewalks` ở lần sửa trước đã làm `d3_front_apron` tự chặn mất 5 cây và 4 ghế đá trước D3.
+- **Files & Vùng đã sửa**:
+  - `scripts/build_network.py`: bỏ dòng gán đè `sumo_surfaces = unary_union(list(surf_map.values()))` trong nhánh `if extra_sidewalks:` (quanh L3774-3778), khôi phục đủ `471` cây (gồm 5 cây trước D3), `30` ghế đá và `90` `dwellPoints` khi xuất `web/public/map.json` và `web/dist/map.json` mà vẫn giữ nguyên `networkId`.
+  - `web/src/streetscape.ts`: xuất `D3_PLANTER_W`, `D3_PLANTER_D`, `D3_PLANTER_CURB_H`, `D3_PLANTER_GRASS_H`, `isD3FrontSidewalkTree()` (L16-24); trong `buildSidewalkDetailsGroup()` dựng 5 ô trồng cây nổi `3,0m × 2,6m` gồm thành bó vỉa bê tông, mũ trắng trên đỉnh, thảm cỏ xanh, ô đất tối quanh gốc cây và 4 cụm cây bụi trang trí ở 4 góc (`d3PlanterCount`, L580-795).
+  - `web/src/streetWorld.ts`: nạp chiều cao mặt trên bồn trồng cây (`SIDEWALK_TOP_Y + D3_PLANTER_GRASS_H`) vào `sidewalkPolys` cho 5 cây trước D3 để hỗ trợ đi/nhảy mượt trong Chế độ đường phố (L11-18, L270-296).
+  - `tests/test_surfaces.py` (`test_d3_front_sidewalk_trees_and_benches_preserved`, L169-185) và `web/src/streetscape.test.ts` (case kiểm tra 5 bồn trồng cây trước D3, L89-125).
+- **Kiểm chứng**:
+  - `python scripts/script.py` → PASS (`networkId` giữ nguyên, `trees: 471`, `d3_front_trees: 5`, `benches: 30`, `dwellPoints: 90`).
+  - `python -m unittest discover -s tests -p "test_surfaces.py" -v` → PASS (`11 / 11 OK`).
+  - `node --test web/src/streetController.test.ts web/src/buildings.test.ts web/src/camera.test.ts web/src/trafficLights.test.ts web/src/streetscape.test.ts web/src/campusStructures.test.ts` → PASS (`29 / 29`).
+  - `npm --prefix web run build` → PASS (`tsc --noEmit` + Vite build `2,21s` ra `web/dist/`).
+- **Ảnh hưởng / Lưu ý cho phiên sau**: Tất cả thay đổi từ sau commit `55d81df` (nắn thẳng vạch qua đường cổng TĐN, mục 6.2 báo cáo và 5 ô trồng cây trước D3) đang ở working tree (chưa commit). Nhấn `Ctrl + F5` tại `http://127.0.0.1:5173`.
+
+## [2026-12-03 17:31] Chuyển 5 ảnh minh họa vào thư mục LaTeX và thêm mục 6.2 Một số hình ảnh
+- **Yêu cầu / Nguyên nhân**: Người dùng yêu cầu đưa 5 ảnh chụp màn hình từ `baocao/` vào trong thư mục báo cáo LaTeX (đổi tên theo số thứ tự) và chèn mục `6.2 Một số hình ảnh` vào Chương 6.
+- **Files & Vùng đã sửa**:
+  - Di chuyển và đổi tên 5 ảnh vào `baocao/2026-12-03_bao-cao-tong-hop/figures/`: `01.png` (`image.png`), `02.png` (`image (1).png`), `03.png` (`Screenshot 2026-12-03 170116.png`), `04.png` (`Screenshot 2026-12-03 170028.png`), `05.png` (`Screenshot 2026-12-03 170153.png`).
+  - `baocao/2026-12-03_bao-cao-tong-hop/chapters/06_ket_qua_han_che.tex` (L112-156): thêm `\subsection{Một số hình ảnh}` với Hình 6–10 kèm `\clearpage` trước mục `6.3 Hạn chế hiện tại và hướng phát triển` để giữ toàn bộ ảnh nằm gọn trong mục `6.2`.
+  - `baocao/2026-12-03_bao-cao-tong-hop/main.pdf`: biên dịch lại sạch (16 trang, `2.566,0 KB`).
+- **Kiểm chứng**:
+  - `powershell -ExecutionPolicy Bypass -File baocao/2026-12-03_bao-cao-tong-hop/build.ps1` → PASS (`Output written on main.pdf (16 pages)` trong `main.log`, 0 Warning, 0 Overfull/Underfull).
+  - Kiểm tra trực quan 16 trang `main.pdf` qua `read_file` → PASS (mục lục cập nhật `6.2`/`6.3`, Hình 6–10 hiển thị sắc nét và không trôi sang mục `6.3`).
+- **Ảnh hưởng / Lưu ý cho phiên sau**: Nếu đang mở `main.pdf` trên trình duyệt, nhấn `Ctrl + R` hoặc `F5` để tải lại bản mới.
+
+## [2026-12-03 17:23] Commit báo cáo/lưu lượng 1,5x và nắn thẳng vạch qua đường + bo góc vỉa hè trước cổng Trần Đại Nghĩa
+- **Yêu cầu / Nguyên nhân**: Commit toàn bộ báo cáo LaTeX và bản tăng x1,5 lưu lượng kịch bản, sau đó sửa lại vạch qua đường phía Tây ngay trước cổng Trần Đại Nghĩa (`:283127795_c2`) bị xiên góc, bo tròn mượt 2 góc vỉa hè Tây Bắc/Tây Nam và lấp các hốc hở cạnh trụ đá cổng.
+- **Files & Vùng đã sửa**:
+  - Git commit `55d81df` (*feat: tăng 1,5 lần lưu lượng kịch bản và hoàn thiện báo cáo kỹ thuật 2026-12-03*, chưa push).
+  - `scripts/build_network.py`: thêm `_build_tdn_gate_corner_geometries()`, `TDN_GATE_CORNER_CUT`, `TDN_GATE_CORNER_FILL` và `_shape_tdn_gate_corners()` (L2428-2467); cập nhật `_tuck_tdn_crosswalk_shape()` nhánh `nx < -0.7` trả về đoạn thẳng Bắc–Nam `[(452.0, 612.35), (452.0, 599.80)]` (L2624-2626); gọi `_shape_tdn_gate_corners(surf_map)` trong `export_map()` (L3562, L3755-3780) và loại `TDN_GATE_CORNER_CUT` khỏi `tdn_west_flush`.
+  - `web/public/map.json` và `web/dist/map.json`: tái tạo trực tiếp từ `sumo/pilot.net.xml` qua `export_map()`, giữ nguyên `networkId` (`81046941...`).
+  - `tests/test_surfaces.py`: trừ `TDN_GATE_CORNER_CUT`/`TDN_GATE_CORNER_FILL` (kèm ngưỡng kiểm tra `raw_missing.area <= 0.5` trên làn xe), bổ sung `test_tdn_gate_west_crosswalk_vertical_and_smooth_rounded_corners` (L8-14, L87-96, L137-169).
+- **Kiểm chứng**:
+  - `python scripts/script.py` → PASS (`networkId` giữ nguyên, `:283127795_c2` thẳng `[452.0, 612.35] -> [452.0, 599.8]`, 2 đầu đèn đi bộ tại `(451.5, 599.1)` và `(451.5, 613.05)`, 0 đa giác lỗi, 0 lỗ hổng vỉa hè/mặt đường phía trước cổng).
+  - `python -m unittest discover -s tests -p "test_surfaces.py" -v` → PASS (`10 / 10 OK`).
+  - `node --test web/src/streetController.test.ts web/src/buildings.test.ts web/src/camera.test.ts web/src/trafficLights.test.ts web/src/streetscape.test.ts web/src/campusStructures.test.ts` → PASS (`28 / 28`).
+- **Ảnh hưởng / Lưu ý cho phiên sau**: Thay đổi vạch qua đường và góc vỉa hè đang để ở working tree (chưa commit); nếu tab trình duyệt đang mở, nhấn `Ctrl + F5` để nạp lại `map.json`.
+
 ## [2026-12-03 16:49] Loại bỏ số liệu chi tiết khỏi văn xuôi báo cáo, thiết kế lại sơ đồ kiến trúc 4 tầng và chỉnh chú giải Hình 3
 - **Yêu cầu / Nguyên nhân**: Người dùng yêu cầu bỏ các con số kỹ thuật chi tiết khỏi phần văn xuôi báo cáo (chỉ giữ số liệu trong bảng và biểu đồ), đồng thời làm chi tiết hơn sơ đồ kiến trúc tổng thể theo đúng cấu trúc dự án và không đưa skill, test hay công cụ AI vào sơ đồ.
 - **Files & Vùng đã sửa**:

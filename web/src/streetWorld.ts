@@ -8,7 +8,14 @@ import type {
   WalkablePoly,
   WallSegment,
 } from './buildings.ts';
-import { MEDIAN_TOP_Y, SIDEWALK_TOP_Y } from './streetscape.ts';
+import {
+  D3_PLANTER_D,
+  D3_PLANTER_GRASS_H,
+  D3_PLANTER_W,
+  MEDIAN_TOP_Y,
+  SIDEWALK_TOP_Y,
+  isD3FrontSidewalkTree,
+} from './streetscape.ts';
 import type { MapData, XY } from './types.ts';
 
 export const PLAYER_RADIUS = 0.28;
@@ -260,15 +267,34 @@ export class StreetWorld {
       }
     }
 
-    // 5. Tree trunks as solid cylinder colliders
+    // 5. Tree trunks as solid cylinder colliders (+ raised planter bed tops in front of Building D3)
     for (const [tx, ty] of map.trees ?? []) {
+      const wx = tx - ox;
+      const wz = -(ty - oy);
       this.addCylinder({
-        x: tx - ox,
-        z: -(ty - oy),
+        x: wx,
+        z: wz,
         radius: 0.28,
         yMin: 0,
         yMax: 2.8,
       });
+      if (isD3FrontSidewalkTree(tx, ty)) {
+        const hw = D3_PLANTER_W * 0.5;
+        const hd = D3_PLANTER_D * 0.5;
+        this.sidewalkPolys.push(
+          indexPoly(
+            [
+              [wx - hw, wz - hd],
+              [wx + hw, wz - hd],
+              [wx + hw, wz + hd],
+              [wx - hw, wz + hd],
+            ],
+            SIDEWALK_TOP_Y + D3_PLANTER_GRASS_H,
+            Infinity,
+            0,
+          ),
+        );
+      }
     }
 
     // 6. All 30 stone park benches -> 3 seats per bench (left, center, right)

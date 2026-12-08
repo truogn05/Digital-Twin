@@ -30,9 +30,9 @@
     "semantic_hash": ""
   },
   "scripts/build_network.py": {
-    "mtime": 1796263922.396713,
-    "seen": 1796264123.5956554,
-    "ast_hash": "faa2f171c2a2e919b6141cc36ae5515e",
+    "mtime": 1796294417.1765072,
+    "seen": 1796294690.8985932,
+    "ast_hash": "3ff1bb5105a81db03423a6cb417b3a69",
     "semantic_hash": ""
   },
   "scripts/build_way_id_map.py": {
@@ -66,9 +66,9 @@
     "semantic_hash": "a7ade03ef3031b039a21f8010dd1e516"
   },
   "tests/test_surfaces.py": {
-    "mtime": 1796263924.7394488,
-    "seen": 1796264123.5956554,
-    "ast_hash": "3f4d8d24e25c57980f65d5656ef8afae",
+    "mtime": 1796294446.4393346,
+    "seen": 1796294690.8985932,
+    "ast_hash": "b5bc6c1a051528d8438497c08e61a923",
     "semantic_hash": ""
   },
   "web/package.json": {
@@ -210,21 +210,21 @@
     "semantic_hash": "453e159335b906ae03a003b3bb33d3aa"
   },
   ".agents/memory/active-context.md": {
-    "mtime": 1796286596.433665,
-    "seen": 1796286644.442056,
-    "ast_hash": "90a6c70d4b73b0a7521f661425ce4cc5",
+    "mtime": 1796294643.0824833,
+    "seen": 1796294690.8985932,
+    "ast_hash": "c6f46f1e8618f1c071d9b28700781ba8",
     "semantic_hash": ""
   },
   ".agents/memory/changelog.md": {
-    "mtime": 1796286595.6015942,
-    "seen": 1796286644.442056,
-    "ast_hash": "ed9ccdb886c5fd3a67c389928289a647",
+    "mtime": 1796294642.0396793,
+    "seen": 1796294690.8985932,
+    "ast_hash": "b8c5c0619001427b4bcda1ec967b1630",
     "semantic_hash": ""
   },
   ".agents/memory/codebase-map.md": {
-    "mtime": 1796279203.0588815,
-    "seen": 1796286644.442056,
-    "ast_hash": "3d26c2b485d7da73b65d17139f6ef844",
+    "mtime": 1796293426.1725929,
+    "seen": 1796293499.79589,
+    "ast_hash": "0c05033eadd4fabd8a7db3921383cb06",
     "semantic_hash": ""
   },
   ".agents/memory/workflow.md": {
@@ -366,15 +366,15 @@
     "semantic_hash": ""
   },
   "web/src/streetscape.test.ts": {
-    "mtime": 1796191302.7561815,
-    "seen": 1796191528.8247378,
-    "ast_hash": "9990425e06112ca73b24defddaf24c76",
+    "mtime": 1796294447.4475822,
+    "seen": 1796294690.8985932,
+    "ast_hash": "f5e803d3681ea2e3d913cffacb6f87fb",
     "semantic_hash": ""
   },
   "web/src/streetscape.ts": {
-    "mtime": 1796263923.5523632,
-    "seen": 1796264123.5956554,
-    "ast_hash": "839349f7de146ab48d413b56bb52229c",
+    "mtime": 1796294444.2978861,
+    "seen": 1796294690.8985932,
+    "ast_hash": "ab5b9e48c59dddb6cb0a05b85e43122f",
     "semantic_hash": ""
   },
   "specs/001-tdn-congestion-and-startup-focus/contracts/simulation-ui-contract.md": {
@@ -432,9 +432,9 @@
     "semantic_hash": ""
   },
   "web/src/streetWorld.ts": {
-    "mtime": 1796263393.870421,
-    "seen": 1796263637.6170433,
-    "ast_hash": "3cd4735e8c5d6306ef6bf9728fec5cda",
+    "mtime": 1796294445.413558,
+    "seen": 1796294690.8985932,
+    "ast_hash": "545dd17968740808b84d56a78bc1568e",
     "semantic_hash": ""
   },
   "baocao/2026-12-03_bao-cao-tong-hop/build.ps1": {
@@ -456,9 +456,39 @@
     "semantic_hash": ""
   },
   "baocao/2026-12-03_bao-cao-tong-hop/main.pdf": {
-    "mtime": 1796286540.4568355,
-    "seen": 1796286644.442056,
-    "ast_hash": "4a0687c7a01553781bb915cbf9ac5053",
+    "mtime": 1796294485.5072973,
+    "seen": 1796294690.8985932,
+    "ast_hash": "5b2c2e2b60f871ac8959419c6d811779",
+    "semantic_hash": ""
+  },
+  "baocao/2026-12-03_bao-cao-tong-hop/figures/01.png": {
+    "mtime": 1796292051.688557,
+    "seen": 1796294690.8985932,
+    "ast_hash": "b2f5de5324fbe527034126748883b26f",
+    "semantic_hash": ""
+  },
+  "baocao/2026-12-03_bao-cao-tong-hop/figures/02.png": {
+    "mtime": 1796292053.2855651,
+    "seen": 1796294690.8985932,
+    "ast_hash": "4fd990c4b0f89b8119eba2f038abdc8a",
+    "semantic_hash": ""
+  },
+  "baocao/2026-12-03_bao-cao-tong-hop/figures/03.png": {
+    "mtime": 1796292076.8700964,
+    "seen": 1796294690.8985932,
+    "ast_hash": "06eb04b9902f06cbaf6cf6d98722c62d",
+    "semantic_hash": ""
+  },
+  "baocao/2026-12-03_bao-cao-tong-hop/figures/04.png": {
+    "mtime": 1796292029.231138,
+    "seen": 1796294690.8985932,
+    "ast_hash": "1e3351e990fae0c55d323b97dc8348f6",
+    "semantic_hash": ""
+  },
+  "baocao/2026-12-03_bao-cao-tong-hop/figures/05.png": {
+    "mtime": 1796292114.0403757,
+    "seen": 1796294690.8985932,
+    "ast_hash": "e1308705e8110b9fd5509d3194e4ca0d",
     "semantic_hash": ""
   },
   "web/package-lock.json": {

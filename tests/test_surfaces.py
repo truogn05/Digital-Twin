@@ -8,6 +8,8 @@ from shapely.ops import unary_union
 from scripts.build_network import (
     D3_PARKING_DRIVEWAY_CUT,
     ROOT,
+    TDN_GATE_CORNER_CUT,
+    TDN_GATE_CORNER_FILL,
     _select_visual_crosswalks,
     attach_crossing_edges,
     build_visual_net,
@@ -84,7 +86,11 @@ class SurfaceTests(unittest.TestCase):
                     )
                 expected = buffer_lane(lane.getShape(), lane.getWidth())
                 if kind == "sidewalk":
-                    expected = expected.difference(D3_PARKING_DRIVEWAY_CUT)
+                    expected = expected.difference(D3_PARKING_DRIVEWAY_CUT).difference(TDN_GATE_CORNER_CUT)
+                elif kind == "road":
+                    raw_missing = expected.difference(self.tolerant_surfaces[kind])
+                    self.assertLessEqual(raw_missing.area, 0.5, lane.getID())
+                    expected = expected.difference(TDN_GATE_CORNER_FILL)
                 missing = expected.difference(self.tolerant_surfaces[kind])
                 self.assertLess(missing.area, 1e-6, lane.getID())
 
@@ -129,8 +135,57 @@ class SurfaceTests(unittest.TestCase):
             for lane in edge.getLanes():
                 points = lane.getShape()
                 if len(points) >= 3:
-                    expected = Polygon(points).buffer(0).difference(D3_PARKING_DRIVEWAY_CUT)
+                    expected = (
+                        Polygon(points)
+                        .buffer(0)
+                        .difference(D3_PARKING_DRIVEWAY_CUT)
+                        .difference(TDN_GATE_CORNER_CUT)
+                    )
                     self.assertLess(expected.difference(self.tolerant_surfaces["sidewalk"]).area, 1e-6, lane.getID())
+
+    def test_tdn_gate_west_crosswalk_vertical_and_smooth_rounded_corners(self):
+        c2 = next((cw for cw in self.data["crosswalks"] if cw.get("id") == ":283127795_c2"), None)
+        self.assertIsNotNone(c2)
+        self.assertEqual(len(c2["shape"]), 2)
+        self.assertEqual(c2["shape"][0], [452.0, 612.35])
+        self.assertEqual(c2["shape"][1], [452.0, 599.8])
+        self.assertAlmostEqual(c2["width"], 2.4, places=4)
+
+        ped_heads = [
+            (head["x"], head["y"])
+            for asm in self.data.get("signalAssemblies", [])
+            if asm.get("id") == "GS_283127795"
+            for head in asm.get("pedHeads", [])
+            if head.get("crossingId") == ":283127795_c2"
+        ]
+        self.assertEqual(sorted(ped_heads), [(451.5, 599.1), (451.5, 613.05)])
+
+        self.assertTrue(self.surfaces["road"].covers(Point(456.5, 609.5)))
+        self.assertFalse(self.surfaces["sidewalk"].covers(Point(456.5, 609.5)))
+        for sx, sy in ((453.0, 614.2), (450.2, 597.2), (450.29, 599.27)):
+            pt = Point(sx, sy)
+            self.assertTrue(self.surfaces["sidewalk"].covers(pt), f"sidewalk missing ({sx}, {sy})")
+            self.assertFalse(self.surfaces["road"].covers(pt), f"road overlaps sidewalk ({sx}, {sy})")
+
+    def test_d3_front_sidewalk_trees_and_benches_preserved(self):
+        d3_front_trees = [
+            (tx, ty)
+            for tx, ty in self.data.get("trees", [])
+            if 356.5 <= tx <= 431.5 and 587.0 <= ty <= 598.5
+        ]
+        self.assertEqual(len(d3_front_trees), 5)
+        for tx, ty in d3_front_trees:
+            self.assertTrue(
+                self.surfaces["sidewalk"].covers(Point(tx, ty)),
+                f"D3 front tree ({tx}, {ty}) is not covered by sidewalk",
+            )
+        d3_front_benches = [
+            b
+            for b in self.data.get("benches", [])
+            if 360.0 <= b["x"] <= 420.0 and 585.0 <= b["y"] <= 592.0
+        ]
+        self.assertEqual(len(d3_front_benches), 4)
+        self.assertEqual(len(self.data.get("benches", [])), 30)
 
 
 if __name__ == "__main__":
