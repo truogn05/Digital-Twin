@@ -15,6 +15,10 @@
 
 ---
 
+## [2026-12-08 13:53] Bỏ nút ẩn/hiện Địa danh, luôn ẩn
+- **Files**: `web/src/main.ts` (xóa checkbox `#labels` + listener), `web/src/scene.ts` (`labelGroup.visible = false`, xóa `setLabels`).
+- **Kiểm chứng**: `npm --prefix web run build` PASS; `npm --prefix web test` 51 pass / 4 fail (lỗi cũ `scenarios`/`markings` đã ghi trong active-context).
+
 ## [2026-12-08 13:40] Sửa C7: hầm xe + cửa chính không hiện, lệch tông với D3/D5
 - **Yêu cầu / Nguyên nhân**: C7 thiếu hầm gửi xe & sảnh chính, màu quá tối so với D3/D5. Nguyên nhân: mặt Nam thật bị chia thành nhiều cạnh ngắn (22, 24, 1.6, 1.7, 10 m), không cạnh nào ≥ 25 m nên `buildC7ModernBuilding` không tìm được mặt chính.
 - **Files**: `web/src/buildings.ts` (`buildC7ModernBuilding`: gom các cạnh thẳng hàng quay Nam thành một dải `mainMinX..mainMaxX`; `addC7PunchedWindow`/`addC7TallBaseBay` dùng `hustFloorSlice` xám sáng thay khung đen; `hustDarkFrame` đổi `0x414b59`), `web/src/buildings.test.ts` (màu mới).

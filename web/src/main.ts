@@ -101,7 +101,7 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
       </button>
       <div id="map"></div>
       <div id="map-loading" class="map-loading" role="status"><span class="spinner"></span> Đang tải bản đồ…</div>
-      <div class="map-tools"><button id="home" title="Trở về góc nhìn ban đầu">Góc nhìn mặc định</button><button id="top-view" title="Nhìn từ trên xuống">Nhìn từ trên</button><button type="button" id="street-mode" class="street-mode-btn" title="Chế độ đường phố — điều khiển nhân vật góc nhìn thứ 3 (WASD + Chuột)" aria-pressed="false" disabled><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="4.5" r="2.2"></circle><path d="M12 7.5v5.5"></path><path d="M8.5 10.5l3.5-1.5 3.5 1.5"></path><path d="M12 13l-2.6 6.5"></path><path d="M12 13l2.6 6.5"></path></svg><span>Đường phố</span></button><label><input id="buildings" type="checkbox" checked /> Khối nhà</label><label><input id="labels" type="checkbox" checked /> Địa danh</label></div>
+      <div class="map-tools"><button id="home" title="Trở về góc nhìn ban đầu">Góc nhìn mặc định</button><button id="top-view" title="Nhìn từ trên xuống">Nhìn từ trên</button><button type="button" id="street-mode" class="street-mode-btn" title="Chế độ đường phố — điều khiển nhân vật góc nhìn thứ 3 (WASD + Chuột)" aria-pressed="false" disabled><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="4.5" r="2.2"></circle><path d="M12 7.5v5.5"></path><path d="M8.5 10.5l3.5-1.5 3.5 1.5"></path><path d="M12 13l-2.6 6.5"></path><path d="M12 13l2.6 6.5"></path></svg><span>Đường phố</span></button></div>
       <div id="street-hud" class="street-hud" hidden aria-live="polite">
         <div class="street-hud-top">
           <span class="street-floor-pill"><i class="street-player-dot"></i><strong id="street-floor">Vỉa hè · Cổng TĐN</strong></span>
@@ -571,8 +571,6 @@ el('street-mode').addEventListener('click', () => {
 });
 el('street-respawn').addEventListener('click', () => scene?.resetStreetPlayer());
 el('street-exit').addEventListener('click', () => scene?.setStreetMode(false));
-el('buildings').addEventListener('change', () => scene?.setBuildings(el<HTMLInputElement>('buildings').checked));
-el('labels').addEventListener('change', () => scene?.setLabels(el<HTMLInputElement>('labels').checked));
 
 const sidebar = el('sidebar');
 const workspace = document.querySelector<HTMLElement>('.workspace');

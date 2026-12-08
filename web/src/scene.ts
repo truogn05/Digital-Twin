@@ -39,7 +39,8 @@ export class TrafficScene {
   private map?: MapData;
   private buildingGroup = new THREE.Group();
   private selectionGroup = new THREE.Group();
-  private labelGroup = new THREE.Group();
+  // Place-name labels are permanently hidden (toggle removed from UI)
+  private labelGroup = Object.assign(new THREE.Group(), { visible: false });
   private buildingsLayer?: BuildingsLayerResult;
   private raycaster = new THREE.Raycaster();
   private pointerDownPos = { x: 0, y: 0, time: 0 };
@@ -487,7 +488,6 @@ export class TrafficScene {
     if (this.buildingsLayer) this.buildingsLayer.badgeGroup.visible = visible;
     if (!visible) this.selectBuilding(null);
   }
-  setLabels(visible: boolean) { this.labelGroup.visible = visible; }
 
   update(state: State) {
     const now = performance.now();
