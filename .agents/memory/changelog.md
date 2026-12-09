@@ -15,6 +15,12 @@
 
 ---
 
+## [2026-12-09 18:36] Nâng lan can gạch cầu thang bằng cao độ dầm tầng, bỏ khe hở giữa tầng
+- **Yêu cầu / Nguyên nhân**: Trên mặt đầu hồi `+t` cầu thang cụm nhà D, mép trên lan can xi măng/gạch ở chiếu nghỉ trước đó dừng ở `mY + 1.04`, tạo khe hở nhỏ ngay dưới dầm sàn tầng kế tiếp.
+- **Files & Vùng đã sửa**: `web/src/buildings.ts` (`addEnclosedSwitchbackStairwell`, `L1088–1100`): đặt `paraTop = BASE_Y + (mIdx + 1) * floorH + 0.16` để tường lan can đầu hồi bám từ đáy chiếu nghỉ (`mY - 0.18`) lên ngang bằng mặt dầm sàn tầng liền kề, viền đỏ đặt tại `paraTop + 0.032`.
+- **Kiểm chứng**: `node --experimental-strip-types --test web/src/buildings.test.ts web/src/streetController.test.ts` (`15/15 PASS`), `npm --prefix web run build` (`tsc --noEmit` + Vite `2,33s` PASS).
+- **Ảnh hưởng / Lưu ý cho phiên sau**: Nhấn `Ctrl + F5` tại `http://127.0.0.1:5173`. Thay đổi đang ở working tree (chưa commit).
+
 ## [2026-12-09 18:24] Sửa chiều cao căng tin tầng 1, lan can gạch áp sát chiếu nghỉ, bịt góc lan can sau D3 & đồng bộ cụm nhà C (C3–C10) kiểu D3/D5
 - **Yêu cầu / Nguyên nhân**: Khắc phục 4 lỗi từ 5 ảnh chụp màn hình: (1) cổng/vách căng tin tầng 1 bị chồi lên mặt sàn tầng 2, (2) lan can xi măng ở mặt đầu hồi cầu thang bị lơ lửng không áp sát chiếu nghỉ + vạch ngang tường Tây D3/D5 cắt ngang ô thang, (3) thiếu đoạn lan can đỏ quay góc phía Đông ở mặt sau hành lang Tây D3, và (4) các tòa cụm C gần C1 (`C3`, `C4`, `C4b`, `C5`, `C10`, `C10b` + 4 dãy nối trục dọc) cần đồng bộ phong cách hành lang hở lan can đỏ giống D3/D5.
 - **Files & Vùng đã sửa**:

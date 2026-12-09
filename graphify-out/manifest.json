@@ -96,9 +96,9 @@
     "semantic_hash": ""
   },
   "web/src/buildings.ts": {
-    "mtime": 1796815434.0528686,
-    "seen": 1796815513.1713443,
-    "ast_hash": "d40b5908db924545206a748143492f38",
+    "mtime": 1796816161.8252444,
+    "seen": 1796816207.3444889,
+    "ast_hash": "e28306f06b15a2f17f9d0834f83ea0f4",
     "semantic_hash": ""
   },
   "web/src/camera.test.ts": {
@@ -210,21 +210,21 @@
     "semantic_hash": "453e159335b906ae03a003b3bb33d3aa"
   },
   ".agents/memory/active-context.md": {
-    "mtime": 1796802897.942116,
-    "seen": 1796815513.1713443,
-    "ast_hash": "65e278ad1ef0fcf82e54239d1d419e73",
+    "mtime": 1796815513.4814801,
+    "seen": 1796815815.543952,
+    "ast_hash": "11064f8b124a609cb67c3d5a5483c3aa",
     "semantic_hash": ""
   },
   ".agents/memory/changelog.md": {
-    "mtime": 1796802897.8951013,
-    "seen": 1796815513.1713443,
-    "ast_hash": "e02bced87b2b3f7e7741a30f8e7f2f56",
+    "mtime": 1796815513.4291468,
+    "seen": 1796815815.543952,
+    "ast_hash": "4f7d53b99937b2e3f012deb4734fc2d3",
     "semantic_hash": ""
   },
   ".agents/memory/codebase-map.md": {
-    "mtime": 1796802897.9926674,
-    "seen": 1796815513.1713443,
-    "ast_hash": "4716ec0b5ccb276560b456b4479a46f5",
+    "mtime": 1796815513.5258849,
+    "seen": 1796815815.543952,
+    "ast_hash": "4e74e65e94e11eb5843607612d701cd2",
     "semantic_hash": ""
   },
   ".agents/memory/workflow.md": {

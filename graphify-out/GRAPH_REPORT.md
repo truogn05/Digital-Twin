@@ -1,7 +1,7 @@
 # Graph Report - digitalTwin  (2026-12-09)
 
 ## Corpus Check
-- 47 files · ~185,725 words
+- 47 files · ~186,128 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 15 file(s) not represented in the graph (top: .tex 7, (none) 4, .csv 2)
 
@@ -11,7 +11,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `bdd1c470`
+- Built from commit: `1ae2b446`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -259,16 +259,16 @@ Nodes (5): check(), observe_departures(), receive(), send(), until()
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `three` connect `streetController.ts` to `agentModels.ts`, `trafficLights.ts`, `benches.ts`, `package.json`, `types.ts`, `buildings.ts`, `streetscape.ts`, `streetController.test.ts`, `camera.ts`, `campusStructures.ts`?**
-  _High betweenness centrality (0.030) - this node is a cross-community bridge._
+  _High betweenness centrality (0.038) - this node is a cross-community bridge._
 - **Are the 2 inferred relationships involving `Simulation` (e.g. with `DemandTests` and `SumoIntegrationTests`) actually correct?**
   _`Simulation` has 2 INFERRED edges - model-reasoned connections that need verification._
 - **Should `app.js` be split into smaller, more focused modules?**
   _Cohesion score 0.12074592074592075 - nodes in this community are weakly interconnected._
 - **Why does `Simulation` connect `Simulation` to `DemandTests`, `desktop`, `simulation.py`, `run.py`, `.set_scenario`, `.set_tls`?**
-  _High betweenness centrality (0.027) - this node is a cross-community bridge._
+  _High betweenness centrality (0.019) - this node is a cross-community bridge._
 - **Are the 3 inferred relationships involving `RouteEngine` (e.g. with `make_handler()` and `NetBuildCompilerTests`) actually correct?**
   _`RouteEngine` has 3 INFERRED edges - model-reasoned connections that need verification._
 - **Should `main.ts` be split into smaller, more focused modules?**
   _Cohesion score 0.12299465240641712 - nodes in this community are weakly interconnected._
-- **Why does `StreetController` connect `StreetController` to `streetController.ts`, `streetscape.ts`, `streetController.test.ts`, `StreetWorld`, `TrafficScene`?**
-  _High betweenness centrality (0.020) - this node is a cross-community bridge._
+- **Why does `RouteEngine` connect `RouteEngine` to `route_compiler.py`, `test_net_build.py`, `make_handler`, `.solve_waypoints`, `test_net_build.py`?**
+  _High betweenness centrality (0.019) - this node is a cross-community bridge._

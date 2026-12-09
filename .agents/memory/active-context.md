@@ -2,11 +2,11 @@
 
 > **Đọc file này đầu tiên ở mọi phiên làm việc** (giữ ngắn < 80 dòng). Cập nhật sau mỗi lần hoàn thành sửa đổi bằng skill `context-sync`.
 
-- **Cập nhật lần cuối**: 2026-12-09 18:24 (+07:00)
+- **Cập nhật lần cuối**: 2026-12-09 18:36 (+07:00)
 - **Nhánh / Commit gần nhất trước phiên này**: `12cd823` (`2026-12-08`: *feat: hoàn thiện cầu thang đối xứng D3/D5, mở nút nối D3-5 và thêm khối WC*)
 
 ## 1. Lần cuối đã làm gì
-- Sửa 4 điểm phản hồi trên cụm giảng đường (`web/src/buildings.ts`): (1) kẹp toàn bộ căng tin tầng 1 & khung cổng cầu thang dưới mặt đáy sàn tầng 2 (`f1CeilingY`) để không chồi lên tầng 2; (2) gắn lan can gạch/xi măng đầu hồi cầu thang bám khít từ đáy sàn mỗi chiếu nghỉ (`mY - 0.18 .. mY + 1.04`), hết khe hở lơ lửng, và cắt dải tường ngang cắt qua ô thang ở cạnh Tây `D3`/`D5`; (3) bổ sung lan can đỏ quay góc phía Đông (`X = 368.75, Y = 567.15..568.95`) ở mặt sau hành lang Tây `D3`; (4) dựng cụm nhà C gần C1 (`C3`, `C4`, `C4b`, `C5`, `C10`, `C10b` và 4 khối nối trục Bắc–Nam) theo phong cách hành lang hở lan can đỏ của D3/D5. Kiểm chứng `15/15 PASS` (`buildings.test.ts` + `streetController.test.ts`) và `npm --prefix web run build` (`1,99s`).
+- Nâng mép trên lan can gạch/xi măng ở đầu hồi `+t` cầu thang (`addEnclosedSwitchbackStairwell` trong `web/src/buildings.ts`, `L1088–1100`) từ `mY + 1.04` lên **ngang bằng cao độ mặt dầm sàn tầng liền kề (`BASE_Y + (mIdx + 1) * floorH + 0.16`)**, loại bỏ khe hở giữa tầng; đồng thời trước đó đã kẹp căng tin tầng 1 dưới đáy sàn tầng 2, bịt góc lan can sau Tây `D3` và áp dụng kiểu D3/D5 cho cụm `C3–C10`. Kiểm chứng `15/15 PASS` và `npm --prefix web run build` (`2,33s`).
 - Các thay đổi góc ĐN `D3-5`, `C7`, `Thư viện TQB`, cụm `D3/D5/D9` và cụm `C3–C10` đang ở working tree (chưa commit).
 
 ## 2. Trạng thái hiện tại của dự án

@@ -1085,11 +1085,12 @@ function addEnclosedSwitchbackStairwell(
       );
       addBarredWindow(BASE_Y + baseWallH * 0.56);
 
-      // Flush cement/brick parapet directly on every mid-landing slab (mY - 0.18 .. mY + 1.04)
-      for (const mY of midYs) {
+      // Flush cement/brick parapet from mid-landing slab underside up to the adjacent floor beam top (no mid-height slit!)
+      for (let mIdx = 0; mIdx < midYs.length; mIdx++) {
+        const mY = midYs[mIdx];
         const paraBot = mY - 0.18;
-        const paraTop = mY + 1.04;
-        const paraH = paraTop - paraBot;
+        const paraTop = BASE_Y + (mIdx + 1) * floorH + 0.16;
+        const paraH = Math.max(0.4, paraTop - paraBot);
         buckets.hustWhiteMass.push(
           makeBox(endCx, (paraBot + paraTop) * 0.5, endCz, 0.22, paraH, clearD, tx, tz),
         );
