@@ -389,7 +389,7 @@ test('D-cluster buildings have unobstructed straight corridors, cut-out stairwel
   const d3NwEnteredMapX = controller.getState().x + ox;
   assert.ok(d3NwEnteredMapX < 364.8, `expected open D3 NW East stairwell mouth, got mapX=${d3NwEnteredMapX}`);
 
-  controller.teleport(365.0 - ox, floor5Y, -(584.5 - oy), Math.PI / 2); // face West (-X) on Floor 5 toward ascending-side drop-off
+  controller.teleport(365.0 - ox, floor5Y, -(586.6 - oy), Math.PI / 2); // face West (-X) on Floor 5 toward unified right-hand (North) ascending drop-off
   controller.setCameraAngles(Math.PI / 2, 0.24);
   controller.setMoveInput(1, 0, false);
   for (let i = 0; i < 65; i++) controller.update(0.02);
@@ -547,6 +547,111 @@ test('C7 allows walking down the hollow basement ramp into underground parking B
     g.dispose();
   }
   assert.ok(punchedLandCount >= 1, 'expected C7 basement cutout to punch real map.json land polygon');
+
+  controller.dispose();
+});
+
+test('D3 has open West N-S through-corridor, unified right-hand stairs on all HUST stairwells, and Floor 1 left-side under-stair canteen', () => {
+  const [ox, oy] = mapData.origin;
+
+  // 1. Verify ALL 6 HUST stairwells (D3 x2, D5 x2, D9 x2) ascend strictly on the RIGHT-HAND side
+  const stairRamps = buildingsLayer.navData.stairRamps;
+  let checkedStairwells = 0;
+  for (let i = 0; i < stairRamps.length - 1; i++) {
+    const low = stairRamps[i];
+    if (!low.label?.startsWith('Cầu thang ') || low.floorNum !== 1) continue;
+    const up = stairRamps[i + 1];
+    assert.equal(up.floorNum, 2);
+    const rightOffset = (low.cx - up.cx) * -low.fz + (low.cz - up.cz) * low.fx;
+    assert.ok(
+      rightOffset > 0.3,
+      `expected ${low.label} lower flight to ascend on RIGHT-hand side, got rightOffset=${rightOffset}`,
+    );
+    checkedStairwells++;
+  }
+  assert.equal(checkedStairwells, 6, 'expected 6 HUST switchback stairwells (D3 x2, D5 x2, D9 x2)');
+
+  const { controller } = makeController();
+
+  // 2. D3 West N-S through-corridor Floor 1: walk straight South from X=366.3, Y=586.5 out to South courtyard (mapY < 565.0)
+  const floor1Y = 0.34 + 0.85;
+  controller.teleport(366.3 - ox, floor1Y, -(586.5 - oy), Math.PI); // face South (+Z)
+  controller.setCameraAngles(Math.PI, 0.24);
+  controller.setMoveInput(1, 0, true);
+  let hitThroughWall = false;
+  for (let i = 0; i < 200; i++) {
+    controller.update(0.02);
+    if (controller.getState().animState === 'bump_wall') hitThroughWall = true;
+  }
+  const f1Out = controller.getState();
+  const f1OutMapY = oy - f1Out.z;
+  assert.equal(hitThroughWall, false, 'D3 Floor 1 West through-corridor must be unobstructed');
+  assert.ok(f1OutMapY < 565.0, `expected player to exit South through D3 West corridor onto courtyard, got mapY=${f1OutMapY}`);
+
+  // 3. D3 West N-S through-corridor Floor 2: walk straight South from X=366.3, Y=586.5 up to South red railing
+  const floor2Y = 0.34 + 3.6 + 0.16;
+  controller.teleport(366.3 - ox, floor2Y, -(586.5 - oy), Math.PI);
+  controller.setCameraAngles(Math.PI, 0.24);
+  controller.setMoveInput(1, 0, true);
+  for (let i = 0; i < 200; i++) controller.update(0.02);
+  const f2SouthMapY = oy - controller.getState().z;
+  assert.ok(
+    f2SouthMapY < 568.5 && f2SouthMapY > 566.8,
+    `expected D3 Floor 2 West through-corridor to reach South red railing, got mapY=${f2SouthMapY}`,
+  );
+
+  // 4. D3 NW Floor 1: right-hand (North, Y=586.6) lane ascends to mid-landing (y ~ 2.645), then South+East return reaches Floor 2 (y ~ 4.10);
+  //    meanwhile left-hand (South, Y=584.5) under-stair canteen blocks clipping under the upper flight
+  controller.teleport(365.5 - ox, floor1Y, -(586.6 - oy), Math.PI / 2); // face West (-X)
+  controller.setCameraAngles(Math.PI / 2, 0.24);
+  controller.setMoveInput(1, 0, false);
+  for (let i = 0; i < 160; i++) controller.update(0.02);
+  const midLanding = controller.getState();
+  assert.ok(midLanding.y > 2.5, `expected D3 NW right-hand lane to climb to mid-landing (~2.645m), got y=${midLanding.y}`);
+
+  // Turn South onto upper return lane, then walk East (-PI/2) up to Floor 2
+  controller.setCameraAngles(Math.PI, 0.24);
+  for (let i = 0; i < 40; i++) controller.update(0.02);
+  controller.setCameraAngles(-Math.PI / 2, 0.24);
+  for (let i = 0; i < 160; i++) controller.update(0.02);
+  const climbedFloor2 = controller.getState();
+  assert.ok(climbedFloor2.y > 3.9, `expected switchback upper return to reach Floor 2 (~4.10m), got y=${climbedFloor2.y}`);
+
+  controller.teleport(365.5 - ox, floor1Y, -(584.5 - oy), Math.PI / 2); // face West (-X) into left-hand canteen
+  controller.setCameraAngles(Math.PI / 2, 0.24);
+  controller.setMoveInput(1, 0, false);
+  for (let i = 0; i < 65; i++) controller.update(0.02);
+  const stoppedCanteenX = controller.getState().x + ox;
+  assert.ok(
+    stoppedCanteenX > 363.6,
+    `expected Floor 1 left-side under-stair canteen to block walking under upper flight, got mapX=${stoppedCanteenX}`,
+  );
+
+  // 5. D3 South rear West-corridor East return railing (X=368.75, Y in [567.15, 568.95]) blocks walking East off Floor 2 slab
+  controller.teleport(366.8 - ox, floor2Y, -(568.0 - oy), -Math.PI / 2); // face East (+X)
+  controller.setCameraAngles(-Math.PI / 2, 0.24);
+  controller.setMoveInput(1, 0, false);
+  for (let i = 0; i < 65; i++) controller.update(0.02);
+  const stoppedEastReturnX = controller.getState().x + ox;
+  assert.ok(
+    stoppedEastReturnX < 368.75,
+    `expected D3 South rear East return red railing at X=368.75 to stop player, got mapX=${stoppedEastReturnX}`,
+  );
+
+  // 6. C-cluster buildings near C1 (C3, C4, C4b, C5, C10, C10b + 4 spine connectors) have D3/D5-style walkable floors & railings
+  for (const cName of ['C3', 'C4', 'C4b', 'C5', 'C10', 'C10b']) {
+    const hasFloor2 = buildingsLayer.navData.walkablePolys.some(
+      (p) => p.buildingName === cName && p.floorNum === 2,
+    );
+    assert.equal(hasFloor2, true, `expected D3/D5-style walkable Floor 2 corridor on ${cName}`);
+  }
+  const hasSpineConnectorRailing = buildingsLayer.navData.wallSegments.some((seg) => {
+    if (seg.kind !== 'railing') return false;
+    const mx = (seg.x1 + seg.x2) * 0.5 + ox;
+    const my = oy - (seg.z1 + seg.z2) * 0.5;
+    return mx >= 251 && mx <= 266 && my >= 664 && my <= 816;
+  });
+  assert.equal(hasSpineConnectorRailing, true, 'expected crimson-red corridor railings on C1-C10 vertical spine connectors');
 
   controller.dispose();
 });

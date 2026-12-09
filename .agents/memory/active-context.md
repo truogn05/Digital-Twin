@@ -2,12 +2,12 @@
 
 > **Đọc file này đầu tiên ở mọi phiên làm việc** (giữ ngắn < 80 dòng). Cập nhật sau mỗi lần hoàn thành sửa đổi bằng skill `context-sync`.
 
-- **Cập nhật lần cuối**: 2026-12-09 14:26 (+07:00)
+- **Cập nhật lần cuối**: 2026-12-09 18:24 (+07:00)
 - **Nhánh / Commit gần nhất trước phiên này**: `12cd823` (`2026-12-08`: *feat: hoàn thiện cầu thang đối xứng D3/D5, mở nút nối D3-5 và thêm khối WC*)
 
 ## 1. Lần cuối đã làm gì
-- Hoàn thiện kiến trúc 3D **tòa C7** (`buildC7ModernBuilding` & helpers trong `web/src/buildings.ts`) theo 3 ảnh thực tế: mở rỗng đường dốc & khoang hầm gửi xe B1 (`y = -3,0 m`) đi xuống được trong Street Mode (vạch phản quang vàng-đen chéo, trần ô cờ tối, vách kính tầng lửng, dầm chữ `2.2m`, 2 biển báo xanh, đèn trần & cột hầm, đục lỗ `ground`/`land` qua `basementCutouts` trong `scene.ts` & hỗ trợ `StreetWorld`/`StreetController`), dựng chi tiết cả **2 sân trong thụt hướng Tây** (bồn gạch vàng giật cấp 2 bên, lối đi xám dốc thoải, sảnh kính thông tầng + mái hiên + lưới cửa sổ 5 cột & tầng 9), và bổ sung **bồn gạch vàng bo đá xám + cây thấp + cọ cảnh quan** quanh chu vi C7. Kiểm chứng `13/13 PASS` (`buildings.test.ts` + `streetController.test.ts`) và `npm --prefix web run build` (`1,88s`).
-- Các thay đổi góc ĐN `D3-5`, tòa `C7`, bỏ nút UI và `Thư viện TQB` đang ở working tree (chưa commit).
+- Sửa 4 điểm phản hồi trên cụm giảng đường (`web/src/buildings.ts`): (1) kẹp toàn bộ căng tin tầng 1 & khung cổng cầu thang dưới mặt đáy sàn tầng 2 (`f1CeilingY`) để không chồi lên tầng 2; (2) gắn lan can gạch/xi măng đầu hồi cầu thang bám khít từ đáy sàn mỗi chiếu nghỉ (`mY - 0.18 .. mY + 1.04`), hết khe hở lơ lửng, và cắt dải tường ngang cắt qua ô thang ở cạnh Tây `D3`/`D5`; (3) bổ sung lan can đỏ quay góc phía Đông (`X = 368.75, Y = 567.15..568.95`) ở mặt sau hành lang Tây `D3`; (4) dựng cụm nhà C gần C1 (`C3`, `C4`, `C4b`, `C5`, `C10`, `C10b` và 4 khối nối trục Bắc–Nam) theo phong cách hành lang hở lan can đỏ của D3/D5. Kiểm chứng `15/15 PASS` (`buildings.test.ts` + `streetController.test.ts`) và `npm --prefix web run build` (`1,99s`).
+- Các thay đổi góc ĐN `D3-5`, `C7`, `Thư viện TQB`, cụm `D3/D5/D9` và cụm `C3–C10` đang ở working tree (chưa commit).
 
 ## 2. Trạng thái hiện tại của dự án
 - **Backend (`simulation.py`, `run.py`, `scripts/build_network.py`)**: 4 kịch bản (`normal`, `morning`, `noon`, `afternoon`), chuyển tiếp mượt 24s, điều tiết phát sinh xe TĐN, điều khiển đèn TĐN 3 chế độ (`fixed`, `adaptive`, `manual`), SUMO SL2015 sublane (`lateral-resolution="0.64"`), 30 ghế đá / 90 `dwellPoints`, `roadMarkings` (286 lines, 50 arrows — 0 mũi tên & 0 vạch dừng trong trường), `fences` (28), `gates` (7) trong `map.json`.

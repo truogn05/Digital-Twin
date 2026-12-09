@@ -503,3 +503,123 @@ test('Thư viện Tạ Quang Bửu renders North clock portico, blue cornice, da
 
   tqbLayer.dispose();
 });
+
+test('C-cluster near C1 (C3, C5, C10) renders D3/D5-style crimson railings and glass, and Floor 1 canteen/gate stays below Floor 2', () => {
+  const cClusterSample: Footprint[] = [
+    {
+      id: 'hust-c3',
+      name: 'C3',
+      isHust: true,
+      levels: 3,
+      height: 10.8,
+      archetype: 'hust_lecture_hall',
+      polygons: [
+        [
+          [239.5, 768.1],
+          [331.8, 768.6],
+          [331.8, 783.0],
+          [239.5, 782.6],
+          [239.5, 768.1],
+        ],
+      ],
+    },
+    {
+      id: 'hust-c5',
+      name: 'C5',
+      isHust: true,
+      levels: 3,
+      height: 10.8,
+      archetype: 'hust_lecture_hall',
+      polygons: [
+        [
+          [238.3, 680.6],
+          [343.8, 680.7],
+          [343.8, 695.0],
+          [238.3, 694.8],
+          [238.3, 680.6],
+        ],
+      ],
+    },
+    {
+      id: 'hust-c10',
+      name: 'C10',
+      isHust: true,
+      levels: 4,
+      height: 14.4,
+      archetype: 'hust_lecture_hall',
+      polygons: [
+        [
+          [253.1, 643.3],
+          [335.0, 643.3],
+          [335.1, 658.5],
+          [253.2, 666.3],
+          [253.1, 643.3],
+        ],
+      ],
+    },
+  ];
+
+  const cLayer = buildBuildingsLayer(cClusterSample, [290, 700]);
+  const hasRedRailing = cLayer.visualGroup.children.some(
+    (c): c is THREE.Mesh => c instanceof THREE.Mesh && (c.material as THREE.MeshStandardMaterial).color.getHex() === 0xb92b2b,
+  );
+  const hasGlass = cLayer.visualGroup.children.some(
+    (c): c is THREE.Mesh =>
+      c instanceof THREE.Mesh &&
+      (c.material as THREE.MeshStandardMaterial).transparent === true &&
+      (c.material as THREE.MeshStandardMaterial).color.getHex() === 0xdaf0fc,
+  );
+  assert.ok(hasRedRailing, 'Expected D3/D5-style crimson-red corridor railings on C3, C5, C10');
+  assert.ok(hasGlass, 'Expected bright translucent classroom glass windows on C3, C5, C10');
+  assert.ok(
+    cLayer.navData.walkablePolys.some((p) => p.buildingName === 'C3' && p.floorNum === 2),
+    'Expected walkable multi-floor corridor polygons on C3',
+  );
+  for (const child of cLayer.visualGroup.children) {
+    if (!(child instanceof THREE.Mesh)) continue;
+    const pos = child.geometry.getAttribute('position');
+    assert.ok(pos && pos.count > 0);
+    for (let i = 0; i < pos.count; i++) {
+      assert.ok(Number.isFinite(pos.getX(i)) && Number.isFinite(pos.getY(i)) && Number.isFinite(pos.getZ(i)));
+    }
+  }
+  cLayer.dispose();
+
+  // Verify Floor 1 canteen & overhead gate in a real-sized D3 stairwell stay strictly below Floor 2 slab (y <= 3.82m)
+  const realD3Like: Footprint = {
+    id: 'hust-d3-real-check',
+    name: 'D3',
+    isHust: true,
+    levels: 5,
+    height: 18,
+    archetype: 'hust_lecture_hall',
+    polygons: [
+      [
+        [356.8, 567.1],
+        [429.0, 568.5],
+        [429.1, 582.6],
+        [425.6, 586.4],
+        [412.2, 586.5],
+        [368.2, 585.4],
+        [356.9, 588.0],
+        [356.8, 567.1],
+      ],
+    ],
+  };
+  const d3Layer = buildBuildingsLayer([realD3Like], [400, 575]);
+  const darkFrameMesh = d3Layer.visualGroup.children.find(
+    (c): c is THREE.Mesh => c instanceof THREE.Mesh && (c.material as THREE.MeshStandardMaterial).color.getHex() === 0x414b59,
+  );
+  assert.ok(darkFrameMesh, 'Expected Floor 1 canteen/gate dark-frame mesh on D3 stairwell');
+  const dfPos = darkFrameMesh.geometry.getAttribute('position');
+  let maxDarkFrameY = -Infinity;
+  for (let i = 0; i < dfPos.count; i++) {
+    if (dfPos.getY(i) > maxDarkFrameY) maxDarkFrameY = dfPos.getY(i);
+  }
+  // Floor 2 slab starts at BASE_Y + 3.6 - 0.14 = 3.80m; no Floor 1 dark frame/gate vertex may protrude above 3.85m!
+  assert.ok(
+    maxDarkFrameY <= 3.85,
+    `Expected Floor 1 canteen/gate dark-frame to stay strictly below Floor 2 slab (<= 3.85m), got maxY=${maxDarkFrameY}`,
+  );
+  d3Layer.dispose();
+});

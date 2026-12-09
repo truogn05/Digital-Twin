@@ -90,15 +90,15 @@
     "semantic_hash": "fd702cdcc390fe1017ad04c534104daf"
   },
   "web/src/buildings.test.ts": {
-    "mtime": 1796801143.3747773,
-    "seen": 1796801216.6841507,
-    "ast_hash": "f4e5d4a98371d813f30797da03387b0c",
+    "mtime": 1796815465.3302846,
+    "seen": 1796815513.1713443,
+    "ast_hash": "6c963c977b3b2c3f4bd6ebcbe6119c12",
     "semantic_hash": ""
   },
   "web/src/buildings.ts": {
-    "mtime": 1796801056.6145806,
-    "seen": 1796801216.6841507,
-    "ast_hash": "f849b7676a93da857cad368583ef5353",
+    "mtime": 1796815434.0528686,
+    "seen": 1796815513.1713443,
+    "ast_hash": "d40b5908db924545206a748143492f38",
     "semantic_hash": ""
   },
   "web/src/camera.test.ts": {
@@ -210,21 +210,21 @@
     "semantic_hash": "453e159335b906ae03a003b3bb33d3aa"
   },
   ".agents/memory/active-context.md": {
-    "mtime": 1796715083.6531966,
-    "seen": 1796715111.262877,
-    "ast_hash": "c1beff158bef6f0daabc822212068f49",
+    "mtime": 1796802897.942116,
+    "seen": 1796815513.1713443,
+    "ast_hash": "65e278ad1ef0fcf82e54239d1d419e73",
     "semantic_hash": ""
   },
   ".agents/memory/changelog.md": {
-    "mtime": 1796801211.9281995,
-    "seen": 1796801216.6841507,
-    "ast_hash": "13c6f6af1c1a0bb4bfaff8b32002a540",
+    "mtime": 1796802897.8951013,
+    "seen": 1796815513.1713443,
+    "ast_hash": "e02bced87b2b3f7e7741a30f8e7f2f56",
     "semantic_hash": ""
   },
   ".agents/memory/codebase-map.md": {
-    "mtime": 1796715083.69188,
-    "seen": 1796715111.262877,
-    "ast_hash": "f970f67734620c76e6b941947408707f",
+    "mtime": 1796802897.9926674,
+    "seen": 1796815513.1713443,
+    "ast_hash": "4716ec0b5ccb276560b456b4479a46f5",
     "semantic_hash": ""
   },
   ".agents/memory/workflow.md": {
@@ -414,9 +414,9 @@
     "semantic_hash": ""
   },
   "web/src/streetController.test.ts": {
-    "mtime": 1796801168.712941,
-    "seen": 1796801216.6841507,
-    "ast_hash": "31bc985f3883e248310fe7b527206709",
+    "mtime": 1796815465.3880215,
+    "seen": 1796815513.1713443,
+    "ast_hash": "20a6871ff1c986debad7436e96e842f2",
     "semantic_hash": ""
   },
   "web/src/streetController.ts": {

@@ -15,6 +15,29 @@
 
 ---
 
+## [2026-12-09 18:24] Sửa chiều cao căng tin tầng 1, lan can gạch áp sát chiếu nghỉ, bịt góc lan can sau D3 & đồng bộ cụm nhà C (C3–C10) kiểu D3/D5
+- **Yêu cầu / Nguyên nhân**: Khắc phục 4 lỗi từ 5 ảnh chụp màn hình: (1) cổng/vách căng tin tầng 1 bị chồi lên mặt sàn tầng 2, (2) lan can xi măng ở mặt đầu hồi cầu thang bị lơ lửng không áp sát chiếu nghỉ + vạch ngang tường Tây D3/D5 cắt ngang ô thang, (3) thiếu đoạn lan can đỏ quay góc phía Đông ở mặt sau hành lang Tây D3, và (4) các tòa cụm C gần C1 (`C3`, `C4`, `C4b`, `C5`, `C10`, `C10b` + 4 dãy nối trục dọc) cần đồng bộ phong cách hành lang hở lan can đỏ giống D3/D5.
+- **Files & Vùng đã sửa**:
+  - `web/src/buildings.ts`:
+    - `addEnclosedSwitchbackStairwell`: kẹp toàn bộ căng tin tầng 1 & khung song sắt cổng thang xuống dưới mặt đáy sàn tầng 2 (`f1CeilingY = BASE_Y + floorH - 0.14`); tính `midYs[]` để gắn tường gạch/xi măng đầu hồi `+t` bám khít từ đáy sàn chiếu nghỉ (`mY - 0.18` đến `mY + 1.04`) không còn khe hở lơ lửng, kèm tường đặc từ `BASE_Y` lên đáy chiếu nghỉ 1.
+    - `addOuterFacadeByRole`: cắt bớt dải tường ngang ở cạnh Tây `D3`/`D5` trước vùng cầu thang hở (`Y <= 580.65` cho D3, `Y <= 534.65` cho D5).
+    - `buildDCorridorBuilding` (`isRealD3`): kéo lan can sau hành lang Tây tới góc `X = 368.75` và bổ sung đoạn lan can đỏ quay góc Đông `X = 368.75, Y ∈ [567.15, 568.95]` trên cả 5 tầng.
+    - `C_CORRIDOR_NAMES`, `isCClusterSpineConnector`, `classifyDEdgeRole`, `computeDClusterPlan`, `buildBuildingsLayer`: áp dụng `buildDCorridorBuilding` cho `C3`, `C4`, `C4b`, `C5`, `C10`, `C10b` và 4 khối nối trục Bắc–Nam (`X ∈ [251, 266], Y ∈ [664, 816]`).
+  - `web/src/buildings.test.ts` & `web/src/streetController.test.ts`: thêm unit test kiểm tra chiều cao cổng/căng tin tầng 1 (`maxY <= 3.85 m`), đoạn lan can quay góc sau D3 và hành lang/lan can cụm C3–C10 + trục nối.
+- **Kiểm chứng**: `node --experimental-strip-types --test web/src/buildings.test.ts web/src/streetController.test.ts` (`15/15 PASS`), `npm --prefix web run build` (`tsc --noEmit` + Vite `1,99s` PASS).
+- **Ảnh hưởng / Lưu ý cho phiên sau**: Nhấn `Ctrl + F5` tại `http://127.0.0.1:5173` để tải bundle mới. Thay đổi đang ở working tree (chưa commit).
+
+## [2026-12-09 14:54] Hành lang dọc phía Tây D3, thống nhất cầu thang HUST đi lên bên phải, căng tin tầng 1 dưới gầm cầu thang & đầu hồi hở lan can xi măng
+- **Yêu cầu / Nguyên nhân**: Sửa kiến trúc cụm nhà D theo 6 ảnh thực tế: mở hành lang dọc phía Tây D3 thông ra sân sau, thống nhất mọi cầu thang HUST đều đi lên từ bên phải, thêm căng tin nhỏ tầng 1 ở bên trái dưới gầm cầu thang, và để hở hai mặt đầu hồi cầu thang kèm lan can xi măng thay cho lan can song sắt đỏ ở 2 đầu hồi.
+- **Files & Vùng đã sửa**:
+  - `web/src/buildings.ts`:
+    - `computeDClusterPlan` (`D3`): tách lõi phòng học phía Tây thành `farWestCore` và `midCore`, mở hành lang dọc Bắc–Nam thông suốt qua 5 tầng tại `X ∈ [364.35, 368.25]`.
+    - `addEnclosedSwitchbackStairwell`: tự động tính `laneSign` theo tích vô hướng với véc-tơ bên phải `(-tz, tx)` để **tất cả 6 cầu thang HUST (`D3 x2`, `D5 x2`, `D9 x2`) đều đi lên từ làn bên phải**; mở hở các mặt đầu hồi cầu thang tầng 2–5 với lan can xi măng trắng cao `1,02 m` + viền đỏ mỏng trên đỉnh và ô cửa sổ chấn song tầng 1; thêm căng tin nhỏ tầng 1 bên trái dưới vế thang hồi (vách ngăn + cửa mở + biển xanh + bàn gỗ + tủ hấp bánh bao phát sáng + kệ đồ + khung song sắt trên đầu cửa thang + collider chặn lọt gầm).
+    - `addOuterFacadeByRole` & `buildDCorridorBuilding`: đổi các đầu hồi hành lang ngắn ở 2 đầu `D3` (Đông/Tây), `D5` (Tây) và `D9` sang lan can xi măng trắng; mở tầng 1 & lắp lan can đỏ tầng 2–5 + bậc thềm sau cho hành lang dọc Tây `D3`; thêm bậc thềm góc Tây Bắc + tay vịn & chữ khối vàng đồng `D3` trên tường cầu thang NW.
+  - `web/src/streetController.test.ts`: cập nhật kiểm tra làn đi lên bên phải của `D3 NW`, bổ sung unit test kiểm tra cả 6 cầu thang HUST đi lên từ bên phải, đi xuyên hành lang Tây `D3` tầng 1/2 và collider căng tin tầng 1.
+- **Kiểm chứng**: `node --experimental-strip-types --test web/src/buildings.test.ts web/src/streetController.test.ts` (`14/14 PASS`), `npm --prefix web run build` (`tsc --noEmit` + Vite `2,01s` PASS).
+- **Ảnh hưởng / Lưu ý cho phiên sau**: Nhấn `Ctrl + F5` tại `http://127.0.0.1:5173` để nạp bundle mới. Thay đổi đang ở working tree (chưa commit).
+
 ## [2026-12-09 14:26] Hoàn thiện hầm gửi xe C7 rỗng đi xuống được, 2 sân trong thụt hướng Tây & bồn cây vàng quanh C7
 - **Yêu cầu / Nguyên nhân**: Sửa mô hình 3D tòa C7 theo 3 ảnh thực tế: mở rỗng & làm rõ đường dốc xuống hầm gửi xe (có thể đi xuống trong Street Mode), dựng chi tiết cả 2 sân trong thụt hướng Tây, và làm nổi bật dải bồn gạch vàng có bo đá & cây thấp trang trí quanh C7.
 - **Files & Vùng đã sửa**:
