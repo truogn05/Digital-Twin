@@ -2,12 +2,12 @@
 
 > **Đọc file này đầu tiên ở mọi phiên làm việc** (giữ ngắn < 80 dòng). Cập nhật sau mỗi lần hoàn thành sửa đổi bằng skill `context-sync`.
 
-- **Cập nhật lần cuối**: 2026-12-09 18:36 (+07:00)
+- **Cập nhật lần cuối**: 2026-12-09 18:53 (+07:00)
 - **Nhánh / Commit gần nhất trước phiên này**: `12cd823` (`2026-12-08`: *feat: hoàn thiện cầu thang đối xứng D3/D5, mở nút nối D3-5 và thêm khối WC*)
 
 ## 1. Lần cuối đã làm gì
-- Nâng mép trên lan can gạch/xi măng ở đầu hồi `+t` cầu thang (`addEnclosedSwitchbackStairwell` trong `web/src/buildings.ts`, `L1088–1100`) từ `mY + 1.04` lên **ngang bằng cao độ mặt dầm sàn tầng liền kề (`BASE_Y + (mIdx + 1) * floorH + 0.16`)**, loại bỏ khe hở giữa tầng; đồng thời trước đó đã kẹp căng tin tầng 1 dưới đáy sàn tầng 2, bịt góc lan can sau Tây `D3` và áp dụng kiểu D3/D5 cho cụm `C3–C10`. Kiểm chứng `15/15 PASS` và `npm --prefix web run build` (`2,33s`).
-- Các thay đổi góc ĐN `D3-5`, `C7`, `Thư viện TQB`, cụm `D3/D5/D9` và cụm `C3–C10` đang ở working tree (chưa commit).
+- Dựng lại nhân vật Street Mode (`web/src/streetPlayerModel.ts`) gọn nhẹ (`~1,50 m`, liền khối bằng `LatheGeometry` + khớp cầu) trong **bộ đồng phục thể dục HUST** (áo đỏ viền trắng hông, chữ `HUST` ngực trái & `TRƯỜNG ĐẠI HỌC BÁCH KHOA HÀ NỘI` sau lưng, logo tay trái, quần xanh than sọc trắng + chữ `HUST` đùi trái); giảm `PLAYER_HEIGHT = 1.52`, `PLAYER_RADIUS = 0.24`, `JUMP_VELOCITY = 5.4` để nhảy không chạm trần (`web/src/streetWorld.ts`); thêm giữ **`Ctrl`** chạy nhanh (`8,6 m/s`, `web/src/streetController.ts`, `web/src/main.ts`); sửa `sampleSupport()` & `updateCamera()` để camera trên cầu thang không bị trần tầng 1 đè thấp nhìn từ dưới lên. Kiểm chứng `16/16 PASS` và `npm --prefix web run build` (`2,03s`).
+- Các thay đổi góc ĐN `D3-5`, `C7`, `Thư viện TQB`, cụm `D3/D5/D9`, cụm `C3–C10` và nhân vật Street Mode đang ở working tree (chưa commit).
 
 ## 2. Trạng thái hiện tại của dự án
 - **Backend (`simulation.py`, `run.py`, `scripts/build_network.py`)**: 4 kịch bản (`normal`, `morning`, `noon`, `afternoon`), chuyển tiếp mượt 24s, điều tiết phát sinh xe TĐN, điều khiển đèn TĐN 3 chế độ (`fixed`, `adaptive`, `manual`), SUMO SL2015 sublane (`lateral-resolution="0.64"`), 30 ghế đá / 90 `dwellPoints`, `roadMarkings` (286 lines, 50 arrows — 0 mũi tên & 0 vạch dừng trong trường), `fences` (28), `gates` (7) trong `map.json`.

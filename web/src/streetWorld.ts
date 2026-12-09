@@ -18,11 +18,11 @@ import {
 } from './streetscape.ts';
 import type { MapData, XY } from './types.ts';
 
-export const PLAYER_RADIUS = 0.28;
-export const PLAYER_HEIGHT = 1.72;
+export const PLAYER_RADIUS = 0.24;
+export const PLAYER_HEIGHT = 1.52;
 export const MAX_STEP_UP = 0.48;
 export const GRAVITY = -22.0;
-export const JUMP_VELOCITY = 7.4;
+export const JUMP_VELOCITY = 5.4;
 
 const BASE_GROUND_Y = 0.08;
 const GRID_CELL = 16;
@@ -443,7 +443,7 @@ export class StreetWorld {
         floorNum = wp.floorNum;
         buildingName = wp.buildingName;
       }
-      if (wp.ceilingY > feetY + 0.6 && wp.ceilingY < ceilingY && wp.surfaceY <= feetY + 0.8) {
+      if (wp.ceilingY > feetY + 0.6 && wp.ceilingY < ceilingY && wp.surfaceY <= feetY + 0.8 && wp.surfaceY >= feetY - 1.35) {
         ceilingY = wp.ceilingY;
       }
     }
@@ -465,6 +465,11 @@ export class StreetWorld {
         floorNum = ramp.floorNum;
         if (ramp.buildingName) buildingName = ramp.buildingName;
       }
+    }
+
+    // Above-ground stair shafts & outdoor steps have open headroom; keep basement ceilings for floorNum < 0
+    if (surfaceKind === 'stairs' && floorNum >= 0) {
+      ceilingY = Infinity;
     }
 
     if (bestY === -Infinity) {
@@ -759,6 +764,6 @@ export class StreetWorld {
       }
     }
 
-    return Math.max(0.85, desiredDist * minT - (minT < 1.0 ? 0.25 : 0));
+    return Math.max(0.95, desiredDist * minT - (minT < 1.0 ? 0.20 : 0));
   }
 }

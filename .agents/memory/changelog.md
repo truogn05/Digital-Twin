@@ -15,6 +15,16 @@
 
 ---
 
+## [2026-12-09 18:53] Thu nhỏ nhân vật Street Mode liền khối mặc đồng phục thể dục HUST, giữ Ctrl chạy nhanh & sửa camera cầu thang
+- **Yêu cầu / Nguyên nhân**: Nhân vật Street Mode trước đây hơi to, nhảy đụng trần tầng, thiếu chữ/đồng phục thể dục HUST, chưa có phím giữ `Ctrl` chạy nhanh hơn, và camera trên cầu thang bị kẹt trần tầng 1 đè thấp nhìn từ dưới lên khó xoay.
+- **Files & Vùng đã sửa**:
+  - `web/src/streetPlayerModel.ts`: dựng lại `StreetPlayerAvatar` gọn hơn (`~1,50 m`, `STAND_PELVIS_Y = 0.72`) và liền khối bằng `LatheGeometry` (thân trên, hông, ống tay/chân thuôn nối khớp cầu); bỏ ba lô che lưng; mặc **áo thể dục đỏ HUST** có viền trắng hông, chữ `HUST` ngực trái, chữ `HUST / TRƯỜNG ĐẠI HỌC BÁCH KHOA HÀ NỘI` sau lưng, huy hiệu tròn tay trái, và **quần thể dục xanh than** sọc trắng hai bên + chữ `HUST` đùi trái.
+  - `web/src/streetWorld.ts`: chỉnh `PLAYER_RADIUS = 0.24`, `PLAYER_HEIGHT = 1.52`, `JUMP_VELOCITY = 5.4` (độ cao nhảy `~0,66 m`, không đụng trần tầng); sửa `sampleSupport()` để `ceilingY` chỉ áp dụng đúng tầng đang đứng và bỏ giới hạn trần trên cầu thang nổi (`surfaceKind === 'stairs' && floorNum >= 0`).
+  - `web/src/streetController.ts` & `web/src/main.ts`: thêm `FAST_RUN_SPEED = 8.6` khi giữ `Ctrl` (chặn shortcut trình duyệt lúc đang điều khiển, cập nhật HUD `<kbd>Ctrl</kbd>/<kbd>F</kbd> Chạy nhanh`); sửa `updateCamera()` (`pivotY = y + 1.26`, `DEFAULT_CAMERA_DIST = 3.4`) để không đè camera xuống dưới vai trên cầu thang/hành lang.
+  - `web/src/streetController.test.ts`: cập nhật kiểm tra độ cao nhảy mới và thêm test nhảy tầng 1 không chạm trần, giữ `Ctrl` chạy nhanh và xoay pitch camera trên cầu thang.
+- **Kiểm chứng**: `node --experimental-strip-types --test web/src/buildings.test.ts web/src/streetController.test.ts` (`16/16 PASS`), `npm --prefix web run build` (`tsc --noEmit` + Vite `2,03s` PASS).
+- **Ảnh hưởng / Lưu ý cho phiên sau**: Nhấn `Ctrl + F5` tại `http://127.0.0.1:5173`. Thay đổi đang ở working tree (chưa commit).
+
 ## [2026-12-09 18:36] Nâng lan can gạch cầu thang bằng cao độ dầm tầng, bỏ khe hở giữa tầng
 - **Yêu cầu / Nguyên nhân**: Trên mặt đầu hồi `+t` cầu thang cụm nhà D, mép trên lan can xi măng/gạch ở chiếu nghỉ trước đó dừng ở `mY + 1.04`, tạo khe hở nhỏ ngay dưới dầm sàn tầng kế tiếp.
 - **Files & Vùng đã sửa**: `web/src/buildings.ts` (`addEnclosedSwitchbackStairwell`, `L1088–1100`): đặt `paraTop = BASE_Y + (mIdx + 1) * floorH + 0.16` để tường lan can đầu hồi bám từ đáy chiếu nghỉ (`mY - 0.18`) lên ngang bằng mặt dầm sàn tầng liền kề, viền đỏ đặt tại `paraTop + 0.032`.

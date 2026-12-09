@@ -70,7 +70,10 @@ test('WASD moves relative to cameraYaw and Space executes full jump -> airborne 
     if (s.animState === 'land') sawLand = true;
   }
   const landed = controller.getState();
-  assert.ok(peakY > start.y + 0.9, `expected jump peak > ${start.y + 0.9}, got ${peakY}`);
+  assert.ok(
+    peakY > start.y + 0.55 && peakY < start.y + 0.85,
+    `expected realistic jump peak in (0.55..0.85m), got ${peakY - start.y}`,
+  );
   assert.equal(sawAirborne, true, 'expected airborne anim state');
   assert.equal(sawLand, true, 'expected land anim state on touch down');
   assert.equal(landed.onGround, true);
@@ -652,6 +655,65 @@ test('D3 has open West N-S through-corridor, unified right-hand stairs on all HU
     return mx >= 251 && mx <= 266 && my >= 664 && my <= 816;
   });
   assert.equal(hasSpineConnectorRailing, true, 'expected crimson-red corridor railings on C1-C10 vertical spine connectors');
+
+  controller.dispose();
+});
+
+test('Compact avatar stays below Floor 1 ceiling when jumping, Ctrl sprints faster, and staircase camera pitch responds cleanly', () => {
+  const [ox, oy] = mapData.origin;
+  const { camera, controller } = makeController();
+
+  // 1. Jumping on D3 Floor 1 corridor (y=1.19m, ceiling=3.80m) stays strictly below ceiling
+  const floor1Y = 0.34 + 0.85;
+  controller.teleport(388.0 - ox, floor1Y, -(581.7 - oy), 0);
+  controller.pressJump();
+  let maxHeadY = 0;
+  for (let i = 0; i < 60; i++) {
+    controller.update(0.02);
+    const headY = controller.getState().y + 1.52;
+    if (headY > maxHeadY) maxHeadY = headY;
+  }
+  assert.ok(maxHeadY < 3.55, `expected jumping avatar crown to stay well below 3.80m Floor 1 ceiling, got ${maxHeadY}`);
+
+  // 2. Hold-Ctrl fast sprint moves faster than standard RUN_SPEED (6.2 m/s -> >7.5 m/s) and emits running HUD + run anim
+  const spawn = computeTdnLeftSpawn(mapData);
+  controller.teleport(spawn.x, spawn.y, spawn.z, Math.PI / 2);
+  controller.setCameraAngles(Math.PI / 2, 0.24);
+  controller.setMoveInput(1, 0, false, true);
+  for (let i = 0; i < 30; i++) controller.update(0.02); // 0.6s
+  const sprinted = controller.getState();
+  const distMoved = Math.hypot(sprinted.x - spawn.x, sprinted.z - spawn.z);
+  assert.ok(distMoved > 4.6, `expected Ctrl fast sprint (~8.6 m/s) to move > 4.6m in 0.6s, moved ${distMoved}`);
+  assert.equal(sprinted.animState, 'run');
+  assert.equal(controller.getHudState().running, true);
+
+  // 3. On D3 Floor 1->2 switchback stairs (~2.65m), camera stays above shoulder pivot and responds to pitch changes
+  controller.setMoveInput(0, 0, false, false);
+  controller.teleport(361.7 - ox, 2.65, -(586.6 - oy), Math.PI / 2);
+  controller.setCameraAngles(-Math.PI / 2, 0.35, 3.0);
+  for (let i = 0; i < 60; i++) controller.update(0.02);
+  const stStair = controller.getState();
+  const pivotY = stStair.y + 1.26;
+  assert.ok(
+    camera.position.y > pivotY + 0.15,
+    `expected staircase camera (pitch 0.35) to sit above shoulder pivot (${pivotY}), got camY=${camera.position.y}`,
+  );
+  const camYMidPitch = camera.position.y;
+
+  // Pitching higher moves camera higher; pitching lower moves camera lower
+  controller.setCameraAngles(-Math.PI / 2, 0.72, 3.0);
+  for (let i = 0; i < 60; i++) controller.update(0.02);
+  assert.ok(
+    camera.position.y > camYMidPitch + 0.3,
+    `expected higher cameraPitch (0.72) to raise staircase camera above ${camYMidPitch}, got ${camera.position.y}`,
+  );
+
+  controller.setCameraAngles(-Math.PI / 2, -0.15, 3.0);
+  for (let i = 0; i < 60; i++) controller.update(0.02);
+  assert.ok(
+    camera.position.y < camYMidPitch - 0.2,
+    `expected lower cameraPitch (-0.15) to lower staircase camera below ${camYMidPitch}, got ${camera.position.y}`,
+  );
 
   controller.dispose();
 });

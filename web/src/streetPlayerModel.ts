@@ -22,14 +22,28 @@ export interface PlayerAnimInput {
   bumpDirLocalX: number;  // local X recoil direction (-1 left .. +1 right)
 }
 
-const STAND_PELVIS_Y = 0.84;
+const STAND_PELVIS_Y = 0.72;
 
 function damp(current: number, target: number, lambda: number, dt: number): number {
   return THREE.MathUtils.lerp(current, target, 1 - Math.exp(-lambda * dt));
 }
 
+function makeProfileGeometry(
+  profile: [number, number][],
+  radialSegments = 16,
+  scaleZ = 1.0,
+): THREE.BufferGeometry {
+  const pts = profile.map(([r, y]) => new THREE.Vector2(r, y));
+  const geom = new THREE.LatheGeometry(pts, radialSegments);
+  if (scaleZ !== 1.0) geom.scale(1, 1, scaleZ);
+  geom.computeVertexNormals();
+  return geom;
+}
+
 /**
- * Hierarchical articulated 3D student avatar in iconic HUST red for Street Exploration Mode.
+ * Compact (~1.50m), seamless 3D student avatar wearing the iconic HUST P.E. uniform:
+ * red HUST track jacket with white side piping & back/chest "HUST" print, circular HUST
+ * emblem on left sleeve, and navy gym track pants with crisp white outer stripes.
  * Local convention: feet at y = 0, forward = -Z, right = +X.
  */
 export class StreetPlayerAvatar {
@@ -49,6 +63,7 @@ export class StreetPlayerAvatar {
 
   private readonly geometries: THREE.BufferGeometry[] = [];
   private readonly materials: THREE.Material[] = [];
+  private readonly textures: THREE.Texture[] = [];
 
   private phase = 0;
   private idleTime = 0;
@@ -56,109 +71,350 @@ export class StreetPlayerAvatar {
   constructor() {
     this.group.name = 'street-player-avatar';
 
-    const redJacketMat = this.trackMat(new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.52, metalness: 0.04 }));
-    const redAccentMat = this.trackMat(new THREE.MeshStandardMaterial({ color: 0x991b1b, roughness: 0.55 }));
-    const whiteTrimMat = this.trackMat(new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.45 }));
-    const pantsMat = this.trackMat(new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.72 }));
-    const skinMat = this.trackMat(new THREE.MeshStandardMaterial({ color: 0xf1c29b, roughness: 0.65 }));
-    const hairMat = this.trackMat(new THREE.MeshStandardMaterial({ color: 0x1a1c22, roughness: 0.82 }));
-    const bagMat = this.trackMat(new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.78 }));
-    const shoeMat = this.trackMat(new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.55 }));
+    const redJacketMat = this.trackMat(
+      new THREE.MeshStandardMaterial({ color: 0xc81e24, roughness: 0.54, metalness: 0.03 }),
+    );
+    const redCollarMat = this.trackMat(
+      new THREE.MeshStandardMaterial({ color: 0x991b1b, roughness: 0.58 }),
+    );
+    const zipMat = this.trackMat(
+      new THREE.MeshStandardMaterial({ color: 0x7f1d1d, roughness: 0.45 }),
+    );
+    const whiteTrimMat = this.trackMat(
+      new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.42 }),
+    );
+    const navyPantsMat = this.trackMat(
+      new THREE.MeshStandardMaterial({ color: 0x13223b, roughness: 0.72 }),
+    );
+    const skinMat = this.trackMat(
+      new THREE.MeshStandardMaterial({ color: 0xf1c29b, roughness: 0.64 }),
+    );
+    const hairMat = this.trackMat(
+      new THREE.MeshStandardMaterial({ color: 0x1a1c22, roughness: 0.82 }),
+    );
+    const shoeMat = this.trackMat(
+      new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.55 }),
+    );
     const shadowMat = this.trackMat(
-      new THREE.MeshBasicMaterial({ color: 0x0f172a, transparent: true, opacity: 0.28, depthWrite: false }),
+      new THREE.MeshBasicMaterial({ color: 0x0f172a, transparent: true, opacity: 0.26, depthWrite: false }),
     );
 
-    // Ground contact drop shadow
-    const shadowGeom = this.trackGeom(new THREE.CircleGeometry(0.32, 18));
+    // Compact ground contact drop shadow
+    const shadowGeom = this.trackGeom(new THREE.CircleGeometry(0.24, 18));
     shadowGeom.rotateX(-Math.PI / 2);
     this.shadowDisc = new THREE.Mesh(shadowGeom, shadowMat);
-    this.shadowDisc.position.y = 0.025;
+    this.shadowDisc.position.y = 0.022;
     this.group.add(this.shadowDisc);
 
-    // Pelvis root
+    // Seamless sculpted pelvis bridging waist & hip sockets
     this.pelvis.position.set(0, STAND_PELVIS_Y, 0);
     this.group.add(this.pelvis);
 
-    const hipMesh = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(0.32, 0.14, 0.20)), pantsMat);
-    this.pelvis.add(hipMesh);
+    const hipGeom = this.trackGeom(
+      makeProfileGeometry(
+        [
+          [0.0, -0.07],
+          [0.095, -0.055],
+          [0.125, -0.01],
+          [0.122, 0.04],
+          [0.106, 0.075],
+          [0.0, 0.08],
+        ],
+        16,
+        0.72,
+      ),
+    );
+    this.pelvis.add(new THREE.Mesh(hipGeom, navyPantsMat));
 
-    // Torso (red HUST jacket + subtle white chest band + dark student backpack)
-    this.torso.position.set(0, 0.06, 0);
+    // Seamless sculpted torso (red HUST P.E. track jacket + white side piping + chest/back prints)
+    this.torso.position.set(0, 0.04, 0);
     this.pelvis.add(this.torso);
 
-    const chest = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(0.38, 0.46, 0.22)), redJacketMat);
-    chest.position.set(0, 0.25, 0);
-    const chestStripe = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(0.39, 0.055, 0.228)), whiteTrimMat);
-    chestStripe.position.set(0, 0.34, 0);
-    const collar = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.085, 0.11, 0.07, 12)), redAccentMat);
-    collar.position.set(0, 0.50, 0);
-    const backpack = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(0.28, 0.36, 0.13)), bagMat);
-    backpack.position.set(0, 0.26, 0.165);
-    const bagPocket = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(0.22, 0.14, 0.04)), redAccentMat);
-    bagPocket.position.set(0, 0.17, 0.235);
-    this.torso.add(chest, chestStripe, collar, backpack, bagPocket);
+    const torsoGeom = this.trackGeom(
+      makeProfileGeometry(
+        [
+          [0.0, 0.0],
+          [0.112, 0.015],
+          [0.118, 0.12],
+          [0.136, 0.25],
+          [0.148, 0.345],
+          [0.126, 0.395],
+          [0.068, 0.415],
+          [0.0, 0.425],
+        ],
+        18,
+        0.68,
+      ),
+    );
+    this.torso.add(new THREE.Mesh(torsoGeom, redJacketMat));
 
-    // Head + hair + neck
-    this.head.position.set(0, 0.53, 0);
+    // Stand-up red collar + subtle front zip seam
+    const collarGeom = this.trackGeom(
+      makeProfileGeometry(
+        [
+          [0.062, 0.405],
+          [0.056, 0.45],
+          [0.046, 0.452],
+          [0.0, 0.445],
+        ],
+        14,
+        0.92,
+      ),
+    );
+    this.torso.add(new THREE.Mesh(collarGeom, redCollarMat));
+
+    const zipSeam = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(0.012, 0.39, 0.012)), zipMat);
+    zipSeam.position.set(0, 0.215, -0.096);
+    this.torso.add(zipSeam);
+
+    // Crisp white side piping strips on left & right jacket flanks
+    for (const side of [-1, 1]) {
+      const piping = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(0.014, 0.34, 0.016)), whiteTrimMat);
+      piping.position.set(side * 0.126, 0.19, -0.01);
+      piping.rotation.z = -side * 0.095;
+      this.torso.add(piping);
+    }
+
+    // Back print ("HUST / TRƯỜNG ĐẠI HỌC BÁCH KHOA HÀ NỘI") & Front left chest ("HUST")
+    const backDecalMat = this.createUniformDecalMat(
+      '#c81e24',
+      [
+        { text: 'HUST', y: 0.34, font: '800 96px "Segoe UI", sans-serif' },
+        { text: 'TRƯỜNG ĐẠI HỌC BÁCH KHOA HÀ NỘI', y: 0.62, font: '700 22px "Segoe UI", sans-serif' },
+        { text: 'HANOI UNIVERSITY OF SCIENCE AND TECHNOLOGY', y: 0.78, font: '600 14px "Segoe UI", sans-serif' },
+      ],
+      0xc81e24,
+    );
+    const backDecal = new THREE.Mesh(this.trackGeom(new THREE.PlaneGeometry(0.21, 0.14)), backDecalMat);
+    backDecal.position.set(0, 0.285, 0.098);
+    this.torso.add(backDecal);
+
+    const chestDecalMat = this.createUniformDecalMat(
+      '#c81e24',
+      [{ text: 'HUST', y: 0.52, font: '800 84px "Segoe UI", sans-serif' }],
+      0xc81e24,
+    );
+    const chestDecal = new THREE.Mesh(this.trackGeom(new THREE.PlaneGeometry(0.072, 0.032)), chestDecalMat);
+    chestDecal.position.set(-0.056, 0.305, -0.098);
+    chestDecal.rotation.y = Math.PI;
+    this.torso.add(chestDecal);
+
+    // Head + smooth neck + hair cap (total crown height ~1.48-1.50m)
+    this.head.position.set(0, 0.43, 0);
     this.torso.add(this.head);
 
-    const neck = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.055, 0.062, 0.07, 10)), skinMat);
-    neck.position.set(0, 0.03, 0);
-    const cranium = new THREE.Mesh(this.trackGeom(new THREE.SphereGeometry(0.125, 14, 12)), skinMat);
-    cranium.position.set(0, 0.16, 0);
-    cranium.scale.set(0.95, 1.04, 0.98);
+    const neck = new THREE.Mesh(
+      this.trackGeom(new THREE.CylinderGeometry(0.044, 0.052, 0.075, 12)),
+      skinMat,
+    );
+    neck.position.set(0, 0.025, 0);
+    const cranium = new THREE.Mesh(this.trackGeom(new THREE.SphereGeometry(0.102, 16, 12)), skinMat);
+    cranium.position.set(0, 0.142, 0);
+    cranium.scale.set(0.94, 1.05, 0.98);
     const hairCap = new THREE.Mesh(
-      this.trackGeom(new THREE.SphereGeometry(0.131, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.58)),
+      this.trackGeom(new THREE.SphereGeometry(0.108, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.60)),
       hairMat,
     );
-    hairCap.position.set(0, 0.175, 0.015);
+    hairCap.position.set(0, 0.155, 0.012);
     hairCap.rotation.x = 0.22;
     this.head.add(neck, cranium, hairCap);
 
-    // Helper to build articulated arms (shoulder -> upper sleeve -> elbow -> forearm + hand)
-    const buildArm = (armGroup: THREE.Group, forearmGroup: THREE.Group, xOffset: number) => {
-      armGroup.position.set(xOffset, 0.43, 0);
+    // Circular HUST crest badge material for left sleeve
+    const sleeveCrestMat = this.createCrestDecalMat();
+
+    // Seamless articulated arms (shoulder cap -> tapered upper sleeve -> elbow -> forearm + white cuff + hand)
+    const buildArm = (armGroup: THREE.Group, forearmGroup: THREE.Group, xOffset: number, isLeft: boolean) => {
+      armGroup.position.set(xOffset, 0.365, 0);
       this.torso.add(armGroup);
 
-      const shoulderCap = new THREE.Mesh(this.trackGeom(new THREE.SphereGeometry(0.068, 10, 8)), redJacketMat);
-      const upper = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.056, 0.050, 0.27, 10)), redJacketMat);
-      upper.position.set(0, -0.135, 0);
-      armGroup.add(shoulderCap, upper);
+      const shoulderCap = new THREE.Mesh(this.trackGeom(new THREE.SphereGeometry(0.052, 12, 10)), redJacketMat);
+      const upperGeom = this.trackGeom(
+        makeProfileGeometry(
+          [
+            [0.0, -0.225],
+            [0.041, -0.215],
+            [0.044, -0.10],
+            [0.050, 0.0],
+            [0.0, 0.02],
+          ],
+          12,
+        ),
+      );
+      const upper = new THREE.Mesh(upperGeom, redJacketMat);
+      const elbowCap = new THREE.Mesh(this.trackGeom(new THREE.SphereGeometry(0.040, 10, 8)), redJacketMat);
+      elbowCap.position.set(0, -0.215, 0);
+      armGroup.add(shoulderCap, upper, elbowCap);
 
-      forearmGroup.position.set(0, -0.27, 0);
+      if (isLeft) {
+        const crest = new THREE.Mesh(this.trackGeom(new THREE.CircleGeometry(0.026, 16)), sleeveCrestMat);
+        crest.position.set(-0.047, -0.095, 0);
+        crest.rotation.y = -Math.PI * 0.5;
+        armGroup.add(crest);
+      }
+
+      forearmGroup.position.set(0, -0.215, 0);
       armGroup.add(forearmGroup);
 
-      const lower = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.048, 0.040, 0.25, 10)), redJacketMat);
-      lower.position.set(0, -0.125, 0);
-      const hand = new THREE.Mesh(this.trackGeom(new THREE.SphereGeometry(0.044, 8, 8)), skinMat);
-      hand.position.set(0, -0.265, 0);
-      forearmGroup.add(lower, hand);
+      const lowerGeom = this.trackGeom(
+        makeProfileGeometry(
+          [
+            [0.0, -0.195],
+            [0.032, -0.185],
+            [0.036, -0.09],
+            [0.040, 0.0],
+            [0.0, 0.015],
+          ],
+          12,
+        ),
+      );
+      const lower = new THREE.Mesh(lowerGeom, redJacketMat);
+      const cuff = new THREE.Mesh(
+        this.trackGeom(new THREE.CylinderGeometry(0.034, 0.032, 0.022, 12)),
+        whiteTrimMat,
+      );
+      cuff.position.set(0, -0.18, 0);
+      const hand = new THREE.Mesh(this.trackGeom(new THREE.SphereGeometry(0.034, 10, 8)), skinMat);
+      hand.position.set(0, -0.215, 0);
+      forearmGroup.add(lower, cuff, hand);
     };
-    buildArm(this.leftArm, this.leftForearm, -0.235);
-    buildArm(this.rightArm, this.rightForearm, 0.235);
+    buildArm(this.leftArm, this.leftForearm, -0.158, true);
+    buildArm(this.rightArm, this.rightForearm, 0.158, false);
 
-    // Helper to build articulated legs (hip -> thigh -> knee -> shin + sneaker)
-    const buildLeg = (legGroup: THREE.Group, shinGroup: THREE.Group, xOffset: number) => {
+    // Seamless articulated legs (navy HUST gym track pants + white outer stripes + left-thigh HUST mark)
+    const pantsLogoMat = this.createUniformDecalMat(
+      '#13223b',
+      [{ text: 'HUST', y: 0.52, font: '800 84px "Segoe UI", sans-serif' }],
+      0x13223b,
+    );
+
+    const buildLeg = (legGroup: THREE.Group, shinGroup: THREE.Group, xOffset: number, isLeft: boolean) => {
+      const sideSign = isLeft ? -1 : 1;
       legGroup.position.set(xOffset, -0.02, 0);
       this.pelvis.add(legGroup);
 
-      const thigh = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.072, 0.060, 0.40, 10)), pantsMat);
-      thigh.position.set(0, -0.20, 0);
-      legGroup.add(thigh);
+      const hipSocket = new THREE.Mesh(this.trackGeom(new THREE.SphereGeometry(0.056, 12, 10)), navyPantsMat);
+      const thighGeom = this.trackGeom(
+        makeProfileGeometry(
+          [
+            [0.0, -0.335],
+            [0.046, -0.325],
+            [0.052, -0.16],
+            [0.058, 0.0],
+            [0.0, 0.02],
+          ],
+          12,
+        ),
+      );
+      const thigh = new THREE.Mesh(thighGeom, navyPantsMat);
+      const kneeCap = new THREE.Mesh(this.trackGeom(new THREE.SphereGeometry(0.045, 10, 8)), navyPantsMat);
+      kneeCap.position.set(0, -0.325, 0);
+      const thighStripe = new THREE.Mesh(
+        this.trackGeom(new THREE.BoxGeometry(0.014, 0.31, 0.022)),
+        whiteTrimMat,
+      );
+      thighStripe.position.set(sideSign * 0.050, -0.165, 0);
+      legGroup.add(hipSocket, thigh, kneeCap, thighStripe);
 
-      shinGroup.position.set(0, -0.40, 0);
+      if (isLeft) {
+        const legMark = new THREE.Mesh(this.trackGeom(new THREE.PlaneGeometry(0.046, 0.022)), pantsLogoMat);
+        legMark.position.set(0, -0.11, -0.056);
+        legMark.rotation.y = Math.PI;
+        legGroup.add(legMark);
+      }
+
+      shinGroup.position.set(0, -0.325, 0);
       legGroup.add(shinGroup);
 
-      const shin = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.056, 0.046, 0.37, 10)), pantsMat);
-      shin.position.set(0, -0.185, 0);
-      const shoe = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(0.105, 0.075, 0.21)), shoeMat);
-      shoe.position.set(0, -0.385, -0.04);
-      const shoeAccent = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(0.11, 0.028, 0.14)), redJacketMat);
-      shoeAccent.position.set(0, -0.37, -0.02);
-      shinGroup.add(shin, shoe, shoeAccent);
+      const shinGeom = this.trackGeom(
+        makeProfileGeometry(
+          [
+            [0.0, -0.315],
+            [0.036, -0.305],
+            [0.040, -0.15],
+            [0.045, 0.0],
+            [0.0, 0.015],
+          ],
+          12,
+        ),
+      );
+      const shin = new THREE.Mesh(shinGeom, navyPantsMat);
+      const shinStripe = new THREE.Mesh(
+        this.trackGeom(new THREE.BoxGeometry(0.014, 0.295, 0.020)),
+        whiteTrimMat,
+      );
+      shinStripe.position.set(sideSign * 0.041, -0.155, 0);
+      const shoe = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(0.084, 0.058, 0.172)), shoeMat);
+      shoe.position.set(0, -0.345, -0.032);
+      const shoeAccent = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(0.088, 0.022, 0.125)), redJacketMat);
+      shoeAccent.position.set(0, -0.332, -0.016);
+      shinGroup.add(shin, shinStripe, shoe, shoeAccent);
     };
-    buildLeg(this.leftLeg, this.leftShin, -0.10);
-    buildLeg(this.rightLeg, this.rightShin, 0.10);
+    buildLeg(this.leftLeg, this.leftShin, -0.072, true);
+    buildLeg(this.rightLeg, this.rightShin, 0.072, false);
+  }
+
+  private createUniformDecalMat(
+    bgHex: string,
+    lines: { text: string; y: number; font: string }[],
+    fallbackHex: number,
+  ): THREE.MeshStandardMaterial {
+    if (typeof document === 'undefined') {
+      return this.trackMat(new THREE.MeshStandardMaterial({ color: fallbackHex, roughness: 0.55 }));
+    }
+    const canvas = document.createElement('canvas');
+    canvas.width = 512;
+    canvas.height = 256;
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+      ctx.fillStyle = bgHex;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = '#ffffff';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      for (const line of lines) {
+        ctx.font = line.font;
+        ctx.fillText(line.text, canvas.width * 0.5, canvas.height * line.y, canvas.width - 28);
+      }
+    }
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    this.textures.push(tex);
+    return this.trackMat(new THREE.MeshStandardMaterial({ map: tex, roughness: 0.52 }));
+  }
+
+  private createCrestDecalMat(): THREE.MeshStandardMaterial {
+    if (typeof document === 'undefined') {
+      return this.trackMat(new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.45 }));
+    }
+    const canvas = document.createElement('canvas');
+    canvas.width = 128;
+    canvas.height = 128;
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+      ctx.fillStyle = '#c81e24';
+      ctx.beginPath();
+      ctx.arc(64, 64, 60, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 8;
+      ctx.beginPath();
+      ctx.arc(64, 64, 52, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(46, 36, 36, 42);
+      ctx.fillStyle = '#c81e24';
+      ctx.font = '700 18px "Segoe UI", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('BK', 64, 58);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '700 15px "Segoe UI", sans-serif';
+      ctx.fillText('1956', 64, 96);
+    }
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    this.textures.push(tex);
+    return this.trackMat(new THREE.MeshStandardMaterial({ map: tex, roughness: 0.45 }));
   }
 
   private trackGeom<T extends THREE.BufferGeometry>(g: T): T {
@@ -180,10 +436,10 @@ export class StreetPlayerAvatar {
 
     // Update contact shadow position & fade based on jump height above floor
     const airH = Math.max(0, input.airHeight);
-    this.shadowDisc.position.y = -airH + 0.025;
+    this.shadowDisc.position.y = -airH + 0.022;
     const shadowScale = Math.max(0.45, 1 - airH * 0.32);
     this.shadowDisc.scale.set(shadowScale, shadowScale, 1);
-    (this.shadowDisc.material as THREE.MeshBasicMaterial).opacity = Math.max(0.08, 0.28 - airH * 0.12);
+    (this.shadowDisc.material as THREE.MeshBasicMaterial).opacity = Math.max(0.08, 0.26 - airH * 0.12);
 
     // Target joint values
     let pelvisY = STAND_PELVIS_Y;
@@ -210,7 +466,7 @@ export class StreetPlayerAvatar {
     switch (input.state) {
       case 'idle': {
         const breath = Math.sin(this.idleTime * 2.4);
-        pelvisY = STAND_PELVIS_Y + breath * 0.012;
+        pelvisY = STAND_PELVIS_Y + breath * 0.010;
         torsoPitch = breath * 0.015;
         lArmX = Math.sin(this.idleTime * 1.4) * 0.04;
         rArmX = -Math.sin(this.idleTime * 1.4) * 0.04;
@@ -221,14 +477,14 @@ export class StreetPlayerAvatar {
       case 'walk':
       case 'run': {
         const isRun = input.state === 'run';
-        const freq = isRun ? 11.2 : Math.max(6.2, input.speed * 2.5);
+        const freq = isRun ? 11.8 : Math.max(6.2, input.speed * 2.5);
         this.phase += safeDt * freq;
         const s = Math.sin(this.phase);
         const c = Math.cos(this.phase);
-        const amp = isRun ? 0.85 : Math.min(0.62, 0.28 + input.speed * 0.10);
+        const amp = isRun ? 0.88 : Math.min(0.62, 0.28 + input.speed * 0.10);
 
-        pelvisY = STAND_PELVIS_Y + Math.abs(c) * (isRun ? 0.065 : 0.038) - (isRun ? 0.03 : 0.01);
-        torsoPitch = isRun ? -0.22 : -0.07;
+        pelvisY = STAND_PELVIS_Y + Math.abs(c) * (isRun ? 0.055 : 0.032) - (isRun ? 0.025 : 0.008);
+        torsoPitch = isRun ? -0.24 : -0.07;
         torsoYaw = -s * (isRun ? 0.14 : 0.07);
         headPitch = -torsoPitch * 0.65;
 
@@ -250,7 +506,7 @@ export class StreetPlayerAvatar {
         this.phase += safeDt * Math.max(7.2, input.speed * 3.1);
         const s = Math.sin(this.phase);
         const c = Math.cos(this.phase);
-        pelvisY = STAND_PELVIS_Y + Math.abs(c) * 0.045 - 0.03;
+        pelvisY = STAND_PELVIS_Y + Math.abs(c) * 0.040 - 0.025;
         torsoPitch = -0.18;
         headPitch = 0.12;
 
@@ -270,7 +526,7 @@ export class StreetPlayerAvatar {
       case 'jump_up':
       case 'airborne': {
         const up = input.state === 'jump_up';
-        pelvisY = STAND_PELVIS_Y + (up ? 0.06 : 0.02);
+        pelvisY = STAND_PELVIS_Y + (up ? 0.05 : 0.02);
         torsoPitch = up ? -0.12 : -0.06;
         lLegX = up ? 0.52 : 0.32;
         rLegX = up ? -0.24 : 0.16;
@@ -286,7 +542,7 @@ export class StreetPlayerAvatar {
       }
 
       case 'land': {
-        pelvisY = STAND_PELVIS_Y - 0.13;
+        pelvisY = STAND_PELVIS_Y - 0.11;
         torsoPitch = -0.22;
         lLegX = 0.36;
         rLegX = 0.36;
@@ -305,7 +561,7 @@ export class StreetPlayerAvatar {
       case 'sit_step': {
         const isBench = input.state === 'sit_bench';
         const breath = Math.sin(this.idleTime * 2.0);
-        pelvisY = Math.max(0.32, input.seatOffsetY) + breath * 0.008;
+        pelvisY = Math.max(0.28, input.seatOffsetY) + breath * 0.008;
         torsoPitch = isBench ? 0.12 : -0.10;
         headPitch = isBench ? -0.06 : 0.05;
         headYaw = Math.sin(this.idleTime * 0.55) * 0.14;
@@ -326,10 +582,9 @@ export class StreetPlayerAvatar {
 
       case 'bump_wall': {
         const p = Math.sin(Math.min(1, input.bumpProgress) * Math.PI);
-        pelvisY = STAND_PELVIS_Y - 0.04 * p;
-        torsoPitch = 0.20 * p; // slight recoil backward
+        pelvisY = STAND_PELVIS_Y - 0.035 * p;
+        torsoPitch = 0.20 * p;
         headYaw = 0.22 * Math.sin(input.bumpProgress * Math.PI * 2);
-        // Both hands brace forward against the wall
         lArmX = 1.15 * p;
         rArmX = 1.15 * p;
         lArmZ = 0.18 * p;
@@ -346,7 +601,7 @@ export class StreetPlayerAvatar {
       case 'bump_agent': {
         const p = Math.sin(Math.min(1, input.bumpProgress) * Math.PI);
         const dir = input.bumpDirLocalX >= 0 ? 1 : -1;
-        pelvisY = STAND_PELVIS_Y - 0.07 * p;
+        pelvisY = STAND_PELVIS_Y - 0.06 * p;
         torsoPitch = 0.26 * p;
         torsoRoll = -dir * 0.24 * p;
         torsoYaw = dir * 0.30 * p;
@@ -390,5 +645,6 @@ export class StreetPlayerAvatar {
     this.group.removeFromParent();
     for (const g of this.geometries) g.dispose();
     for (const m of this.materials) m.dispose();
+    for (const t of this.textures) t.dispose();
   }
 }

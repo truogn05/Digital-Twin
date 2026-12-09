@@ -126,9 +126,9 @@
     "semantic_hash": ""
   },
   "web/src/main.ts": {
-    "mtime": 1796712880.9455726,
-    "seen": 1796714008.687943,
-    "ast_hash": "bfdfc6fd9469821679b01aba17ec1ffd",
+    "mtime": 1796817161.8151412,
+    "seen": 1796817224.7006905,
+    "ast_hash": "c9ed63cbd1625df8740810f0646dae72",
     "semantic_hash": ""
   },
   "web/src/markings.test.ts": {
@@ -210,15 +210,15 @@
     "semantic_hash": "453e159335b906ae03a003b3bb33d3aa"
   },
   ".agents/memory/active-context.md": {
-    "mtime": 1796815513.4814801,
-    "seen": 1796815815.543952,
-    "ast_hash": "11064f8b124a609cb67c3d5a5483c3aa",
+    "mtime": 1796816207.798125,
+    "seen": 1796816685.3488069,
+    "ast_hash": "3055f17a9e996608d9a2325eff15538d",
     "semantic_hash": ""
   },
   ".agents/memory/changelog.md": {
-    "mtime": 1796815513.4291468,
-    "seen": 1796815815.543952,
-    "ast_hash": "4f7d53b99937b2e3f012deb4734fc2d3",
+    "mtime": 1796816207.7299364,
+    "seen": 1796816685.3488069,
+    "ast_hash": "7ad2cfe60ef1be71215914e2af8c6803",
     "semantic_hash": ""
   },
   ".agents/memory/codebase-map.md": {
@@ -414,27 +414,27 @@
     "semantic_hash": ""
   },
   "web/src/streetController.test.ts": {
-    "mtime": 1796815465.3880215,
-    "seen": 1796815513.1713443,
-    "ast_hash": "20a6871ff1c986debad7436e96e842f2",
+    "mtime": 1796817183.1466808,
+    "seen": 1796817224.7006905,
+    "ast_hash": "bb1325882b387e211ab054786a04a553",
     "semantic_hash": ""
   },
   "web/src/streetController.ts": {
-    "mtime": 1796801098.4192326,
-    "seen": 1796801216.6841507,
-    "ast_hash": "eeb3d3e80fe69c9bdbdceaf6dbb2ab8c",
+    "mtime": 1796817161.7641027,
+    "seen": 1796817224.7006905,
+    "ast_hash": "17da5fb3df46d340c8e65714ff139c1a",
     "semantic_hash": ""
   },
   "web/src/streetPlayerModel.ts": {
-    "mtime": 1796231902.2969553,
-    "seen": 1796232921.5475352,
-    "ast_hash": "deea7a3a168edbd3771c7ff50c182456",
+    "mtime": 1796817132.8284223,
+    "seen": 1796817224.7006905,
+    "ast_hash": "b0a14a5eb094a9e24311c4b1e5573e10",
     "semantic_hash": ""
   },
   "web/src/streetWorld.ts": {
-    "mtime": 1796801098.3942678,
-    "seen": 1796801216.6841507,
-    "ast_hash": "3859b00d467aeea631ba457b0ca4e26b",
+    "mtime": 1796817161.6991754,
+    "seen": 1796817224.7006905,
+    "ast_hash": "e3ced56ddc9dfb193bd7275cdd013f56",
     "semantic_hash": ""
   },
   "baocao/2026-12-03_bao-cao-tong-hop/build.ps1": {

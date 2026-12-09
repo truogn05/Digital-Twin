@@ -48,12 +48,13 @@ export interface StreetPlayerSnapshot {
 
 const WALK_SPEED = 3.4;
 const RUN_SPEED = 6.2;
+const FAST_RUN_SPEED = 8.6;
 const DEFAULT_CAMERA_PITCH = 0.24;
-const MIN_CAMERA_PITCH = -0.30;
-const MAX_CAMERA_PITCH = 0.92;
-const DEFAULT_CAMERA_DIST = 4.2;
-const MIN_CAMERA_DIST = 2.2;
-const MAX_CAMERA_DIST = 7.5;
+const MIN_CAMERA_PITCH = -0.35;
+const MAX_CAMERA_PITCH = 1.05;
+const DEFAULT_CAMERA_DIST = 3.4;
+const MIN_CAMERA_DIST = 1.8;
+const MAX_CAMERA_DIST = 6.8;
 const MOUSE_SENSITIVITY = 0.0028;
 const COYOTE_TIME = 0.10;
 const JUMP_BUFFER_TIME = 0.12;
@@ -148,6 +149,7 @@ export class StreetController {
   private manualMoveFwd = 0;
   private manualMoveStrafe = 0;
   private manualSprint = false;
+  private manualFastSprint = false;
   private useManualMove = false;
 
   // 3rd-person camera state
@@ -333,11 +335,12 @@ export class StreetController {
   }
 
   // Programmatic helpers for tests and automation
-  setMoveInput(fwd: number, strafe: number, sprint = false) {
+  setMoveInput(fwd: number, strafe: number, sprint = false, fastSprint = false) {
     this.useManualMove = true;
     this.manualMoveFwd = fwd;
     this.manualMoveStrafe = strafe;
     this.manualSprint = sprint;
+    this.manualFastSprint = fastSprint;
   }
 
   clearManualMove() {
@@ -345,6 +348,7 @@ export class StreetController {
     this.manualMoveFwd = 0;
     this.manualMoveStrafe = 0;
     this.manualSprint = false;
+    this.manualFastSprint = false;
   }
 
   setCameraAngles(yaw: number, pitch = this.cameraPitch, dist = this.desiredCameraDist) {
@@ -423,9 +427,19 @@ export class StreetController {
     this.emitHud(true);
   }
 
+  private isHoldingCtrl(): boolean {
+    if (this.useManualMove) return this.manualFastSprint;
+    return this.keys.has('ControlLeft') || this.keys.has('ControlRight');
+  }
+
   private isSprinting(): boolean {
-    if (this.useManualMove) return this.manualSprint;
-    return this.sprintToggle || this.keys.has('AltLeft') || this.keys.has('AltRight');
+    if (this.useManualMove) return this.manualSprint || this.manualFastSprint;
+    return (
+      this.sprintToggle ||
+      this.isHoldingCtrl() ||
+      this.keys.has('AltLeft') ||
+      this.keys.has('AltRight')
+    );
   }
 
   private exitPointerLock() {
@@ -472,7 +486,10 @@ export class StreetController {
       e.code === 'ArrowDown' ||
       e.code === 'ArrowLeft' ||
       e.code === 'ArrowRight' ||
-      e.code === 'Space'
+      e.code === 'Space' ||
+      e.code === 'ControlLeft' ||
+      e.code === 'ControlRight' ||
+      (e.ctrlKey && e.code === 'KeyR')
     ) {
       e.preventDefault();
     }
@@ -487,6 +504,8 @@ export class StreetController {
     } else if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
       e.preventDefault();
       this.pressSit();
+    } else if (e.code === 'ControlLeft' || e.code === 'ControlRight') {
+      this.emitHud(true);
     } else if (e.code === 'KeyF') {
       this.sprintToggle = !this.sprintToggle;
       this.emitHud(true);
@@ -497,6 +516,9 @@ export class StreetController {
 
   private handleKeyUp = (e: KeyboardEvent) => {
     this.keys.delete(e.code);
+    if (e.code === 'ControlLeft' || e.code === 'ControlRight') {
+      this.emitHud(true);
+    }
   };
 
   private handleMouseMove = (e: MouseEvent) => {
@@ -621,7 +643,7 @@ export class StreetController {
     const moveDirX = fwdX * normFwd + rightX * normStrafe;
     const moveDirZ = fwdZ * normFwd + rightZ * normStrafe;
     const moveMag = Math.hypot(moveDirX, moveDirZ);
-    const maxSpeed = this.isSprinting() ? RUN_SPEED : WALK_SPEED;
+    const maxSpeed = this.isHoldingCtrl() ? FAST_RUN_SPEED : this.isSprinting() ? RUN_SPEED : WALK_SPEED;
     const desiredVx = moveDirX * maxSpeed;
     const desiredVz = moveDirZ * maxSpeed;
 
@@ -849,7 +871,7 @@ export class StreetController {
 
   private updateCamera(dt: number) {
     const pivotX = this.x;
-    const pivotY = this.y + (this.activeSeat ? 1.18 : 1.48);
+    const pivotY = this.y + (this.activeSeat ? 0.98 : 1.26);
     const pivotZ = this.z;
 
     const cosPitch = Math.cos(this.cameraPitch);
@@ -884,17 +906,22 @@ export class StreetController {
     }
 
     const targetCamX = pivotX + sinYaw * cosPitch * this.currentCameraDist;
-    const ceilingCapY = Number.isFinite(this.lastSupport.ceilingY)
-      ? Math.max(this.y + 0.55, this.lastSupport.ceilingY - 0.25)
-      : Infinity;
+    // Never crush camera below shoulder pivot on above-ground stairs or corridors
+    const isAboveGroundStairs = this.lastSupport.surfaceKind === 'stairs' && this.lastSupport.floorNum >= 0;
+    const ceilingCapY =
+      !isAboveGroundStairs && Number.isFinite(this.lastSupport.ceilingY)
+        ? this.lastSupport.floorNum < 0
+          ? Math.max(this.y + 0.55, this.lastSupport.ceilingY - 0.22)
+          : Math.max(pivotY + 0.18, this.lastSupport.ceilingY - 0.22)
+        : Infinity;
     const targetCamY = Math.min(
       ceilingCapY,
-      Math.max(this.y + 0.55, pivotY + sinPitch * this.currentCameraDist),
+      Math.max(this.y + 0.42, pivotY + sinPitch * this.currentCameraDist),
     );
     const targetCamZ = pivotZ + cosYaw * cosPitch * this.currentCameraDist;
 
     const lookX = pivotX - sinYaw * 0.45;
-    const lookY = pivotY - 0.08;
+    const lookY = pivotY - 0.05;
     const lookZ = pivotZ - cosYaw * 0.45;
 
     if (!this.cameraInitialized) {

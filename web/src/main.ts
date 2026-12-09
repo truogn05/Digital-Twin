@@ -118,7 +118,7 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
           <span><kbd>Chuột</kbd> Xoay góc nhìn</span>
           <span><kbd>Space</kbd> Nhảy</span>
           <span><kbd>Shift</kbd> Ngồi / Đứng</span>
-          <span id="street-sprint-chip"><kbd>F</kbd> Chạy</span>
+          <span id="street-sprint-chip"><kbd>Ctrl</kbd>/<kbd>F</kbd> Chạy nhanh</span>
           <span><kbd>R</kbd> Về cổng</span>
         </div>
       </div>
