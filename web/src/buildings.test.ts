@@ -312,6 +312,136 @@ test('C7 renders multi-part modern complex with South tunnel, entrance canopy, w
   c7Layer.dispose();
 });
 
+test('C7 5-part E-shaped complex has hollow walkable basement ramp, 2 recessed West courtyards, and yellow shrub planters', () => {
+  const c7EComplex: Footprint = {
+    id: 'hust-c7-e',
+    name: 'C7',
+    isHust: true,
+    levels: 9,
+    height: 32.4,
+    archetype: 'hust_modern_complex',
+    polygons: [
+      [
+        [365.7, 621.9],
+        [425.4, 621.9],
+        [425.4, 714.2],
+        [365.7, 714.2],
+        [365.7, 621.9],
+      ],
+    ],
+    parts: [
+      {
+        levels: 8,
+        height: 28.8,
+        polygons: [
+          [
+            [365.7, 621.9],
+            [425.4, 621.9],
+            [425.4, 642.2],
+            [365.7, 642.2],
+            [365.7, 621.9],
+          ],
+        ],
+      },
+      {
+        levels: 9,
+        height: 32.4,
+        polygons: [
+          [
+            [402.1, 642.2],
+            [425.4, 642.2],
+            [425.4, 658.9],
+            [402.1, 658.9],
+            [402.1, 642.2],
+          ],
+        ],
+      },
+      {
+        levels: 8,
+        height: 28.8,
+        polygons: [
+          [
+            [366.6, 658.9],
+            [425.4, 658.9],
+            [425.4, 678.0],
+            [366.6, 678.0],
+            [366.6, 658.9],
+          ],
+        ],
+      },
+      {
+        levels: 9,
+        height: 32.4,
+        polygons: [
+          [
+            [402.2, 678.0],
+            [425.4, 678.0],
+            [425.4, 693.7],
+            [402.2, 693.7],
+            [402.2, 678.0],
+          ],
+        ],
+      },
+      {
+        levels: 8,
+        height: 28.8,
+        polygons: [
+          [
+            [366.4, 693.7],
+            [425.4, 693.7],
+            [425.4, 714.2],
+            [366.4, 714.2],
+            [366.4, 693.7],
+          ],
+        ],
+      },
+    ],
+  };
+
+  const c7Layer = buildBuildingsLayer([c7EComplex], [400, 620]);
+  const hasColorMesh = (hex: number) =>
+    c7Layer.visualGroup.children.some(
+      (c): c is THREE.Mesh => c instanceof THREE.Mesh && (c.material as THREE.MeshStandardMaterial).color.getHex() === hex,
+    );
+
+  assert.ok(hasColorMesh(0x2f6e31), 'Expected low green shrub foliage (0x2f6e31) in C7 planters');
+  assert.ok(hasColorMesh(0x4b8f3e), 'Expected bright green shrub tufts & palms (0x4b8f3e) in C7 planters');
+  assert.ok(hasColorMesh(0xfefce8), 'Expected glowing ceiling lights (0xfefce8) inside C7 basement');
+  assert.ok(hasColorMesh(0xd4aa6a), 'Expected golden-yellow masonry planter walls (0xd4aa6a)');
+
+  // Basement cutout & underground walkable chamber
+  assert.equal(c7Layer.navData.basementCutouts.length, 1, 'Expected 1 basement ground cutout polygon for C7');
+  const basementPoly = c7Layer.navData.walkablePolys.find((p) => p.buildingName === 'C7' && p.floorNum === -1);
+  assert.ok(basementPoly && basementPoly.surfaceY < -2.5, 'Expected underground basement walkable floor (y < -2.5)');
+  const basementRamp = c7Layer.navData.stairRamps.find((r) => r.buildingName === 'C7' && r.floorNum === -1);
+  assert.ok(basementRamp && basementRamp.yLow < -2.5 && basementRamp.yHigh >= 0, 'Expected descending C7 basement ramp');
+
+  // Both recessed West courtyards produce walkable courtyard ramps & elevated plazas
+  const courtyardRamps = c7Layer.navData.stairRamps.filter((r) => r.label === 'Sân trong C7');
+  assert.equal(courtyardRamps.length, 2, 'Expected 2 recessed West courtyard ramps on E-shaped C7');
+
+  // Hollow basement portal check: at y = 10m (Floors 2..8), ray hits flush South facade (z ~ -1.9);
+  // at y = 2.0m into the tunnel opening (x = -22.35), ray enters past z = -1.9 without hitting Ground Floor facade!
+  const tunnelX = -22.35;
+  const hitUpper = c7Layer.pickBuilding(new THREE.Raycaster(new THREE.Vector3(tunnelX, 10.0, 4.0), new THREE.Vector3(0, 0, -1)));
+  assert.ok(hitUpper && hitUpper.point.z > -2.5, `Expected solid Floors 2..8 at South facade, got z=${hitUpper?.point.z}`);
+
+  const hitPortal = c7Layer.pickBuilding(new THREE.Raycaster(new THREE.Vector3(tunnelX, 2.0, 4.0), new THREE.Vector3(0, 0, -1)));
+  assert.ok(!hitPortal || hitPortal.point.z < -6.0, `Expected hollow tunnel portal at y=2m, got z=${hitPortal?.point.z}`);
+
+  // Verify all mesh vertices remain finite
+  for (const child of c7Layer.visualGroup.children) {
+    if (!(child instanceof THREE.Mesh)) continue;
+    const pos = child.geometry.getAttribute('position');
+    assert.ok(pos && pos.count > 0);
+    for (let i = 0; i < pos.count; i++) {
+      assert.ok(Number.isFinite(pos.getX(i)) && Number.isFinite(pos.getY(i)) && Number.isFinite(pos.getZ(i)));
+    }
+  }
+
+  c7Layer.dispose();
+});
+
 test('Thư viện Tạ Quang Bửu renders North clock portico, blue cornice, dark plinth, 8-floor wings, and red HUST monument', () => {
   const tqbFootprint: Footprint = {
     id: 'hust-tqb-real',

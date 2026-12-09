@@ -15,6 +15,19 @@
 
 ---
 
+## [2026-12-09 14:26] Hoàn thiện hầm gửi xe C7 rỗng đi xuống được, 2 sân trong thụt hướng Tây & bồn cây vàng quanh C7
+- **Yêu cầu / Nguyên nhân**: Sửa mô hình 3D tòa C7 theo 3 ảnh thực tế: mở rỗng & làm rõ đường dốc xuống hầm gửi xe (có thể đi xuống trong Street Mode), dựng chi tiết cả 2 sân trong thụt hướng Tây, và làm nổi bật dải bồn gạch vàng có bo đá & cây thấp trang trí quanh C7.
+- **Files & Vùng đã sửa**:
+  - `web/src/buildings.ts`:
+    - `StairRamp`, `BuildingNavData` (`basementCutouts`), `GeometryBuckets` & `materialConfigs` (`hustPlanterFoliage`, `hustPlanterFoliageLight`, `hustBasementLight`, `hustHazardYellow`).
+    - Thêm `clipWorldRingHalfPlane`, `worldRingToShape`, `createC7HazardStripeMesh`, `createC7SignMesh`, `createC7ClearanceSignMesh`, `addC7YellowPlanterBed`, `addC7RecessedCourtyard`.
+    - `buildC7ModernBuilding`: cắt rỗng tầng 1 phần hầm Nam tạo đường dốc xuống khoang hầm B1 (`y = -3,0 m`), thêm vạch phản quang vàng-đen chéo, trần ô cờ tối, tường kính tầng lửng + dầm chữ `2.2m`, 2 biển báo xanh (`GỬI XE NHÀ C7`, `KHU VỰC ĐỂ XE CÁN BỘ`), đèn trần & cột hầm; tự động phát hiện và dựng cả **2 sân trong thụt hướng Tây** (bồn cây vàng giật cấp 2 bên, lối đi xám dốc thoải, sảnh kính thông tầng + mái hiên + lưới cửa sổ 5 cột & tầng 9); bọc bồn gạch vàng + bo đá xám + bụi cây thấp + cây cọ cảnh quan quanh chu vi C7.
+  - `web/src/scene.ts`: khởi tạo `buildingsLayer` trước `ground` để đục lỗ `basementCutouts` trên mặt `ground` và `data.land`.
+  - `web/src/streetWorld.ts` & `web/src/streetController.ts`: hỗ trợ `basementCutouts` trong `sampleSupport()`, bỏ qua va chạm xe mặt đường khi đang dưới hầm (`feetY < -0.5`), hiển thị nhãn `C7 · Hầm B1` trên HUD và giới hạn chiều cao camera theo trần hầm.
+  - `web/src/buildings.test.ts` & `web/src/streetController.test.ts`: thêm unit test kiểm tra hầm C7 rỗng, 2 sân trong Tây, bồn cây xanh, đi bộ xuống/lên hầm B1 và đục lỗ `land` trên `map.json` thật.
+- **Kiểm chứng**: `node --experimental-strip-types --test web/src/buildings.test.ts web/src/streetController.test.ts` (`13/13 PASS`), `npm --prefix web run build` (`tsc --noEmit` + Vite `1,88s` PASS).
+- **Ảnh hưởng / Lưu ý cho phiên sau**: Nhấn `Ctrl + F5` tại `http://127.0.0.1:5173` để tải bundle mới. Thay đổi đang ở working tree (chưa commit).
+
 ## [2026-12-08 14:31] Dựng lại kiến trúc 3D Thư viện Tạ Quang Bửu (TQB) theo 6 ảnh thực tế
 - **Yêu cầu / Nguyên nhân**: Người dùng cung cấp 6 ảnh chụp xung quanh Thư viện TQB và phê duyệt `/plan` dựng lại mô hình 3D: sửa hướng mặt tiền đồng hồ từ Nam (`+Z`) quay đúng về **Bắc (`-Z`)**, nâng chiều cao 2 cánh lên 8 tầng có mái văng, đồng bộ tông màu sáng với cụm D3/D5/C7.
 - **Files & Vùng đã sửa**:

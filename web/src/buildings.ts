@@ -163,6 +163,7 @@ export interface StairRamp {
   yLow: number;
   yHigh: number;
   floorNum: number;
+  buildingName?: string;
   label?: string;
 }
 
@@ -199,6 +200,7 @@ export interface BuildingNavData {
   wallSegments: WallSegment[];
   cylinders: CylinderCollider[];
   stepSeats: SeatSpot[];
+  basementCutouts: [number, number][][];
 }
 
 function pushRingWalls(
@@ -259,6 +261,10 @@ interface GeometryBuckets {
   hustBronzeGold: THREE.BufferGeometry[];
   hustLibraryBlue: THREE.BufferGeometry[];
   hustDarkPlinth: THREE.BufferGeometry[];
+  hustPlanterFoliage: THREE.BufferGeometry[];
+  hustPlanterFoliageLight: THREE.BufferGeometry[];
+  hustBasementLight: THREE.BufferGeometry[];
+  hustHazardYellow: THREE.BufferGeometry[];
 }
 
 interface PorchAnchor {
@@ -3038,6 +3044,578 @@ function pointInWorldRing(px: number, pz: number, ring: [number, number][]): boo
   return inside;
 }
 
+function clipWorldRingHalfPlane(
+  ring: [number, number][],
+  ax: number,
+  az: number,
+  c: number,
+): [number, number][] {
+  if (ring.length < 3) return [];
+  const out: [number, number][] = [];
+  const inside = (p: [number, number]) => ax * p[0] + az * p[1] <= c + 1e-6;
+  const intersect = (p1: [number, number], p2: [number, number]): [number, number] => {
+    const d1 = ax * p1[0] + az * p1[1] - c;
+    const d2 = ax * p2[0] + az * p2[1] - c;
+    const denom = d1 - d2;
+    const t = Math.abs(denom) > 1e-9 ? d1 / denom : 0.5;
+    return [p1[0] + (p2[0] - p1[0]) * t, p1[1] + (p2[1] - p1[1]) * t];
+  };
+  for (let i = 0; i < ring.length; i++) {
+    const cur = ring[i];
+    const nxt = ring[(i + 1) % ring.length];
+    const curIn = inside(cur);
+    const nxtIn = inside(nxt);
+    if (curIn && nxtIn) {
+      out.push(nxt);
+    } else if (curIn && !nxtIn) {
+      out.push(intersect(cur, nxt));
+    } else if (!curIn && nxtIn) {
+      out.push(intersect(cur, nxt), nxt);
+    }
+  }
+  const cleaned: [number, number][] = [];
+  for (const p of out) {
+    if (
+      !cleaned.length ||
+      Math.hypot(p[0] - cleaned[cleaned.length - 1][0], p[1] - cleaned[cleaned.length - 1][1]) > 1e-3
+    ) {
+      cleaned.push(p);
+    }
+  }
+  if (
+    cleaned.length > 2 &&
+    Math.hypot(cleaned[0][0] - cleaned[cleaned.length - 1][0], cleaned[0][1] - cleaned[cleaned.length - 1][1]) < 1e-3
+  ) {
+    cleaned.pop();
+  }
+  return cleaned.length >= 3 ? cleaned : [];
+}
+
+function worldRingToShape(ring: [number, number][]): THREE.Shape | null {
+  if (ring.length < 3) return null;
+  const pts = ring.map(([wx, wz]) => new THREE.Vector2(wx, -wz));
+  return new THREE.Shape(pts);
+}
+
+function createC7HazardStripeMesh(
+  x0: number,
+  y0: number,
+  z0: number,
+  x1: number,
+  y1: number,
+  z1: number,
+  stripHeight: number,
+  facingNx: number,
+  facingNz: number,
+): THREE.Mesh {
+  const cx = (x0 + x1) * 0.5 + facingNx * 0.025;
+  const cy = (y0 + y1) * 0.5;
+  const cz = (z0 + z1) * 0.5 + facingNz * 0.025;
+  const dx = x1 - x0;
+  const dy = y1 - y0;
+  const dz = z1 - z0;
+  const len = Math.hypot(dx, dy, dz);
+  const slopeAngle = Math.atan2(dy, Math.hypot(dx, dz));
+  const geom = new THREE.PlaneGeometry(Math.max(0.2, len), stripHeight);
+
+  let material: THREE.MeshStandardMaterial;
+  if (typeof document !== 'undefined') {
+    const canvas = document.createElement('canvas');
+    canvas.width = 512;
+    canvas.height = 64;
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+      ctx.fillStyle = '#eab308';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = '#111827';
+      const pitch = 32;
+      for (let sx = -64; sx < canvas.width + 64; sx += pitch) {
+        ctx.beginPath();
+        ctx.moveTo(sx, canvas.height);
+        ctx.lineTo(sx + 16, canvas.height);
+        ctx.lineTo(sx + 48, 0);
+        ctx.lineTo(sx + 32, 0);
+        ctx.closePath();
+        ctx.fill();
+      }
+    }
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.repeat.set(Math.max(1, Math.round(len / 3.2)), 1);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    material = new THREE.MeshStandardMaterial({
+      map: tex,
+      roughness: 0.52,
+      side: THREE.DoubleSide,
+    });
+  } else {
+    material = new THREE.MeshStandardMaterial({
+      color: 0xeab308,
+      roughness: 0.52,
+      side: THREE.DoubleSide,
+    });
+  }
+
+  const mesh = new THREE.Mesh(geom, material);
+  mesh.position.set(cx, cy, cz);
+  const yaw = Math.atan2(facingNx, facingNz);
+  mesh.rotation.order = 'YXZ';
+  mesh.rotation.y = yaw;
+  // Tilt along the descending/ascending slope in the wall's local XY plane
+  const localRightX = Math.cos(yaw);
+  const localRightZ = -Math.sin(yaw);
+  const dirDot = dx * localRightX + dz * localRightZ;
+  mesh.rotation.z = dirDot >= 0 ? slopeAngle : -slopeAngle;
+  return mesh;
+}
+
+function createC7SignMesh(
+  lines: string[],
+  bgHex: string,
+  borderHex: string,
+  width: number,
+  height: number,
+  cx: number,
+  cy: number,
+  cz: number,
+  yaw: number,
+): THREE.Mesh {
+  const geom = new THREE.BoxGeometry(width, height, 0.05);
+  let material: THREE.MeshStandardMaterial;
+  if (typeof document !== 'undefined') {
+    const canvas = document.createElement('canvas');
+    canvas.width = 512;
+    canvas.height = 320;
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+      ctx.fillStyle = bgHex;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.strokeStyle = borderHex;
+      ctx.lineWidth = 14;
+      ctx.strokeRect(10, 10, canvas.width - 20, canvas.height - 20);
+      ctx.fillStyle = '#ffffff';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      const stepY = canvas.height / (lines.length + 1);
+      lines.forEach((line, idx) => {
+        const fontSize = idx === 0 && lines.length >= 2 ? 40 : 48;
+        ctx.font = `700 ${fontSize}px "Segoe UI", sans-serif`;
+        ctx.fillText(line, canvas.width * 0.5, stepY * (idx + 1), canvas.width - 48);
+      });
+    }
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    material = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.42 });
+  } else {
+    material = new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.42 });
+  }
+  const mesh = new THREE.Mesh(geom, material);
+  mesh.position.set(cx, cy, cz);
+  mesh.rotation.y = yaw;
+  return mesh;
+}
+
+function createC7ClearanceSignMesh(cx: number, cy: number, cz: number): THREE.Mesh {
+  const geom = new THREE.CircleGeometry(0.18, 20);
+  let material: THREE.MeshStandardMaterial;
+  if (typeof document !== 'undefined') {
+    const canvas = document.createElement('canvas');
+    canvas.width = 128;
+    canvas.height = 128;
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(64, 64, 60, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#dc2626';
+      ctx.lineWidth = 14;
+      ctx.beginPath();
+      ctx.arc(64, 64, 52, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = '#111827';
+      ctx.font = '700 32px "Segoe UI", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('2.2m', 64, 66);
+    }
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    material = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.4 });
+  } else {
+    material = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.4 });
+  }
+  const mesh = new THREE.Mesh(geom, material);
+  mesh.position.set(cx, cy, cz);
+  return mesh;
+}
+
+function addC7YellowPlanterBed(
+  cx: number,
+  cz: number,
+  length: number,
+  depth: number,
+  ex: number,
+  ez: number,
+  nx: number,
+  nz: number,
+  yBottom: number,
+  yTop: number,
+  buckets: GeometryBuckets,
+  nav: BuildingNavData,
+  options: { withPalms?: boolean; addCollider?: boolean } = {},
+) {
+  if (length < 0.8 || depth < 0.45 || yTop <= yBottom + 0.15) return;
+  const copH = 0.08;
+  const wallH = Math.max(0.12, yTop - copH - yBottom);
+  const wallCy = yBottom + wallH * 0.5;
+  const midX = cx + nx * (depth * 0.5);
+  const midZ = cz + nz * (depth * 0.5);
+
+  // 1. Warm golden-yellow masonry planter box
+  buckets.hustWarmBrick.push(makeBox(midX, wallCy, midZ, length, wallH, depth, ex, ez));
+
+  // Subtle horizontal stone-course shadow grooves along outer face so masonry reads cleanly
+  if (wallH >= 0.45) {
+    const courseRows = wallH >= 0.9 ? 2 : 1;
+    for (let r = 1; r <= courseRows; r++) {
+      const gy = yBottom + (wallH * r) / (courseRows + 1);
+      buckets.hustBronzeGold.push(
+        makeBox(
+          cx + nx * (depth + 0.015),
+          gy,
+          cz + nz * (depth + 0.015),
+          Math.max(0.2, length - 0.08),
+          0.03,
+          0.03,
+          ex,
+          ez,
+        ),
+      );
+    }
+  }
+
+  // 2. Grey granite top coping lip overhanging outer edges
+  const copY = yTop - copH * 0.5;
+  const overhang = 0.06;
+  buckets.hustSubtleCap.push(
+    makeBox(
+      cx + nx * ((depth + overhang) * 0.5),
+      copY,
+      cz + nz * ((depth + overhang) * 0.5),
+      length + overhang * 2,
+      copH,
+      depth + overhang,
+      ex,
+      ez,
+    ),
+  );
+
+  // 3. Dark soil inset rim
+  buckets.hustDarkPlinth.push(
+    makeBox(midX, yTop - 0.02, midZ, Math.max(0.3, length - 0.28), 0.04, Math.max(0.2, depth - 0.28), ex, ez),
+  );
+
+  // 4. Dense continuous low green shrubs ("cây thấp")
+  const hedgeW = Math.max(0.3, length - 0.24);
+  const hedgeD = Math.max(0.22, depth - 0.24);
+  const hedgeH = 0.30;
+  buckets.hustPlanterFoliage.push(makeBox(midX, yTop + hedgeH * 0.5, midZ, hedgeW, hedgeH, hedgeD, ex, ez));
+
+  // Undulating fresh-green shrub tufts along the planter top
+  const alongCount = Math.max(1, Math.floor(length / 0.95));
+  const acrossRows = depth >= 2.2 ? 2 : 1;
+  for (let i = 0; i < alongCount; i++) {
+    const u = alongCount === 1 ? 0 : -hedgeW * 0.44 + (hedgeW * 0.88 * i) / (alongCount - 1);
+    for (let j = 0; j < acrossRows; j++) {
+      const vFrac = acrossRows === 1 ? 0.5 : 0.3 + j * 0.4;
+      const dOff = Math.max(0.18, depth * vFrac);
+      const px = cx + ex * u + nx * dOff;
+      const pz = cz + ez * u + nz * dOff;
+      const phase = ((i * 37 + j * 17) % 7) / 6;
+      const tuftW = Math.min(hedgeW * 0.85, 0.72 + phase * 0.28);
+      const tuftD = Math.min(hedgeD * 0.85, acrossRows === 1 ? hedgeD * 0.78 : 0.75 + phase * 0.2);
+      const tuftH = 0.22 + phase * 0.22;
+      const targetBucket = (i + j) % 2 === 0 ? buckets.hustPlanterFoliageLight : buckets.hustPlanterFoliage;
+      targetBucket.push(makeBox(px, yTop + hedgeH + tuftH * 0.4, pz, tuftW, tuftH, tuftD, ex, ez));
+    }
+  }
+
+  // 5. Ornamental tropical palms on outer perimeter beds (Photo 2)
+  if (options.withPalms && length >= 3.2 && depth >= 0.9) {
+    const palmCount = Math.max(1, Math.floor(length / 6.2));
+    for (let p = 0; p < palmCount; p++) {
+      const u = palmCount === 1 ? 0 : -length * 0.34 + (length * 0.68 * p) / (palmCount - 1);
+      const px = cx + ex * u + nx * Math.min(depth * 0.45, 0.55);
+      const pz = cz + ez * u + nz * Math.min(depth * 0.45, 0.55);
+      const palmH = 1.65 + (p % 2) * 0.35;
+      // Twin slender palm stems
+      for (const stemOff of [-0.14, 0.14]) {
+        const sx = px + ex * stemOff;
+        const sz = pz + ez * stemOff;
+        buckets.hustPlanterFoliage.push(
+          makeSlopedBeam(sx, yTop + 0.15, sz, sx + nx * 0.18, yTop + palmH, sz + nz * 0.18, 0.08, 0.08),
+        );
+      }
+      // 5 arching tropical palm fronds
+      const frondDirs: [number, number][] = [
+        [ex, ez],
+        [-ex, -ez],
+        [nx, nz],
+        [ex * 0.65 + nx * 0.75, ez * 0.65 + nz * 0.75],
+        [-ex * 0.65 + nx * 0.75, -ez * 0.65 + nz * 0.75],
+      ];
+      frondDirs.forEach(([fx, fz], fIdx) => {
+        const tipX = px + fx * 0.92;
+        const tipZ = pz + fz * 0.92;
+        const crownY = yTop + palmH;
+        const target = fIdx % 2 === 0 ? buckets.hustPlanterFoliageLight : buckets.hustPlanterFoliage;
+        target.push(makeSlopedBeam(px, crownY - 0.08, pz, tipX, crownY + 0.42, tipZ, 0.14, 0.34));
+      });
+    }
+  }
+
+  // 6. Street Mode planter collision (prevent walking through raised stone walls)
+  if (options.addCollider) {
+    const halfL = length * 0.5;
+    const xL = cx - ex * halfL;
+    const zL = cz - ez * halfL;
+    const xR = cx + ex * halfL;
+    const zR = cz + ez * halfL;
+    const fxL = xL + nx * depth;
+    const fzL = zL + nz * depth;
+    const fxR = xR + nx * depth;
+    const fzR = zR + nz * depth;
+    const colMaxY = yTop + 0.35;
+    nav.wallSegments.push(
+      { x1: fxL, z1: fzL, x2: fxR, z2: fzR, yMin: yBottom, yMax: colMaxY, kind: 'wall' },
+      { x1: xL, z1: zL, x2: fxL, z2: fzL, yMin: yBottom, yMax: colMaxY, kind: 'wall' },
+      { x1: xR, z1: zR, x2: fxR, z2: fzR, yMin: yBottom, yMax: colMaxY, kind: 'wall' },
+    );
+  }
+}
+
+interface C7CourtyardInfo {
+  backPartIdx: number;
+  backX: number;
+  backHeight: number;
+  backLevels: number;
+  northPartIdx: number;
+  southPartIdx: number;
+  northZ: number;
+  southZ: number;
+  frontX: number;
+}
+
+function addC7RecessedCourtyard(
+  cyInfo: C7CourtyardInfo,
+  buckets: GeometryBuckets,
+  nav: BuildingNavData,
+) {
+  const { backX, backHeight, backLevels, northZ, southZ, frontX } = cyInfo;
+  const spanZ = southZ - northZ;
+  const depthX = backX - frontX;
+  if (spanZ < 10 || depthX < 14) return;
+  const midZ = (northZ + southZ) * 0.5;
+
+  // 1. Stepped wide golden-yellow stone planters with lush low shrubs along BOTH wing walls (Photo 1)
+  const outerLen = Math.min(depthX - 6.5, 16.5);
+  const outerDepth = Math.min(3.9, spanZ * 0.245);
+  const innerStart = frontX + outerLen;
+  const innerEnd = backX - 5.2;
+  const innerLen = Math.max(0, innerEnd - innerStart);
+  const innerDepth = Math.min(3.1, spanZ * 0.195);
+
+  const sideSpecs: { wallZ: number; nz: number; ex: number; ez: number }[] = [
+    { wallZ: northZ, nz: 1, ex: 1, ez: 0 }, // North inner wall facing South (+Z)
+    { wallZ: southZ, nz: -1, ex: -1, ez: 0 }, // South inner wall facing North (-Z)
+  ];
+  for (const side of sideSpecs) {
+    addC7YellowPlanterBed(
+      frontX + outerLen * 0.5,
+      side.wallZ,
+      outerLen,
+      outerDepth,
+      side.ex,
+      side.ez,
+      0,
+      side.nz,
+      0.04,
+      1.32,
+      buckets,
+      nav,
+      { withPalms: false, addCollider: true },
+    );
+    if (innerLen > 2.0) {
+      addC7YellowPlanterBed(
+        innerStart + innerLen * 0.5,
+        side.wallZ,
+        innerLen,
+        innerDepth,
+        side.ex,
+        side.ez,
+        0,
+        side.nz,
+        0.04,
+        1.22,
+        buckets,
+        nav,
+        { withPalms: false, addCollider: true },
+      );
+    }
+  }
+
+  // 2. Central grey stone sloped walkway + elevated courtyard plaza (Photo 1)
+  const walkW = Math.max(4.5, spanZ - outerDepth * 2 - 0.15);
+  const rampLen = Math.min(12.0, depthX * 0.42);
+  const rampStartX = frontX;
+  const rampEndX = frontX + rampLen;
+  const plazaY = 0.50;
+
+  // Outer grey stone threshold apron
+  buckets.hustDarkFrame.push(makeBox(frontX - 0.55, 0.08, midZ, 1.3, 0.12, walkW + 0.4));
+  // Sloped ribbed stone ramp climbing East (+X) into courtyard
+  buckets.hustCorridorShadow.push(
+    makeSlopedBeam(rampStartX, 0.08, midZ, rampEndX, plazaY - 0.04, midZ, 0.14, walkW),
+  );
+  // Transverse ribbed paving strips along ramp
+  for (let r = 1; r <= 7; r++) {
+    const t = r / 8;
+    const rx = rampStartX + rampLen * t;
+    const ry = 0.12 + (plazaY - 0.12) * t;
+    buckets.hustDarkFrame.push(makeBox(rx, ry + 0.015, midZ, 0.08, 0.03, walkW - 0.25));
+  }
+  // Elevated stone plaza between inner planters and up to back lobby
+  const midPlazaLen = Math.max(1.0, innerEnd - rampEndX);
+  const innerWalkW = Math.max(4.5, spanZ - innerDepth * 2 - 0.15);
+  buckets.hustSubtleCap.push(
+    makeBox(rampEndX + midPlazaLen * 0.5, plazaY * 0.5, midZ, midPlazaLen, plazaY, innerWalkW),
+  );
+  const lobbyApronLen = backX - innerEnd;
+  buckets.hustSubtleCap.push(
+    makeBox(innerEnd + lobbyApronLen * 0.5, plazaY * 0.5, midZ, lobbyApronLen, plazaY, spanZ - 0.1),
+  );
+
+  // Register walkable courtyard ramp & plaza in Street Mode nav
+  nav.stairRamps.push({
+    cx: (rampStartX + rampEndX) * 0.5,
+    cz: midZ,
+    fx: 1,
+    fz: 0,
+    halfL: rampLen * 0.5 + 0.3,
+    halfW: walkW * 0.5 - 0.1,
+    yLow: 0.10,
+    yHigh: plazaY,
+    floorNum: 1,
+    buildingName: 'C7',
+    label: 'Sân trong C7',
+  });
+  nav.walkablePolys.push({
+    ring: rectRing((rampEndX + backX) * 0.5, midZ, (backX - rampEndX) * 0.5 + 0.25, spanZ * 0.5),
+    surfaceY: plazaY,
+    ceilingY: Infinity,
+    floorNum: 1,
+    buildingName: 'C7',
+  });
+
+  // 3. Back Wall Facade (x = backX, facing West -X: ex = 0, ez = -1, nx = -1, nz = 0)
+  const bEx = 0;
+  const bEz = -1;
+  const bNx = -1;
+  const bNz = 0;
+  const floorCount = Math.min(backLevels, Math.max(2, Math.floor(backHeight / 3.55)));
+  const floorH = (backHeight - 7.2) / Math.max(1, floorCount - 2);
+
+  // Horizontal white cornice belt
+  buckets.hustWhiteMass.push(makeBox(backX + bNx * 0.11, BASE_Y + 7.12, midZ, spanZ, 0.24, 0.22, bEx, bEz));
+
+  // Centered double-height glass lobby + dark canopy + glazed mezzanine
+  const lobW = Math.min(9.2, spanZ * 0.56);
+  const lobBot = plazaY;
+  const lob1Top = BASE_Y + 3.88;
+  const lob1H = lob1Top - lobBot;
+  const lob1Y = (lobBot + lob1Top) * 0.5;
+  buckets.hustWindowGlass.push(makeBox(backX + bNx * 0.03, lob1Y, midZ, lobW - 0.18, lob1H - 0.12, 0.06, bEx, bEz));
+  buckets.hustDarkFrame.push(makeBox(backX + bNx * 0.06, lob1Top - 0.06, midZ, lobW, 0.12, 0.14, bEx, bEz));
+  buckets.hustDarkFrame.push(makeBox(backX + bNx * 0.06, lobBot + 0.06, midZ, lobW, 0.12, 0.14, bEx, bEz));
+  buckets.hustDarkFrame.push(makeBox(backX + bNx * 0.06, lobBot + lob1H * 0.66, midZ, lobW, 0.08, 0.14, bEx, bEz));
+  for (let m = 0; m <= 4; m++) {
+    const mzP = midZ - lobW * 0.5 + (lobW * m) / 4;
+    buckets.hustDarkFrame.push(makeBox(backX + bNx * 0.06, lob1Y, mzP, 0.11, lob1H, 0.14, bEx, bEz));
+  }
+  // Thin protruding dark entrance canopy
+  const canopyProj = 1.85;
+  buckets.hustDarkFrame.push(
+    makeBox(backX + bNx * (canopyProj * 0.5), BASE_Y + 4.08, midZ, lobW + 0.5, 0.2, canopyProj, bEx, bEz),
+  );
+  // Floor 2 glazed mezzanine above canopy
+  const lob2Bot = BASE_Y + 4.28;
+  const lob2Top = BASE_Y + 6.82;
+  const lob2H = lob2Top - lob2Bot;
+  const lob2Y = (lob2Bot + lob2Top) * 0.5;
+  buckets.hustWindowGlass.push(makeBox(backX + bNx * 0.03, lob2Y, midZ, lobW - 0.18, lob2H - 0.12, 0.06, bEx, bEz));
+  buckets.hustDarkFrame.push(makeBox(backX + bNx * 0.06, lob2Top - 0.06, midZ, lobW, 0.12, 0.14, bEx, bEz));
+  buckets.hustDarkFrame.push(makeBox(backX + bNx * 0.06, lob2Bot + 0.06, midZ, lobW, 0.12, 0.14, bEx, bEz));
+  for (let m = 0; m <= 4; m++) {
+    const mzP = midZ - lobW * 0.5 + (lobW * m) / 4;
+    buckets.hustDarkFrame.push(makeBox(backX + bNx * 0.06, lob2Y, mzP, 0.1, lob2H, 0.14, bEx, bEz));
+  }
+
+  // Flanking tall bays with lower louver grilles left & right of back lobby
+  const flankOffset = lobW * 0.5 + 1.55;
+  if (flankOffset + 1.1 < spanZ * 0.5) {
+    for (const sgn of [-1, 1]) {
+      addC7TallBaseBay(backX, midZ + sgn * flankOffset, plazaY, BASE_Y + 6.76, 1.85, bEx, bEz, bNx, bNz, buckets, true);
+    }
+  }
+
+  // 5 columns x upper floors regular punched windows + Floor 9 clerestory row (Photo 1)
+  const colCount = 5;
+  const winSpan = Math.max(4, spanZ - 3.6);
+  for (let fl = 2; fl < floorCount; fl++) {
+    const isClerestory = floorCount >= 9 && fl === floorCount - 1;
+    const wy = BASE_Y + 7.2 + (fl - 2 + 0.52) * floorH;
+    const wh = isClerestory ? 1.18 : 1.88;
+    for (let c = 0; c < colCount; c++) {
+      const wz = midZ - winSpan * 0.5 + (winSpan * c) / (colCount - 1);
+      addC7PunchedWindow(backX, wy, wz, 1.95, wh, bEx, bEz, bNx, bNz, buckets);
+    }
+  }
+
+  // 4. Continuous Inner Wing Side Walls (North & South walls flanking the courtyard)
+  const wingLevels = 8;
+  const wingH = 28.8;
+  const wingFloorH = (wingH - 7.2) / (wingLevels - 2);
+  const baySpan = Math.max(4.0, depthX - 3.4);
+  const bayCount = Math.max(4, Math.round(baySpan / 3.75) + 1);
+  for (const side of sideSpecs) {
+    // Continuous white cornice belt
+    buckets.hustWhiteMass.push(
+      makeBox(frontX + depthX * 0.5, BASE_Y + 7.12, side.wallZ + side.nz * 0.09, depthX, 0.22, 0.18, side.ex, side.ez),
+    );
+    for (let b = 0; b < bayCount; b++) {
+      const bx = frontX + 1.7 + (baySpan * b) / Math.max(1, bayCount - 1);
+      addC7TallBaseBay(
+        bx,
+        side.wallZ,
+        1.28,
+        BASE_Y + 6.76,
+        2.05,
+        side.ex,
+        side.ez,
+        0,
+        side.nz,
+        buckets,
+        b === bayCount - 1,
+      );
+      for (let fl = 2; fl < wingLevels; fl++) {
+        const wy = BASE_Y + 7.2 + (fl - 2 + 0.52) * wingFloorH;
+        addC7PunchedWindow(bx, wy, side.wallZ, 1.98, 1.88, side.ex, side.ez, 0, side.nz, buckets);
+      }
+    }
+  }
+}
+
 function addC7PunchedWindow(
   cx: number,
   cy: number,
@@ -3209,6 +3787,7 @@ function buildC7ModernBuilding(
   shape: THREE.Shape,
   origin: XY,
   buckets: GeometryBuckets,
+  visualGroup: THREE.Group,
   nav: BuildingNavData,
 ): THREE.BufferGeometry[] {
   const solidBlocks: THREE.BufferGeometry[] = [];
@@ -3249,17 +3828,7 @@ function buildC7ModernBuilding(
     return false;
   };
 
-  // Extrude solid white volumes + register wall colliders
-  for (const part of partInfos) {
-    const geom = extrudeShape(part.shape, BASE_Y, part.height);
-    buckets.hustWhiteMass.push(geom.clone());
-    solidBlocks.push(geom);
-    pushRingWalls(part.ring, BASE_Y, BASE_Y + part.height, nav, 'wall');
-  }
-
-  // Locate main South facade edge (facing D3 across Đường đôi Bách khoa)
-  // The real footprint splits the long South wall into several collinear short edges, so
-  // group collinear South-facing edges into one continuous run.
+  // Locate main South facade edge (facing D3 across Đường đôi Bách khoa) BEFORE extruding
   let mainPartIdx = -1;
   let mainZ = 0;
   let mainMinX = 0;
@@ -3290,7 +3859,192 @@ function buildC7ModernBuilding(
       }
     }
   }
+
+  // Detect West-facing recessed courtyards (2 courtyards in real E-shaped C7, Photo 1)
+  const courtyards: C7CourtyardInfo[] = [];
+  for (let bIdx = 0; bIdx < partInfos.length; bIdx++) {
+    const bRing = partInfos[bIdx].ring;
+    const westEdges: { z1: number; z2: number; x: number; len: number }[] = [];
+    for (let eIdx = 0; eIdx < bRing.length; eIdx++) {
+      const [x1, z1] = bRing[eIdx];
+      const [x2, z2] = bRing[(eIdx + 1) % bRing.length];
+      const len = Math.hypot(x2 - x1, z2 - z1);
+      if (len < 1.0) continue;
+      const nx = (z2 - z1) / len;
+      if (nx > -0.9) continue; // must face West (-X)
+      const mx = (x1 + x2) * 0.5;
+      const mz = (z1 + z2) * 0.5;
+      if (isCoveredByOtherPart(bIdx, mx + nx * 0.55, mz, 1.5)) continue;
+      westEdges.push({ z1: Math.min(z1, z2), z2: Math.max(z1, z2), x: mx, len });
+    }
+    if (!westEdges.length) continue;
+    const used = new Set<number>();
+    for (let i = 0; i < westEdges.length; i++) {
+      if (used.has(i)) continue;
+      const seed = westEdges[i];
+      const group: typeof westEdges = [];
+      westEdges.forEach((e, idx) => {
+        if (Math.abs(e.x - seed.x) < 0.8) {
+          used.add(idx);
+          group.push(e);
+        }
+      });
+      const zMin = Math.min(...group.map((g) => g.z1));
+      const zMax = Math.max(...group.map((g) => g.z2));
+      const totalZ = zMax - zMin;
+      if (totalZ < 10) continue;
+      const backX = group.reduce((acc, g) => acc + g.x * g.len, 0) / group.reduce((acc, g) => acc + g.len, 0);
+
+      let northPartIdx = -1;
+      let northZ = zMin;
+      let northMinX = backX;
+      let southPartIdx = -1;
+      let southZ = zMax;
+      let southMinX = backX;
+
+      for (let wIdx = 0; wIdx < partInfos.length; wIdx++) {
+        if (wIdx === bIdx) continue;
+        const wRing = partInfos[wIdx].ring;
+        for (let eIdx = 0; eIdx < wRing.length; eIdx++) {
+          const [x1, z1] = wRing[eIdx];
+          const [x2, z2] = wRing[(eIdx + 1) % wRing.length];
+          const len = Math.hypot(x2 - x1, z2 - z1);
+          if (len < 6) continue;
+          const nz = -(x2 - x1) / len;
+          const ez = (z1 + z2) * 0.5;
+          const eMinX = Math.min(x1, x2);
+          if (nz > 0.9 && Math.abs(ez - zMin) < 1.5 && eMinX < backX - 12) {
+            northPartIdx = wIdx;
+            northZ = ez;
+            northMinX = Math.min(northMinX, eMinX);
+          }
+          if (nz < -0.9 && Math.abs(ez - zMax) < 1.5 && eMinX < backX - 12) {
+            southPartIdx = wIdx;
+            southZ = ez;
+            southMinX = Math.min(southMinX, eMinX);
+          }
+        }
+      }
+
+      if (northPartIdx !== -1 && southPartIdx !== -1) {
+        courtyards.push({
+          backPartIdx: bIdx,
+          backX,
+          backHeight: partInfos[bIdx].height,
+          backLevels: partInfos[bIdx].levels,
+          northPartIdx,
+          southPartIdx,
+          northZ,
+          southZ,
+          frontX: Math.max(northMinX, southMinX),
+        });
+      }
+    }
+  }
+
+  // Compute South basement ramp tunnel parameters when main South facade is present
+  const hasTunnel = mainPartIdx !== -1;
+  const mainLen = hasTunnel ? mainMaxX - mainMinX : 0;
+  const tunnelStart = mainMinX + mainLen * 0.146;
+  const tunnelEnd = mainMinX + mainLen * 0.286;
+  const tunnelW = tunnelEnd - tunnelStart;
+  const louverStart = tunnelEnd - tunnelW * 0.21;
+  const openStart = tunnelStart;
+  const openEnd = louverStart - 0.14;
+  const openW = Math.max(1.5, openEnd - openStart);
+  const portalCeilingY = BASE_Y + 4.05;
+
+  // Extrude solid white volumes + register wall colliders (carving Ground Floor of mainPartIdx for hollow basement ramp)
+  for (let pIdx = 0; pIdx < partInfos.length; pIdx++) {
+    const part = partInfos[pIdx];
+    if (hasTunnel && pIdx === mainPartIdx && part.height > portalCeilingY - BASE_Y + 1.0) {
+      // Floors 2..N stay solid across full footprint
+      const upperHeight = part.height - (portalCeilingY - BASE_Y);
+      const upperGeom = extrudeShape(part.shape, portalCeilingY, upperHeight);
+      buckets.hustWhiteMass.push(upperGeom.clone());
+      solidBlocks.push(upperGeom);
+      pushRingWalls(part.ring, portalCeilingY, BASE_Y + part.height, nav, 'wall');
+
+      // Carve Ground Floor around [openStart, openEnd]
+      let wingNorthZ = Infinity;
+      for (const [, wz] of part.ring) {
+        if (wz < wingNorthZ) wingNorthZ = wz;
+      }
+      const wingDepth = mainZ - wingNorthZ;
+      const rampLen = Math.min(11.4, wingDepth * 0.56);
+      const rampBottomZ = mainZ - rampLen;
+      const chamberNorthZ = Math.max(wingNorthZ + 1.2, rampBottomZ - 7.4);
+      const groundH = portalCeilingY - BASE_Y;
+
+      const westRing = clipWorldRingHalfPlane(part.ring, 1, 0, openStart);
+      const eastRing = clipWorldRingHalfPlane(part.ring, -1, 0, -openEnd);
+      const midBand1 = clipWorldRingHalfPlane(part.ring, -1, 0, -openStart);
+      const midBand2 = clipWorldRingHalfPlane(midBand1, 1, 0, openEnd);
+      const northBackRing = clipWorldRingHalfPlane(midBand2, 0, 1, chamberNorthZ);
+
+      for (const subRing of [westRing, eastRing, northBackRing]) {
+        const subShape = worldRingToShape(subRing);
+        if (!subShape) continue;
+        const g = extrudeShape(subShape, BASE_Y, groundH);
+        buckets.hustWhiteMass.push(g.clone());
+        solidBlocks.push(g);
+        pushRingWalls(subRing, BASE_Y, portalCeilingY, nav, 'wall');
+      }
+    } else {
+      const geom = extrudeShape(part.shape, BASE_Y, part.height);
+      buckets.hustWhiteMass.push(geom.clone());
+      solidBlocks.push(geom);
+      pushRingWalls(part.ring, BASE_Y, BASE_Y + part.height, nav, 'wall');
+    }
+  }
+
   let mainDone = false;
+
+  // Render both West-facing recessed courtyards (Photo 1)
+  for (const cyInfo of courtyards) {
+    addC7RecessedCourtyard(cyInfo, buckets, nav);
+  }
+
+  const isCourtyardEdge = (
+    pIdx: number,
+    x1: number,
+    z1: number,
+    x2: number,
+    z2: number,
+    nx: number,
+    nz: number,
+    mx: number,
+    mz: number,
+  ) => {
+    for (const c of courtyards) {
+      if (
+        pIdx === c.backPartIdx &&
+        nx < -0.9 &&
+        Math.abs(mx - c.backX) < 0.8 &&
+        Math.min(z1, z2) >= c.northZ - 1.2 &&
+        Math.max(z1, z2) <= c.southZ + 1.2
+      ) {
+        return true;
+      }
+      if (
+        pIdx === c.northPartIdx &&
+        nz > 0.9 &&
+        Math.abs(mz - c.northZ) < 1.0 &&
+        Math.max(x1, x2) <= c.backX + 1.5
+      ) {
+        return true;
+      }
+      if (
+        pIdx === c.southPartIdx &&
+        nz < -0.9 &&
+        Math.abs(mz - c.southZ) < 1.0 &&
+        Math.max(x1, x2) <= c.backX + 1.5
+      ) {
+        return true;
+      }
+    }
+    return false;
+  };
 
   // Render perimeter parapets + facades on all visible outer edges
   for (let pIdx = 0; pIdx < partInfos.length; pIdx++) {
@@ -3335,7 +4089,7 @@ function buildC7ModernBuilding(
         if (mainDone) continue;
         mainDone = true;
         // Whole South facade as one West -> East run
-        const len = mainMaxX - mainMinX;
+        const len = mainLen;
         const nx = 0;
         const nz = 1;
         const ex = 1;
@@ -3356,103 +4110,379 @@ function buildC7ModernBuilding(
           makeBox(cbx + nx * 0.11, BASE_Y + 7.12, cbz + nz * 0.11, len, 0.24, 0.22, ex, ez),
         );
 
-        // 1. Warm ochre/tan low brick planter plinth (3 zones, broken cleanly at tunnel & lobby steps)
-        const plinthZones: [number, number][] = [
-          [0.01 * len, 0.138 * len],
-          [0.292 * len, 0.542 * len],
-          [0.782 * len, 0.99 * len],
-        ];
-        for (const [sA, sB] of plinthZones) {
-          const zW = sB - sA;
-          const [zx, zz] = at((sA + sB) * 0.5);
-          buckets.hustWarmBrick.push(
-            makeBox(zx + nx * 0.24, BASE_Y + 0.34, zz + nz * 0.24, zW, 0.68, 0.48, ex, ez),
-          );
-        }
-
-        // 2. Zone A: West corner tall 2-story glass bays (3 bays)
-        for (let i = 0; i < 3; i++) {
-          const sPos = len * (0.032 + i * 0.044);
-          const [bx, bz] = at(sPos);
-          addC7TallBaseBay(bx, bz, BASE_Y + 0.68, BASE_Y + 6.76, 1.82, ex, ez, nx, nz, buckets, false);
-        }
-
-        // 3. West basement motorcycle ramp tunnel (Hầm gửi xe C7, Photo 2)
-        const tunnelStart = len * 0.146;
-        const tunnelEnd = len * 0.286;
-        const tunnelW = tunnelEnd - tunnelStart;
-        const [txMid, tzMid] = at((tunnelStart + tunnelEnd) * 0.5);
-        // Floor 2 panoramic horizontal glass wall directly above tunnel + louver grille
-        const f2Y = BASE_Y + 5.38;
-        const f2H = 2.72;
-        const f2Fx = txMid + nx * 0.06;
-        const f2Fz = tzMid + nz * 0.06;
-        buckets.hustDarkFrame.push(makeBox(f2Fx, f2Y + f2H * 0.5 - 0.06, f2Fz, tunnelW, 0.12, 0.14, ex, ez));
-        buckets.hustDarkFrame.push(makeBox(f2Fx, f2Y - f2H * 0.5 + 0.06, f2Fz, tunnelW, 0.12, 0.14, ex, ez));
-        buckets.hustDarkFrame.push(makeBox(f2Fx, f2Y - f2H * 0.22, f2Fz, tunnelW, 0.07, 0.14, ex, ez));
-        for (let m = 0; m <= 4; m++) {
-          const ms = tunnelStart + (tunnelW * m) / 4;
-          const [mxP, mzP] = at(ms);
-          buckets.hustDarkFrame.push(makeBox(mxP + nx * 0.06, f2Y, mzP + nz * 0.06, 0.09, f2H, 0.14, ex, ez));
-        }
-        buckets.hustWindowGlass.push(
-          makeBox(txMid + nx * 0.03, f2Y, tzMid + nz * 0.03, tunnelW - 0.14, f2H - 0.14, 0.06, ex, ez),
-        );
-
-        // Floor 1: West driveway opening (78%) + East louver grille (22%)
-        const louverStart = tunnelEnd - tunnelW * 0.21;
-        const openStart = tunnelStart;
-        const openEnd = louverStart - 0.14;
-        const openW = openEnd - openStart;
-        const [ox, oz] = at((openStart + openEnd) * 0.5);
-        const portalH = 3.66;
-        // Dark tunnel depth frame + backing
-        buckets.hustDarkFrame.push(makeBox(ox + nx * 0.05, BASE_Y + portalH - 0.09, oz + nz * 0.05, openW, 0.18, 0.35, ex, ez));
-        buckets.hustDarkFrame.push(makeBox(ox + nx * 0.02, BASE_Y + portalH * 0.5, oz + nz * 0.02, openW - 0.2, portalH - 0.18, 0.06, ex, ez));
-        // Descending tunnel ramp apron + yellow-bronze barrier arm
-        buckets.hustCorridorShadow.push(makeBox(ox + nx * 0.35, BASE_Y + 0.04, oz + nz * 0.35, openW - 0.2, 0.08, 0.72, ex, ez));
-        const [barX, barZ] = at(openStart + openW * 0.28);
-        buckets.hustBronzeGold.push(makeBox(barX + nx * 0.22, BASE_Y + 1.05, barZ + nz * 0.22, openW * 0.48, 0.1, 0.1, ex, ez));
-        // Side louver grille next to ramp
-        const louverW = tunnelEnd - louverStart;
-        const [lxG, lzG] = at((louverStart + tunnelEnd) * 0.5);
-        buckets.hustDarkFrame.push(
-          makeBox(lxG - ex * (louverW * 0.5 - 0.05) + nx * 0.06, BASE_Y + portalH * 0.5, lzG - ez * (louverW * 0.5 - 0.05) + nz * 0.06, 0.1, portalH, 0.14, ex, ez),
-        );
-        buckets.hustDarkFrame.push(
-          makeBox(lxG + ex * (louverW * 0.5 - 0.05) + nx * 0.06, BASE_Y + portalH * 0.5, lzG + ez * (louverW * 0.5 - 0.05) + nz * 0.06, 0.1, portalH, 0.14, ex, ez),
-        );
-        for (let s = 0; s < 12; s++) {
-          const sy = BASE_Y + 0.24 + ((portalH - 0.45) * s) / 11;
-          buckets.hustDarkFrame.push(makeBox(lxG + nx * 0.06, sy, lzG + nz * 0.06, louverW - 0.1, 0.08, 0.14, ex, ez));
-        }
-
-        // 4. Zone B: Mid-West tall 2-story glass bays (4 bays + small window beside lobby)
-        for (let i = 0; i < 4; i++) {
-          const sPos = len * (0.318 + i * 0.054);
-          const [bx, bz] = at(sPos);
-          addC7TallBaseBay(bx, bz, BASE_Y + 0.68, BASE_Y + 6.76, 2.15, ex, ez, nx, nz, buckets, false);
-        }
-        const [smx, smz] = at(len * 0.522);
-        addC7PunchedWindow(smx, BASE_Y + 5.55, smz, 1.9, 2.05, ex, ez, nx, nz, buckets);
-        buckets.hustSubtleCap.push(makeBox(smx + nx * 0.04, BASE_Y + 1.7, smz + nz * 0.04, 1.35, 2.1, 0.08, ex, ez));
-
-        // 5. Central-East Main Entrance Lobby (Sảnh chính C7, Photo 1)
+        // 1. Prominent golden-yellow stone planter beds with granite coping, low green shrubs & palms (Photo 2)
         const lobStart = len * 0.55;
         const lobEnd = len * 0.774;
         const lobW = lobEnd - lobStart;
         const lobMidS = (lobStart + lobEnd) * 0.5;
         const [lobX, lobZ] = at(lobMidS);
 
-        // Wide low entrance stone steps (3 steps up to lobby threshold)
+        const southPlanterZones: [number, number][] = [
+          [sx + 0.5, openStart - 0.15],
+          [openEnd + 0.15, sx + lobStart - 0.48],
+          [sx + lobEnd + 0.48, mainMaxX - 0.5],
+        ];
+        for (const [xA, xB] of southPlanterZones) {
+          const zW = xB - xA;
+          if (zW < 1.2) continue;
+          addC7YellowPlanterBed((xA + xB) * 0.5, sz, zW, 1.35, ex, ez, nx, nz, 0.04, BASE_Y + 0.72, buckets, nav, {
+            withPalms: true,
+            addCollider: true,
+          });
+        }
+
+        // 2. Zone A: West corner tall 2-story glass bays (3 bays)
+        for (let i = 0; i < 3; i++) {
+          const sPos = len * (0.032 + i * 0.044);
+          const [bx, bz] = at(sPos);
+          addC7TallBaseBay(bx, bz, BASE_Y + 0.72, BASE_Y + 6.76, 1.82, ex, ez, nx, nz, buckets, false);
+        }
+
+        // 3. Hollow Walkable West Basement Motorcycle Ramp Tunnel & Underground Chamber (Photo 3)
+        const txMid = (tunnelStart + tunnelEnd) * 0.5;
+        // Floor 2 panoramic horizontal glass wall directly above tunnel + louver grille
+        const f2Y = BASE_Y + 5.38;
+        const f2H = 2.72;
+        const f2Fx = txMid + nx * 0.06;
+        const f2Fz = sz + nz * 0.06;
+        buckets.hustDarkFrame.push(makeBox(f2Fx, f2Y + f2H * 0.5 - 0.06, f2Fz, tunnelW, 0.12, 0.14, ex, ez));
+        buckets.hustDarkFrame.push(makeBox(f2Fx, f2Y - f2H * 0.5 + 0.06, f2Fz, tunnelW, 0.12, 0.14, ex, ez));
+        buckets.hustDarkFrame.push(makeBox(f2Fx, f2Y - f2H * 0.22, f2Fz, tunnelW, 0.07, 0.14, ex, ez));
+        for (let m = 0; m <= 4; m++) {
+          const ms = tunnelStart + (tunnelW * m) / 4;
+          buckets.hustDarkFrame.push(makeBox(ms + nx * 0.06, f2Y, sz + nz * 0.06, 0.09, f2H, 0.14, ex, ez));
+        }
+        buckets.hustWindowGlass.push(
+          makeBox(txMid + nx * 0.03, f2Y, sz + nz * 0.03, tunnelW - 0.14, f2H - 0.14, 0.06, ex, ez),
+        );
+
+        // Side louver grille next to ramp (East 21% of tunnel bay)
+        const louverW = tunnelEnd - louverStart;
+        const lxG = (louverStart + tunnelEnd) * 0.5;
+        const portalH = portalCeilingY - BASE_Y;
+        buckets.hustDarkFrame.push(
+          makeBox(lxG - ex * (louverW * 0.5 - 0.05) + nx * 0.06, BASE_Y + portalH * 0.5, sz + nz * 0.06, 0.1, portalH, 0.14, ex, ez),
+        );
+        buckets.hustDarkFrame.push(
+          makeBox(lxG + ex * (louverW * 0.5 - 0.05) + nx * 0.06, BASE_Y + portalH * 0.5, sz + nz * 0.06, 0.1, portalH, 0.14, ex, ez),
+        );
+        for (let s = 0; s < 14; s++) {
+          const sy = BASE_Y + 0.22 + ((portalH - 0.42) * s) / 13;
+          buckets.hustDarkFrame.push(makeBox(lxG + nx * 0.06, sy, sz + nz * 0.06, louverW - 0.1, 0.08, 0.14, ex, ez));
+        }
+
+        // Hollow ramp + underground parking chamber geometry
+        const ox = (openStart + openEnd) * 0.5;
+        let wingNorthZ = Infinity;
+        for (const [, wz] of part.ring) {
+          if (wz < wingNorthZ) wingNorthZ = wz;
+        }
+        const wingDepth = sz - wingNorthZ;
+        const rampLen = Math.min(11.4, wingDepth * 0.56);
+        const rampBottomZ = sz - rampLen;
+        const basementFloorY = -3.0;
+        const mezzGlassZ = sz - Math.min(5.2, rampLen * 0.46);
+        const mezzBackZ = sz - Math.min(8.0, rampLen * 0.7);
+        const chamberNorthZ = Math.max(wingNorthZ + 1.2, rampBottomZ - 7.4);
+        const chamberMinX = Math.max(mainMinX + 1.4, openStart - 3.2);
+        const chamberMaxX = Math.min(mainMaxX - 1.4, openEnd + 4.6);
+        const chamberCx = (chamberMinX + chamberMaxX) * 0.5;
+        const chamberCz = (chamberNorthZ + rampBottomZ) * 0.5;
+        const chamberW = chamberMaxX - chamberMinX;
+        const chamberD = rampBottomZ - chamberNorthZ;
+
+        // Approach asphalt apron + ribbed drainage trench grate at portal threshold (Photo 3)
+        buckets.hustDarkFrame.push(makeBox(ox, 0.05, sz + 0.85, openW + 0.4, 0.06, 1.7));
+        buckets.hustDarkPlinth.push(makeBox(ox, 0.085, sz + 0.08, openW, 0.05, 0.34));
+        for (let g = 0; g < 14; g++) {
+          const gx = openStart + 0.22 + ((openW - 0.44) * g) / 13;
+          buckets.hustFloorSlice.push(makeBox(gx, 0.112, sz + 0.08, 0.08, 0.015, 0.3));
+        }
+
+        // Descending concrete ramp floor + subtle anti-slip ribs
+        buckets.hustCorridorShadow.push(
+          makeSlopedBeam(ox, 0.06, sz, ox, basementFloorY - 0.04, rampBottomZ, 0.22, openW),
+        );
+        for (let r = 1; r <= 12; r++) {
+          const t = r / 13;
+          const rz = sz - rampLen * t;
+          const ry = 0.08 + (basementFloorY - 0.08) * t;
+          buckets.hustDarkFrame.push(makeBox(ox, ry + 0.06, rz, openW - 0.25, 0.025, 0.06));
+        }
+
+        // Dark coffered ceiling & structural cross-beams over outer portal (z in [mezzGlassZ, sz])
+        const outerPortalD = sz - mezzGlassZ;
+        const outerPortalMidZ = (sz + mezzGlassZ) * 0.5;
+        buckets.hustDarkPlinth.push(makeBox(ox, portalCeilingY - 0.09, outerPortalMidZ, openW, 0.18, outerPortalD));
+        for (const bxOff of [-openW * 0.18, openW * 0.18]) {
+          buckets.hustDarkFrame.push(makeBox(ox + bxOff, portalCeilingY - 0.24, outerPortalMidZ, 0.28, 0.16, outerPortalD));
+        }
+        for (const bzFrac of [0.33, 0.68]) {
+          buckets.hustDarkFrame.push(
+            makeBox(ox, portalCeilingY - 0.24, mezzGlassZ + outerPortalD * bzFrac, openW, 0.16, 0.28),
+          );
+        }
+
+        // Smooth white ramp side walls + yellow-black chevron hazard bands + silver handrails (Photo 3)
+        const rampMidZ = (sz + rampBottomZ) * 0.5;
+        const wallH = portalCeilingY - basementFloorY + 0.2;
+        const wallCy = (portalCeilingY + basementFloorY) * 0.5;
+        buckets.hustWhiteMass.push(makeBox(openStart + 0.08, wallCy, rampMidZ, 0.16, wallH, rampLen));
+        buckets.hustWhiteMass.push(makeBox(openEnd - 0.08, wallCy, rampMidZ, 0.16, wallH, rampLen));
+
+        // Left & right sloped hazard stripes (0.22m..0.78m above ramp slope) and upper wall rails
+        visualGroup.add(
+          createC7HazardStripeMesh(
+            openStart + 0.17,
+            0.55,
+            sz - 0.15,
+            openStart + 0.17,
+            basementFloorY + 0.55,
+            rampBottomZ + 0.15,
+            0.56,
+            1,
+            0,
+          ),
+        );
+        visualGroup.add(
+          createC7HazardStripeMesh(
+            openEnd - 0.17,
+            0.55,
+            sz - 0.15,
+            openEnd - 0.17,
+            basementFloorY + 0.55,
+            rampBottomZ + 0.15,
+            0.56,
+            -1,
+            0,
+          ),
+        );
+        buckets.hustFloorSlice.push(
+          makeSlopedBeam(openStart + 0.18, 2.05, sz - 0.4, openStart + 0.18, basementFloorY + 2.05, rampBottomZ + 0.4, 0.07, 0.06),
+        );
+        buckets.hustFloorSlice.push(
+          makeSlopedBeam(openEnd - 0.18, 2.05, sz - 0.4, openEnd - 0.18, basementFloorY + 2.05, rampBottomZ + 0.4, 0.07, 0.06),
+        );
+
+        // Overhanging Mezzanine Glazed Wall + White Concrete Fascia Beam (z = mezzGlassZ)
+        const beamBotY = BASE_Y + 0.72;
+        const beamTopY = BASE_Y + 1.24;
+        const mezzSoffitD = mezzGlassZ - mezzBackZ;
+        const mezzSoffitCz = (mezzGlassZ + mezzBackZ) * 0.5;
+        // Concrete mezzanine deck slab & fascia beam
+        buckets.hustWhiteMass.push(
+          makeBox(ox, (beamBotY + beamTopY) * 0.5, mezzSoffitCz, openW, beamTopY - beamBotY, mezzSoffitD),
+        );
+        buckets.hustDarkPlinth.push(makeBox(ox, beamBotY + 0.04, mezzSoffitCz, openW - 0.1, 0.08, mezzSoffitD));
+        visualGroup.add(createC7ClearanceSignMesh(ox, (beamBotY + beamTopY) * 0.5, mezzGlassZ + 0.02));
+
+        // 4-pane dark-framed mezzanine glass wall
+        const mgH = portalCeilingY - beamTopY;
+        const mgY = (portalCeilingY + beamTopY) * 0.5;
+        buckets.hustWindowGlass.push(makeBox(ox, mgY, mezzGlassZ, openW - 0.36, mgH - 0.14, 0.06));
+        buckets.hustDarkFrame.push(makeBox(ox, portalCeilingY - 0.06, mezzGlassZ, openW - 0.2, 0.12, 0.14));
+        buckets.hustDarkFrame.push(makeBox(ox, beamTopY + 0.06, mezzGlassZ, openW - 0.2, 0.12, 0.14));
+        buckets.hustDarkFrame.push(makeBox(ox, mgY + 0.22, mezzGlassZ, openW - 0.2, 0.08, 0.14));
+        for (let m = 0; m <= 4; m++) {
+          const mxP = openStart + 0.16 + ((openW - 0.32) * m) / 4;
+          buckets.hustDarkFrame.push(makeBox(mxP, mgY, mezzGlassZ, 0.1, mgH, 0.14));
+        }
+        // Softly lit interior mezzanine back wall + dark doorway accent behind glass (Photo 3)
+        buckets.hustWhiteMass.push(makeBox(ox, mgY, mezzBackZ, openW - 0.2, mgH, 0.25));
+        buckets.hustDarkPlinth.push(
+          makeBox(openStart + openW * 0.22, beamTopY + 1.05, mezzBackZ + 0.16, 1.0, 2.05, 0.08),
+        );
+
+        // Seal ground-floor room above underground chamber behind mezzBackZ (y = 0.04 .. portalCeilingY)
+        const backRoomD = mezzBackZ - chamberNorthZ;
+        if (backRoomD > 0.3) {
+          const backRoomCz = (mezzBackZ + chamberNorthZ) * 0.5;
+          buckets.hustWhiteMass.push(
+            makeBox(ox, (0.04 + portalCeilingY) * 0.5, backRoomCz, openW, portalCeilingY - 0.04, backRoomD),
+          );
+        }
+
+        // Hollow Underground Parking Chamber (y = -3.0 .. +0.04)
+        buckets.hustDarkFrame.push(makeBox(chamberCx, basementFloorY - 0.12, chamberCz, chamberW + 0.4, 0.24, chamberD + 0.6));
+        buckets.hustDarkPlinth.push(makeBox(chamberCx, 0.19, chamberCz, chamberW + 0.4, 0.3, chamberD + 0.4));
+        // Also cover the lower ramp transition ceiling (z in [rampBottomZ, mezzBackZ])
+        if (mezzBackZ > rampBottomZ + 0.2) {
+          buckets.hustDarkPlinth.push(
+            makeBox(ox, 0.19, (rampBottomZ + mezzBackZ) * 0.5, openW + 0.4, 0.3, mezzBackZ - rampBottomZ),
+          );
+        }
+        // Glowing basement ceiling fluorescent light strips
+        for (const lxOff of [-chamberW * 0.24, chamberW * 0.24]) {
+          for (const lzOff of [-chamberD * 0.25, chamberD * 0.22]) {
+            buckets.hustBasementLight.push(makeBox(chamberCx + lxOff, 0.01, chamberCz + lzOff, 0.24, 0.06, 2.2));
+          }
+        }
+        // Underground chamber perimeter walls (leaving ramp mouth [openStart, openEnd] at z = rampBottomZ open)
+        const chWallH = 0.34 - basementFloorY;
+        const chWallCy = (0.34 + basementFloorY) * 0.5;
+        buckets.hustWhiteMass.push(makeBox(chamberCx, chWallCy, chamberNorthZ - 0.15, chamberW + 0.3, chWallH, 0.3));
+        buckets.hustWhiteMass.push(makeBox(chamberMinX - 0.15, chWallCy, chamberCz, 0.3, chWallH, chamberD + 0.3));
+        buckets.hustWhiteMass.push(makeBox(chamberMaxX + 0.15, chWallCy, chamberCz, 0.3, chWallH, chamberD + 0.3));
+        if (openStart - chamberMinX > 0.3) {
+          const sw = openStart - chamberMinX;
+          buckets.hustWhiteMass.push(makeBox(chamberMinX + sw * 0.5, chWallCy, rampBottomZ + 0.15, sw, chWallH, 0.3));
+        }
+        if (chamberMaxX - openEnd > 0.3) {
+          const sw = chamberMaxX - openEnd;
+          buckets.hustWhiteMass.push(makeBox(openEnd + sw * 0.5, chWallCy, rampBottomZ + 0.15, sw, chWallH, 0.3));
+        }
+
+        // 2 underground concrete pillars with black/yellow hazard bands
+        const pillarPositions: [number, number][] = [
+          [openStart - 0.45, rampBottomZ - 2.4],
+          [openEnd + 0.45, rampBottomZ - 2.4],
+        ];
+        for (const [px, pz] of pillarPositions) {
+          buckets.hustWhiteMass.push(makeBox(px, chWallCy, pz, 0.56, chWallH, 0.56));
+          buckets.hustHazardYellow.push(makeBox(px, basementFloorY + 0.65, pz, 0.58, 0.5, 0.58));
+          buckets.hustDarkPlinth.push(makeBox(px, basementFloorY + 0.4, pz, 0.59, 0.14, 0.59));
+          nav.cylinders.push({ x: px, z: pz, radius: 0.4, yMin: basementFloorY, yMax: 0.34 });
+        }
+
+        // Yellow parking bay lines & compact parked motorbikes along outer sides of chamber
+        buckets.hustHazardYellow.push(makeBox(ox, basementFloorY + 0.015, chamberCz, 0.1, 0.02, chamberD - 1.2));
+        for (const side of [-1, 1]) {
+          const bikeX = side < 0 ? chamberMinX + 1.15 : chamberMaxX - 1.15;
+          for (let b = 0; b < 2; b++) {
+            const bikeZ = chamberNorthZ + 2.0 + b * 2.2;
+            buckets.hustDarkPlinth.push(makeBox(bikeX, basementFloorY + 0.45, bikeZ, 1.35, 0.72, 0.45));
+            buckets.hustFloorSlice.push(makeBox(bikeX, basementFloorY + 0.85, bikeZ, 0.55, 0.18, 0.42));
+          }
+        }
+
+        // Blue Entrance Signage (Left wall sign + Right portable stand sign, Photo 3)
+        visualGroup.add(
+          createC7SignMesh(
+            ['ĐẠI HỌC BÁCH KHOA HÀ NỘI', 'GỬI XE NHÀ C7'],
+            '#0369a1',
+            '#f8fafc',
+            1.45,
+            0.9,
+            openStart - 0.95,
+            BASE_Y + 0.92,
+            sz + 1.44,
+            0,
+          ),
+        );
+        const standX = openEnd + 0.42;
+        const standZ = sz + 1.55;
+        visualGroup.add(
+          createC7SignMesh(
+            ['KHU VỰC', 'ĐỂ XE CÁN BỘ', '←'],
+            '#0284c7',
+            '#ffffff',
+            0.98,
+            0.68,
+            standX,
+            BASE_Y + 0.68,
+            standZ,
+            -0.36,
+          ),
+        );
+        buckets.hustLibraryBlue.push(makeBox(standX, BASE_Y + 0.18, standZ, 0.06, 0.68, 0.06));
+        buckets.hustLibraryBlue.push(makeBox(standX, 0.12, standZ, 0.55, 0.05, 0.45, Math.cos(-0.36), Math.sin(-0.36)));
+
+        // Register cutout, descending ramp & walkable underground chamber in navData
+        nav.basementCutouts.push([
+          [openStart, sz - 0.12],
+          [openStart, rampBottomZ],
+          [chamberMinX, rampBottomZ],
+          [chamberMinX, chamberNorthZ],
+          [chamberMaxX, chamberNorthZ],
+          [chamberMaxX, rampBottomZ],
+          [openEnd, rampBottomZ],
+          [openEnd, sz - 0.12],
+        ]);
+        nav.stairRamps.push({
+          cx: ox,
+          cz: (sz + rampBottomZ) * 0.5,
+          fx: 0,
+          fz: 1, // uphill toward South (+Z)
+          halfL: rampLen * 0.5 + 0.3,
+          halfW: openW * 0.5 - 0.16,
+          yLow: basementFloorY,
+          yHigh: 0.08,
+          floorNum: -1,
+          buildingName: 'C7',
+          label: 'Đường xuống hầm C7',
+        });
+        nav.walkablePolys.push({
+          ring: rectRing(chamberCx, chamberCz, chamberW * 0.5, chamberD * 0.5 + 0.3),
+          surfaceY: basementFloorY,
+          ceilingY: 0.04,
+          floorNum: -1,
+          buildingName: 'C7',
+        });
+        // Underground ramp & chamber wall colliders
+        nav.wallSegments.push(
+          { x1: openStart, z1: rampBottomZ, x2: openStart, z2: sz, yMin: basementFloorY, yMax: portalCeilingY, kind: 'wall' },
+          { x1: openEnd, z1: rampBottomZ, x2: openEnd, z2: sz, yMin: basementFloorY, yMax: portalCeilingY, kind: 'wall' },
+          { x1: openStart, z1: mezzGlassZ, x2: openEnd, z2: mezzGlassZ, yMin: beamBotY, yMax: portalCeilingY, kind: 'wall' },
+          { x1: chamberMinX, z1: chamberNorthZ, x2: chamberMaxX, z2: chamberNorthZ, yMin: basementFloorY, yMax: 0.34, kind: 'wall' },
+          { x1: chamberMinX, z1: chamberNorthZ, x2: chamberMinX, z2: rampBottomZ, yMin: basementFloorY, yMax: 0.34, kind: 'wall' },
+          { x1: chamberMaxX, z1: chamberNorthZ, x2: chamberMaxX, z2: rampBottomZ, yMin: basementFloorY, yMax: 0.34, kind: 'wall' },
+        );
+        if (openStart > chamberMinX + 0.1) {
+          nav.wallSegments.push({
+            x1: chamberMinX,
+            z1: rampBottomZ,
+            x2: openStart,
+            z2: rampBottomZ,
+            yMin: basementFloorY,
+            yMax: 0.34,
+            kind: 'wall',
+          });
+        }
+        if (chamberMaxX > openEnd + 0.1) {
+          nav.wallSegments.push({
+            x1: openEnd,
+            z1: rampBottomZ,
+            x2: chamberMaxX,
+            z2: rampBottomZ,
+            yMin: basementFloorY,
+            yMax: 0.34,
+            kind: 'wall',
+          });
+        }
+
+        // 4. Zone B: Mid-West tall 2-story glass bays (4 bays + small window beside lobby)
+        for (let i = 0; i < 4; i++) {
+          const sPos = len * (0.318 + i * 0.054);
+          const [bx, bz] = at(sPos);
+          addC7TallBaseBay(bx, bz, BASE_Y + 0.72, BASE_Y + 6.76, 2.15, ex, ez, nx, nz, buckets, false);
+        }
+        const [smx, smz] = at(len * 0.522);
+        addC7PunchedWindow(smx, BASE_Y + 5.55, smz, 1.9, 2.05, ex, ez, nx, nz, buckets);
+        buckets.hustSubtleCap.push(makeBox(smx + nx * 0.04, BASE_Y + 1.7, smz + nz * 0.04, 1.35, 2.1, 0.08, ex, ez));
+
+        // 5. Central-East Main Entrance Lobby (Sảnh chính C7)
+        // Wide low entrance stone steps grounded cleanly at y = 0.08
         for (let st = 0; st < 3; st++) {
-          const stepH = 0.15;
+          const stepH = 0.13;
           const stepDepth = 1.9 - st * 0.52;
-          const stepY = BASE_Y + stepH * 0.5 + st * stepH;
+          const stepY = 0.08 + stepH * 0.5 + st * stepH;
           buckets.hustSubtleCap.push(
             makeBox(lobX + nx * (stepDepth * 0.5), stepY, lobZ + nz * (stepDepth * 0.5), lobW + 0.8, stepH, stepDepth, ex, ez),
           );
         }
+        nav.stairRamps.push({
+          cx: lobX,
+          cz: lobZ + 0.95,
+          fx: 0,
+          fz: -1, // uphill North (-Z) into lobby
+          halfL: 1.1,
+          halfW: lobW * 0.5 + 0.3,
+          yLow: 0.08,
+          yHigh: 0.47,
+          floorNum: 1,
+          buildingName: 'C7',
+          label: 'Bậc sảnh C7',
+        });
 
         // Floor 1 Lobby glazed curtain wall + double doors
         const lob1Bot = BASE_Y + 0.45;
@@ -3476,7 +4506,6 @@ function buildC7ModernBuilding(
         buckets.hustDarkFrame.push(
           makeBox(lobX + nx * (canopyProj * 0.5), BASE_Y + 4.08, lobZ + nz * (canopyProj * 0.5), lobW + 0.6, 0.24, canopyProj, ex, ez),
         );
-        // Translucent skylight accent along canopy top
         buckets.hustWindowGlass.push(
           makeBox(lobX + nx * (canopyProj * 0.5), BASE_Y + 4.21, lobZ + nz * (canopyProj * 0.5), lobW - 0.2, 0.04, canopyProj - 0.36, ex, ez),
         );
@@ -3505,7 +4534,7 @@ function buildC7ModernBuilding(
         for (let i = 0; i < 3; i++) {
           const sPos = len * (0.818 + i * 0.066);
           const [bx, bz] = at(sPos);
-          addC7TallBaseBay(bx, bz, BASE_Y + 0.68, BASE_Y + 6.76, 2.22, ex, ez, nx, nz, buckets, i === 2);
+          addC7TallBaseBay(bx, bz, BASE_Y + 0.72, BASE_Y + 6.76, 2.22, ex, ez, nx, nz, buckets, i === 2);
         }
 
         // 7. Upper Floors 3–8 regular punched dark-framed window grid (15 columns x 6 floors)
@@ -3520,13 +4549,49 @@ function buildC7ModernBuilding(
             addC7PunchedWindow(wx, wy, wz, 2.05, 1.95, ex, ez, nx, nz, buckets);
           }
         }
-      } else {
-        // Other exposed facades of C7's 5 wings (East/West/North & courtyard faces)
+      } else if (!isCourtyardEdge(pIdx, x1, z1, x2, z2, nx, nz, mx, mz)) {
+        // Other exposed outer facades of C7's 5 wings (East spine, North facade, West tips)
         const ex = tx;
         const ez = tz;
         const margin = 1.7;
         const usable = len - margin * 2;
         if (usable < 2.2) continue;
+
+        // Place continuous exposed perimeter golden-yellow planters with shrubs & palms (Photo 2)
+        let runStart: number | null = null;
+        const stepSample = 1.0;
+        const sampleCount = Math.max(2, Math.floor((len - 0.8) / stepSample));
+        for (let sIdx = 0; sIdx <= sampleCount; sIdx++) {
+          const sDist = 0.4 + ((len - 0.8) * sIdx) / sampleCount;
+          const sxP = x1 + ex * sDist;
+          const szP = z1 + ez * sDist;
+          const exposed =
+            sIdx < sampleCount && !isCoveredByOtherPart(pIdx, sxP + nx * 0.65, szP + nz * 0.65, 1.5);
+          if (exposed && runStart === null) {
+            runStart = sDist;
+          } else if (!exposed && runStart !== null) {
+            const runLen = sDist - runStart;
+            if (runLen >= 1.8) {
+              const rMid = (runStart + sDist) * 0.5;
+              addC7YellowPlanterBed(
+                x1 + ex * rMid,
+                z1 + ez * rMid,
+                runLen,
+                1.25,
+                ex,
+                ez,
+                nx,
+                nz,
+                0.04,
+                BASE_Y + 0.68,
+                buckets,
+                nav,
+                { withPalms: true, addCollider: true },
+              );
+            }
+            runStart = null;
+          }
+        }
 
         const bayCount = Math.max(1, Math.floor(usable / 3.85) + 1);
         const step = bayCount > 1 ? usable / (bayCount - 1) : 0;
@@ -3539,10 +4604,7 @@ function buildC7ModernBuilding(
           const spanW = bayCount > 1 ? Math.min(3.8, step) : Math.min(3.8, len - 1.2);
 
           if (!isCoveredByOtherPart(pIdx, px + nx * 0.55, pz + nz * 0.55, 1.5)) {
-            buckets.hustWarmBrick.push(
-              makeBox(px + nx * 0.16, BASE_Y + 0.31, pz + nz * 0.16, spanW, 0.62, 0.32, ex, ez),
-            );
-            addC7TallBaseBay(px, pz, BASE_Y + 0.62, BASE_Y + 6.72, 2.05, ex, ez, nx, nz, buckets, false);
+            addC7TallBaseBay(px, pz, BASE_Y + 0.68, BASE_Y + 6.72, 2.05, ex, ez, nx, nz, buckets, false);
           }
 
           if (!isCoveredByOtherPart(pIdx, px + nx * 0.55, pz + nz * 0.55, 7.15)) {
@@ -3644,6 +4706,7 @@ export function buildBuildingsLayer(buildings: Footprint[], origin: XY): Buildin
     wallSegments: [],
     cylinders: [],
     stepSeats: [],
+    basementCutouts: [],
   };
 
   const buckets: GeometryBuckets = {
@@ -3660,6 +4723,10 @@ export function buildBuildingsLayer(buildings: Footprint[], origin: XY): Buildin
     hustBronzeGold: [],
     hustLibraryBlue: [],
     hustDarkPlinth: [],
+    hustPlanterFoliage: [],
+    hustPlanterFoliageLight: [],
+    hustBasementLight: [],
+    hustHazardYellow: [],
   };
 
   const pickingGeometries: THREE.BufferGeometry[] = [];
@@ -3686,7 +4753,7 @@ export function buildBuildingsLayer(buildings: Footprint[], origin: XY): Buildin
       const worldRing = getWorldOuterRing(building.polygons, origin);
       if (worldRing.length >= 3) pushRingWalls(worldRing, BASE_Y, BASE_Y + height, navData, 'wall');
     } else if (nameKey === 'C7') {
-      solidBlocks.push(...buildC7ModernBuilding(building, shape, origin, buckets, navData));
+      solidBlocks.push(...buildC7ModernBuilding(building, shape, origin, buckets, visualGroup, navData));
     } else if (building.parts?.length) {
       // Multi-part HUST buildings (C7, Nhà B1, C1, KTX B7): render exact stepped part blocks + horizontal slices
       const baseH = building.archetype === 'hust_c1_admin' ? 3.6 : 3.6;
@@ -3786,6 +4853,13 @@ export function buildBuildingsLayer(buildings: Footprint[], origin: XY): Buildin
     { key: 'hustBronzeGold', params: { color: 0xc29b57, emissive: 0x241a08, roughness: 0.34, metalness: 0.58 } },
     { key: 'hustLibraryBlue', params: { color: 0x244c8f, emissive: 0x0a1730, roughness: 0.42, metalness: 0.12 } },
     { key: 'hustDarkPlinth', params: { color: 0x2a3038, roughness: 0.68, metalness: 0.1 } },
+    { key: 'hustPlanterFoliage', params: { color: 0x2f6e31, emissive: 0x0b1c0c, roughness: 0.88 } },
+    { key: 'hustPlanterFoliageLight', params: { color: 0x4b8f3e, emissive: 0x10220d, roughness: 0.84 } },
+    {
+      key: 'hustBasementLight',
+      params: { color: 0xfefce8, emissive: 0xfef08a, emissiveIntensity: 0.85, roughness: 0.35 },
+    },
+    { key: 'hustHazardYellow', params: { color: 0xeab308, emissive: 0x241a02, roughness: 0.55 } },
   ];
 
   for (const { key, params } of materialConfigs) {

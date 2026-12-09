@@ -85,6 +85,10 @@ function formatFloorLabel(support: SupportSample, sittingSeat: SeatSpot | null):
     return `Đang ngồi · ${sittingSeat.label}`;
   }
   if (support.buildingName) {
+    if (support.floorNum < 0) {
+      const area = support.surfaceKind === 'stairs' ? 'Đường dốc xuống hầm' : 'Hầm gửi xe';
+      return `${support.buildingName} · Hầm B${Math.abs(support.floorNum)} (${area})`;
+    }
     const floor = Math.max(1, support.floorNum);
     const area = support.surfaceKind === 'stairs' ? 'Cầu thang' : 'Hành lang';
     return `${support.buildingName} · Tầng ${floor} (${area})`;
@@ -880,9 +884,12 @@ export class StreetController {
     }
 
     const targetCamX = pivotX + sinYaw * cosPitch * this.currentCameraDist;
-    const targetCamY = Math.max(
-      this.y + 0.55,
-      pivotY + sinPitch * this.currentCameraDist,
+    const ceilingCapY = Number.isFinite(this.lastSupport.ceilingY)
+      ? Math.max(this.y + 0.55, this.lastSupport.ceilingY - 0.25)
+      : Infinity;
+    const targetCamY = Math.min(
+      ceilingCapY,
+      Math.max(this.y + 0.55, pivotY + sinPitch * this.currentCameraDist),
     );
     const targetCamZ = pivotZ + cosYaw * cosPitch * this.currentCameraDist;
 

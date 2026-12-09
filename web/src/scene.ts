@@ -220,15 +220,58 @@ export class TrafficScene {
       };
       this.controls.setBounds(worldBounds);
     }
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(8000, 8000), new THREE.MeshStandardMaterial({ color: 0xe9ecef, roughness: 1 }));
-    ground.rotation.x = -Math.PI / 2;
-    ground.position.y = -.15;
+    this.buildingsLayer = buildBuildingsLayer(data.buildings, origin);
+    const cutouts = this.buildingsLayer.navData.basementCutouts ?? [];
+    const worldRingToHolePath = (ring: [number, number][]): THREE.Path =>
+      new THREE.Path(ring.map(([wx, wz]) => new THREE.Vector2(wx, -wz)));
+    const pointInRingXZ = (px: number, pz: number, ring: [number, number][]): boolean => {
+      let inside = false;
+      for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+        const [xi, zi] = ring[i];
+        const [xj, zj] = ring[j];
+        const intersect = zi > pz !== zj > pz && px < ((xj - xi) * (pz - zi)) / (zj - zi + 1e-12) + xi;
+        if (intersect) inside = !inside;
+      }
+      return inside;
+    };
+
+    let groundGeom: THREE.BufferGeometry;
+    if (cutouts.length > 0) {
+      const groundShape = new THREE.Shape([
+        new THREE.Vector2(-4000, -4000),
+        new THREE.Vector2(4000, -4000),
+        new THREE.Vector2(4000, 4000),
+        new THREE.Vector2(-4000, 4000),
+      ]);
+      for (const c of cutouts) {
+        if (c.length >= 3) groundShape.holes.push(worldRingToHolePath(c));
+      }
+      groundGeom = new THREE.ShapeGeometry(groundShape);
+      groundGeom.rotateX(-Math.PI / 2);
+      groundGeom.translate(0, -.15, 0);
+    } else {
+      groundGeom = new THREE.PlaneGeometry(8000, 8000);
+      groundGeom.rotateX(-Math.PI / 2);
+      groundGeom.translate(0, -.15, 0);
+    }
+    const ground = new THREE.Mesh(
+      groundGeom,
+      new THREE.MeshStandardMaterial({ color: 0xe9ecef, roughness: 1, side: THREE.DoubleSide }),
+    );
     this.scene.add(ground);
 
-    const flatLayer = (features: MapData['land'] | undefined, color: number, height: number) => {
+    const flatLayer = (features: MapData['land'] | undefined, color: number, height: number, applyCutouts = false) => {
       const geometries = (features || []).flatMap((f) => {
         const shape = polygon(f.polygons, origin);
         if (!shape) return [];
+        if (applyCutouts && cutouts.length > 0 && f.polygons[0]?.length >= 3) {
+          const outerWorld: [number, number][] = f.polygons[0].map(([x, y]) => [x - origin[0], -(y - origin[1])]);
+          for (const c of cutouts) {
+            if (c.length >= 3 && c.every(([cx, cz]) => pointInRingXZ(cx, cz, outerWorld))) {
+              shape.holes.push(worldRingToHolePath(c));
+            }
+          }
+        }
         const geometry = new THREE.ShapeGeometry(shape);
         geometry.rotateX(-Math.PI / 2);
         geometry.translate(0, height, 0);
@@ -239,7 +282,7 @@ export class TrafficScene {
       if (merged) this.scene.add(new THREE.Mesh(merged, new THREE.MeshStandardMaterial({ color, side: THREE.DoubleSide, roughness: 1 })));
       geometries.forEach((geometry) => geometry.dispose());
     };
-    flatLayer(data.land, 0xdfe9dc, -.03);
+    flatLayer(data.land, 0xdfe9dc, -.03, true);
     const zoneStyles: Record<string, { color: number; height: number }> = {
       lawn: { color: 0xc5e0bf, height: -0.01 },
       pitch: { color: 0x9fd196, height: 0.015 },
@@ -318,7 +361,6 @@ export class TrafficScene {
     );
     if (benchesMesh) this.scene.add(benchesMesh);
 
-    this.buildingsLayer = buildBuildingsLayer(data.buildings, origin);
     this.buildingGroup.add(this.buildingsLayer.visualGroup);
     this.labelGroup.add(this.buildingsLayer.badgeGroup);
     data.labels?.forEach((label) => {

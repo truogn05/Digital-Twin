@@ -2,11 +2,11 @@
 
 > **Đọc file này đầu tiên ở mọi phiên làm việc** (giữ ngắn < 80 dòng). Cập nhật sau mỗi lần hoàn thành sửa đổi bằng skill `context-sync`.
 
-- **Cập nhật lần cuối**: 2026-12-08 14:31 (+07:00)
+- **Cập nhật lần cuối**: 2026-12-09 14:26 (+07:00)
 - **Nhánh / Commit gần nhất trước phiên này**: `12cd823` (`2026-12-08`: *feat: hoàn thiện cầu thang đối xứng D3/D5, mở nút nối D3-5 và thêm khối WC*)
 
 ## 1. Lần cuối đã làm gì
-- Dựng lại toàn bộ kiến trúc 3D **Thư viện Tạ Quang Bửu** (`buildSymbolicLibrary()` trong `web/src/buildings.ts`) theo 6 ảnh thực tế: xoay mặt tiền đồng hồ về đúng **hướng Bắc (`-Z`)**, nâng 2 cánh lên **8 tầng (`28,8 m`) có mái văng phẳng**, thêm phào xanh dương, hành lang 7 cột tầng 9–10, 2 mảng lam 10 thanh, đồng hồ tròn `CanvasTexture` + chữ `"THƯ VIỆN TẠ QUANG BỬU"`, 4 trụ sảnh tròn, bậc đá granite đen, vách kính đứng thông 10 tầng hai bên hông, sảnh hậu 4 cột trắng và cụm chữ đỏ 3D `HUST` phía trước bên trái. Đã bỏ nút ẩn/hiện Địa danh & Khối nhà trên giao diện `main.ts`. Kiểm chứng `31/31 PASS` và `npm --prefix web run build` sạch (`1,94s`).
+- Hoàn thiện kiến trúc 3D **tòa C7** (`buildC7ModernBuilding` & helpers trong `web/src/buildings.ts`) theo 3 ảnh thực tế: mở rỗng đường dốc & khoang hầm gửi xe B1 (`y = -3,0 m`) đi xuống được trong Street Mode (vạch phản quang vàng-đen chéo, trần ô cờ tối, vách kính tầng lửng, dầm chữ `2.2m`, 2 biển báo xanh, đèn trần & cột hầm, đục lỗ `ground`/`land` qua `basementCutouts` trong `scene.ts` & hỗ trợ `StreetWorld`/`StreetController`), dựng chi tiết cả **2 sân trong thụt hướng Tây** (bồn gạch vàng giật cấp 2 bên, lối đi xám dốc thoải, sảnh kính thông tầng + mái hiên + lưới cửa sổ 5 cột & tầng 9), và bổ sung **bồn gạch vàng bo đá xám + cây thấp + cọ cảnh quan** quanh chu vi C7. Kiểm chứng `13/13 PASS` (`buildings.test.ts` + `streetController.test.ts`) và `npm --prefix web run build` (`1,88s`).
 - Các thay đổi góc ĐN `D3-5`, tòa `C7`, bỏ nút UI và `Thư viện TQB` đang ở working tree (chưa commit).
 
 ## 2. Trạng thái hiện tại của dự án

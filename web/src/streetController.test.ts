@@ -471,3 +471,82 @@ test('D-cluster buildings have unobstructed straight corridors, cut-out stairwel
   );
   controller.dispose();
 });
+
+test('C7 allows walking down the hollow basement ramp into underground parking B1 and detects both West courtyards', () => {
+  const c7Ramp = buildingsLayer.navData.stairRamps.find((r) => r.buildingName === 'C7' && r.floorNum === -1);
+  assert.ok(c7Ramp, 'expected C7 basement ramp in real map.json navData');
+
+  const courtyardRamps = buildingsLayer.navData.stairRamps.filter(
+    (r) => r.buildingName === 'C7' && r.label === 'Sân trong C7',
+  );
+  assert.equal(courtyardRamps.length, 2, 'expected both recessed West courtyards on real C7 in map.json');
+
+  const { controller } = makeController();
+  // Start just South of the C7 ramp entrance facing North (yaw = 0 -> -Z)
+  controller.teleport(c7Ramp.cx, 0.08, c7Ramp.cz + c7Ramp.halfL + 0.8, 0);
+  controller.setCameraAngles(0, 0.2);
+  controller.setMoveInput(1, 0, true); // sprint North down the ramp into basement chamber
+
+  let minY = Infinity;
+  let reachedBasement = false;
+  let sawBasementHud = false;
+  for (let i = 0; i < 140; i++) {
+    controller.update(0.02);
+    const st = controller.getState();
+    if (st.y < minY) minY = st.y;
+    if (st.floorNum === -1 && st.y < -2.7) {
+      reachedBasement = true;
+      if (controller.getHudState().floorLabel.includes('Hầm B1')) {
+        sawBasementHud = true;
+      }
+    }
+  }
+  assert.ok(minY < -2.8, `expected player to descend ramp below -2.8m, got minY=${minY}`);
+  assert.equal(reachedBasement, true, 'expected player to reach C7 underground chamber (floorNum = -1)');
+  assert.equal(sawBasementHud, true, 'expected Street Mode HUD to label underground C7 basement B1');
+
+  // Walk back South (+Z, yaw = PI) up the ramp to ground level
+  controller.setCameraAngles(Math.PI, 0.2);
+  controller.setMoveInput(1, 0, true);
+  for (let i = 0; i < 160; i++) {
+    controller.update(0.02);
+  }
+  const exited = controller.getState();
+  assert.ok(exited.y >= 0.05, `expected player to walk back up C7 ramp to ground level, got y=${exited.y}`);
+
+  // Verify scene ground/land cutout triangulation with real map.json land polygons
+  const cutouts = buildingsLayer.navData.basementCutouts;
+  assert.equal(cutouts.length, 1, 'expected 1 C7 basement cutout in real map.json');
+  const [ox, oy] = mapData.origin;
+  const ptInRing = (px: number, pz: number, ring: [number, number][]) => {
+    let inside = false;
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      const [xi, zi] = ring[i];
+      const [xj, zj] = ring[j];
+      if (zi > pz !== zj > pz && px < ((xj - xi) * (pz - zi)) / (zj - zi + 1e-12) + xi) inside = !inside;
+    }
+    return inside;
+  };
+  let punchedLandCount = 0;
+  for (const f of mapData.land ?? []) {
+    const outer = f.polygons?.[0];
+    if (!outer || outer.length < 3) continue;
+    const outerWorld: [number, number][] = outer.map(([x, y]) => [x - ox, -(y - oy)]);
+    const shape = new THREE.Shape(outer.map(([x, y]) => new THREE.Vector2(x - ox, y - oy)));
+    for (const c of cutouts) {
+      if (c.every(([cx, cz]) => ptInRing(cx, cz, outerWorld))) {
+        shape.holes.push(new THREE.Path(c.map(([wx, wz]) => new THREE.Vector2(wx, -wz))));
+        punchedLandCount++;
+      }
+    }
+    const g = new THREE.ShapeGeometry(shape);
+    const pos = g.getAttribute('position');
+    for (let i = 0; i < pos.count; i++) {
+      assert.ok(Number.isFinite(pos.getX(i)) && Number.isFinite(pos.getY(i)));
+    }
+    g.dispose();
+  }
+  assert.ok(punchedLandCount >= 1, 'expected C7 basement cutout to punch real map.json land polygon');
+
+  controller.dispose();
+});

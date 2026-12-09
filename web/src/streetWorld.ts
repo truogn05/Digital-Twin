@@ -179,6 +179,7 @@ export class StreetWorld {
   private readonly sidewalkPolys: IndexedWorldPoly[] = [];
   private readonly medianPolys: IndexedWorldPoly[] = [];
   private readonly walkablePolys: IndexedWorldPoly[] = [];
+  private readonly basementCutouts: IndexedWorldPoly[] = [];
   private readonly stairRamps: StairRamp[] = [];
   private readonly wallSegments: WallSegment[] = [];
   private readonly cylinders: CylinderCollider[] = [];
@@ -222,6 +223,9 @@ export class StreetWorld {
         );
       }
       this.stairRamps.push(...buildingNav.stairRamps);
+      for (const ring of buildingNav.basementCutouts ?? []) {
+        if (ring.length >= 3) this.basementCutouts.push(indexPoly(ring, -Infinity));
+      }
       for (const seg of buildingNav.wallSegments) this.addWall(seg);
       for (const cyl of buildingNav.cylinders) this.addCylinder(cyl);
       this.seats.push(...buildingNav.stepSeats);
@@ -399,38 +403,43 @@ export class StreetWorld {
    */
   sampleSupport(x: number, z: number, feetY: number): SupportSample {
     const maxReachY = feetY + MAX_STEP_UP;
-    let bestY = BASE_GROUND_Y;
+    const inBasementCutout = this.basementCutouts.some(
+      (c) => x >= c.minX && x <= c.maxX && z >= c.minZ && z <= c.maxZ && pointInRingXZ(x, z, c.ring),
+    );
+    let bestY = inBasementCutout ? -Infinity : BASE_GROUND_Y;
     let ceilingY = Infinity;
     let surfaceKind: SupportSample['surfaceKind'] = 'ground';
     let floorNum = 0;
     let buildingName: string | undefined;
 
-    // 1. Sidewalks
-    for (const sw of this.sidewalkPolys) {
-      if (x < sw.minX || x > sw.maxX || z < sw.minZ || z > sw.maxZ) continue;
-      if (sw.surfaceY <= maxReachY && sw.surfaceY > bestY && pointInRingXZ(x, z, sw.ring)) {
-        bestY = sw.surfaceY;
-        surfaceKind = 'sidewalk';
+    if (!inBasementCutout) {
+      // 1. Sidewalks
+      for (const sw of this.sidewalkPolys) {
+        if (x < sw.minX || x > sw.maxX || z < sw.minZ || z > sw.maxZ) continue;
+        if (sw.surfaceY <= maxReachY && sw.surfaceY > bestY && pointInRingXZ(x, z, sw.ring)) {
+          bestY = sw.surfaceY;
+          surfaceKind = 'sidewalk';
+        }
+      }
+
+      // 2. Raised medians
+      for (const med of this.medianPolys) {
+        if (x < med.minX || x > med.maxX || z < med.minZ || z > med.maxZ) continue;
+        if (med.surfaceY <= maxReachY && med.surfaceY > bestY && pointInRingXZ(x, z, med.ring)) {
+          bestY = med.surfaceY;
+          surfaceKind = 'sidewalk';
+        }
       }
     }
 
-    // 2. Raised medians
-    for (const med of this.medianPolys) {
-      if (x < med.minX || x > med.maxX || z < med.minZ || z > med.maxZ) continue;
-      if (med.surfaceY <= maxReachY && med.surfaceY > bestY && pointInRingXZ(x, z, med.ring)) {
-        bestY = med.surfaceY;
-        surfaceKind = 'sidewalk';
-      }
-    }
-
-    // 3. Multi-floor walkable corridors, landings & decks (skip cut-out stairwell holes)
+    // 3. Multi-floor walkable corridors, landings, underground chambers & decks (skip cut-out stairwell holes)
     for (const wp of this.walkablePolys) {
       if (x < wp.minX || x > wp.maxX || z < wp.minZ || z > wp.maxZ) continue;
       if (!pointInRingXZ(x, z, wp.ring)) continue;
       if (wp.holes && wp.holes.some((h) => pointInRingXZ(x, z, h))) continue;
       if (wp.surfaceY <= maxReachY && wp.surfaceY > bestY) {
         bestY = wp.surfaceY;
-        surfaceKind = wp.floorNum > 0 ? 'corridor' : 'ground';
+        surfaceKind = wp.floorNum !== 0 ? 'corridor' : 'ground';
         floorNum = wp.floorNum;
         buildingName = wp.buildingName;
       }
@@ -439,7 +448,7 @@ export class StreetWorld {
       }
     }
 
-    // 4. Continuous stair ramps (D3 3-sided steps, D3 NE corner, D3-5 ends, and all 5 switchback stair towers)
+    // 4. Continuous stair & basement ramps
     for (const ramp of this.stairRamps) {
       const dx = x - ramp.cx;
       const dz = z - ramp.cz;
@@ -454,7 +463,12 @@ export class StreetWorld {
         bestY = Math.max(bestY, rampY);
         surfaceKind = 'stairs';
         floorNum = ramp.floorNum;
+        if (ramp.buildingName) buildingName = ramp.buildingName;
       }
+    }
+
+    if (bestY === -Infinity) {
+      bestY = BASE_GROUND_Y;
     }
 
     return { groundY: bestY, ceilingY, surfaceKind, floorNum, buildingName };
@@ -617,7 +631,7 @@ export class StreetWorld {
     agents: AgentPose[],
     playerRadius = PLAYER_RADIUS,
   ): DynamicCollisionResult {
-    if (!agents.length || feetY > 1.4) {
+    if (!agents.length || feetY > 1.4 || feetY < -0.5) {
       return { pushX: 0, pushZ: 0, hit: false, severity: null, agentKind: null };
     }
     let pushX = 0;
