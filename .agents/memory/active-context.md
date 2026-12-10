@@ -2,12 +2,12 @@
 
 > **Đọc file này đầu tiên ở mọi phiên làm việc** (giữ ngắn < 80 dòng). Cập nhật sau mỗi lần hoàn thành sửa đổi bằng skill `context-sync`.
 
-- **Cập nhật lần cuối**: 2026-12-09 18:53 (+07:00)
+- **Cập nhật lần cuối**: 2026-12-10 12:25 (+07:00)
 - **Nhánh / Commit gần nhất trước phiên này**: `12cd823` (`2026-12-08`: *feat: hoàn thiện cầu thang đối xứng D3/D5, mở nút nối D3-5 và thêm khối WC*)
 
 ## 1. Lần cuối đã làm gì
-- Dựng lại nhân vật Street Mode (`web/src/streetPlayerModel.ts`) gọn nhẹ (`~1,50 m`, liền khối bằng `LatheGeometry` + khớp cầu) trong **bộ đồng phục thể dục HUST** (áo đỏ viền trắng hông, chữ `HUST` ngực trái & `TRƯỜNG ĐẠI HỌC BÁCH KHOA HÀ NỘI` sau lưng, logo tay trái, quần xanh than sọc trắng + chữ `HUST` đùi trái); giảm `PLAYER_HEIGHT = 1.52`, `PLAYER_RADIUS = 0.24`, `JUMP_VELOCITY = 5.4` để nhảy không chạm trần (`web/src/streetWorld.ts`); thêm giữ **`Ctrl`** chạy nhanh (`8,6 m/s`, `web/src/streetController.ts`, `web/src/main.ts`); sửa `sampleSupport()` & `updateCamera()` để camera trên cầu thang không bị trần tầng 1 đè thấp nhìn từ dưới lên. Kiểm chứng `16/16 PASS` và `npm --prefix web run build` (`2,03s`).
-- Các thay đổi góc ĐN `D3-5`, `C7`, `Thư viện TQB`, cụm `D3/D5/D9`, cụm `C3–C10` và nhân vật Street Mode đang ở working tree (chưa commit).
+- Căn thẳng cầu thang `D5 NE` (`cx = 416,30`) nhìn thẳng từ hành lang nối `D3 ↔ D3-5` và đẩy cột Tây tầng 1 `D3-5` ra sát mép (`minX + 0,45`) để lộ trọn tầm nhìn cầu thang; đổi toàn bộ căng tin dưới gầm cầu thang HUST thành **phòng trống mở** treo biển **`CĂNG TIN`** phía trên (`createCanteenSignMesh`, bỏ cửa & đồ đạc); mở rộng bản thang chéo **`D5 → D7`** rộng hết ô thang (`4,50 m`), bỏ tường xi măng phía Đông, bỏ lan can giữa/cột đứng và **chỉ giữ 1 lan can đỏ phía ngoài ĐN**, đồng thời cắt khuyết sàn/dầm ngang tầng 2–5 (`notchD5UpperSlab`, `notchD35UpperSlab`, cắt `D7 u ≤ 9,0`) để đoạn nối thông thoáng qua mọi tầng (`web/src/buildings.ts`). Kiểm chứng `17/17 PASS` và `npm --prefix web run build` (`2,03s` PASS).
+- Các thay đổi cụm `D3/D3-5/D5/D7/D9`, `C7`, `Thư viện TQB`, cụm `C3–C10` và Street Mode đang ở working tree (chưa commit).
 
 ## 2. Trạng thái hiện tại của dự án
 - **Backend (`simulation.py`, `run.py`, `scripts/build_network.py`)**: 4 kịch bản (`normal`, `morning`, `noon`, `afternoon`), chuyển tiếp mượt 24s, điều tiết phát sinh xe TĐN, điều khiển đèn TĐN 3 chế độ (`fixed`, `adaptive`, `manual`), SUMO SL2015 sublane (`lateral-resolution="0.64"`), 30 ghế đá / 90 `dwellPoints`, `roadMarkings` (286 lines, 50 arrows — 0 mũi tên & 0 vạch dừng trong trường), `fences` (28), `gates` (7) trong `map.json`.

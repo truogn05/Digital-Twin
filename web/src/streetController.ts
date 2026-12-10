@@ -255,9 +255,9 @@ export class StreetController {
   getHudState(): StreetHudState {
     let seatPrompt: string | null = null;
     if (this.activeSeat) {
-      seatPrompt = '[Shift] Đứng dậy';
+      seatPrompt = '[E] Đứng dậy';
     } else if (this.nearestSeat) {
-      seatPrompt = `[Shift] Ngồi ${this.nearestSeat.label}`;
+      seatPrompt = `[E] Ngồi ${this.nearestSeat.label}`;
     }
     return {
       active: this.active,
@@ -427,16 +427,16 @@ export class StreetController {
     this.emitHud(true);
   }
 
-  private isHoldingCtrl(): boolean {
+  private isHoldingFastSprint(): boolean {
     if (this.useManualMove) return this.manualFastSprint;
-    return this.keys.has('ControlLeft') || this.keys.has('ControlRight');
+    return this.keys.has('ShiftLeft') || this.keys.has('ShiftRight');
   }
 
   private isSprinting(): boolean {
     if (this.useManualMove) return this.manualSprint || this.manualFastSprint;
     return (
       this.sprintToggle ||
-      this.isHoldingCtrl() ||
+      this.isHoldingFastSprint() ||
       this.keys.has('AltLeft') ||
       this.keys.has('AltRight')
     );
@@ -482,14 +482,14 @@ export class StreetController {
       e.code === 'KeyA' ||
       e.code === 'KeyS' ||
       e.code === 'KeyD' ||
+      e.code === 'KeyE' ||
       e.code === 'ArrowUp' ||
       e.code === 'ArrowDown' ||
       e.code === 'ArrowLeft' ||
       e.code === 'ArrowRight' ||
       e.code === 'Space' ||
-      e.code === 'ControlLeft' ||
-      e.code === 'ControlRight' ||
-      (e.ctrlKey && e.code === 'KeyR')
+      e.code === 'ShiftLeft' ||
+      e.code === 'ShiftRight'
     ) {
       e.preventDefault();
     }
@@ -501,10 +501,9 @@ export class StreetController {
 
     if (e.code === 'Space') {
       this.pressJump();
-    } else if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
-      e.preventDefault();
+    } else if (e.code === 'KeyE') {
       this.pressSit();
-    } else if (e.code === 'ControlLeft' || e.code === 'ControlRight') {
+    } else if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
       this.emitHud(true);
     } else if (e.code === 'KeyF') {
       this.sprintToggle = !this.sprintToggle;
@@ -516,7 +515,7 @@ export class StreetController {
 
   private handleKeyUp = (e: KeyboardEvent) => {
     this.keys.delete(e.code);
-    if (e.code === 'ControlLeft' || e.code === 'ControlRight') {
+    if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
       this.emitHud(true);
     }
   };
@@ -643,7 +642,7 @@ export class StreetController {
     const moveDirX = fwdX * normFwd + rightX * normStrafe;
     const moveDirZ = fwdZ * normFwd + rightZ * normStrafe;
     const moveMag = Math.hypot(moveDirX, moveDirZ);
-    const maxSpeed = this.isHoldingCtrl() ? FAST_RUN_SPEED : this.isSprinting() ? RUN_SPEED : WALK_SPEED;
+    const maxSpeed = this.isHoldingFastSprint() ? FAST_RUN_SPEED : this.isSprinting() ? RUN_SPEED : WALK_SPEED;
     const desiredVx = moveDirX * maxSpeed;
     const desiredVz = moveDirZ * maxSpeed;
 

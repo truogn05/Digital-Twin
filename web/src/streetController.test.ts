@@ -236,7 +236,7 @@ test('dynamic collision with SUMO pedestrian & motorcycle pushes player back and
   controller.dispose();
 });
 
-test('Shift sits on and stands up from both stone benches and D3 steps', () => {
+test('E sits on and stands up from both stone benches and D3 steps', () => {
   const { controller } = makeController();
 
   // 1. Stone bench
@@ -248,7 +248,7 @@ test('Shift sits on and stands up from both stone benches and D3 steps', () => {
   controller.update(0.02);
 
   const hudBefore = controller.getHudState();
-  assert.ok(hudBefore.seatPrompt?.includes('Shift'), `expected Shift prompt near bench, got ${hudBefore.seatPrompt}`);
+  assert.ok(hudBefore.seatPrompt?.includes('[E]'), `expected [E] prompt near bench, got ${hudBefore.seatPrompt}`);
 
   assert.equal(controller.pressSit(), true);
   controller.update(0.02);
@@ -287,13 +287,14 @@ test('Shift sits on and stands up from both stone benches and D3 steps', () => {
 test('D-cluster buildings have unobstructed straight corridors, cut-out stairwell floor holes, and enclosed stairwell walls with open doorway', () => {
   const [ox, oy] = mapData.origin;
 
-  // 1. All stair-tower buildings (D3, D5 [2 towers incl. D35-D5 corner], D9 [2 towers]) punch cut-out stairwell holes in Floors 2..5 slabs
+  // 1. All stair-tower buildings (D3, D5, D9) open stairwell shafts through Floors 2..5 slabs
+  //    (D5 uses 1 inner hole for NW + an L-notched open SE corner for D5 NE -> D7!)
   for (const bName of ['D3', 'D5', 'D9']) {
     const holedSlabs = buildingsLayer.navData.walkablePolys.filter(
       (p) => p.buildingName === bName && p.floorNum >= 2 && p.holes && p.holes.length > 0,
     );
     assert.ok(holedSlabs.length >= 4, `expected cut-out stairwell holes on Floors 2..5 of ${bName}, got ${holedSlabs.length}`);
-    assert.equal(holedSlabs[0].holes!.length, 2, `expected 2 stairwell cutouts on ${bName}`);
+    assert.equal(holedSlabs[0].holes!.length, bName === 'D5' ? 1 : 2, `expected stairwell cutouts on ${bName}`);
   }
 
   // Verify D5 central North protruding porch steps exist in navData
@@ -319,53 +320,51 @@ test('D-cluster buildings have unobstructed straight corridors, cut-out stairwel
   assert.equal(hitWallOnCorridor, false, 'D3 North corridor behind NE stairwell must be completely unobstructed');
   assert.ok(eastEnd.x > 425.0 - ox, `expected player to walk past NE stairwell to X>425, got mapX=${eastEnd.x + ox}`);
 
-  // 3. Enclosed D3 NE stairwell (East half X in [416.25, 425.45]): open doorway at X~417.5 lets player walk North
-  //    from corridor into stairwell, while opaque outer North wall blocks exiting out the North side;
-  //    meanwhile the West (cyan) balcony X in [412.2, 416.2] is OPEN straight down to D3-5 with North red railing!
-  const doorX = 417.5 - ox;
-  controller.teleport(doorX, floor2Y, corrZ, 0); // yaw=0 faces North (-Z)
+  // 3. Enclosed D3 NE stairwell (X in [415.50, 426.10]): open West balcony X in [412.35, 417.85]
+  //    lets player walk straight North from corridor to the North red railing (Y=588.35).
+  controller.teleport(416.2 - ox, floor2Y, corrZ, 0); // yaw=0 faces North (-Z)
   controller.setCameraAngles(0, 0.24);
   controller.setMoveInput(1, 0, false);
   for (let i = 0; i < 90; i++) controller.update(0.02);
   const insideTower = controller.getState();
   const mapYReached = oy - insideTower.z;
-  // Must have entered past doorway (Y > 583.5) AND been stopped by outer enclosing wall (Y < 586.3)
-  assert.ok(mapYReached > 583.5, `expected player to enter stairwell through open doorway, mapY=${mapYReached}`);
-  assert.ok(mapYReached < 586.3, `expected outer stairwell enclosing wall to stop player, mapY=${mapYReached}`);
+  // Must have entered past corridor line (Y > 583.5) AND been stopped by North railing (Y < 588.45)
+  assert.ok(mapYReached > 583.5, `expected player to enter stairwell balcony area, mapY=${mapYReached}`);
+  assert.ok(mapYReached < 588.45, `expected outer North railing to stop player, mapY=${mapYReached}`);
 
-  // Verify West entry/exit mouth of D3 NE stairwell (X=416.25) is wide open (3-wall stairwell, no West wall):
-  // walking East from the open cyan balcony (X=414.5, Y=584.5) enters straight onto the stairwell landing (mapX > 417.5).
-  controller.teleport(414.5 - ox, floor2Y, -(584.5 - oy), -Math.PI / 2); // face East (+X)
+  // Verify West entry/exit mouth of D3 NE stairwell (X=418.07) is wide open (3-wall stairwell, no West wall):
+  // walking East from the open cyan balcony (X=415.0, Y=585.6) enters straight onto the stairwell landing (mapX > 418.1).
+  controller.teleport(415.0 - ox, floor2Y, -(585.6 - oy), -Math.PI / 2); // face East (+X)
   controller.setCameraAngles(-Math.PI / 2, 0.24);
   controller.setMoveInput(1, 0, false);
   for (let i = 0; i < 65; i++) controller.update(0.02);
   const enteredEastMapX = controller.getState().x + ox;
-  assert.ok(enteredEastMapX > 417.5, `expected open West stairwell mouth at X=416.25, got mapX=${enteredEastMapX}`);
+  assert.ok(enteredEastMapX > 418.1, `expected open West stairwell mouth at X=415.50, got mapX=${enteredEastMapX}`);
 
   // On Floor 5, the unguarded right-hand (South) drop-off where no further upper stairs exist must have a transverse red railing,
-  // and the extended North red balcony railing must guard X=417.5 along the shortened North wall.
+  // and the extended North red balcony railing must guard X=416.8 along the shortened North wall.
   const floor5Y = 0.34 + 4 * 3.6 + 0.16;
-  controller.teleport(417.4 - ox, floor5Y, -(583.7 - oy), -Math.PI / 2); // face East (+X) toward ascending-side drop-off
+  controller.teleport(416.8 - ox, floor5Y, -(584.2 - oy), -Math.PI / 2); // face East (+X) toward ascending-side drop-off
   controller.setCameraAngles(-Math.PI / 2, 0.24);
   controller.setMoveInput(1, 0, false);
   for (let i = 0; i < 65; i++) controller.update(0.02);
   const floor5StoppedMapX = controller.getState().x + ox;
-  assert.ok(floor5StoppedMapX < 418.45, `expected Floor 5 transverse stairwell railing to stop player, mapX=${floor5StoppedMapX}`);
+  assert.ok(floor5StoppedMapX < 418.2, `expected Floor 5 transverse stairwell railing to stop player, mapX=${floor5StoppedMapX}`);
 
-  controller.teleport(417.5 - ox, floor5Y, -(584.5 - oy), 0); // face North (-Z) toward extended balcony railing at X=417.5
+  controller.teleport(416.8 - ox, floor5Y, -(585.6 - oy), 0); // face North (-Z) toward extended balcony railing at X=416.8
   controller.setCameraAngles(0, 0.24);
   controller.setMoveInput(1, 0, false);
   for (let i = 0; i < 65; i++) controller.update(0.02);
   const floor5NorthMapY = oy - controller.getState().z;
-  assert.ok(floor5NorthMapY < 586.3, `expected extended North red railing at X=417.5, mapY=${floor5NorthMapY}`);
+  assert.ok(floor5NorthMapY < 588.45, `expected extended North red railing at X=416.8, mapY=${floor5NorthMapY}`);
 
-  // Verify cyan balcony (X=414.5) is open from corridor to North red railing (Y=586.3)
+  // Verify cyan balcony (X=414.5) is open from corridor to North red railing (Y=588.35)
   controller.teleport(414.5 - ox, floor2Y, corrZ, 0);
   controller.setCameraAngles(0, 0.24);
   controller.setMoveInput(1, 0, false);
   for (let i = 0; i < 90; i++) controller.update(0.02);
   const cyanReached = oy - controller.getState().z;
-  assert.ok(cyanReached > 585.4 && cyanReached < 586.3, `expected open cyan balcony up to North railing, mapY=${cyanReached}`);
+  assert.ok(cyanReached > 586.5 && cyanReached < 588.4, `expected open cyan balcony up to North railing, mapY=${cyanReached}`);
 
   // Verify Image 2 short East-end railing at X=428.95 blocks walking off East end on Floor 2
   controller.teleport(427.6 - ox, floor2Y, -(581.6 - oy), -Math.PI / 2); // face East (+X)
@@ -375,37 +374,37 @@ test('D-cluster buildings have unobstructed straight corridors, cut-out stairwel
   const eastRailX = controller.getState().x + ox;
   assert.ok(eastRailX < 428.95, `expected short East-end red railing to block Floor 2 drop-off, mapX=${eastRailX}`);
 
-  // Verify D3 NW corridor West-end railing at X=357.12 (Y in [580.60, 583.40]) blocks walking off West end on Floor 2
-  controller.teleport(358.8 - ox, floor2Y, -(581.8 - oy), Math.PI / 2); // face West (-X)
+  // Verify D3 NW corridor West-end railing at X=354.95 blocks walking off West end on Floor 2
+  controller.teleport(356.8 - ox, floor2Y, -(581.8 - oy), Math.PI / 2); // face West (-X)
   controller.setCameraAngles(Math.PI / 2, 0.24);
   controller.setMoveInput(1, 0, false);
   for (let i = 0; i < 60; i++) controller.update(0.02);
   const westRailX = controller.getState().x + ox;
-  assert.ok(westRailX > 357.12, `expected D3 NW West-face red railing to block Floor 2 drop-off, mapX=${westRailX}`);
+  assert.ok(westRailX > 354.95, `expected D3 NW West-face red railing to block Floor 2 drop-off, mapX=${westRailX}`);
 
-  // Verify mirror D3 NW 3-wall stairwell: open East mouth lets player walk West from East balcony (X=366.8, Y=585.6) into landing (mapX < 364.8),
-  // and on Floor 5 the transverse railing stops walking West into the South ascending-side drop-off (mapX > 364.15).
-  controller.teleport(366.8 - ox, floor2Y, -(585.6 - oy), Math.PI / 2); // face West (-X)
+  // Verify mirror D3 NW 3-wall stairwell: open East mouth lets player walk West from East balcony (X=365.5, Y=585.6) into landing (mapX < 363.5),
+  // and on Floor 5 the transverse railing stops walking West into the North ascending-side drop-off (mapX > 362.5).
+  controller.teleport(365.5 - ox, floor2Y, -(585.6 - oy), Math.PI / 2); // face West (-X)
   controller.setCameraAngles(Math.PI / 2, 0.24);
   controller.setMoveInput(1, 0, false);
   for (let i = 0; i < 65; i++) controller.update(0.02);
   const d3NwEnteredMapX = controller.getState().x + ox;
-  assert.ok(d3NwEnteredMapX < 364.8, `expected open D3 NW East stairwell mouth, got mapX=${d3NwEnteredMapX}`);
+  assert.ok(d3NwEnteredMapX < 363.5, `expected open D3 NW East stairwell mouth, got mapX=${d3NwEnteredMapX}`);
 
-  controller.teleport(365.0 - ox, floor5Y, -(586.6 - oy), Math.PI / 2); // face West (-X) on Floor 5 toward unified right-hand (North) ascending drop-off
+  controller.teleport(364.2 - ox, floor5Y, -(587.0 - oy), Math.PI / 2); // face West (-X) on Floor 5 toward unified right-hand (North) ascending drop-off
   controller.setCameraAngles(Math.PI / 2, 0.24);
   controller.setMoveInput(1, 0, false);
   for (let i = 0; i < 65; i++) controller.update(0.02);
   const d3NwFloor5StoppedMapX = controller.getState().x + ox;
-  assert.ok(d3NwFloor5StoppedMapX > 364.15, `expected D3 NW Floor 5 transverse railing to stop player, got mapX=${d3NwFloor5StoppedMapX}`);
+  assert.ok(d3NwFloor5StoppedMapX > 362.5, `expected D3 NW Floor 5 transverse railing to stop player, got mapX=${d3NwFloor5StoppedMapX}`);
 
-  // Verify D5 NW 3-wall stairwell open East mouth (Y=538.5) lets player walk West onto landing (mapX < 364.2).
-  controller.teleport(366.5 - ox, floor2Y, -(538.5 - oy), Math.PI / 2);
+  // Verify D5 NW 3-wall stairwell open East mouth (Y=539.75) lets player walk West onto landing (mapX < 363.0).
+  controller.teleport(365.2 - ox, floor2Y, -(539.75 - oy), Math.PI / 2);
   controller.setCameraAngles(Math.PI / 2, 0.24);
   controller.setMoveInput(1, 0, false);
   for (let i = 0; i < 65; i++) controller.update(0.02);
   const d5NwEnteredMapX = controller.getState().x + ox;
-  assert.ok(d5NwEnteredMapX < 364.2, `expected open D5 NW East stairwell mouth, got mapX=${d5NwEnteredMapX}`);
+  assert.ok(d5NwEnteredMapX < 363.0, `expected open D5 NW East stairwell mouth, got mapX=${d5NwEnteredMapX}`);
 
   // Verify D3-5 <-> D5 junction is unobstructed (D5 North railing stopped at X=413.42), walking straight South enters D5 N-S NE stairwell landing,
   // and widened D3-5 West corridor reaches X > 416.3 before meeting the compact WC block wall at X=417.0.
@@ -416,19 +415,19 @@ test('D-cluster buildings have unobstructed straight corridors, cut-out stairwel
   const d5NeEnteredMapY = oy - controller.getState().z;
   assert.ok(d5NeEnteredMapY < 534.0, `expected unobstructed D3-5 -> D5 NE stairwell entry, got mapY=${d5NeEnteredMapY}`);
 
-  controller.teleport(414.0 - ox, floor5Y, -(533.2 - oy), Math.PI); // Floor 5 right-hand ascending lane guard
+  controller.teleport(415.0 - ox, floor5Y, -(533.2 - oy), Math.PI); // Floor 5 right-hand ascending lane guard
   controller.setCameraAngles(Math.PI, 0.24);
   controller.setMoveInput(1, 0, false);
   for (let i = 0; i < 60; i++) controller.update(0.02);
   const d5NeFloor5StoppedY = oy - controller.getState().z;
-  assert.ok(d5NeFloor5StoppedY > 531.9, `expected D5 NE Floor 5 transverse railing to stop player, got mapY=${d5NeFloor5StoppedY}`);
+  assert.ok(d5NeFloor5StoppedY > 531.3, `expected D5 NE Floor 5 transverse railing to stop player, got mapY=${d5NeFloor5StoppedY}`);
 
-  controller.teleport(414.5 - ox, floor2Y, -(537.5 - oy), -Math.PI / 2); // face East (+X) toward WC wall at X=417.0
+  controller.teleport(416.5 - ox, floor2Y, -(537.5 - oy), -Math.PI / 2); // face East (+X) toward WC wall at X=419.3
   controller.setCameraAngles(-Math.PI / 2, 0.24);
   controller.setMoveInput(1, 0, false);
-  for (let i = 0; i < 55; i++) controller.update(0.02);
+  for (let i = 0; i < 65; i++) controller.update(0.02);
   const wcWallMapX = controller.getState().x + ox;
-  assert.ok(wcWallMapX > 416.3 && wcWallMapX < 417.0, `expected widened D3-5 corridor up to WC wall at X=417.0, got mapX=${wcWallMapX}`);
+  assert.ok(wcWallMapX > 418.4 && wcWallMapX < 419.35, `expected widened D3-5 corridor up to WC wall at X=419.3, got mapX=${wcWallMapX}`);
 
   // 4. Walking from ground into elevated D3 podium away from steps is blocked cleanly (no clipping inside slab!)
   const outsideX = 403.0 - ox; // east of D3 front steps, where podium is sheer 1.19m high
@@ -558,8 +557,10 @@ test('D3 has open West N-S through-corridor, unified right-hand stairs on all HU
   const [ox, oy] = mapData.origin;
 
   // 1. Verify ALL 6 HUST stairwells (D3 x2, D5 x2, D9 x2) ascend strictly on the RIGHT-HAND side
+  //    AND share uniform x1.5 lane width (halfW >= 1.25m -> laneDepth ~2.35m, spread < 0.05m)
   const stairRamps = buildingsLayer.navData.stairRamps;
   let checkedStairwells = 0;
+  const f1HalfWidths: number[] = [];
   for (let i = 0; i < stairRamps.length - 1; i++) {
     const low = stairRamps[i];
     if (!low.label?.startsWith('Cầu thang ') || low.floorNum !== 1) continue;
@@ -570,9 +571,16 @@ test('D3 has open West N-S through-corridor, unified right-hand stairs on all HU
       rightOffset > 0.3,
       `expected ${low.label} lower flight to ascend on RIGHT-hand side, got rightOffset=${rightOffset}`,
     );
+    f1HalfWidths.push(low.halfW);
     checkedStairwells++;
   }
   assert.equal(checkedStairwells, 6, 'expected 6 HUST switchback stairwells (D3 x2, D5 x2, D9 x2)');
+  const minStairHalfW = Math.min(...f1HalfWidths);
+  const maxStairHalfW = Math.max(...f1HalfWidths);
+  assert.ok(
+    minStairHalfW >= 1.25 && maxStairHalfW - minStairHalfW < 0.05,
+    `expected uniform x1.5 stairwells (halfW >= 1.25, spread < 0.05), got [${minStairHalfW}, ${maxStairHalfW}]`,
+  );
 
   const { controller } = makeController();
 
@@ -603,9 +611,9 @@ test('D3 has open West N-S through-corridor, unified right-hand stairs on all HU
     `expected D3 Floor 2 West through-corridor to reach South red railing, got mapY=${f2SouthMapY}`,
   );
 
-  // 4. D3 NW Floor 1: right-hand (North, Y=586.6) lane ascends to mid-landing (y ~ 2.645), then South+East return reaches Floor 2 (y ~ 4.10);
-  //    meanwhile left-hand (South, Y=584.5) under-stair canteen blocks clipping under the upper flight
-  controller.teleport(365.5 - ox, floor1Y, -(586.6 - oy), Math.PI / 2); // face West (-X)
+  // 4. D3 NW Floor 1: right-hand (North, Y=587.0) lane ascends to mid-landing (y ~ 2.645), then South+East return reaches Floor 2 (y ~ 4.10);
+  //    meanwhile left-hand (South, Y=584.2) under-stair canteen blocks clipping under the upper flight
+  controller.teleport(364.2 - ox, floor1Y, -(587.0 - oy), Math.PI / 2); // face West (-X)
   controller.setCameraAngles(Math.PI / 2, 0.24);
   controller.setMoveInput(1, 0, false);
   for (let i = 0; i < 160; i++) controller.update(0.02);
@@ -614,20 +622,20 @@ test('D3 has open West N-S through-corridor, unified right-hand stairs on all HU
 
   // Turn South onto upper return lane, then walk East (-PI/2) up to Floor 2
   controller.setCameraAngles(Math.PI, 0.24);
-  for (let i = 0; i < 40; i++) controller.update(0.02);
+  for (let i = 0; i < 65; i++) controller.update(0.02);
   controller.setCameraAngles(-Math.PI / 2, 0.24);
   for (let i = 0; i < 160; i++) controller.update(0.02);
   const climbedFloor2 = controller.getState();
   assert.ok(climbedFloor2.y > 3.9, `expected switchback upper return to reach Floor 2 (~4.10m), got y=${climbedFloor2.y}`);
 
-  controller.teleport(365.5 - ox, floor1Y, -(584.5 - oy), Math.PI / 2); // face West (-X) into left-hand canteen
+  controller.teleport(364.2 - ox, floor1Y, -(584.2 - oy), Math.PI / 2); // face West (-X) into open empty canteen alcove
   controller.setCameraAngles(Math.PI / 2, 0.24);
   controller.setMoveInput(1, 0, false);
-  for (let i = 0; i < 65; i++) controller.update(0.02);
+  for (let i = 0; i < 80; i++) controller.update(0.02);
   const stoppedCanteenX = controller.getState().x + ox;
   assert.ok(
-    stoppedCanteenX > 363.6,
-    `expected Floor 1 left-side under-stair canteen to block walking under upper flight, got mapX=${stoppedCanteenX}`,
+    stoppedCanteenX > 361.0 && stoppedCanteenX < 362.5,
+    `expected Floor 1 open empty canteen alcove to allow entry while stopping clipping under upper flight, got mapX=${stoppedCanteenX}`,
   );
 
   // 5. D3 South rear West-corridor East return railing (X=368.75, Y in [567.15, 568.95]) blocks walking East off Floor 2 slab
@@ -675,7 +683,7 @@ test('Compact avatar stays below Floor 1 ceiling when jumping, Ctrl sprints fast
   }
   assert.ok(maxHeadY < 3.55, `expected jumping avatar crown to stay well below 3.80m Floor 1 ceiling, got ${maxHeadY}`);
 
-  // 2. Hold-Ctrl fast sprint moves faster than standard RUN_SPEED (6.2 m/s -> >7.5 m/s) and emits running HUD + run anim
+  // 2. Hold-Shift fast sprint moves faster than standard RUN_SPEED (6.2 m/s -> >7.5 m/s) and emits running HUD + run anim
   const spawn = computeTdnLeftSpawn(mapData);
   controller.teleport(spawn.x, spawn.y, spawn.z, Math.PI / 2);
   controller.setCameraAngles(Math.PI / 2, 0.24);
@@ -683,13 +691,13 @@ test('Compact avatar stays below Floor 1 ceiling when jumping, Ctrl sprints fast
   for (let i = 0; i < 30; i++) controller.update(0.02); // 0.6s
   const sprinted = controller.getState();
   const distMoved = Math.hypot(sprinted.x - spawn.x, sprinted.z - spawn.z);
-  assert.ok(distMoved > 4.6, `expected Ctrl fast sprint (~8.6 m/s) to move > 4.6m in 0.6s, moved ${distMoved}`);
+  assert.ok(distMoved > 4.6, `expected Shift fast sprint (~8.6 m/s) to move > 4.6m in 0.6s, moved ${distMoved}`);
   assert.equal(sprinted.animState, 'run');
   assert.equal(controller.getHudState().running, true);
 
   // 3. On D3 Floor 1->2 switchback stairs (~2.65m), camera stays above shoulder pivot and responds to pitch changes
   controller.setMoveInput(0, 0, false, false);
-  controller.teleport(361.7 - ox, 2.65, -(586.6 - oy), Math.PI / 2);
+  controller.teleport(360.2 - ox, 2.65, -(587.0 - oy), Math.PI / 2);
   controller.setCameraAngles(-Math.PI / 2, 0.35, 3.0);
   for (let i = 0; i < 60; i++) controller.update(0.02);
   const stStair = controller.getState();
@@ -713,6 +721,113 @@ test('Compact avatar stays below Floor 1 ceiling when jumping, Ctrl sprints fast
   assert.ok(
     camera.position.y < camYMidPitch - 0.2,
     `expected lower cameraPitch (-0.15) to lower staircase camera below ${camYMidPitch}, got ${camera.position.y}`,
+  );
+
+  controller.dispose();
+});
+
+test('Unwanted D3-D5 block removed, D3-5 Floor 1 has 2 rooms & clear D5 steps, and D5 NE links diagonally to D7', () => {
+  const [ox, oy] = mapData.origin;
+
+  // 1. Non-existent building between D3 and D5 is completely removed from mapData
+  assert.equal(
+    mapData.buildings.some((b) => b.id === '2c20e477-af2f-4cb7-81df-3fedda733699-0'),
+    false,
+    'expected non-existent building 2c20e477-af2f-4cb7-81df-3fedda733699-0 to be removed from map.json',
+  );
+
+  const { controller } = makeController();
+
+  // 2. D3-5 Floor 1 North-East room (D3 end, mapY=564) blocks walking East into the enclosed room
+  controller.teleport(416.0 - ox, 0.42, -(564.0 - oy), -Math.PI / 2);
+  controller.setCameraAngles(-Math.PI / 2, 0.24);
+  controller.setMoveInput(1, 0, false);
+  for (let i = 0; i < 120; i++) controller.update(0.02);
+  const stoppedNorthRoomX = controller.getState().x + ox;
+  assert.ok(
+    stoppedNorthRoomX < 421.8,
+    `expected D3-5 Floor 1 North-East connecting room to block walking East, got mapX=${stoppedNorthRoomX}`,
+  );
+
+  // 3. Walking straight South through D3-5 Floor 1 open bay at X=415.2 (Y=558.5 -> 534.0) hits ZERO columns,
+  //    climbs D3-5 South steps, and leads straight into aligned D5 NE ascending stairs!
+  controller.teleport(415.2 - ox, 0.42, -(558.5 - oy), Math.PI);
+  controller.setCameraAngles(Math.PI, 0.24);
+  controller.setMoveInput(1, 0, true);
+  let hitD5Col = false;
+  for (let i = 0; i < 240; i++) {
+    controller.update(0.02);
+    if (controller.getState().animState === 'bump_wall') hitD5Col = true;
+  }
+  const climbedD5End = controller.getState();
+  assert.equal(hitD5Col, false, 'expected D3->D3-5->D5 NE sightline & D5-end steps to be free of obstructing columns');
+  assert.ok(
+    climbedD5End.y > 1.25 && oy - climbedD5End.z < 533.0,
+    `expected player walking straight South at X=415.2 to reach & climb D5 NE stairs unobstructed, got y=${climbedD5End.y}, mapY=${oy - climbedD5End.z}`,
+  );
+
+  // 4. D5 NE wide open South mid-landing links diagonally SW via "Cầu thang chéo D5–D7" into D7 Floor 2 corridor (NO middle railing!)
+  const diagRamp = buildingsLayer.navData.stairRamps.find(
+    (r) => r.label === 'Cầu thang chéo D5–D7' && r.floorNum === 2,
+  );
+  assert.ok(diagRamp, 'expected D5->D7 diagonal stair ramp in navData');
+  assert.ok(diagRamp.halfW >= 2.2, `expected widened D5->D7 diagonal stair ramp (halfW >= 2.2), got ${diagRamp.halfW}`);
+
+  const diagYaw = Math.atan2(-diagRamp.fx, -diagRamp.fz);
+  // Start on East half of D5 NE mid-landing (417.0, 524.0) to prove there is NO East parapet or inner railing blocking D5->D7!
+  controller.teleport(417.0 - ox, diagRamp.yLow, -(524.0 - oy), diagYaw);
+  controller.setCameraAngles(diagYaw, 0.24);
+  controller.setMoveInput(1, 0, false);
+  let hitParapet = false;
+  for (let i = 0; i < 120; i++) {
+    controller.update(0.02);
+    if (controller.getState().animState === 'bump_wall') hitParapet = true;
+  }
+  const onD7Floor2 = controller.getState();
+  assert.equal(hitParapet, false, 'D5 NE wide South mid-landing to D7 must not be blocked by parapet or inner railing');
+  assert.ok(onD7Floor2.y >= 4.0, `expected diagonal stair to climb onto D7 Floor 2 (y >= 4.0), got y=${onD7Floor2.y}`);
+  assert.equal(onD7Floor2.floorNum, 2, `expected floorNum = 2 on D7, got ${onD7Floor2.floorNum}`);
+
+  // Also test starting from West ascending half of D5 NE mid-landing (414.8, 524.0)
+  controller.teleport(414.8 - ox, diagRamp.yLow, -(524.0 - oy), diagYaw);
+  controller.setCameraAngles(diagYaw, 0.24);
+  controller.setMoveInput(1, 0, false);
+  for (let i = 0; i < 105; i++) controller.update(0.02);
+  assert.ok(
+    controller.getState().y >= 4.0,
+    `expected West half of D5 NE mid-landing to climb smoothly onto D7 Floor 2, got y=${controller.getState().y}`,
+  );
+
+  // Step NW out of the D7 NE vestibule onto D7 Floor 2 NW corridor, then walk SW down D7 corridor
+  const d7StepNwYaw = Math.atan2(0.85, 0.52); // forward (-0.85, -0.52) in XZ = (-0.85, +0.52) in map XY (WNW toward corridor mouth)
+  controller.setCameraAngles(d7StepNwYaw, 0.24);
+  controller.setMoveInput(1, 0, false);
+  for (let i = 0; i < 110; i++) controller.update(0.02);
+  const d7CorrYaw = Math.atan2(0.7645, -0.6447); // forward (-0.7645, +0.6447) in XZ = (-0.7645, -0.6447) SW along D7 in map XY
+  controller.setCameraAngles(d7CorrYaw, 0.24);
+  controller.setMoveInput(1, 0, true);
+  for (let i = 0; i < 80; i++) controller.update(0.02);
+  const d7MidX = controller.getState().x + ox;
+  assert.ok(d7MidX < 397.5, `expected player to walk freely from D7 NE vestibule onto D7 NW corridor, got mapX=${d7MidX}`);
+
+  // 5. Restored D3 NE corner pocket entrance steps ('bậc thềm góc D3') exist and climb cleanly onto D3 Floor 1
+  const d3NePocketRamp = buildingsLayer.navData.stairRamps.find(
+    (r) => r.label === 'bậc thềm góc D3' && r.fz > 0.5,
+  );
+  assert.ok(d3NePocketRamp, 'expected D3 NE corner entrance step ramp in navData');
+  controller.teleport(
+    d3NePocketRamp.cx,
+    0.08,
+    d3NePocketRamp.cz - d3NePocketRamp.halfL - 0.1,
+    Math.PI, // walk South (+Z) up the corner steps onto D3 Floor 1
+  );
+  controller.setCameraAngles(Math.PI, 0.24);
+  controller.setMoveInput(1, 0, false);
+  for (let i = 0; i < 65; i++) controller.update(0.02);
+  const climbedD3Corner = controller.getState();
+  assert.ok(
+    climbedD3Corner.y > 0.95,
+    `expected player to climb restored D3 NE corner steps onto Floor 1, got y=${climbedD3Corner.y}`,
   );
 
   controller.dispose();

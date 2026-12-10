@@ -15,6 +15,45 @@
 
 ---
 
+## [2026-12-10 12:25] Căn thẳng cầu thang D5 NE theo trục D3, đổi căng tin tầng 1 thành phòng trống có biển & mở rộng thang chéo D5–D7
+- **Yêu cầu / Nguyên nhân**: Người dùng yêu cầu nhìn thẳng từ D3 thấy ngay vế cầu thang đi lên phía D5, bỏ cửa/đồ bên trong căng tin tầng 1 để thành phòng trống treo biển `CĂNG TIN`, đồng thời mở rộng toàn bộ thang chéo D5 → D7, bỏ lan can ở giữa & giữ duy nhất 1 lan can phía ngoài, và xóa hết dầm sàn/đầu hồi chắn ngang qua đoạn nối tầng này.
+- **Files & Vùng đã sửa**:
+  - `web/src/buildings.ts`:
+    - **Căn thẳng `D5 NE` theo trục D3/D3-5**: mở rộng cạnh Đông `D5` tới `419,20`, đặt `D5 NE` tại `cx = 416,30` để vế đi lên (`X ∈ [413,69..416,20]`) thẳng tắp tầm nhìn từ hành lang nối `D3 ↔ D3-5`; dịch cột Tây tầng 1 `D3-5` ra sát mép (`minX + 0,45`) để đường nhìn giữa tầng 1 hoàn toàn thoáng; lùi khối WC & phòng ĐN `D3-5` sang `X ≥ 419,30`.
+    - **Căng tin mở trống có biển `CĂNG TIN`**: bổ sung `createCanteenSignMesh()` (CanvasTexture chữ trắng nền xanh `#1e40af`), bỏ toàn bộ cánh cửa/khung cửa hẹp/bàn/tủ hấp/kệ ở Section 4a của `addEnclosedSwitchbackStairwell()` để thành phòng trống mở rộng kèm dầm trần treo biển `CĂNG TIN` phía trên và lùi collider chặn gầm thang về `entryEnd + 1,55`.
+    - **Thang chéo `D5 → D7` rộng hết ô, 1 lan can ngoài & bỏ sạch dầm ngang**: gỡ tường/lan can xi măng + dầm đầu hồi trên toàn bộ mặt Nam `D5 NE` (`openMidGable`), thêm `notchD5UpperSlab()` / `notchD35UpperSlab()` và cắt sàn tầng 2–5 `D7` tại `u ≤ 9,0` kèm tỉa dải tường/cột/viền mái ở mép nối D5–D7; mở rộng `D5_TO_D7_LINK` (`stairWidth = 4,50 m`, nêm chiếu nghỉ liền mặt `wedgeXY`), bỏ 4 cột đứng và lan can phía trong, chỉ giữ **1 dải lan can đỏ liên tục phía ngoài Đông–Nam**.
+  - `web/src/streetController.test.ts`: cập nhật kiểm tra L-notch trên `D5`, collider căng tin trống, cột WC `X = 419,30`, đi thẳng từ tầng 1 D3-5 lên thẳng `D5 NE` không vướng cột, và leo chéo từ cả nửa Đông & nửa Tây `D5 NE` lên `D7` tầng 2 không vướng lan can giữa.
+- **Kiểm chứng**: `node --experimental-strip-types --test web/src/buildings.test.ts web/src/streetController.test.ts` (`17/17 PASS`), `npm --prefix web run build` (`tsc --noEmit` + Vite `2,03s` PASS).
+- **Ảnh hưởng / Lưu ý cho phiên sau**: Nhấn `Ctrl + F5` tại `http://127.0.0.1:5173`. Thay đổi đang ở working tree (chưa commit).
+
+## [2026-12-09 23:00] Sửa lỗi văng tab (`Ctrl+W` → `Shift` chạy nhanh & `E` ngồi), khôi phục bậc góc D3 và mở rộng tỷ lệ hành lang/sảnh cụm D
+- **Yêu cầu / Nguyên nhân**: Khi người dùng giữ `Ctrl` chạy nhanh rồi bấm `W` để đi thẳng, trình duyệt thực thi phím tắt hệ thống `Ctrl + W` đóng ngay tab (JavaScript không chặn được); đồng thời việc đẩy cạnh Đông buồng thang `D3 NE` ra `427,60` làm hẹp góc thụt nên mất bậc thềm góc `D3`, và hành lang/sảnh chính các tòa cụm D chưa được nới rộng tương ứng với cầu thang ×1,5.
+- **Files & Vùng đã sửa**:
+  - `web/src/streetController.ts` & `web/src/main.ts`: đổi phím giữ **Chạy nhanh** từ `Ctrl` sang **`Shift`** (`isHoldingFastSprint`, `8,6 m/s`), giữ `F` bật/tắt chạy nhanh, và chuyển phím **Ngồi / Đứng** sang **`E`** (`KeyE`, prompt `[E] Ngồi ...`), loại bỏ `ControlLeft`/`ControlRight` khỏi phím điều khiển để không kích hoạt `Ctrl + W` đóng tab.
+  - `web/src/buildings.ts`:
+    - `expandDClusterStairBays('D3')`, `computeDClusterPlan('D3')`, `findD3NECornerPocket`, `classifyDEdgeRole('D3')`, `buildDCorridorBuilding`: đặt cạnh Đông ô thang `D3 NE` tại `426,15`, tâm `neStair.cx = 420,80`, nới ngưỡng góc lõm lên `7,5 m` để **khôi phục đầy đủ `bậc thềm góc D3`**.
+    - Mở rộng tỷ lệ **hành lang & sảnh bậc thang** cụm D ăn khớp cầu thang ×1,5: hành lang Bắc `D3` `2,2 → 3,1 m` (`Y ≤ 579,70`), sảnh đón chính Bắc/Nam `D3` & `D5` (`topDeckW = 8,0 m`, mái `10,6–10,8 m`, bậc thềm Tây Bắc `2,2 m`), hành lang Bắc `D5` `2,3 → 3,2 m` (`Y ≤ 533,70`), hành lang Tây Bắc `D7` `1,85 → 2,80 m`, và hành lang Bắc/Đông `D9` (`~3,1–3,2 m`).
+  - `web/src/streetController.test.ts`: cập nhật kiểm tra prompt `[E]`, tọa độ `D3 NE` (`cx = 420,80`) và bổ sung assertion leo lên `bậc thềm góc D3` khôi phục.
+- **Kiểm chứng**: `node --experimental-strip-types --test web/src/buildings.test.ts web/src/streetController.test.ts` (`17/17 PASS`), `npm --prefix web run build` (`tsc --noEmit` + Vite `2,54s` PASS).
+- **Ảnh hưởng / Lưu ý cho phiên sau**: Nhấn `Ctrl + F5` tại `http://127.0.0.1:5173`. Thay đổi đang ở working tree (chưa commit).
+
+## [2026-12-09 22:48] Xóa tòa thừa sân D3–D5, sửa tầng 1 D3-5, đồng bộ cầu thang x1.5 & thêm nhánh thang chéo D5 NE -> D7
+- **Yêu cầu / Nguyên nhân**: Thực hiện đồng bộ 5 hạng mục cụm giảng đường D: xóa khối nhà 3 tầng thừa giữa D3–D5 không có thật, kéo dài 2 đầu bậc thang tầng 1 D3-5 + thêm phòng nối cả hai phía + bỏ cột chắn phía D5, chuẩn hóa kích thước cả 6 cầu thang bằng nhau gấp 1,5× kèm mở rộng hợp lý ô thang các tòa, và bỏ lan can chắn mặt Nam cầu thang bên trái D5 (`D5 NE`) để nối thang chéo sang D7.
+- **Files & Vùng đã sửa**:
+  - `scripts/build_network.py` (`export_map`, L3696–3705) & `web/public/map.json`: thêm `EXCLUDED_BUILDING_IDS = {"2c20e477-af2f-4cb7-81df-3fedda733699"}` lọc bỏ trước `coverage` và `data["buildings"]` (`1655 → 1654` công trình), mặt sân giữa D3–D5 tự động lấp liền.
+  - `web/src/buildings.ts`:
+    - `EXCLUDED_BUILDING_IDS` trong `buildBuildingsLayer()`: lọc phòng vệ cho tòa thừa trên.
+    - `buildD35HollowGroundBuilding`: kéo dài sảnh bậc thang tầng 1 ở cả 2 phía (`northLandingD = 7,0 m`, `southLandingD = 10,8 m`), bổ sung phòng nối tầng 1 Đông–Bắc (phía D3) song song phòng Đông–Nam (phía D5), tách cổ sảnh Nam để không đè vào `D5 NE`, và thu 2 hàng cột trụ ra vùng giữa (`>= 3,4 m` cách chân 2 dãy bậc) để **xóa cột chắn trước bậc thang D5**.
+    - `UNIFORM_STAIR_SHAFT_W = 10,60 m`, `UNIFORM_STAIR_SHAFT_D = 5,70 m`, `expandDClusterStairBays`, `computeDClusterPlan`, `classifyDEdgeRole`, `addOuterFacadeByRole`, `buildDCorridorBuilding`: đồng bộ toàn bộ 6 cầu thang (`D3 x2`, `D5 x2`, `D9 x2`) rộng `5,70 × 10,60 m` (vế thang `~2,35 m ≈ 1,5×`), mở rộng các ô thang nhô ra trên sàn/mái D3/D5/D9, lùi tường Đông lõi phòng D5 (`412,8 → 411,1`), giữ `findD3NorthPorchAnchor` chính tâm và cập nhật lan can ban công + chữ `D3`.
+    - `StairwellSpec.openMidGable` (`D5 NE`), `addD5ToD7DiagonalStairLink`, `computeDClusterPlan('D7')`: bỏ tường/lan can chắn nửa Tây mặt Nam `D5 NE`, dựng nhánh cầu thang chéo 6 bậc góc Tây–Nam nối `D5 NE` chiếu nghỉ → hành lang/sảnh mở Đông–Bắc `D7` (tầng 2–5), đục lỗ tiếp nhận trên sàn `D7`, mở sảnh NE `D7` (`u <= 2,2`) + gắn lan can bảo vệ cạnh ĐN sảnh NE `D7`.
+  - `web/src/buildings.test.ts` & `web/src/streetController.test.ts`: cập nhật tọa độ kiểm thử buồng thang mở rộng và bổ sung test xóa tòa thừa, 2 phòng tầng 1 D3-5 + sảnh D5 hết cột chắn, độ rộng đồng nhất 6 cầu thang (`halfW >= 1,25 m`, chênh lệch `< 0,05 m`), và đi bộ xuyên `D5 NE → Cầu thang chéo D5–D7 → hành lang Tây–Bắc D7`.
+- **Kiểm chứng**:
+  - `python scripts/build_network.py` → PASS (`buildings: 1654`, `0` tòa `2c20e477*`).
+  - `python -m unittest discover -s tests -p "test_surfaces.py" -v` → `11/11 PASS` (`test_network.py` `21/22 PASS`, 1 lỗi pre-existing `core car >= 6` từ commit `84ccec2`).
+  - `node --experimental-strip-types --test web/src/buildings.test.ts web/src/streetController.test.ts` → `17/17 PASS`.
+  - `npm --prefix web run build` → `tsc --noEmit` & Vite build (`2,92s`) PASS.
+- **Ảnh hưởng / Lưu ý cho phiên sau**: Nhấn `Ctrl + F5` tại `http://127.0.0.1:5173`. Thay đổi đang ở working tree (chưa commit).
+
 ## [2026-12-09 18:53] Thu nhỏ nhân vật Street Mode liền khối mặc đồng phục thể dục HUST, giữ Ctrl chạy nhanh & sửa camera cầu thang
 - **Yêu cầu / Nguyên nhân**: Nhân vật Street Mode trước đây hơi to, nhảy đụng trần tầng, thiếu chữ/đồng phục thể dục HUST, chưa có phím giữ `Ctrl` chạy nhanh hơn, và camera trên cầu thang bị kẹt trần tầng 1 đè thấp nhìn từ dưới lên khó xoay.
 - **Files & Vùng đã sửa**:

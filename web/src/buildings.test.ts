@@ -622,4 +622,28 @@ test('C-cluster near C1 (C3, C5, C10) renders D3/D5-style crimson railings and g
     `Expected Floor 1 canteen/gate dark-frame to stay strictly below Floor 2 slab (<= 3.85m), got maxY=${maxDarkFrameY}`,
   );
   d3Layer.dispose();
+
+  // Verify defensive exclusion of non-existent building 2c20e477-af2f-4cb7-81df-3fedda733699-0
+  const excludedLayer = buildBuildingsLayer(
+    [
+      {
+        id: '2c20e477-af2f-4cb7-81df-3fedda733699-0',
+        isHust: true,
+        levels: 3,
+        height: 10.8,
+        polygons: [
+          [
+            [360.1, 544.0],
+            [371.6, 544.0],
+            [371.6, 548.3],
+            [360.1, 548.3],
+            [360.1, 544.0],
+          ],
+        ],
+      },
+    ],
+    [365, 546],
+  );
+  assert.equal(excludedLayer.pickBuilding(new THREE.Raycaster(new THREE.Vector3(0, 30, 0), new THREE.Vector3(0, -1, 0))), null);
+  excludedLayer.dispose();
 });

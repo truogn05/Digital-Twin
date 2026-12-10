@@ -3693,10 +3693,13 @@ def export_map(net):
             obj["parts"] = b_parts
     coverage = []
     water_coverage = []
+    EXCLUDED_BUILDING_IDS = {"2c20e477-af2f-4cb7-81df-3fedda733699"}
     for layer, target in (("building", "buildings"), ("water", "water"), ("land_use", "land")):
         path = next((ROOT / "map").glob(f"*-{layer}-*.geojson"))
         features = json.loads(path.read_text(encoding="utf-8"))["features"]
         for index, feat in enumerate(features):
+            if layer == "building" and str(feat.get("id", "")) in EXCLUDED_BUILDING_IDS:
+                continue
             props = feat.get("properties", {})
             if layer == "land_use" and props.get("class") not in {"education", "college", "university", "park", "grass", "recreation_ground"} and props.get("subtype") not in {"education", "park", "recreation"}:
                 continue
