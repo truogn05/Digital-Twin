@@ -1,0 +1,117 @@
+\section{Hệ thống mô phỏng giao thông SUMO}
+
+\subsection{Quy trình tiền xử lý OSM và tách nhánh mạng đôi}
+
+Toàn bộ dữ liệu mạng giao thông được biên dịch tự động qua kịch bản \texttt{scripts/build\_network.py}. Từ nguồn OpenStreetMap (\texttt{map/map.osm}, 139 tuyến đường) và các nhánh giả lập phục vụ lối vào nhà xe D3--D5, trục nội bộ C7 và lối đi bộ nối sân Ký túc xá, bộ công cụ \texttt{netconvert} quy chiếu tọa độ địa lý sang hệ tọa độ phẳng UTM cục bộ với điểm gốc \texttt{origin = (477,055; 492,45)} và phạm vi 954,11 m $\times$ 984,90 m.
+
+Điểm cốt lõi trong kiến trúc dữ liệu mạng là \textbf{tách biệt nhánh mô phỏng SUMO và nhánh hiển thị 3D} (Hình~\ref{fig:sumo-dual-net}):
+\begin{itemize}
+  \item \textbf{Nhánh mô phỏng (\texttt{sumo/pilot.net.xml})}: chèn các nút cắt giữa đoạn (\texttt{cross\_*}, \texttt{med\_*}) để tạo cầu nối dải phân cách và điểm băng qua đường cho người đi bộ nội khu; khóa quyền ô tô vào đường nội bộ ĐHBK và KTX; rút gọn đèn tín hiệu để giữ duy nhất nút đèn có điều khiển tại ngã tư Cổng Trần Đại Nghĩa (\texttt{GS\_283127795}).
+  \item \textbf{Nhánh hiển thị (\texttt{build\_visual\_net()} $\rightarrow$ \texttt{web/public/map.json})}: dựng từ lưới gốc chưa bị băm nhỏ, mở rộng bề rộng phố Trần Đại Nghĩa và nhánh Đông KTX, lấp kín các khe vỉa hè dọc hàng rào ĐHBK và bo góc lối vào nhà xe D3--D5 để mặt đường 3D liền mạch, không răng cưa tại chỗ cắt nút. Cả hai nhánh dùng chung mã kiểm tra \texttt{networkId} (SHA-256) và danh sách \texttt{dwellPoints} cho người ngồi ghế đá.
+\end{itemize}
+
+\begin{figure}[htbp]
+  \centering
+  \resizebox{\textwidth}{!}{%
+  \begin{tikzpicture}[
+    node distance=0.8cm and 1.0cm,
+    stepbox/.style={rectangle, draw=black, line width=0.7pt,
+      fill=white, align=center, font=\footnotesize, inner sep=6pt, minimum width=3.5cm, minimum height=1.05cm},
+    outbox/.style={stepbox, line width=1.1pt, fill=tint},
+    arrow/.style={-{Stealth[length=2.3mm]}, line width=0.8pt, color=black}
+  ]
+    \node[stepbox] (osm) {Dữ liệu gốc OSM\\{\scriptsize 139 tuyến + nhánh nội khu}};
+    \node[stepbox, right=0.9cm of osm] (netc) {Biên dịch \texttt{netconvert}\\{\scriptsize UTM phẳng, vỉa hè 2 m, làn 3,2 m}};
+
+    \node[stepbox, above right=0.6cm and 1.0cm of netc] (patch) {Cắt nút \texttt{cross\_*}/\texttt{med\_*}\\{\scriptsize Cấm ô tô nội khu, giữ đèn TĐN}};
+    \node[outbox, right=0.9cm of patch] (simnet) {\texttt{pilot.net.xml} \& \texttt{routes.json}\\{\scriptsize Động cơ SUMO + TraCI}};
+
+    \node[stepbox, below right=0.6cm and 1.0cm of netc] (visnet) {Mạng hiển thị gốc \texttt{build\_visual\_net}\\{\scriptsize Mở rộng TĐN, bo góc cổng và nhà xe}};
+    \node[outbox, right=0.9cm of visnet] (mapjson) {\texttt{web/public/map.json}\\{\scriptsize 1.654 tòa nhà, 180 bề mặt, 78 chỗ ngồi}};
+
+    \draw[arrow] (osm.east) -- (netc.west);
+    \draw[arrow] (netc.east) -- ++(0.45,0) |- (patch.west);
+    \draw[arrow] (netc.east) -- ++(0.45,0) |- (visnet.west);
+    \draw[arrow] (patch.east) -- (simnet.west);
+    \draw[arrow] (visnet.east) -- (mapjson.west);
+    \draw[arrow, dashed] (simnet.south) -- node[right, font=\scriptsize] {Đồng bộ \texttt{networkId} \& \texttt{dwellPoints}} (mapjson.north);
+  \end{tikzpicture}%
+  }
+  \caption{Cơ chế tách đôi mạng mô phỏng SUMO và mạng hình học 3D}
+  \label{fig:sumo-dual-net}
+\end{figure}
+
+\subsection{Cấu hình mô hình làn phụ SL2015 và 11 nhóm tác nhân}
+
+Tệp cấu hình \texttt{sumo/pilot.sumocfg} vận hành với bước thời gian $\Delta t = 0,2\,\text{s}$ (5 bước mô phỏng mỗi giây thực ở tốc độ 1x) và bật đầy đủ các cơ chế hành vi đô thị Việt Nam:
+\begin{itemize}
+  \item \textbf{Mô hình làn phụ (Sublane SL2015)}: độ phân giải ngang \texttt{lateral-resolution = 0,64 m} kèm \texttt{lanechange.overtake-right = true}, cho phép nhiều xe máy chạy song song trong một làn 3,2 m và vượt phải hợp lệ. Các biến thể xe máy giữ thuộc tính căn lề quy chuẩn (\texttt{nice}, \texttt{compact}, \texttt{right}) thay vì \texttt{arbitrary} để tránh kẹt tại cuối làn chuyển tiếp ở các nhánh nội bộ hẹp 1,6 m, đồng thời không bật \texttt{lanechange.duration}.
+  \item \textbf{Mô hình người đi bộ \texttt{striping}}: chiều rộng dải 0,52 m, độ lắc tự nhiên \texttt{dawdling = 0,28}, ngưỡng giải tỏa kẹt \texttt{jamtime = 60 s}.
+  \item \textbf{Tắt dịch chuyển ẩn (\texttt{time-to-teleport = -1})}: toàn bộ điểm nghẽn và xung đột được giữ nguyên để đo đạc chính xác và hiển thị trực quan trên trình duyệt.
+\end{itemize}
+
+Tổng cộng 11 loại tác nhân (\texttt{vType}) được khai báo trong \texttt{sumo/pilot.types.rou.xml} (Bảng~\ref{tab:sumo-vtypes}). Khi phát sinh xe máy trong \texttt{simulation.py}, hệ thống xoay vòng theo chỉ số xe với chu kỳ 5 xe gồm 4 nhóm tính cách: \texttt{moto\_fast} (nhanh), \texttt{motorcycle} (chuẩn), \texttt{moto\_filter} (luồn lách), \texttt{moto\_slow} (đi chậm) và \texttt{motorcycle}.
+
+\begin{table}[htbp]
+  \centering\small
+  \caption{Thông số 11 nhóm tác nhân (\texttt{vType}) trong cấu hình SUMO hiện hành}
+  \label{tab:sumo-vtypes}
+  \begin{tabularx}{\textwidth}{|L{2.8cm}|L{1.8cm}|R{1.4cm}|R{1.4cm}|R{1.7cm}|Y|}
+    \hline
+    \textbf{Mã \texttt{vType}} & \textbf{Loại} & \textbf{Dài / Rộng (m)} & \textbf{Vận tốc tối đa} & \textbf{Gia tốc / Căn lề} & \textbf{Đặc tính vận hành} \\
+    \hline
+    \texttt{car} & Ô tô con & 3,80 / 1,52 & 16,5 m/s & 3,5 / \texttt{center} & Bám giữa làn, khoảng hở an toàn trước lớn (\texttt{minGap = 0,75 m}). \\
+    \hline
+    \texttt{motorcycle} & Xe máy & 1,60 / 0,56 & 16,0 m/s & 4,2 / \texttt{nice} & Cân bằng, vượt phải linh hoạt (\texttt{lcSublane = 1,8}). \\
+    \hline
+    \texttt{moto\_fast} & Xe máy & 1,60 / 0,56 & 18,5 m/s & 4,8 / \texttt{nice} & Tăng tốc nhanh, ưu tiên chuyển làn giành tốc độ cao. \\
+    \hline
+    \texttt{moto\_filter} & Xe máy & 1,60 / 0,56 & 17,0 m/s & 4,5 / \texttt{compact} & Xếp sát khối đặc để luồn qua khe trống hẹp giữa dòng xe. \\
+    \hline
+    \texttt{moto\_slow} & Xe máy & 1,60 / 0,56 & 13,5 m/s & 3,4 / \texttt{right} & Bám sát mép phải đường, ít tách làn vượt. \\
+    \hline
+    \texttt{pedestrian}, \texttt{ped\_normal} & Đi bộ & 0,44 / 0,44 & 1,35--1,40 m/s & --- & Tác nhân đi bộ nền trên vỉa hè ngoài trường và nội khu. \\
+    \hline
+    \texttt{ped\_fast}, \texttt{ped\_slow} & Đi bộ & 0,44 / 0,44 & 1,65 / 1,05 m/s & --- & Tạo phân tán tốc độ giữa sinh viên vội vào lớp và người đi dạo. \\
+    \hline
+    \texttt{ped\_jaywalker}, \texttt{ped\_rash} & Đi bộ nội khu & 0,44 / 0,44 & 1,45--1,60 m/s & --- & Chấp nhận khoảng trống giao cắt nhỏ (\texttt{jmTimegapMinor = 0,75--1,1 s}) khi sang đường nội bộ. \\
+    \hline
+  \end{tabularx}
+\end{table}
+
+\subsection{Tập lộ trình, kịch bản thời điểm và chuyển tiếp 24 giây}
+
+Tập 625 tuyến đường trong \texttt{sumo/pilot.routes.json} (246 xe máy, 46 ô tô, 333 người đi bộ) đều được gắn nhãn hướng (\texttt{inbound}, \texttt{outbound}, \texttt{two\_way}, \texttt{external}), vai trò chuyến đi và bãi đỗ liên quan (\texttt{D3\_5}, \texttt{D7\_9}, \texttt{C7}, \texttt{B6}, \texttt{B13}). Lõi mô phỏng \texttt{Simulation} cung cấp 4 kịch bản thời điểm với tỷ lệ người ngồi tĩnh trên ghế đá (\texttt{dwellRatio}) tương ứng (Bảng~\ref{tab:sumo-scenarios}). Khi đổi kịch bản trực tiếp trên giao diện, hàm chuyển tiếp mượt kéo dài 24 giây nội suy tỷ trọng tuyến qua 3 chặng (rút kịch bản cũ về nền trung tính $\rightarrow$ giữ nền trung tính xả giao lộ $\rightarrow$ tăng dần kịch bản đích) và đẩy nhẹ vận tốc nhóm đi ngược chiều mới để không gây kẹt cục bộ.
+
+\begin{table}[htbp]
+  \centering\small
+  \caption{Cấu hình lưu lượng và tỷ lệ ngồi ghế đá cho 4 kịch bản trong \texttt{simulation.py}}
+  \label{tab:sumo-scenarios}
+  \begin{tabularx}{\textwidth}{|L{2.2cm}|R{1.7cm}|R{1.4cm}|R{1.7cm}|R{1.5cm}|Y|}
+    \hline
+    \textbf{Kịch bản} & \textbf{Xe máy/h} & \textbf{Ô tô/h} & \textbf{Người/h} & \textbf{Tỷ lệ ngồi} & \textbf{Quy luật phân bổ luồng ưu tiên} \\
+    \hline
+    Bình thường & 2.400 & 270 & 2.250 & 0,35 & Dòng cân bằng hai chiều, mật độ thưa trên cả ngã tư TĐN lẫn nội khu. \\
+    \hline
+    Sáng & 5.400 & 495 & 4.500 & 0,55 & Dồn xe máy từ TĐN và hướng Parabol vào 3 bãi D3--D5, D7--D9, C7 (gồm nhánh rẽ ngược ngắn vào bãi D3--D5); người đi bộ hướng về TQB và giảng đường. \\
+    \hline
+    Trưa & 6.300 & 630 & 4.950 & 1,00 & Mật độ cao cân bằng hai chiều (tan ca sáng + vào ca chiều); lấp đầy toàn bộ 78 điểm ngồi quanh TQB và công viên nội khu. \\
+    \hline
+    Chiều & 5.400 & 495 & 4.500 & 0,40 & Đảo chiều so với buổi sáng: luồng xe máy từ các bãi gửi xe đồng loạt thoát ra phố TĐN và KTX. \\
+    \hline
+  \end{tabularx}
+\end{table}
+
+\subsection{Điều tiết phát sinh, xử lý va chạm nội khu và 3 chế độ đèn TĐN}
+
+Để SUMO không bị nghẽn hàng đợi phát sinh khi chạy ở lưu lượng cao (5.400--6.300 xe máy/h), mỗi bước $\Delta t = 0,2\,\text{s}$ hệ thống thực hiện đồng thời 3 vòng phản hồi tự động:
+\begin{enumerate}
+  \item \textbf{Điều tiết phát sinh (\texttt{compute\_spawn\_throttle})}: nhân hệ số suy giảm mượt $[0,0;\, 1,0]$ vào nhu cầu tức thời dựa trên mật độ phương tiện quanh nút TĐN, số xe đang chờ nạp (\texttt{pending}) và tổng số thực thể đang hoạt động toàn mạng.
+  \item \textbf{Kiểm soát xung đột nội khu (\texttt{\_resolve\_campus\_collisions} \& \texttt{\_update\_corridor\_congestion})}: phát hiện tình huống xe máy ($\ge 1,5\,\text{m/s}$) đi sát người đi bộ bên trong khuôn viên để cho xe máy giảm tốc tạm thời, người đi bộ né/nhường đường và gắn cờ \texttt{incident} đánh dấu trên giao diện; đồng thời đo tốc độ trung bình trục nội bộ gần cổng TĐN nhằm hạn chế phát sinh thêm hướng xung đột khi đang quá tải.
+  \item \textbf{Bộ điều khiển đèn ngã tư TĐN (\texttt{GS\_283127795})}: hỗ trợ 3 chế độ cho 4 pha xanh (\texttt{tdn}, \texttt{campus}, \texttt{ktx}, \texttt{ped}) kèm pha chuyển tiếp vàng an toàn (3 s cho pha xe, 5 s cho pha đi bộ):
+    \begin{itemize}
+      \item \textit{Tự động cố định (\texttt{fixed})}: chu kỳ mặc định 24 s / 18 s / 10 s / 10 s (người dùng tùy chỉnh được từ 6--60 s).
+      \item \textit{Thông minh thích ứng (\texttt{adaptive})}: đếm hàng đợi chậm ($< 2,2\,\text{m/s}$) trong bán kính 115 m theo 3 nhánh xe và người chờ sang đường trong bán kính 38 m; sử dụng hàm áp suất cực đại có trọng số thời gian chờ (\texttt{select\_adaptive\_next\_group}) kết hợp ngưỡng xanh tối thiểu, ngắt sớm khi hết xe (\textit{gap-out}) và chống bỏ đói pha đối với người đi bộ (điều kiện ngưỡng $\ge 8$ người hoặc chờ $\ge 35\,\text{s}$).
+      \item \textit{Thủ công (\texttt{manual})}: giữ cố định pha xanh ưu tiên hoặc chuyển pha tức thì theo yêu cầu người vận hành trên thanh công cụ.
+    \end{itemize}
+\end{enumerate}

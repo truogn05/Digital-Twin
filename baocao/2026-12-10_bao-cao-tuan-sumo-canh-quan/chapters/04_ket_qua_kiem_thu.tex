@@ -1,0 +1,131 @@
+\section{Kết quả chạy mô phỏng và kiểm thử hệ thống}
+
+\subsection{Hiệu năng và chỉ số giao thông SUMO qua 4 kịch bản}
+
+Số liệu định lượng trong Bảng~\ref{tab:weekly-benchmarks} và các Hình~\ref{fig:weekly-scenario-speed}--\ref{fig:weekly-tls-compare} tổng hợp từ 6 phiên mô phỏng SUMO không giao diện dài 600 giây ở cấu hình lưu lượng hiện tại (gấp 1,5 lần mức cơ sở), gồm 4 kịch bản ở chế độ đèn cố định và 2 kịch bản cao điểm ở chế độ đèn thích ứng.
+
+\begin{table}[htbp]
+  \centering\small
+  \caption{Kết quả chạy mô phỏng SUMO 600 giây ở mức lưu lượng hiện hành}
+  \label{tab:weekly-benchmarks}
+  \begin{tabularx}{\textwidth}{|L{3.0cm}|R{1.5cm}|R{1.9cm}|R{1.6cm}|R{1.5cm}|R{2.6cm}|Y|}
+    \hline
+    \textbf{Trường hợp} & \textbf{Tốc độ thực} & \textbf{Vận tốc TB (km/h)} & \textbf{Xe dừng TB} & \textbf{Xe dừng đỉnh} & \textbf{Lượt phát (XM / ÔT / N)} & \textbf{Sự cố nội khu} \\
+    \hline
+    Bình thường, cố định & 17,09x & 27,80 & 11,31 & 21 & 400 / 45 / 363 & 702 \\
+    \hline
+    Sáng, cố định & 11,93x & 16,55 & 34,19 & 62 & 499 / 45 / 532 & 1.173 \\
+    \hline
+    Trưa, cố định & 9,91x & 17,39 & 39,96 & 57 & 556 / 55 / 556 & 1.178 \\
+    \hline
+    Chiều, cố định & 10,19x & 9,73 & 89,58 & 153 & 515 / 47 / 488 & 1.056 \\
+    \hline
+    Sáng, thích ứng & 11,43x & 22,69 & 20,64 & 46 & 691 / 63 / 536 & 1.780 \\
+    \hline
+    Trưa, thích ứng & 11,41x & 5,91 & 69,59 & 82 & 250 / 25 / 542 & 316 \\
+    \hline
+  \end{tabularx}
+\end{table}
+
+Trong cả 6 phiên thử nghiệm, hệ thống đạt tốc độ xử lý từ \textbf{9,91x đến 17,09x thời gian thực} dù \texttt{time-to-teleport} đã tắt hoàn toàn và không ghi nhận bất kỳ lượt dịch chuyển cưỡng bức nào.
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}
+    \begin{axis}[
+      width=0.90\textwidth,
+      height=5.2cm,
+      xlabel={Thời gian mô phỏng (giây)},
+      ylabel={Vận tốc trung bình toàn mạng (km/h)},
+      xmin=30, xmax=600,
+      ymin=0, ymax=44,
+      xtick={30,90,150,210,270,330,390,450,510,570},
+      grid=major,
+      grid style={dashed, black!20},
+      legend pos=north east,
+      legend columns=2,
+      legend style={font=\footnotesize, draw=black!60, fill=white},
+      tick label style={font=\footnotesize},
+      label style={font=\small}
+    ]
+      \addplot[black, thick, solid, mark=*, mark size=1.4pt] table[x=t, y=normal_speed, col sep=comma] {data/scenarios_series.csv};
+      \addlegendentry{Bình thường}
+
+      \addplot[black, thick, dashed, mark=square, mark size=1.5pt, mark options={solid}] table[x=t, y=morning_speed, col sep=comma] {data/scenarios_series.csv};
+      \addlegendentry{Sáng}
+
+      \addplot[black!55, thick, dashdotted, mark=triangle*, mark size=1.7pt, mark options={solid}] table[x=t, y=noon_speed, col sep=comma] {data/scenarios_series.csv};
+      \addlegendentry{Trưa}
+
+      \addplot[black, very thick, dotted, mark=diamond*, mark size=1.7pt, mark options={solid}] table[x=t, y=afternoon_speed, col sep=comma] {data/scenarios_series.csv};
+      \addlegendentry{Chiều}
+    \end{axis}
+  \end{tikzpicture}
+  \caption{Diễn biến vận tốc trung bình toàn mạng ở 4 kịch bản (đèn cố định)}
+  \label{fig:weekly-scenario-speed}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}
+    \begin{axis}[
+      width=0.90\textwidth,
+      height=5.2cm,
+      xlabel={Thời gian mô phỏng (giây)},
+      ylabel={Số phương tiện đang dừng},
+      xmin=30, xmax=600,
+      ymin=0, ymax=96,
+      xtick={30,90,150,210,270,330,390,450,510,570},
+      grid=major,
+      grid style={dashed, black!20},
+      legend pos=north west,
+      legend columns=2,
+      legend style={font=\footnotesize, draw=black!60, fill=white},
+      tick label style={font=\footnotesize},
+      label style={font=\small}
+    ]
+      \addplot[black, very thick, dashed, mark=square, mark size=1.5pt, mark options={solid}] table[x=t, y=morning_fixed_halt, col sep=comma] {data/tls_compare_series.csv};
+      \addlegendentry{Sáng cố định}
+
+      \addplot[black, very thick, solid, mark=*, mark size=1.5pt] table[x=t, y=morning_adaptive_halt, col sep=comma] {data/tls_compare_series.csv};
+      \addlegendentry{Sáng thích ứng}
+
+      \addplot[black!55, thick, dashed, mark=triangle, mark size=1.7pt, mark options={solid}] table[x=t, y=noon_fixed_halt, col sep=comma] {data/tls_compare_series.csv};
+      \addlegendentry{Trưa cố định}
+
+      \addplot[black!55, thick, solid, mark=diamond*, mark size=1.6pt] table[x=t, y=noon_adaptive_halt, col sep=comma] {data/tls_compare_series.csv};
+      \addlegendentry{Trưa thích ứng}
+    \end{axis}
+  \end{tikzpicture}
+  \caption{So sánh số xe dừng chờ giữa đèn cố định và đèn thích ứng ở giờ cao điểm}
+  \label{fig:weekly-tls-compare}
+\end{figure}
+
+Nhận xét chuyên môn về đặc tính dòng xe và đèn điều khiển:
+\begin{itemize}
+  \item \textbf{Dòng bất đối xứng (Kịch bản Sáng)}: bộ điều khiển thích ứng phát huy hiệu quả rất rõ khi cắt ngắn pha xanh ở nhánh ít xe để ưu tiên trục vào từ phố Trần Đại Nghĩa, giúp vận tốc trung bình tăng từ \textbf{16,55 lên 22,69 km/h (+37,1\%)}, số xe dừng trung bình giảm từ \textbf{34,19 xuống 20,64 xe (-39,6\%)} và tổng lượng xe máy thông qua tăng từ 499 lên 691 xe.
+  \item \textbf{Dòng bão hòa đa hướng (Kịch bản Trưa \& Chiều)}: khi cả hai chiều vào--ra đều đạt ngưỡng bão hòa (Trưa) hoặc dồn tụ thoát qua một nhánh duy nhất từ các bãi xe ra Cổng Trần Đại Nghĩa (Chiều cố định, đỉnh dừng 153 xe), cơ chế đảo pha liên tục theo hàng chờ tức thời làm giảm hiệu suất thoát giao lộ so với chu kỳ cố định ổn định.
+\end{itemize}
+
+\subsection{Kết quả kiểm thử tự động hiện hành (10/12/2026)}
+
+Sau toàn bộ các thay đổi về mạng \texttt{map.json}, kiến trúc 3D và Chế độ đường phố đến ngày 10/12/2026, kết quả kiểm thử xác thực được ghi nhận trong Bảng~\ref{tab:weekly-tests}.
+
+\begin{table}[htbp]
+  \centering\small
+  \caption{Kết quả kiểm thử tự động hệ thống tại thời điểm 10/12/2026}
+  \label{tab:weekly-tests}
+  \begin{tabularx}{\textwidth}{|L{4.8cm}|R{2.2cm}|Y|}
+    \hline
+    \textbf{Bộ kiểm thử / Lệnh kiểm chứng} & \textbf{Kết quả} & \textbf{Phạm vi kiểm tra} \\
+    \hline
+    10 suite TypeScript lõi Frontend (\texttt{node --experimental-strip-types --test}) & \textbf{54 / 54 PASS} & \texttt{buildings}, \texttt{streetController}, \texttt{streetscape}, \texttt{campusStructures}, \texttt{camera}, \texttt{trafficLights}, \texttt{agentModels}, \texttt{chaosTraffic}, \texttt{spatial}, \texttt{startup}. \\
+    \hline
+    Kiểm thử bề mặt 3D & \textbf{11 / 11 PASS} & \texttt{tests/test\_surfaces.py}: đường nối, bo góc TĐN, lối vào nhà xe D3--D5, 5 bồn cây trước D3, tính hợp lệ đa giác trong \texttt{map.json}. \\
+    \hline
+    Kiểm thử công cụ biên tập lộ trình & \textbf{6 / 7 PASS} & \texttt{net-build/test\_net\_build.py}: 6 test biên dịch, định tuyến và xác nhận SUMO chạy thông; 1 test HTTP bị chặn socket cục bộ trong môi trường sandbox. \\
+    \hline
+    Biên dịch sản phẩm Frontend & \textbf{PASS} & \texttt{npm --prefix web run build} (\texttt{tsc --noEmit} + đóng gói Vite ra \texttt{web/dist/}). \\
+    \hline
+  \end{tabularx}
+\end{table}

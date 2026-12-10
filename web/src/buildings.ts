@@ -5583,6 +5583,737 @@ function buildC7ModernBuilding(
   return solidBlocks;
 }
 
+function createC1BreezeLatticeMesh(
+  cx: number,
+  cy: number,
+  cz: number,
+  w: number,
+  h: number,
+): THREE.Mesh {
+  const geom = new THREE.PlaneGeometry(w, h);
+  let mat: THREE.MeshStandardMaterial;
+  if (typeof document === 'undefined') {
+    mat = new THREE.MeshStandardMaterial({ color: 0xe6dfd0, roughness: 0.65 });
+  } else {
+    const canvas = document.createElement('canvas');
+    canvas.width = 512;
+    canvas.height = 512;
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+      ctx.fillStyle = '#efe9dc';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      const cols = 8;
+      const cell = canvas.width / cols;
+      for (let row = 0; row < cols; row++) {
+        for (let col = 0; col < cols; col++) {
+          const bx = col * cell;
+          const by = row * cell;
+          // Recessed square breeze-block shadow cavity + cross-circle cutout motif
+          ctx.fillStyle = '#333b45';
+          ctx.fillRect(bx + cell * 0.16, by + cell * 0.16, cell * 0.68, cell * 0.68);
+          ctx.fillStyle = '#efe9dc';
+          ctx.fillRect(bx + cell * 0.43, by + cell * 0.14, cell * 0.14, cell * 0.72);
+          ctx.fillRect(bx + cell * 0.14, by + cell * 0.43, cell * 0.72, cell * 0.14);
+          ctx.beginPath();
+          ctx.arc(bx + cell * 0.5, by + cell * 0.5, cell * 0.21, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#252c35';
+          ctx.beginPath();
+          ctx.arc(bx + cell * 0.5, by + cell * 0.5, cell * 0.11, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    }
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.wrapS = THREE.RepeatWrapping;
+    texture.wrapT = THREE.RepeatWrapping;
+    texture.repeat.set(Math.max(1, Math.round(w / 2.8)), Math.max(1, Math.round(h / 2.8)));
+    mat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: texture,
+      roughness: 0.72,
+    });
+  }
+  const mesh = new THREE.Mesh(geom, mat);
+  mesh.position.set(cx, cy, cz);
+  return mesh;
+}
+
+function createC1HustCrestMesh(
+  cx: number,
+  cy: number,
+  cz: number,
+  w: number,
+  h: number,
+): THREE.Mesh {
+  const geom = new THREE.PlaneGeometry(w, h);
+  let mat: THREE.MeshStandardMaterial;
+  if (typeof document === 'undefined') {
+    mat = new THREE.MeshStandardMaterial({ color: 0xc91f28, roughness: 0.38 });
+  } else {
+    const canvas = document.createElement('canvas');
+    canvas.width = 512;
+    canvas.height = 640;
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+      const W = canvas.width;
+      const H = canvas.height;
+      // Split red / cream field + gold border
+      ctx.fillStyle = '#c81f27';
+      ctx.fillRect(0, 0, W * 0.5, H * 0.78);
+      ctx.fillStyle = '#f8f4ea';
+      ctx.fillRect(W * 0.5, 0, W * 0.5, H * 0.78);
+      // Gold bottom banner ("BÁCH KHOA")
+      ctx.fillStyle = '#eab308';
+      ctx.fillRect(0, H * 0.78, W, H * 0.22);
+
+      // Gold outer border & divider
+      ctx.strokeStyle = '#d49b27';
+      ctx.lineWidth = 18;
+      ctx.strokeRect(9, 9, W - 18, H - 18);
+
+      // Small gold 5-pointed star top-left
+      const drawStar = (sx: number, sy: number, rOuter: number, rInner: number, fill: string) => {
+        ctx.fillStyle = fill;
+        ctx.beginPath();
+        for (let i = 0; i < 10; i++) {
+          const ang = -Math.PI / 2 + (i * Math.PI) / 5;
+          const r = i % 2 === 0 ? rOuter : rInner;
+          const px = sx + Math.cos(ang) * r;
+          const py = sy + Math.sin(ang) * r;
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+        ctx.fill();
+      };
+      drawStar(W * 0.24, H * 0.14, 24, 10, '#facc15');
+
+      // Top-right label ("ĐẠI HỌC")
+      ctx.fillStyle = '#c81f27';
+      ctx.font = '800 34px "Segoe UI", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('ĐẠI HỌC', W * 0.74, H * 0.14);
+
+      // Iconic stylized HUST compass/caliper + circular gear emblem in center
+      ctx.strokeStyle = '#d49b27';
+      ctx.lineWidth = 14;
+      ctx.beginPath();
+      ctx.arc(W * 0.5, H * 0.50, 96, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.strokeStyle = '#d49b27';
+      ctx.lineWidth = 18;
+      ctx.beginPath();
+      ctx.moveTo(W * 0.55, H * 0.21);
+      ctx.lineTo(W * 0.28, H * 0.73);
+      ctx.moveTo(W * 0.45, H * 0.21);
+      ctx.lineTo(W * 0.58, H * 0.69);
+      ctx.stroke();
+
+      // White accent caliper highlight
+      ctx.fillStyle = '#d49b27';
+      ctx.beginPath();
+      ctx.arc(W * 0.50, H * 0.22, 16, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Bottom "BÁCH KHOA"
+      ctx.fillStyle = '#b91c1c';
+      ctx.font = '900 72px "Segoe UI", sans-serif';
+      ctx.fillText('BÁCH KHOA', W * 0.5, H * 0.89);
+    }
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    mat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: texture,
+      roughness: 0.36,
+      metalness: 0.08,
+    });
+  }
+  const mesh = new THREE.Mesh(geom, mat);
+  mesh.position.set(cx, cy, cz);
+  return mesh;
+}
+
+function createC1VietnamFlagMesh(
+  cx: number,
+  cy: number,
+  cz: number,
+  w: number,
+  h: number,
+): THREE.Mesh {
+  const geom = new THREE.PlaneGeometry(w, h, 8, 2);
+  // Subtle natural breeze wave along X
+  const pos = geom.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const px = pos.getX(i);
+    const t = (px + w * 0.5) / w;
+    pos.setZ(i, Math.sin(t * Math.PI * 1.9) * 0.14 * t);
+  }
+  geom.computeVertexNormals();
+  let mat: THREE.MeshStandardMaterial;
+  if (typeof document === 'undefined') {
+    mat = new THREE.MeshStandardMaterial({ color: 0xda251d, side: THREE.DoubleSide, roughness: 0.55 });
+  } else {
+    const canvas = document.createElement('canvas');
+    canvas.width = 512;
+    canvas.height = 340;
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+      ctx.fillStyle = '#da251d';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = '#ffff00';
+      ctx.beginPath();
+      const sx = canvas.width * 0.5;
+      const sy = canvas.height * 0.5;
+      const rO = 90;
+      const rI = 35;
+      for (let i = 0; i < 10; i++) {
+        const ang = -Math.PI / 2 + (i * Math.PI) / 5;
+        const r = i % 2 === 0 ? rO : rI;
+        const px = sx + Math.cos(ang) * r;
+        const py = sy + Math.sin(ang) * r;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fill();
+    }
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    mat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: texture,
+      side: THREE.DoubleSide,
+      roughness: 0.55,
+    });
+  }
+  const mesh = new THREE.Mesh(geom, mat);
+  mesh.position.set(cx + w * 0.5, cy, cz);
+  return mesh;
+}
+
+/**
+ * Builds HUST's iconic Building C1 (Tòa nhà Hành chính C1) & Quảng trường C1 plaza
+ * matching real-world campus photography:
+ * - Warm cream 4-story flanking lecture/admin wings with cantilevered corridors & rust-red railings
+ * - Central entrance portico with wide dark granite steps, flat white canopy & colonnade
+ * - Tall perforated concrete breeze-block screen (gạch bông gió) adjacent to the HUST emblem wall
+ * - Row of 9 white curved barrel-vault rooftop arches & central tall flagpole with Vietnam flag
+ * - Quảng trường C1 circular dark granite fountain basin with water jets, flowerbeds,
+ *   "I ❤️ BK" plaza sculpture, and twin-globe campus lamp posts
+ */
+function buildC1AdminBuilding(
+  building: Footprint,
+  shape: THREE.Shape,
+  origin: XY,
+  buckets: GeometryBuckets,
+  visualGroup: THREE.Group,
+  nav: BuildingNavData,
+): THREE.BufferGeometry[] {
+  const solidBlocks: THREE.BufferGeometry[] = [];
+  const toWorld = (mx: number, my: number): [number, number] => [mx - origin[0], -(my - origin[1])];
+  const worldRing = getWorldOuterRing(building.polygons, origin);
+  if (worldRing.length < 3) return solidBlocks;
+
+  let minX = Infinity,
+    maxX = -Infinity,
+    minZ = Infinity,
+    maxZ = -Infinity;
+  for (const [wx, wz] of worldRing) {
+    if (wx < minX) minX = wx;
+    if (wx > maxX) maxX = wx;
+    if (wz < minZ) minZ = wz;
+    if (wz > maxZ) maxZ = wz;
+  }
+
+  const levels = Math.max(4, building.levels || 4);
+  const floorH = (building.height || 14.4) / levels; // ~3.6m
+  const mainH = floorH * levels;
+  const roofY = BASE_Y + mainH;
+
+  // Detect real HUST C1 coordinates vs unit-test footprints cleanly
+  const isRealC1 = building.id === '7f41b2fc-58c3-4b94-be91-f5a3bd2b0c1b-0' || maxX - minX > 120;
+  const xStart = isRealC1 ? 116.06 - origin[0] : minX;
+  const xEnd = isRealC1 ? 282.23 - origin[0] : maxX;
+  const cLeft = isRealC1 ? 184.11 - origin[0] : (minX + maxX) * 0.5 - 9.4;
+  const cRight = isRealC1 ? 202.86 - origin[0] : (minX + maxX) * 0.5 + 9.4;
+  const centralMidX = (cLeft + cRight) * 0.5;
+  const centralW = cRight - cLeft;
+
+  const mainBackZ = isRealC1 ? -(832.50 - origin[1]) : minZ + 2.0;
+  const wingRecessFrontZ = isRealC1 ? -(819.25 - origin[1]) : maxZ - 3.6;
+  const centralFrontZ = isRealC1 ? -(815.49 - origin[1]) : maxZ;
+
+  // Solid picking block matching full 4-story main footprint
+  if (building.parts?.length) {
+    for (const part of building.parts) {
+      const pShape = polygonShape(part.polygons, origin);
+      if (!pShape) continue;
+      solidBlocks.push(extrudeShape(pShape, BASE_Y, part.height || mainH));
+    }
+  } else {
+    solidBlocks.push(extrudeShape(shape, BASE_Y, mainH));
+  }
+
+  // 1. Rear 1-story north annex if present (X 183..205.5, Y 832.5..844)
+  if (isRealC1) {
+    const annexMinX = 183.06 - origin[0];
+    const annexMaxX = 205.56 - origin[0];
+    const annexFrontZ = -(832.53 - origin[1]);
+    const annexBackZ = -(844.05 - origin[1]);
+    const aw = annexMaxX - annexMinX;
+    const ad = annexFrontZ - annexBackZ;
+    const acx = (annexMinX + annexMaxX) * 0.5;
+    const acz = (annexFrontZ + annexBackZ) * 0.5;
+    const annexH = 3.6;
+    buckets.hustWhiteMass.push(makeBox(acx, BASE_Y + annexH * 0.5, acz, aw, annexH, ad));
+    buckets.hustSubtleCap.push(makeBox(acx, BASE_Y + annexH + 0.14, acz, aw + 0.3, 0.28, ad + 0.3));
+    pushRingWalls(rectRing(acx, acz, aw * 0.5, ad * 0.5), BASE_Y, BASE_Y + annexH, nav, 'wall');
+  }
+
+  // Helper to build a C1 flanking 4-story wing with genuine recessed South galleries & rust-red railings
+  const addC1Wing = (wx1: number, wx2: number, frontZ: number, backZ: number) => {
+    const w = wx2 - wx1;
+    if (w < 2.0) return;
+    const cx = (wx1 + wx2) * 0.5;
+    const galleryD = 1.95;
+    const coreFrontZ = frontZ - galleryD;
+    const coreD = Math.max(4.5, coreFrontZ - backZ);
+    const coreCz = (coreFrontZ + backZ) * 0.5;
+
+    // Solid classroom core behind gallery
+    buckets.hustWhiteMass.push(makeBox(cx, BASE_Y + mainH * 0.5, coreCz, w, mainH, coreD));
+    pushRingWalls(rectRing(cx, coreCz, w * 0.5, coreD * 0.5), BASE_Y, roofY, nav, 'wall');
+
+    // Ground-floor dark plinth band & rear/side mullions
+    buckets.hustDarkPlinth.push(makeBox(cx, BASE_Y + 0.24, coreFrontZ + 0.05, w, 0.48, 0.12));
+
+    // Overhanging concrete floor slabs + roof canopy along corridor face
+    const slabD = galleryD + 0.35;
+    const slabCz = frontZ - slabD * 0.5 + 0.15;
+    for (let fl = 1; fl <= levels; fl++) {
+      const sy = BASE_Y + fl * floorH;
+      const thick = fl === levels ? 0.32 : 0.22;
+      buckets.hustWhiteMass.push(makeBox(cx, sy - thick * 0.5, slabCz, w + 0.12, thick, slabD));
+      buckets.hustFloorSlice.push(makeBox(cx, sy - thick * 0.5, frontZ + 0.18, w + 0.14, thick * 0.55, 0.08));
+    }
+    // Roof parapet crest
+    buckets.hustWhiteMass.push(makeBox(cx, roofY + 0.36, frontZ + 0.02, w + 0.12, 0.72, 0.26));
+
+    // Slender vertical corridor columns every ~4.3m
+    const bayCount = Math.max(2, Math.round(w / 4.35));
+    const stepX = w / bayCount;
+    for (let b = 0; b <= bayCount; b++) {
+      const px = wx1 + b * stepX;
+      buckets.hustWhiteMass.push(makeBox(px, BASE_Y + mainH * 0.5, frontZ, 0.34, mainH, 0.34));
+    }
+
+    // Recessed classroom windows + rust-red corridor balcony railings on upper floors
+    const redRailingMat = new THREE.MeshStandardMaterial({ color: 0xb8443c, roughness: 0.46, metalness: 0.15 });
+    for (let fl = 0; fl < levels; fl++) {
+      const flBaseY = BASE_Y + fl * floorH;
+      for (let b = 0; b < bayCount; b++) {
+        const bx = wx1 + (b + 0.5) * stepX;
+        const winW = Math.max(1.8, stepX - 0.55);
+        addRibbonWindowStrip(bx, flBaseY + 1.85, coreFrontZ + 0.04, winW, 1.85, 3, 1, 0, 0, 1, buckets);
+      }
+      if (fl >= 1) {
+        // Horizontal rust-red corridor railing rails + balusters
+        const railH = 1.02;
+        const railTopY = flBaseY + railH;
+        const topBar = makeBox(cx, railTopY, frontZ + 0.04, w - 0.1, 0.06, 0.07);
+        const midBar = makeBox(cx, flBaseY + railH * 0.55, frontZ + 0.04, w - 0.1, 0.04, 0.05);
+        const lowBar = makeBox(cx, flBaseY + 0.18, frontZ + 0.04, w - 0.1, 0.05, 0.06);
+        visualGroup.add(new THREE.Mesh(topBar, redRailingMat));
+        visualGroup.add(new THREE.Mesh(midBar, redRailingMat));
+        visualGroup.add(new THREE.Mesh(lowBar, redRailingMat));
+
+        const postCount = Math.max(4, Math.round(w / 1.45));
+        for (let p = 0; p <= postCount; p++) {
+          const postX = wx1 + 0.2 + ((w - 0.4) * p) / postCount;
+          visualGroup.add(
+            new THREE.Mesh(makeBox(postX, flBaseY + railH * 0.5, frontZ + 0.04, 0.045, railH, 0.045), redRailingMat),
+          );
+        }
+        // Small warm potted greenery accents along corridor edge (Photo 1)
+        for (let b = 0; b < bayCount; b += 2) {
+          const gx = wx1 + (b + 0.5) * stepX;
+          buckets.hustWarmBrick.push(makeBox(gx, flBaseY + 0.18, frontZ - 0.28, 0.9, 0.26, 0.34));
+          buckets.hustPlanterFoliageLight.push(makeBox(gx, flBaseY + 0.38, frontZ - 0.28, 0.82, 0.24, 0.28));
+        }
+      }
+    }
+
+    // Low perimeter foliage bed along the wing ground facade
+    if (w > 10) {
+      buckets.hustDarkPlinth.push(makeBox(cx, BASE_Y + 0.08, frontZ + 1.05, w - 2.0, 0.22, 1.35));
+      buckets.hustPlanterFoliage.push(makeBox(cx, BASE_Y + 0.32, frontZ + 1.05, w - 2.4, 0.34, 1.05));
+    }
+  };
+
+  if (isRealC1) {
+    const westPavEnd = 133.0 - origin[0];
+    const eastPavStart = 243.58 - origin[0];
+    const pavFrontZ = -(815.14 - origin[1]);
+    addC1Wing(xStart, westPavEnd, pavFrontZ, mainBackZ);
+    addC1Wing(westPavEnd, cLeft, wingRecessFrontZ, mainBackZ);
+    addC1Wing(cRight, eastPavStart, wingRecessFrontZ, mainBackZ);
+    addC1Wing(eastPavStart, xEnd, pavFrontZ, mainBackZ);
+  } else {
+    addC1Wing(xStart, cLeft, wingRecessFrontZ, mainBackZ);
+    addC1Wing(cRight, xEnd, wingRecessFrontZ, mainBackZ);
+  }
+
+  // 2. Central Entrance Block: Ground Portico + Breeze-Block Screen + HUST Crest Wall
+  const groundPlatformTopY = BASE_Y + 0.72;
+  const porticoCanopyBotY = BASE_Y + 3.55;
+  const porticoCanopyTopY = BASE_Y + 4.18;
+  const canopyProj = 2.85;
+  const canopyFrontZ = centralFrontZ + canopyProj;
+
+  // Solid vestibule core behind open entrance portico (from Z = centralFrontZ - 3.2 to mainBackZ)
+  const lobbyGlassZ = centralFrontZ - 2.75;
+  const coreBackD = Math.max(5.0, lobbyGlassZ - mainBackZ);
+  const coreBackCz = (lobbyGlassZ + mainBackZ) * 0.5;
+  buckets.hustWhiteMass.push(makeBox(centralMidX, BASE_Y + mainH * 0.5, coreBackCz, centralW, mainH, coreBackD));
+  pushRingWalls(rectRing(centralMidX, coreBackCz, centralW * 0.5, coreBackD * 0.5), BASE_Y, roofY, nav, 'wall');
+
+  // Ground portico paved terrace + 5 dark-granite stepped entrance stairs
+  const stepCount = 5;
+  const stepRun = 0.56;
+  const stairDepth = stepCount * stepRun;
+  const porticoBaseW = centralW + 1.4;
+  buckets.hustDarkPlinth.push(
+    makeBox(centralMidX, (0.08 + groundPlatformTopY) * 0.5, (lobbyGlassZ + centralFrontZ + 0.4) * 0.5, porticoBaseW, groundPlatformTopY - 0.08, centralFrontZ + 0.4 - lobbyGlassZ),
+  );
+  const totalRise = groundPlatformTopY - 0.08;
+  for (let s = 0; s < stepCount; s++) {
+    const syTop = 0.08 + ((s + 1) * totalRise) / stepCount;
+    const szFront = centralFrontZ + 0.4 + (stepCount - s) * stepRun;
+    const dStep = szFront - (centralFrontZ + 0.4);
+    buckets.hustDarkPlinth.push(
+      makeBox(centralMidX, (0.08 + syTop) * 0.5, centralFrontZ + 0.4 + dStep * 0.5, porticoBaseW, syTop - 0.08, dStep),
+    );
+    if (s === 0 || s === 2 || s === 4) {
+      const stepEdgeZ = szFront - stepRun * 0.45;
+      for (const frac of [-0.3, 0, 0.3]) {
+        nav.stepSeats.push({
+          x: centralMidX + frac * centralW,
+          z: stepEdgeZ,
+          seatY: syTop,
+          facingYaw: Math.PI,
+          kind: 'step',
+          label: 'Bậc thềm C1',
+        });
+      }
+    }
+  }
+  nav.stairRamps.push({
+    cx: centralMidX,
+    cz: centralFrontZ + 0.4 + stairDepth * 0.5,
+    fx: 0,
+    fz: -1, // uphill toward North (-Z)
+    halfL: stairDepth * 0.5 + 0.25,
+    halfW: porticoBaseW * 0.48,
+    yLow: 0.08,
+    yHigh: groundPlatformTopY,
+    floorNum: 0,
+    buildingName: 'C1',
+    label: 'Bậc sảnh chính C1',
+  });
+  nav.walkablePolys.push({
+    ring: [
+      [centralMidX - porticoBaseW * 0.5, lobbyGlassZ + 0.15],
+      [centralMidX + porticoBaseW * 0.5, lobbyGlassZ + 0.15],
+      [centralMidX + porticoBaseW * 0.5, centralFrontZ + 0.45],
+      [centralMidX - porticoBaseW * 0.5, centralFrontZ + 0.45],
+    ],
+    surfaceY: groundPlatformTopY,
+    ceilingY: porticoCanopyBotY,
+    floorNum: 1,
+    buildingName: 'C1',
+  });
+
+  // Wide overhanging flat white portico canopy slab + 4 crisp white square columns
+  buckets.hustWhiteMass.push(
+    makeBox(
+      centralMidX,
+      (porticoCanopyBotY + porticoCanopyTopY) * 0.5,
+      (centralFrontZ + canopyFrontZ) * 0.5 - 0.3,
+      centralW + 2.2,
+      porticoCanopyTopY - porticoCanopyBotY,
+      canopyProj + 0.9,
+    ),
+  );
+  buckets.hustSubtleCap.push(
+    makeBox(centralMidX, porticoCanopyTopY + 0.05, (centralFrontZ + canopyFrontZ) * 0.5 - 0.3, centralW + 2.35, 0.1, canopyProj + 1.0),
+  );
+  for (const cf of [-0.46, -0.17, 0.17, 0.46]) {
+    const px = centralMidX + cf * centralW;
+    buckets.hustWhiteMass.push(
+      makeBox(px, (groundPlatformTopY + porticoCanopyBotY) * 0.5, centralFrontZ + canopyProj - 0.55, 0.46, porticoCanopyBotY - groundPlatformTopY, 0.46),
+    );
+    nav.cylinders.push({ x: px, z: centralFrontZ + canopyProj - 0.55, radius: 0.32, yMin: groundPlatformTopY, yMax: porticoCanopyBotY });
+  }
+  // Recessed glass vestibule double doors
+  buckets.hustWindowGlass.push(
+    makeBox(centralMidX, (groundPlatformTopY + porticoCanopyBotY) * 0.5, lobbyGlassZ + 0.05, centralW * 0.72, porticoCanopyBotY - groundPlatformTopY - 0.1, 0.1),
+  );
+  for (const mf of [-0.36, -0.18, 0, 0.18, 0.36]) {
+    buckets.hustDarkFrame.push(
+      makeBox(centralMidX + mf * centralW, (groundPlatformTopY + porticoCanopyBotY) * 0.5, lobbyGlassZ + 0.09, 0.09, porticoCanopyBotY - groundPlatformTopY, 0.14),
+    );
+  }
+
+  // Upper central block above portico canopy: Left 2/3 Breeze-block Lattice + Right 1/3 HUST Emblem Wall
+  const latticeSplitX = cLeft + centralW * 0.655;
+  const upperH = roofY + 0.45 - porticoCanopyTopY;
+  const upperMidY = porticoCanopyTopY + upperH * 0.5;
+  const centralUpperD = Math.max(0.8, centralFrontZ - lobbyGlassZ);
+  const centralUpperCz = (centralFrontZ + lobbyGlassZ) * 0.5;
+
+  // Solid concrete mass behind & around central facade up to roof parapet
+  buckets.hustWhiteMass.push(makeBox(centralMidX, upperMidY, centralUpperCz, centralW, upperH, centralUpperD));
+
+  // Left 2/3 (3 vertical breeze-block lattice bays framed by 4 protruding white fins)
+  const latticeW = latticeSplitX - cLeft - 0.35;
+  const latticeCx = (cLeft + latticeSplitX) * 0.5;
+  visualGroup.add(createC1BreezeLatticeMesh(latticeCx, upperMidY, centralFrontZ + 0.06, latticeW, upperH - 0.45));
+  for (let i = 0; i <= 3; i++) {
+    const finX = cLeft + 0.25 + ((latticeSplitX - cLeft - 0.5) * i) / 3;
+    buckets.hustWhiteMass.push(makeBox(finX, upperMidY, centralFrontZ + 0.18, 0.30, upperH, 0.38));
+  }
+  for (let fl = 2; fl <= levels; fl++) {
+    const bandY = BASE_Y + fl * floorH;
+    buckets.hustWhiteMass.push(makeBox(latticeCx, bandY, centralFrontZ + 0.14, latticeW + 0.35, 0.22, 0.28));
+  }
+
+  // Right 1/3 Clean White Wall + Iconic Vertical Red/White/Gold HUST Emblem Plaque
+  const crestW = cRight - latticeSplitX;
+  const crestCx = (latticeSplitX + cRight) * 0.5;
+  buckets.hustWhiteMass.push(makeBox(crestCx, upperMidY, centralFrontZ + 0.18, crestW, upperH, 0.42));
+  const plaqueW = Math.min(4.45, crestW * 0.72);
+  const plaqueH = plaqueW * 1.28;
+  visualGroup.add(
+    createC1HustCrestMesh(crestCx, BASE_Y + 9.85, centralFrontZ + 0.42, plaqueW, plaqueH),
+  );
+
+  // 3. Rooftop Row of 9 Curved White Barrel-Vault Arches (Photo 1 signature roofline!)
+  const archSpanCount = 9;
+  const archGroupW = Math.min(54.0, (xEnd - xStart) * 0.36);
+  const archUnitW = archSpanCount > 0 ? archGroupW / archSpanCount : 5.4;
+  const archFrontZ = centralFrontZ + 0.15;
+  const archBackZ = mainBackZ + 1.2;
+  const archDepth = Math.max(4.5, archFrontZ - archBackZ);
+  const archBaseY = roofY + 0.55;
+  const archRise = 1.42;
+
+  const archShape = new THREE.Shape();
+  const halfSpan = archUnitW * 0.5 - 0.10;
+  const segs = 12;
+  for (let i = 0; i <= segs; i++) {
+    const t = i / segs;
+    const ang = Math.PI - t * Math.PI * 0.66 - Math.PI * 0.17;
+    const x = -halfSpan + t * halfSpan * 2;
+    const y = Math.sin(t * Math.PI) * archRise;
+    void ang;
+    if (i === 0) archShape.moveTo(x, y);
+    else archShape.lineTo(x, y);
+  }
+  for (let i = segs; i >= 0; i--) {
+    const t = i / segs;
+    const x = -halfSpan + t * halfSpan * 2;
+    const y = Math.sin(t * Math.PI) * archRise - 0.22;
+    archShape.lineTo(x, y);
+  }
+  archShape.closePath();
+
+  const rawVaultGeom = normalizeGeometry(
+    new THREE.ExtrudeGeometry(archShape, { depth: archDepth, bevelEnabled: false, curveSegments: 8 }),
+  );
+  // ExtrudeGeometry goes along +Z from 0..archDepth; position so front sits flush at archFrontZ
+  for (let i = 0; i < archSpanCount; i++) {
+    const ax = centralMidX - archGroupW * 0.5 + (i + 0.5) * archUnitW;
+    const g = rawVaultGeom.clone();
+    g.translate(ax, archBaseY, archBackZ);
+    buckets.hustWhiteMass.push(g);
+    // Support piers under arch spring points
+    for (const side of [-1, 1]) {
+      if (side === 1 && i < archSpanCount - 1) continue;
+      const px = ax + side * (archUnitW * 0.5);
+      buckets.hustWhiteMass.push(makeBox(px, roofY + 0.48, (archFrontZ + archBackZ) * 0.5, 0.34, 0.85, archDepth));
+    }
+  }
+  rawVaultGeom.dispose();
+
+  // 4. Rooftop Tall Center Flagpole + Waving Vietnam Flag
+  const poleX = centralMidX;
+  const poleZ = centralFrontZ - 0.35;
+  const poleBotY = roofY + 0.9;
+  const poleTopY = poleBotY + 9.2;
+  buckets.hustSubtleCap.push(makeCylinder(poleX, (poleBotY + poleTopY) * 0.5, poleZ, 0.08, 0.14, poleTopY - poleBotY, 10));
+  buckets.hustBronzeGold.push(makeBox(poleX, poleTopY + 0.14, poleZ, 0.24, 0.28, 0.24));
+  visualGroup.add(createC1VietnamFlagMesh(poleX + 0.08, poleTopY - 0.95, poleZ + 0.04, 2.75, 1.82));
+
+  // 5. Quảng trường C1 Plaza Features (Circular Granite Fountain, Flowerbeds, "I ❤️ BK", Twin-Globe Lamp Posts)
+  const [fountainX, fountainZ] = isRealC1
+    ? toWorld(196.50, 738.83)
+    : [centralMidX, centralFrontZ + 76.5];
+  const rOuter = 7.75;
+  const rInner = 7.12;
+  const basinBaseY = 0.08;
+  const wallTopY = 0.66;
+
+  // Low outer stepped plinth ring
+  buckets.hustSubtleCap.push(
+    makeCylinder(fountainX, basinBaseY + 0.08, fountainZ, 8.45, 8.55, 0.16, 40),
+  );
+
+  // Granite circular fountain wall with open interior hole
+  const ringShape = new THREE.Shape();
+  ringShape.absarc(0, 0, rOuter, 0, Math.PI * 2, false);
+  const ringHole = new THREE.Path();
+  ringHole.absarc(0, 0, rInner, 0, Math.PI * 2, true);
+  ringShape.holes.push(ringHole);
+  const wallRingGeom = normalizeGeometry(
+    new THREE.ExtrudeGeometry(ringShape, { depth: wallTopY - basinBaseY, bevelEnabled: false, curveSegments: 36 }),
+  );
+  wallRingGeom.rotateX(-Math.PI / 2);
+  wallRingGeom.translate(fountainX, basinBaseY, fountainZ);
+  buckets.hustDarkPlinth.push(wallRingGeom);
+
+  // Stone coping cap rim around top of fountain wall
+  const capShape = new THREE.Shape();
+  capShape.absarc(0, 0, rOuter + 0.14, 0, Math.PI * 2, false);
+  const capHole = new THREE.Path();
+  capHole.absarc(0, 0, rInner - 0.10, 0, Math.PI * 2, true);
+  capShape.holes.push(capHole);
+  const capGeom = normalizeGeometry(
+    new THREE.ExtrudeGeometry(capShape, { depth: 0.11, bevelEnabled: false, curveSegments: 36 }),
+  );
+  capGeom.rotateX(-Math.PI / 2);
+  capGeom.translate(fountainX, wallTopY, fountainZ);
+  buckets.hustFloorSlice.push(capGeom);
+
+  // Collider cylinder so Street Mode avatar stops smoothly against the circular fountain wall
+  nav.cylinders.push({ x: fountainX, z: fountainZ, radius: rOuter + 0.25, yMin: basinBaseY, yMax: wallTopY + 0.4 });
+
+  // Reflective dark teal water surface + central nozzle block + translucent spray jets
+  const waterDisc = new THREE.Mesh(
+    new THREE.CylinderGeometry(rInner + 0.04, rInner + 0.04, 0.08, 36),
+    new THREE.MeshStandardMaterial({ color: 0x16526b, roughness: 0.15, metalness: 0.35 }),
+  );
+  waterDisc.position.set(fountainX, 0.52, fountainZ);
+  visualGroup.add(waterDisc);
+
+  buckets.hustDarkPlinth.push(makeBox(fountainX, 0.62, fountainZ, 1.35, 0.42, 1.35));
+  const jetMat = new THREE.MeshStandardMaterial({
+    color: 0xe0f2fe,
+    emissive: 0xbae6fd,
+    emissiveIntensity: 0.25,
+    transparent: true,
+    opacity: 0.72,
+    roughness: 0.2,
+  });
+  const centerJet = new THREE.Mesh(new THREE.ConeGeometry(0.28, 1.45, 10), jetMat);
+  centerJet.position.set(fountainX, 1.42, fountainZ);
+  visualGroup.add(centerJet);
+  for (const ringR of [2.4, 4.8]) {
+    const count = ringR < 3 ? 10 : 18;
+    for (let k = 0; k < count; k++) {
+      const ang = (k * Math.PI * 2) / count;
+      const jx = fountainX + Math.cos(ang) * ringR;
+      const jz = fountainZ + Math.sin(ang) * ringR;
+      buckets.hustDarkFrame.push(makeCylinder(jx, 0.56, jz, 0.06, 0.07, 0.18, 6));
+      const jetH = ringR < 3 ? 0.92 : 0.68;
+      const jet = new THREE.Mesh(new THREE.ConeGeometry(0.11, jetH, 6), jetMat);
+      jet.position.set(jx, 0.58 + jetH * 0.5, jz);
+      visualGroup.add(jet);
+    }
+  }
+
+  // Low perimeter green grass & red floral strips behind fountain (strictly clear of benches X=184/208)
+  const addPlazaFlowerStrip = (fx: number, fz: number, fw: number, fd: number) => {
+    buckets.hustPlanterFoliage.push(makeBox(fx, 0.22, fz, fw, 0.26, fd));
+    buckets.hustRedRailing.push(makeBox(fx, 0.37, fz, fw - 0.35, 0.14, fd - 0.35));
+  };
+  if (isRealC1) {
+    const [flX1, flZ1] = toWorld(178.0, 748.5);
+    const [flX2, flZ2] = toWorld(215.0, 748.5);
+    addPlazaFlowerStrip(flX1, flZ1, 7.2, 2.0);
+    addPlazaFlowerStrip(flX2, flZ2, 7.2, 2.0);
+  }
+
+  // "I ❤️ BK" plaza sculpture front-left behind fountain (Photo 1)
+  const [loveX, loveZ] = isRealC1
+    ? toWorld(188.6, 753.8)
+    : [fountainX - 6.5, fountainZ - 14.0];
+  buckets.hustWhiteMass.push(makeBox(loveX, 0.20, loveZ, 3.05, 0.24, 0.72));
+  // White 3D "I"
+  buckets.hustWhiteMass.push(makeBox(loveX - 1.08, 0.95, loveZ, 0.24, 1.24, 0.22));
+  // Extruded glossy crimson 3D heart
+  const heartShape = new THREE.Shape();
+  heartShape.moveTo(0, -0.34);
+  heartShape.bezierCurveTo(-0.08, -0.24, -0.52, 0.04, -0.52, 0.36);
+  heartShape.bezierCurveTo(-0.52, 0.62, -0.22, 0.72, 0, 0.46);
+  heartShape.bezierCurveTo(0.22, 0.72, 0.52, 0.62, 0.52, 0.36);
+  heartShape.bezierCurveTo(0.52, 0.04, 0.08, -0.24, 0, -0.34);
+  const heartGeom = normalizeGeometry(
+    new THREE.ExtrudeGeometry(heartShape, { depth: 0.24, bevelEnabled: false, curveSegments: 10 }),
+  );
+  heartGeom.translate(loveX - 0.32, 0.78, loveZ - 0.12);
+  buckets.hustRedRailing.push(heartGeom);
+  // White 3D "B" and "K"
+  buckets.hustWhiteMass.push(makeBox(loveX + 0.38, 0.95, loveZ, 0.18, 1.24, 0.22));
+  buckets.hustWhiteMass.push(makeBox(loveX + 0.58, 1.46, loveZ, 0.38, 0.18, 0.22));
+  buckets.hustWhiteMass.push(makeBox(loveX + 0.58, 0.95, loveZ, 0.36, 0.16, 0.22));
+  buckets.hustWhiteMass.push(makeBox(loveX + 0.58, 0.43, loveZ, 0.38, 0.18, 0.22));
+  buckets.hustWhiteMass.push(makeBox(loveX + 0.74, 1.20, loveZ, 0.16, 0.52, 0.22));
+  buckets.hustWhiteMass.push(makeBox(loveX + 0.74, 0.69, loveZ, 0.16, 0.52, 0.22));
+  buckets.hustWhiteMass.push(makeBox(loveX + 1.02, 0.95, loveZ, 0.18, 1.24, 0.22));
+  buckets.hustWhiteMass.push(makeSlopedBeam(loveX + 1.10, 0.95, loveZ, loveX + 1.40, 1.54, loveZ, 0.16, 0.20));
+  buckets.hustWhiteMass.push(makeSlopedBeam(loveX + 1.10, 0.95, loveZ, loveX + 1.42, 0.36, loveZ, 0.16, 0.20));
+  pushRingWalls(rectRing(loveX + 0.15, loveZ, 1.65, 0.45), 0.08, 1.7, nav, 'wall');
+
+  // Classic twin-globe dark-green campus lamp posts around Quảng trường C1
+  const globeMat = new THREE.MeshStandardMaterial({
+    color: 0xfffbeb,
+    emissive: 0xfef3c7,
+    emissiveIntensity: 0.42,
+    roughness: 0.25,
+  });
+  const lampPositions: [number, number][] = isRealC1
+    ? [
+        toWorld(182.8, 751.5),
+        toWorld(210.2, 751.5),
+        toWorld(185.6, 767.5),
+        toWorld(207.4, 767.5),
+        toWorld(185.6, 797.5),
+        toWorld(207.4, 797.5),
+      ]
+    : [
+        [centralMidX - 10, fountainZ + 12],
+        [centralMidX + 10, fountainZ + 12],
+      ];
+  for (const [lx, lz] of lampPositions) {
+    buckets.hustPlanterFoliage.push(makeCylinder(lx, 1.85, lz, 0.065, 0.09, 3.55, 8));
+    buckets.hustDarkPlinth.push(makeCylinder(lx, 0.25, lz, 0.14, 0.18, 0.36, 8));
+    buckets.hustPlanterFoliage.push(makeBox(lx, 3.52, lz, 0.88, 0.06, 0.06));
+    for (const gxOff of [-0.38, 0.38]) {
+      const globe = new THREE.Mesh(new THREE.SphereGeometry(0.18, 10, 8), globeMat);
+      globe.position.set(lx + gxOff, 3.70, lz);
+      visualGroup.add(globe);
+    }
+    nav.cylinders.push({ x: lx, z: lz, radius: 0.24, yMin: 0.08, yMax: 2.5 });
+  }
+
+  return solidBlocks;
+}
+
 function createBuildingBadge(text: string, x: number, y: number, z: number): THREE.Sprite {
   if (typeof document === 'undefined') {
     const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true }));
@@ -5714,6 +6445,8 @@ export function buildBuildingsLayer(buildings: Footprint[], origin: XY): Buildin
       if (worldRing.length >= 3) pushRingWalls(worldRing, BASE_Y, BASE_Y + height, navData, 'wall');
     } else if (nameKey === 'C7') {
       solidBlocks.push(...buildC7ModernBuilding(building, shape, origin, buckets, visualGroup, navData));
+    } else if (nameKey === 'C1') {
+      solidBlocks.push(...buildC1AdminBuilding(building, shape, origin, buckets, visualGroup, navData));
     } else if (building.parts?.length) {
       // Multi-part HUST buildings (C7, Nhà B1, C1, KTX B7): render exact stepped part blocks + horizontal slices
       const baseH = building.archetype === 'hust_c1_admin' ? 3.6 : 3.6;
@@ -5873,6 +6606,21 @@ export function buildBuildingsLayer(buildings: Footprint[], origin: XY): Buildin
       return createBuildingSelectionFrame(building, origin, blocks);
     },
     dispose() {
+      const disposeGroup = (grp: THREE.Group) => {
+        grp.traverse((obj) => {
+          if (obj instanceof THREE.Mesh || obj instanceof THREE.Sprite) {
+            obj.geometry?.dispose();
+            const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+            for (const mat of mats) {
+              if (!mat) continue;
+              if ('map' in mat && mat.map instanceof THREE.Texture) mat.map.dispose();
+              mat.dispose();
+            }
+          }
+        });
+      };
+      disposeGroup(visualGroup);
+      disposeGroup(badgeGroup);
       if (pickingMesh) {
         pickingMesh.geometry.dispose();
         (pickingMesh.material as THREE.Material).dispose();

@@ -30,9 +30,9 @@
     "semantic_hash": ""
   },
   "scripts/build_network.py": {
-    "mtime": 1796830742.7450724,
-    "seen": 1796831356.5202425,
-    "ast_hash": "8d2a62cc45c1b7a0490291c90a878526",
+    "mtime": 1796882814.0577476,
+    "seen": 1796883074.3618884,
+    "ast_hash": "5f18c04dc6b898205d23a8f41c49408c",
     "semantic_hash": ""
   },
   "scripts/build_way_id_map.py": {
@@ -66,9 +66,9 @@
     "semantic_hash": "a7ade03ef3031b039a21f8010dd1e516"
   },
   "tests/test_surfaces.py": {
-    "mtime": 1796294446.4393346,
-    "seen": 1796294690.8985932,
-    "ast_hash": "b5bc6c1a051528d8438497c08e61a923",
+    "mtime": 1796882351.8426025,
+    "seen": 1796883074.3618884,
+    "ast_hash": "bde3252bbb6f5ec1c0706ddd802e32de",
     "semantic_hash": ""
   },
   "web/package.json": {
@@ -78,9 +78,9 @@
     "semantic_hash": "663d5ecd306d37d3ddd46aee035e43e9"
   },
   "web/src/agentModels.ts": {
-    "mtime": 1796106908.354706,
-    "seen": 1796107041.8592527,
-    "ast_hash": "acf6f0cf3377038a2cfdccfc517a5ab3",
+    "mtime": 1796882550.1698341,
+    "seen": 1796883074.3631022,
+    "ast_hash": "b55a34f2aca401e9b40b4cf0faab9c42",
     "semantic_hash": ""
   },
   "web/src/agentsPreview.ts": {
@@ -90,15 +90,15 @@
     "semantic_hash": "fd702cdcc390fe1017ad04c534104daf"
   },
   "web/src/buildings.test.ts": {
-    "mtime": 1796831230.7186205,
-    "seen": 1796831356.5202425,
-    "ast_hash": "d56fcfe2bfdbb3aea4e12b301fc1bd21",
+    "mtime": 1796882984.89485,
+    "seen": 1796883074.3631022,
+    "ast_hash": "54e834c80d2372e008727d3f412bfd8c",
     "semantic_hash": ""
   },
   "web/src/buildings.ts": {
-    "mtime": 1796880249.5321565,
-    "seen": 1796880385.439189,
-    "ast_hash": "5ba9096234d2aba22a6eeb2750a0d3fc",
+    "mtime": 1796882984.834133,
+    "seen": 1796883074.3631022,
+    "ast_hash": "a68192513dd7bac063cf51848680ccea",
     "semantic_hash": ""
   },
   "web/src/camera.test.ts": {
@@ -210,21 +210,21 @@
     "semantic_hash": "453e159335b906ae03a003b3bb33d3aa"
   },
   ".agents/memory/active-context.md": {
-    "mtime": 1796880368.6323817,
-    "seen": 1796880385.439189,
-    "ast_hash": "92570fa4a615271fa1f39d10ab11ec95",
+    "mtime": 1796883052.0541172,
+    "seen": 1796883074.3631022,
+    "ast_hash": "b94abc7ea216a5f1e2a6c15028e1c17f",
     "semantic_hash": ""
   },
   ".agents/memory/changelog.md": {
-    "mtime": 1796880368.5498798,
-    "seen": 1796880385.439189,
-    "ast_hash": "3463b6946f21f3143fdccf60cc7b566a",
+    "mtime": 1796883052.001377,
+    "seen": 1796883074.3631022,
+    "ast_hash": "09d9fce7a4285c47b5adb920d8934a63",
     "semantic_hash": ""
   },
   ".agents/memory/codebase-map.md": {
-    "mtime": 1796880368.7099464,
-    "seen": 1796880385.439189,
-    "ast_hash": "d6e4ed8c1c7e40248dd9a9a64b4d76c1",
+    "mtime": 1796883052.1146407,
+    "seen": 1796883074.3631022,
+    "ast_hash": "d40b8606d811dff802669c916e1f261e",
     "semantic_hash": ""
   },
   ".agents/memory/workflow.md": {
@@ -348,9 +348,9 @@
     "semantic_hash": ""
   },
   "web/src/agentModels.test.ts": {
-    "mtime": 1795621017.5190294,
-    "seen": 1795621137.9917953,
-    "ast_hash": "a64a27e5d15298669fab920f869ba568",
+    "mtime": 1796882550.1988337,
+    "seen": 1796883074.3631022,
+    "ast_hash": "c417272e5cffb88a98573ad7904faa8a",
     "semantic_hash": ""
   },
   "web/src/campusStructures.test.ts": {
@@ -426,15 +426,15 @@
     "semantic_hash": ""
   },
   "web/src/streetPlayerModel.ts": {
-    "mtime": 1796817132.8284223,
-    "seen": 1796817224.7006905,
-    "ast_hash": "b0a14a5eb094a9e24311c4b1e5573e10",
+    "mtime": 1796882550.1243443,
+    "seen": 1796883074.3631022,
+    "ast_hash": "76aa4f8a966a10856ff85885d9640038",
     "semantic_hash": ""
   },
   "web/src/streetWorld.ts": {
-    "mtime": 1796817161.6991754,
-    "seen": 1796817224.7006905,
-    "ast_hash": "e3ced56ddc9dfb193bd7275cdd013f56",
+    "mtime": 1796882550.0990217,
+    "seen": 1796883074.3631022,
+    "ast_hash": "b127eaf33452f725f1268e01608765b3",
     "semantic_hash": ""
   },
   "baocao/2026-12-03_bao-cao-tong-hop/build.ps1": {
@@ -450,9 +450,9 @@
     "semantic_hash": ""
   },
   "baocao/README.md": {
-    "mtime": 1796278553.2870772,
-    "seen": 1796286644.442056,
-    "ast_hash": "98847864e8e0fa5a628e2477b328d291",
+    "mtime": 1796882915.3508046,
+    "seen": 1796883074.3631022,
+    "ast_hash": "114de1c78e069d3ad21faf85777d7fba",
     "semantic_hash": ""
   },
   "baocao/2026-12-03_bao-cao-tong-hop/main.pdf": {
@@ -489,6 +489,30 @@
     "mtime": 1796292114.0403757,
     "seen": 1796294690.8985932,
     "ast_hash": "e1308705e8110b9fd5509d3194e4ca0d",
+    "semantic_hash": ""
+  },
+  "baocao/2026-12-10_bao-cao-tuan-sumo-canh-quan/build.ps1": {
+    "mtime": 1796279041.0819771,
+    "seen": 1796883074.3618884,
+    "ast_hash": "b122089a015320a78ca8e40660278e7d",
+    "semantic_hash": ""
+  },
+  "baocao/2026-12-10_bao-cao-tuan-sumo-canh-quan/data/benchmarks.json": {
+    "mtime": 1796286233.817503,
+    "seen": 1796883074.3618884,
+    "ast_hash": "cfd582499c69922fbef8347f3e9e2858",
+    "semantic_hash": ""
+  },
+  "GIAI_THICH_HE_THONG.md": {
+    "mtime": 1796883034.3638833,
+    "seen": 1796883074.3631022,
+    "ast_hash": "23fd6ae34ead0a31008d1cccdb74654a",
+    "semantic_hash": ""
+  },
+  "baocao/2026-12-10_bao-cao-tuan-sumo-canh-quan/main.pdf": {
+    "mtime": 1796882981.941182,
+    "seen": 1796883074.3631022,
+    "ast_hash": "766d5e1a484edbce61e3f0ab53c32da2",
     "semantic_hash": ""
   },
   "web/package-lock.json": {

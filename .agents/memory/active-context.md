@@ -2,16 +2,17 @@
 
 > **Đọc file này đầu tiên ở mọi phiên làm việc** (giữ ngắn < 80 dòng). Cập nhật sau mỗi lần hoàn thành sửa đổi bằng skill `context-sync`.
 
-- **Cập nhật lần cuối**: 2026-12-10 12:25 (+07:00)
-- **Nhánh / Commit gần nhất trước phiên này**: `12cd823` (`2026-12-08`: *feat: hoàn thiện cầu thang đối xứng D3/D5, mở nút nối D3-5 và thêm khối WC*)
+- **Cập nhật lần cuối**: 2026-12-10 13:11 (+07:00)
+- **Nhánh / Commit gần nhất trước phiên này**: `bc8b3b4` (`2026-12-10`: *sửa cầu thang D5-D7*)
 
 ## 1. Lần cuối đã làm gì
-- Căn thẳng cầu thang `D5 NE` (`cx = 416,30`) nhìn thẳng từ hành lang nối `D3 ↔ D3-5` và đẩy cột Tây tầng 1 `D3-5` ra sát mép (`minX + 0,45`) để lộ trọn tầm nhìn cầu thang; đổi toàn bộ căng tin dưới gầm cầu thang HUST thành **phòng trống mở** treo biển **`CĂNG TIN`** phía trên (`createCanteenSignMesh`, bỏ cửa & đồ đạc); mở rộng bản thang chéo **`D5 → D7`** rộng hết ô thang (`4,50 m`), bỏ tường xi măng phía Đông, bỏ lan can giữa/cột đứng và **chỉ giữ 1 lan can đỏ phía ngoài ĐN**, đồng thời cắt khuyết sàn/dầm ngang tầng 2–5 (`notchD5UpperSlab`, `notchD35UpperSlab`, cắt `D7 u ≤ 9,0`) để đoạn nối thông thoáng qua mọi tầng (`web/src/buildings.ts`). Kiểm chứng `17/17 PASS` và `npm --prefix web run build` (`2,03s` PASS).
-- Các thay đổi cụm `D3/D3-5/D5/D7/D9`, `C7`, `Thư viện TQB`, cụm `C3–C10` và Street Mode đang ở working tree (chưa commit).
+- Tạo **báo cáo tuần mới** tập trung vào SUMO và cảnh quan 3D hiện tại tại `baocao/2026-12-10_bao-cao-tuan-sumo-canh-quan/` (`5` chương, biên dịch sạch XeLaTeX 2 lượt ra `main.pdf` 11 trang) và cập nhật `baocao/README.md`.
+- Viết file tài liệu kỹ thuật `GIAI_THICH_HE_THONG.md` ở gốc repo giải thích chi tiết toàn bộ luồng hoạt động hiện tại từ OSM/build mạng, khởi động `run.py`, mô phỏng SUMO/TraCI, dựng cảnh quan/kiến trúc 3D (`C7` hầm B1, `TQB`, cụm D/C), chuyển động tác nhân đến Chế độ đường phố nhân vật HUST.
+- Đang ở working tree (chưa commit).
 
 ## 2. Trạng thái hiện tại của dự án
-- **Backend (`simulation.py`, `run.py`, `scripts/build_network.py`)**: 4 kịch bản (`normal`, `morning`, `noon`, `afternoon`), chuyển tiếp mượt 24s, điều tiết phát sinh xe TĐN, điều khiển đèn TĐN 3 chế độ (`fixed`, `adaptive`, `manual`), SUMO SL2015 sublane (`lateral-resolution="0.64"`), 30 ghế đá / 90 `dwellPoints`, `roadMarkings` (286 lines, 50 arrows — 0 mũi tên & 0 vạch dừng trong trường), `fences` (28), `gates` (7) trong `map.json`.
-- **Frontend (`web/src/`)**: Three.js + TypeScript + Vite với model 3D thủ tục (`agentModels.ts`), ghế đá 3D (`benches.ts`), hàng rào & cổng trường 3D (`campusStructures.ts`), cảnh quan dải phân cách & vỉa hè 3D (`streetscape.ts`), vạch kẻ đường + zebra (`markings.ts`), `chaosTraffic.ts`, cột đèn 3D (`trafficLights.ts`), cụm giảng đường D3/D3-5/D5/D7/D9 + Thư viện Tạ Quang Bửu (`buildings.ts`), và **Chế độ đường phố góc nhìn thứ 3** (`streetWorld.ts`, `streetPlayerModel.ts`, `streetController.ts`). Đã build sạch `web/dist/`.
+- **Backend (`simulation.py`, `run.py`, `scripts/build_network.py`)**: `139` OSM ways, `625` routes (`246` XM / `46` ÔT / `333` ĐB), `11` `vType` SL2015, 4 kịch bản (`normal`, `morning`, `noon`, `afternoon`), chuyển tiếp mượt 24s, điều tiết phát sinh, điều khiển đèn TĐN 3 chế độ (`fixed`, `adaptive`, `manual`), `26` ghế đá / `78` `dwellPoints`, `284` vạch + `50` mũi tên, `30` hàng rào, `7` cổng trong `map.json` (`1.654` công trình).
+- **Frontend (`web/src/`)**: Three.js + TypeScript + Vite với model 3D thủ tục (`agentModels.ts`), ghế đá 3D (`benches.ts`), hàng rào & cổng trường 3D (`campusStructures.ts`), cảnh quan dải phân cách & vỉa hè 3D (`streetscape.ts`), vạch kẻ đường + zebra (`markings.ts`), `chaosTraffic.ts`, cột đèn 3D (`trafficLights.ts`), cụm giảng đường D3/D3-5/D5/D7/D9 + cụm C3–C10 + tòa C7 (hầm B1) + Thư viện Tạ Quang Bửu (`buildings.ts`), và **Chế độ đường phố góc nhìn thứ 3** (`streetWorld.ts`, `streetPlayerModel.ts`, `streetController.ts`). Đã build sạch `web/dist/`.
 - **Lưu ý test cũ (pre-existing từ commit `84ccec2`)**: Một vài assertion kỳ vọng lưu lượng cũ trong `tests/test_simulation.py` (3 case), `tests/test_network.py` (`core car >= 6`), `web/src/scenarios.test.ts` và `web/src/markings.test.ts` chưa được cập nhật theo commit `84ccec2`.
 
 ## 3. Ràng buộc & Lưu ý nóng

@@ -1,0 +1,61 @@
+\section{Tổng quan tiến độ tuần và hiện trạng dữ liệu}
+
+\subsection{Mục tiêu và phạm vi báo cáo tuần (03/12 -- 10/12/2026)}
+
+Tiếp nối bản báo cáo tổng hợp ngày 03/12/2026, báo cáo tuần này tập trung tổng kết hai trụ cột kỹ thuật cốt lõi của nền tảng Digital Twin khu vực Bách -- Kinh -- Xây ở trạng thái hiện hành:
+\begin{enumerate}
+  \item \textbf{Hệ thống mô phỏng giao thông SUMO}: cấu trúc mạng lưới tách đôi, mô hình làn phụ SL2015 với 11 nhóm tác nhân, tập 625 lộ trình đã kiểm định, cơ chế điều phối 4 kịch bản thời điểm (chuyển tiếp mượt 24 giây), điều tiết phát sinh chống kẹt, xử lý va chạm nội khu và 3 chế độ điều khiển đèn tại ngã tư Cổng Trần Đại Nghĩa.
+  \item \textbf{Hệ thống cảnh quan và kiến trúc 3D hiện tại}: hạ tầng nền địa hình, mặt đường -- vỉa hè nâng cao, vạch kẻ QCVN 41:2019, cây xanh và bồn cây, cổng trường -- hàng rào -- ghế đá, quá trình nâng cấp chi tiết 3D cho tòa C7 (kèm hầm gửi xe B1 rỗng đi xuống được), Thư viện Tạ Quang Bửu (mặt tiền đồng hồ hướng Bắc), cụm giảng đường D3/D3-5/D5/D7/D9 (cầu thang chéo D5--D7 và căng tin mở tầng 1), cụm nhà C (C3--C10) và nhân vật sinh viên HUST trong Chế độ đường phố.
+\end{enumerate}
+
+\subsection{Các cột mốc triển khai chính trong tuần}
+
+Trong giai đoạn từ 03/12 đến 10/12/2026, dự án đã hoàn thiện hàng loạt hạng mục nâng cao độ trung thực cả về hình học đường phố lẫn kiến trúc khuôn viên Đại học Bách khoa Hà Nội (Bảng~\ref{tab:weekly-milestones}).
+
+\begin{table}[htbp]
+  \centering\small
+  \caption{Tổng hợp các cột mốc hoàn thiện trong tuần 03/12 -- 10/12/2026}
+  \label{tab:weekly-milestones}
+  \begin{tabularx}{\textwidth}{|L{2.2cm}|L{3.8cm}|Y|}
+    \hline
+    \textbf{Mốc thời gian} & \textbf{Hạng mục chính} & \textbf{Nội dung kỹ thuật đã hoàn thiện} \\
+    \hline
+    03/12 -- 07/12 & Hạ tầng Cổng TĐN & Tinh chỉnh vạch qua đường phía Tây ngã tư TĐN không đâm vào chân cổng, bo cong mịn vỉa hè hai góc cổng và bổ sung 5 bồn cây xây gờ trước tòa D3. \\
+    \hline
+    08/12 & Kiến trúc tòa C7 \& Thư viện TQB & Dựng khối chữ E 8--9 tầng cho tòa C7 (bồn gạch vàng, mái sảnh, chữ 3D C7); xoay mặt tiền đồng hồ Thư viện TQB về đúng hướng Bắc, nâng 2 cánh lên 8 tầng có mái văng và bổ sung cụm chữ đỏ HUST. \\
+    \hline
+    08/12 & Tinh gọn giao diện web & Gỡ bỏ nút bật/tắt Địa danh (luôn ẩn bảng tên lơ lửng) và nút ẩn Khối nhà để giữ cảnh 3D gọn sạch. \\
+    \hline
+    09/12 & Hầm B1 C7, cụm C \& xóa tòa thừa D3--D5 & Đục lỗ nền \texttt{ground}/\texttt{land} để dựng đường dốc rỗng xuống hầm gửi xe B1 tòa C7 cùng 2 sân trong Tây; đồng bộ hành lang lan can đỏ cho cụm C3--C10; lọc bỏ công trình thừa ở sân D3--D5 và cập nhật bản đồ \texttt{map.json} còn 1.654 khối nhà. \\
+    \hline
+    09/12 -- 10/12 & Cụm giảng đường D \& Nhân vật đường phố & Chuẩn hóa 6 buồng thang cụm D rộng 5,70 $\times$ 10,60 m (gấp 1,5 lần) đi lên bên phải; mở cầu thang chéo D5--D7 rộng 4,50 m thông sàn tầng 2--5; chuyển căng tin tầng 1 thành phòng trống treo biển; thu gọn nhân vật đường phố mặc đồng phục thể dục HUST và đổi phím chạy nhanh sang \texttt{Shift} (ngồi sang \texttt{E}) tránh trùng phím tắt đóng tab \texttt{Ctrl+W}. \\
+    \hline
+  \end{tabularx}
+\end{table}
+
+\subsection{Tổng hợp chỉ số dữ liệu mạng và cảnh quan hiện hành}
+
+Số liệu trích xuất trực tiếp từ tệp kê khai mạng \texttt{sumo/pilot.manifest.json} và dữ liệu bản đồ \texttt{web/public/map.json} tại thời điểm 10/12/2026 được tổng hợp trong Bảng~\ref{tab:current-inventory}.
+
+\begin{table}[htbp]
+  \centering\small
+  \caption{Hiện trạng quy mô dữ liệu mạng SUMO và bản đồ cảnh quan 3D (10/12/2026)}
+  \label{tab:current-inventory}
+  \begin{tabularx}{\textwidth}{|L{3.5cm}|R{2.4cm}|Y|}
+    \hline
+    \textbf{Thành phần dữ liệu} & \textbf{Số lượng hiện tại} & \textbf{Ghi chú kỹ thuật} \\
+    \hline
+    Tuyến đường OSM nguồn & 139 tuyến & Bao phủ 5 trục chính: Trần Đại Nghĩa, Tạ Quang Bửu, Lê Thanh Nghị, Đại Cồ Việt, Giải Phóng (khung phẳng 954,11 $\times$ 984,90 m). \\
+    \hline
+    Lộ trình SUMO kiểm định & 625 tuyến & Gồm 246 tuyến xe máy, 46 tuyến ô tô và 333 tuyến người đi bộ trên mạng vỉa hè -- lối đi nội khu. \\
+    \hline
+    Đoạn đường \& bề mặt 3D & 640 / 180 & 640 đoạn đường mạng và 180 vùng đa giác mặt đường/vỉa hè hợp nhất không khe hở. \\
+    \hline
+    Vạch kẻ đường \& Zebra & 284 / 50 / 4 & 284 vạch kẻ, 50 mũi tên chỉ hướng theo QCVN 41:2019 (0 mũi tên trong khuôn viên) và 4 vạch qua đường nổi 3D. \\
+    \hline
+    Khối công trình 3D & 1.654 khối & Trong đó có 171 công trình thuộc ĐHBK Hà Nội; các công trình trọng điểm dựng hình chi tiết bằng mã TypeScript. \\
+    \hline
+    Hạ tầng cảnh quan \& nghỉ ngơi & 472 / 30 / 7 / 26 & 472 cây xanh (kèm 3 dải phân cách Đường đôi), 30 dải hàng rào, 7 cổng trường và 26 ghế đá tương ứng 78 điểm ngồi. \\
+    \hline
+  \end{tabularx}
+\end{table}

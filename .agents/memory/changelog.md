@@ -15,6 +15,38 @@
 
 ---
 
+## [2026-12-10 13:10] Dựng lại C1 & Quảng trường C1 theo ảnh thực, đồng bộ tỷ lệ nhân vật/SUMO, sửa kẹt xe trước hầm C7 và xóa ghế đá trước D3
+- **Yêu cầu / Nguyên nhân**:
+  1. Dựng lại tòa nhà Hành chính **C1** và **Quảng trường C1** bám sát ảnh thực tế (bức hoa gió 3 nhịp, phù hiệu HUST ĐH Bách Khoa, mái che sảnh rộng + bậc granite, hàng vòm cong trên mái, cột cờ Tổ quốc, hành lang hai cánh lan can đỏ nâu, đài phun nước tròn đá tối kèm vòi phun, tiểu cảnh `I ❤️ BK` và đèn cầu đôi).
+  2. Khắc phục nhân vật Street Mode (`~1,45 m`) bị thấp hơn người đi bộ (`~1,70 m`) và người lái xe máy SUMO (`~1,93 m`).
+  3. Xử lý triệt để hiện tượng hàng dài xe máy kẹt đứng yên trước lối xuống hầm C7 (`856290137#1.54` × `1208525181`) trong kịch bản `Sáng`.
+  4. Xóa toàn bộ 4 ghế đá trước mặt tòa D3 (`zone = 1206838358`).
+- **Files & Vùng đã sửa**:
+  - `scripts/build_network.py`:
+    - Đặt `priority="3"` cho `856290137`, chuyển nút `11198039561` từ `right_before_left` sang `type="priority"` (giữ `keepClear` mặc định), đặt `contPos="0"` cho kết nối vào `11198039561`, giữ `keepClear="false"` trên micro-edge nhánh hầm C7 (`1208525181#0` ↔ `1208525181#1`), và nâng `lcCooperative="1.0"` cho 4 `vType` xe máy (`pilot.types.rou.xml`) để nhường khe chuyển làn trước nút giao C7.
+    - Xóa `"1206838358"` (4 ghế đá `bench_1206838358_00..03`) khỏi `linear_row_specs` trong `_build_plaza_benches_and_dwell_points()`, dựng lại `sumo/pilot.net.xml`, `web/public/map.json`, `web/public/manifest.json` (`26` ghế đá, `78` `dwellPoints`).
+  - `tests/test_surfaces.py` (`test_d3_front_sidewalk_trees_and_benches_preserved`): giữ nguyên kiểm tra 5 cây trước D3 và cập nhật khẳng định còn `0` ghế đá trước D3 / `26` tổng số ghế.
+  - `web/src/streetPlayerModel.ts` & `web/src/streetWorld.ts`: bọc khung người vào `bodyRoot` scale `1,13` (cao đứng `~1,64 m`) và cập nhật `PLAYER_HEIGHT = 1.66` (căn lại `seatOffsetY / 1.13` khi ngồi).
+  - `web/src/agentModels.ts` & `web/src/agentModels.test.ts`: gọn đầu người đi bộ (`0,124 m` bán kính) với `scale = 0,97` (`~1,644 m` khớp 1:1 nhân vật Street Mode), thu tỷ lệ xe máy + người ngồi lái (`r = 0,22 m`, `riderTorso` `0,86×`, `nominalLength = 1,92 m`, tổng chiều cao `~1,54 m < 1,66 m`).
+  - `web/src/buildings.ts` & `web/src/buildings.test.ts`: thêm `createC1BreezeLatticeMesh()`, `createC1HustCrestMesh()`, `createC1VietnamFlagMesh()`, `buildC1AdminBuilding()`, điều phối `nameKey === 'C1'` trong `buildBuildingsLayer()`, bổ sung giải phóng geometry/material/texture trong `dispose()` và unit test riêng cho C1 & Quảng trường C1.
+- **Kiểm chứng**:
+  - `python scripts/build_network.py` → PASS; `python -m unittest discover -s tests -p "test_surfaces.py" -v` → `11/11 PASS`; `test_campus_dwell_points_valid_and_present_in_map_and_manifest` → `1/1 PASS`.
+  - Mô phỏng headless SUMO kịch bản `morning` `600s` (`3000` bước) qua `scripts/script.py` → `departed=549`, `arrived=469`, `teleports=0`, `c7_entered=99`, `west_passed=233`, `max_wait=2.6s`, `stuck_gt45s=0`, `0` va chạm tại nút `:11198039561`.
+  - `node --experimental-strip-types --test web/src/buildings.test.ts web/src/streetController.test.ts web/src/agentModels.test.ts` → `19/19 PASS`.
+  - `npm --prefix web run build` → `tsc --noEmit` & Vite build (`3,17s`) PASS.
+- **Ảnh hưởng / Lưu ý cho phiên sau**: Nhấn `Ctrl + F5` tại `http://127.0.0.1:5173`. Thay đổi đang ở working tree (chưa commit).
+
+## [2026-12-10 13:11] Tạo báo cáo tuần SUMO & cảnh quan 3D (10/12/2026) và tài liệu giải thích toàn hệ thống
+- **Yêu cầu / Nguyên nhân**: Người dùng yêu cầu viết báo cáo tuần mới tập trung vào hệ thống mô phỏng SUMO cùng cảnh quan 3D hiện tại, đồng thời tạo 1 file Markdown riêng giải thích chi tiết cách vận hành toàn bộ hệ thống từ lúc khởi động, chạy SUMO cho đến dựng cảnh quan và nhân vật đường phố.
+- **Files & Vùng đã sửa**:
+  - `baocao/2026-12-10_bao-cao-tuan-sumo-canh-quan/`: tạo `main.tex`, `build.ps1`, copy dữ liệu `data/` và biên soạn 5 chương (`01_tong_quan_tuan.tex` → `05_han_che_va_ke_hoach.tex`), biên dịch thành công `main.pdf` (`11` trang, `198,9 KB`).
+  - `baocao/README.md`: cập nhật dòng chỉ mục cho đợt báo cáo `2026-12-10`.
+  - `GIAI_THICH_HE_THONG.md` *(mới)*: tài liệu kỹ thuật giải thích chi tiết toàn hệ thống (pipeline tách mạng đôi `build_network.py`, khởi động HTTP/WS `run.py`, vòng lặp TraCI `simulation.py`, xếp lớp cảnh quan `scene.ts`/`streetscape.ts`/`markings.ts`/`campusStructures.ts`/`trafficLights.ts`/`benches.ts`, kiến trúc thủ tục `buildings.ts`, hành vi phương tiện `chaosTraffic.ts`/`agentModels.ts`, camera & nhân vật đường phố HUST `street*`).
+- **Kiểm chứng**:
+  - `.\baocao\2026-12-10_bao-cao-tuan-sumo-canh-quan\build.ps1` (XeLaTeX 2 lượt, `BypassSandbox: true`) → PASS (`11` trang, `0` lỗi, `0` cảnh báo undefined).
+  - Xác thực lại chỉ số từ `pilot.manifest.json`, `map.json`, `node --experimental-strip-types --test` 10 suite lõi (`54/54 PASS`) và `tests/test_surfaces.py` (`11/11 PASS`).
+- **Ảnh hưởng / Lưu ý cho phiên sau**: Không sửa đổi code Python/TypeScript. Cả `baocao/2026-12-10_bao-cao-tuan-sumo-canh-quan/` và `GIAI_THICH_HE_THONG.md` đang ở working tree (chưa commit).
+
 ## [2026-12-10 12:25] Căn thẳng cầu thang D5 NE theo trục D3, đổi căng tin tầng 1 thành phòng trống có biển & mở rộng thang chéo D5–D7
 - **Yêu cầu / Nguyên nhân**: Người dùng yêu cầu nhìn thẳng từ D3 thấy ngay vế cầu thang đi lên phía D5, bỏ cửa/đồ bên trong căng tin tầng 1 để thành phòng trống treo biển `CĂNG TIN`, đồng thời mở rộng toàn bộ thang chéo D5 → D7, bỏ lan can ở giữa & giữ duy nhất 1 lan can phía ngoài, và xóa hết dầm sàn/đầu hồi chắn ngang qua đoạn nối tầng này.
 - **Files & Vùng đã sửa**:

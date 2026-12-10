@@ -573,6 +573,9 @@ def _patch_plain_network(split_nodes, median_bridges, tdn_crosswalk_targets=None
             ])
             has_veh = True
             has_sidewalk = True
+            if sid == "856290137":
+                # Main HUST northern entrance carriageway has priority over C7 garage ramp (1208525181)
+                edge_elem.set("priority", "3")
 
         edge_allows_veh[eid] = has_veh
         if has_sidewalk:
@@ -625,6 +628,8 @@ def _patch_plain_network(split_nodes, median_bridges, tdn_crosswalk_targets=None
     for nid in midblock_keep_clear_false_nodes:
         if nid in plain_nodes:
             plain_nodes[nid].set("keepClear", "false")
+    if "11198039561" in plain_nodes:
+        plain_nodes["11198039561"].set("type", "priority")
 
     con_root = con_tree.getroot()
     new_con_root = ET.Element("connections")
@@ -671,11 +676,15 @@ def _patch_plain_network(split_nodes, median_bridges, tdn_crosswalk_targets=None
             continue
         if attrs.get("allow") == "bicycle" and ("-472431975" in {f_id.split("#")[0], t_id.split("#")[0]}):
             attrs["allow"] = "bicycle motorcycle moped"
-        if t_id == "37731470#0" or (t_id and edge_endpoints.get(f_id, ("", ""))[1] in {"283127795", "5684339526"}):
+        if t_id == "37731470#0" or (t_id and edge_endpoints.get(f_id, ("", ""))[1] in {"283127795", "5684339526", "11198039561"}):
             # Prevent turning vehicles from stopping inside narrow junctions across conflicting straight streams or crosswalks.
             attrs["contPos"] = "0"
-        if (f_id == "856290140#0.56" and t_id == "856290140#1") or (f_id == "856290140#1" and t_id == "856290140#3"):
-            # Allow exiting campus motorcycles to queue smoothly across the two short micro-edges (2.3m + 1.4m) up to GS_283127795.
+        if (
+            (f_id == "856290140#0.56" and t_id == "856290140#1")
+            or (f_id == "856290140#1" and t_id == "856290140#3")
+            or (f_id, t_id) in {("1208525181#0", "1208525181#1"), ("-1208525181#1", "-1208525181#0")}
+        ):
+            # Allow exiting/entering campus motorcycles to queue smoothly across short corridor/C7 ramp micro-edges.
             attrs["keepClear"] = "false"
         if t_id and attrs.get("fromLane") is not None and attrs.get("toLane") is not None and edge_endpoints.get(f_id, ("", ""))[1] in midblock_keep_clear_false_nodes:
             attrs["keepClear"] = "false"
@@ -1131,7 +1140,7 @@ def write_config():
         length="1.6", width="0.56", minGap="0.40", tau="0.72",
         accel="4.2", decel="4.8", sigma="0.30", maxSpeed="16.0", speedFactor="1.18", speedDev="0.14",
         latAlignment="nice", minGapLat="0.42", maxSpeedLat="1.2",
-        lcSpeedGain="3.0", lcCooperative="0.7", lcKeepRight="0.0",
+        lcSpeedGain="3.0", lcCooperative="1.0", lcKeepRight="0.0",
         lcSublane="1.8", lcPushy="0.0", lcAssertive="1.0",
         lcStrategic="3.0", lcOvertakeRight="1.0",
         jmTimegapMinor="2.2", jmCrossingGap="3.0",
@@ -1141,7 +1150,7 @@ def write_config():
         length="1.6", width="0.56", minGap="0.40", tau="0.72",
         accel="4.8", decel="4.8", sigma="0.28", maxSpeed="18.5", speedFactor="1.25", speedDev="0.14",
         latAlignment="nice", minGapLat="0.42", maxSpeedLat="1.2",
-        lcSpeedGain="3.8", lcCooperative="0.7", lcKeepRight="0.0",
+        lcSpeedGain="3.8", lcCooperative="1.0", lcKeepRight="0.0",
         lcSublane="1.8", lcPushy="0.0", lcAssertive="1.0",
         lcStrategic="3.0", lcOvertakeRight="1.0",
         jmTimegapMinor="2.2", jmCrossingGap="3.0",
@@ -1151,7 +1160,7 @@ def write_config():
         length="1.6", width="0.56", minGap="0.40", tau="0.72",
         accel="4.5", decel="4.8", sigma="0.32", maxSpeed="17.0", speedFactor="1.20", speedDev="0.14",
         latAlignment="compact", minGapLat="0.42", maxSpeedLat="1.2",
-        lcSpeedGain="3.5", lcCooperative="0.7", lcKeepRight="0.0",
+        lcSpeedGain="3.5", lcCooperative="1.0", lcKeepRight="0.0",
         lcSublane="1.8", lcPushy="0.0", lcAssertive="1.0",
         lcStrategic="3.0", lcOvertakeRight="1.0",
         jmTimegapMinor="2.2", jmCrossingGap="3.0",
@@ -1161,7 +1170,7 @@ def write_config():
         length="1.6", width="0.56", minGap="0.40", tau="0.72",
         accel="3.4", decel="4.8", sigma="0.34", maxSpeed="13.5", speedFactor="1.05", speedDev="0.14",
         latAlignment="right", minGapLat="0.42", maxSpeedLat="1.2",
-        lcSpeedGain="1.6", lcCooperative="0.7", lcKeepRight="0.0",
+        lcSpeedGain="1.6", lcCooperative="1.0", lcKeepRight="0.0",
         lcSublane="1.8", lcPushy="0.0", lcAssertive="1.0",
         lcStrategic="3.0", lcOvertakeRight="1.0",
         jmTimegapMinor="2.2", jmCrossingGap="3.0",
@@ -3038,10 +3047,6 @@ def _build_plaza_benches_and_dwell_points(plaza_polys, context, blocked_geom):
     }
     # Evenly spaced linear row specs for narrower strip plazas
     linear_row_specs = {
-        "1206838358": [
-            (372.0, 588.2, 180.0), (384.0, 588.2, 180.0),
-            (396.0, 588.2, 180.0), (408.0, 588.2, 180.0),
-        ],
         "1207215772": [
             (128.0, 573.2, 0.0), (138.0, 573.2, 0.0), (148.0, 573.2, 0.0),
         ],

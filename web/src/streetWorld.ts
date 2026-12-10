@@ -19,7 +19,7 @@ import {
 import type { MapData, XY } from './types.ts';
 
 export const PLAYER_RADIUS = 0.24;
-export const PLAYER_HEIGHT = 1.52;
+export const PLAYER_HEIGHT = 1.66;
 export const MAX_STEP_UP = 0.48;
 export const GRAVITY = -22.0;
 export const JUMP_VELOCITY = 5.4;

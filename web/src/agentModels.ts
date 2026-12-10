@@ -152,14 +152,14 @@ function buildSeamlessTorsoHead(color: number): THREE.BufferGeometry {
   const headAndNeck = lathe(
     [
       [0.0, 1.30],
-      [0.088, 1.325],
-      [0.064, 1.375],
-      [0.068, 1.425],
-      [0.114, 1.465],
-      [0.146, 1.525],
-      [0.148, 1.585],
-      [0.124, 1.64],
-      [0.072, 1.68],
+      [0.084, 1.325],
+      [0.060, 1.375],
+      [0.062, 1.425],
+      [0.098, 1.465],
+      [0.122, 1.525],
+      [0.124, 1.585],
+      [0.105, 1.64],
+      [0.062, 1.68],
       [0.0, 1.695],
     ],
     color,
@@ -259,48 +259,49 @@ function buildPedestrian(): KindModel {
 function buildMotorcycle(): KindModel {
   const y = AGENT_COLORS.motorcycle;
   const g = AGENT_COLORS.pedestrian;
-  const r = 0.25;
-  // Seamless sculpted rider tilted gently forward toward the handlebars
+  const r = 0.22;
+  // Proportionate seated rider (~0.86 human scale) leaning forward toward handlebars
   const riderTorso = buildSeamlessTorsoHead(g);
   riderTorso.translate(0, -HIP_Y, 0);
-  riderTorso.rotateX(-0.22);
-  riderTorso.translate(0, 0.94, 0.28);
+  riderTorso.scale(0.86, 0.86, 0.86);
+  riderTorso.rotateX(-0.20);
+  riderTorso.translate(0, 0.80, 0.25);
 
   const chassis = merge([
     // scooter body
-    box([0.34, 0.1, 0.75], [0, 0.33, -0.02], y),
-    roundBox([0.48, 0.4, 0.78], 0.12, [0, 0.55, 0.38], y),
-    roundBox([0.44, 0.62, 0.16], 0.06, [0, 0.66, -0.44], y, 0.25),
-    roundBox([0.18, 0.1, 0.4], 0.04, [0, 0.55, -0.62], y),
-    roundBox([0.4, 0.12, 0.6], 0.04, [0, 0.8, 0.32], DARK),
-    limb([0, 0.62, -0.5], [0, 1.12, -0.44], 0.035, DARK),
-    limb([-0.31, 1.14, -0.43], [0.31, 1.14, -0.43], 0.026, DARK),
-    ball(0.075, [0, 0.98, -0.56], HEADLIGHT),
-    box([0.2, 0.06, 0.04], [0, 0.62, 0.78], TAILLIGHT),
+    box([0.32, 0.08, 0.70], [0, 0.28, -0.02], y),
+    roundBox([0.44, 0.34, 0.74], 0.10, [0, 0.48, 0.36], y),
+    roundBox([0.40, 0.54, 0.14], 0.05, [0, 0.58, -0.42], y, 0.25),
+    roundBox([0.16, 0.09, 0.36], 0.04, [0, 0.48, -0.58], y),
+    roundBox([0.36, 0.10, 0.56], 0.04, [0, 0.70, 0.30], DARK),
+    limb([0, 0.54, -0.47], [0, 0.98, -0.41], 0.032, DARK),
+    limb([-0.28, 1.00, -0.40], [0.28, 1.00, -0.40], 0.024, DARK),
+    ball(0.065, [0, 0.85, -0.53], HEADLIGHT),
+    box([0.18, 0.05, 0.04], [0, 0.54, 0.74], TAILLIGHT),
     // seamless rider
     riderTorso,
     ...[-1, 1].flatMap((s) => [
       curvedLimb(
         [
-          [0.095 * s, 0.93, 0.27],
-          [0.145 * s, 0.96, 0.06],
-          [0.16 * s, 0.94, -0.10],
-          [0.16 * s, 0.68, -0.15],
-          [0.16 * s, 0.42, -0.18],
+          [0.085 * s, 0.79, 0.24],
+          [0.13 * s, 0.82, 0.05],
+          [0.14 * s, 0.79, -0.10],
+          [0.14 * s, 0.56, -0.14],
+          [0.14 * s, 0.34, -0.16],
         ],
-        0.068,
+        0.058,
         g,
         14,
         10,
       ),
       curvedLimb(
         [
-          [0.16 * s, 1.38, 0.18],
-          [0.21 * s, 1.26, 0.03],
-          [0.24 * s, 1.18, -0.09],
-          [0.27 * s, 1.14, -0.40],
+          [0.14 * s, 1.18, 0.17],
+          [0.19 * s, 1.09, 0.02],
+          [0.22 * s, 1.03, -0.09],
+          [0.25 * s, 1.00, -0.38],
         ],
-        0.056,
+        0.048,
         g,
         12,
         10,
@@ -308,11 +309,11 @@ function buildMotorcycle(): KindModel {
     ]),
   ]);
   return {
-    nominalLength: 2.0,
+    nominalLength: 1.92,
     wheelRadius: r,
     parts: [
       { geometry: chassis, pivots: [v(0, 0, 0)], anim: 'static' },
-      { geometry: wheel(r, 0.11), pivots: [v(0, r, -0.62), v(0, r, 0.62)], anim: 'wheel' },
+      { geometry: wheel(r, 0.10), pivots: [v(0, r, -0.58), v(0, r, 0.58)], anim: 'wheel' },
     ],
   };
 }
@@ -438,7 +439,7 @@ export class AgentRenderer {
       const state = this.state(entity.id);
       const speed = Math.max(0, entity.speed || 0);
       const sitting = kind === 'pedestrian' && entity.pose === 'sit';
-      const scale = kind === 'pedestrian' ? 1 : clamp((entity.length || model.nominalLength) / model.nominalLength, 0.8, 1.15);
+      const scale = kind === 'pedestrian' ? 0.97 : clamp((entity.length || model.nominalLength) / model.nominalLength, 0.8, 1.15);
       let amp: number;
       let bob: number;
       if (kind === 'pedestrian') {
@@ -452,7 +453,7 @@ export class AgentRenderer {
       }
 
       const targetGroundY = sitting
-        ? SIT_HIP_WORLD_Y - HIP_Y
+        ? SIT_HIP_WORLD_Y - HIP_Y * scale
         : kind === 'pedestrian'
           ? (pose.groundY ?? PED_GROUND_Y)
           : VEHICLE_GROUND_Y;

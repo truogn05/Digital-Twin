@@ -5289,27 +5289,27 @@
     </lane>
     <param key="origTo" value="436170718" />
   </edge>
-  <edge id="856290137#0" from="283127795" to="11180381339" name="Đường nội bộ Bách khoa" priority="1" type="highway.service" spreadType="center" shape="459.57,607.81 448.89,611.69">
+  <edge id="856290137#0" from="283127795" to="11180381339" name="Đường nội bộ Bách khoa" priority="3" type="highway.service" spreadType="center" shape="459.57,607.81 448.89,611.69">
     <lane id="856290137#0_0" index="0" allow="pedestrian" speed="1.60" length="2.24" width="2.00" shape="451.80,612.33 449.70,613.10" />
     <lane id="856290137#0_1" index="1" allow="pedestrian motorcycle" speed="10.00" length="2.24" width="1.60" shape="451.19,610.64 449.08,611.41" />
     <lane id="856290137#0_2" index="2" allow="motorcycle" speed="10.00" length="2.24" width="1.60" shape="450.64,609.14 448.53,609.90" />
   </edge>
-  <edge id="856290137#1" from="11180381339" to="med_n_4" name="Đường nội bộ Bách khoa" priority="1" type="highway.service" spreadType="center" shape="448.56,611.75 444.73,611.78 432.04,611.86 422.41,611.91 414.28,611.91">
+  <edge id="856290137#1" from="11180381339" to="med_n_4" name="Đường nội bộ Bách khoa" priority="3" type="highway.service" spreadType="center" shape="448.56,611.75 444.73,611.78 432.04,611.86 422.41,611.91 414.28,611.91">
     <lane id="856290137#1_0" index="0" allow="pedestrian" speed="1.60" length="30.19" width="2.00" shape="448.29,613.35 444.74,613.38 432.05,613.46 422.41,613.51 418.09,613.51" />
     <lane id="856290137#1_1" index="1" allow="pedestrian motorcycle" speed="10.00" length="30.19" width="1.60" shape="448.28,611.55 444.73,611.58 432.04,611.66 422.41,611.71 418.09,611.71" />
     <lane id="856290137#1_2" index="2" allow="motorcycle" speed="10.00" length="30.19" width="1.60" shape="448.27,609.95 444.72,609.98 432.03,610.06 422.40,610.11 418.09,610.11" />
   </edge>
-  <edge id="856290137#1.34" from="med_n_4" to="med_n_3" name="Đường nội bộ Bách khoa" priority="1" type="highway.service" spreadType="center">
+  <edge id="856290137#1.34" from="med_n_4" to="med_n_3" name="Đường nội bộ Bách khoa" priority="3" type="highway.service" spreadType="center">
     <lane id="856290137#1.34_0" index="0" allow="pedestrian" speed="1.60" length="13.46" width="2.00" shape="411.54,613.51 398.08,613.50" />
     <lane id="856290137#1.34_1" index="1" allow="pedestrian motorcycle" speed="10.00" length="13.46" width="1.60" shape="411.54,611.71 398.08,611.70" />
     <lane id="856290137#1.34_2" index="2" allow="motorcycle" speed="10.00" length="13.46" width="1.60" shape="411.54,610.11 398.08,610.10" />
   </edge>
-  <edge id="856290137#1.54" from="med_n_3" to="11198039561" name="Đường nội bộ Bách khoa" priority="1" type="highway.service" spreadType="center" shape="394.28,611.90 377.56,611.89">
+  <edge id="856290137#1.54" from="med_n_3" to="11198039561" name="Đường nội bộ Bách khoa" priority="3" type="highway.service" spreadType="center" shape="394.28,611.90 377.56,611.89">
     <lane id="856290137#1.54_0" index="0" allow="pedestrian" speed="1.60" length="7.55" width="2.00" shape="391.53,613.50 383.98,613.49" />
     <lane id="856290137#1.54_1" index="1" allow="pedestrian motorcycle" speed="10.00" length="7.55" width="1.60" shape="391.53,611.70 383.98,611.69" />
     <lane id="856290137#1.54_2" index="2" allow="motorcycle" speed="10.00" length="7.55" width="1.60" shape="391.53,610.10 383.98,610.09" />
   </edge>
-  <edge id="856290137#2" from="11198039561" to="cluster_426927875_7222683784" name="Đường nội bộ Bách khoa" priority="1" type="highway.service" spreadType="center" shape="377.55,611.89 363.52,611.83 353.82,607.66">
+  <edge id="856290137#2" from="11198039561" to="cluster_426927875_7222683784" name="Đường nội bộ Bách khoa" priority="3" type="highway.service" spreadType="center" shape="377.55,611.89 363.52,611.83 353.82,607.66">
     <lane id="856290137#2_0" index="0" allow="pedestrian" speed="1.60" length="10.69" width="2.00" shape="371.18,613.46 363.19,613.43 360.06,612.08" />
     <lane id="856290137#2_1" index="1" allow="pedestrian motorcycle" speed="10.00" length="10.69" width="1.60" shape="371.19,611.66 363.56,611.63 360.77,610.43" />
     <lane id="856290137#2_2" index="2" allow="motorcycle" speed="10.00" length="10.69" width="1.60" shape="371.20,610.06 363.89,610.03 361.40,608.96" />
@@ -5853,12 +5853,12 @@
   <junction id="11198039465" type="dead_end" x="355.10" y="686.08" incLanes="-1217463137#3_0 1217463137#2_0" intLanes="" shape="351.10,686.10 359.10,686.06 351.10,686.10" />
   <junction id="11198039468" type="dead_end" x="354.72" y="650.42" incLanes="-1217463137#2_0 1217463137#1_0" intLanes="" shape="350.72,650.62 358.72,650.52 358.72,650.23 350.72,650.31" />
   <junction id="11198039560" type="dead_end" x="377.61" y="621.92" incLanes="1208525181#1_0 1208525181#1_1" intLanes="" shape="377.61,621.92 382.01,621.90 377.61,621.92" />
-  <junction id="11198039561" type="right_before_left" x="377.56" y="610.89" incLanes="-1208525181#0_0 -1208525181#0_1 856290137#1.54_0 856290137#1.54_1 856290137#1.54_2" intLanes=":11198039561_0_0 :11198039561_0_1 :11198039561_2_0 :11198039561_3_0 :11198039561_3_1" shape="373.19,616.54 381.99,616.49 382.20,615.38 382.48,614.99 382.87,614.72 383.37,614.55 383.98,614.49 383.98,609.29 371.20,609.26 371.18,614.46 372.29,614.70 372.68,614.99 372.96,615.39 373.13,615.90">
-    <request index="0" response="00000" foes="11000" cont="0" />
-    <request index="1" response="00000" foes="11000" cont="0" />
+  <junction id="11198039561" type="priority" x="377.56" y="610.89" incLanes="-1208525181#0_0 -1208525181#0_1 856290137#1.54_0 856290137#1.54_1 856290137#1.54_2" intLanes=":11198039561_0_0 :11198039561_0_1 :11198039561_2_0 :11198039561_3_0 :11198039561_3_1" shape="373.19,616.54 381.99,616.49 382.20,615.38 382.48,614.99 382.87,614.72 383.37,614.55 383.98,614.49 383.98,609.29 371.20,609.26 371.18,614.46 372.29,614.70 372.68,614.99 372.96,615.39 373.13,615.90">
+    <request index="0" response="11000" foes="11000" cont="0" />
+    <request index="1" response="11000" foes="11000" cont="0" />
     <request index="2" response="00000" foes="00000" cont="0" />
-    <request index="3" response="00011" foes="00011" cont="0" />
-    <request index="4" response="00011" foes="00011" cont="0" />
+    <request index="3" response="00000" foes="00011" cont="0" />
+    <request index="4" response="00000" foes="00011" cont="0" />
   </junction>
   <junction id="11198039568" type="priority" x="377.59" y="617.00" incLanes="-1208525181#1_0 -1208525181#1_1 1208525181#0_0 1208525181#0_1" intLanes=":11198039568_0_0 :11198039568_1_0" shape="373.19,617.17 381.99,617.13 381.99,616.83 373.19,616.87">
     <request index="0" response="00" foes="00" cont="0" />
@@ -6900,8 +6900,8 @@
   <connection from="-1206943187" to="-1206943184" fromLane="1" toLane="1" keepClear="0" via=":11183804963_0_0" dir="s" state="M" />
   <connection from="-1206943188" to="-1206943187" fromLane="1" toLane="1" keepClear="0" via=":11183804968_0_0" dir="s" state="M" />
   <connection from="-1206943189" to="-1206943186" fromLane="1" toLane="1" keepClear="0" via=":11183804966_0_0" dir="s" state="M" />
-  <connection from="-1208525181#0" to="856290137#2" fromLane="1" toLane="1" via=":11198039561_0_0" dir="r" state="M" />
-  <connection from="-1208525181#0" to="856290137#2" fromLane="1" toLane="2" via=":11198039561_0_1" dir="r" state="M" />
+  <connection from="-1208525181#0" to="856290137#2" fromLane="1" toLane="1" contPos="0.00" via=":11198039561_0_0" dir="r" state="m" />
+  <connection from="-1208525181#0" to="856290137#2" fromLane="1" toLane="2" contPos="0.00" via=":11198039561_0_1" dir="r" state="m" />
   <connection from="-1208525181#1" to="-1208525181#0" fromLane="1" toLane="1" keepClear="0" via=":11198039568_0_0" dir="s" state="M" />
   <connection from="-12229908061" to="-596802431#2" fromLane="1" toLane="1" keepClear="0" via=":11343840517_1_0" dir="r" state="M" />
   <connection from="-12229908062" to="-472431975#0" fromLane="1" toLane="1" via=":11813606325_2_0" dir="r" state="m" />
@@ -7381,9 +7381,9 @@
   <connection from="856290137#1.34" to="856290137#1.54" fromLane="0" toLane="0" keepClear="0" via=":med_n_3_0_0" dir="s" state="M" />
   <connection from="856290137#1.34" to="856290137#1.54" fromLane="1" toLane="1" keepClear="0" via=":med_n_3_0_1" dir="s" state="M" />
   <connection from="856290137#1.34" to="856290137#1.54" fromLane="2" toLane="2" keepClear="0" via=":med_n_3_0_2" dir="s" state="M" />
-  <connection from="856290137#1.54" to="1208525181#0" fromLane="1" toLane="1" via=":11198039561_2_0" dir="r" state="M" />
-  <connection from="856290137#1.54" to="856290137#2" fromLane="1" toLane="1" via=":11198039561_3_0" dir="s" state="=" />
-  <connection from="856290137#1.54" to="856290137#2" fromLane="2" toLane="2" via=":11198039561_3_1" dir="s" state="=" />
+  <connection from="856290137#1.54" to="1208525181#0" fromLane="1" toLane="1" contPos="0.00" via=":11198039561_2_0" dir="r" state="M" />
+  <connection from="856290137#1.54" to="856290137#2" fromLane="1" toLane="1" contPos="0.00" via=":11198039561_3_0" dir="s" state="M" />
+  <connection from="856290137#1.54" to="856290137#2" fromLane="2" toLane="2" contPos="0.00" via=":11198039561_3_1" dir="s" state="M" />
   <connection from="856290137#2" to="856290139#1" fromLane="1" toLane="1" via=":cluster_426927875_7222683784_0_0" dir="s" state="M" />
   <connection from="856290137#2" to="856290139#1" fromLane="2" toLane="2" via=":cluster_426927875_7222683784_0_1" dir="s" state="M" />
   <connection from="856290137#2" to="-36730545#1" fromLane="2" toLane="2" via=":cluster_426927875_7222683784_2_0" dir="L" state="m" />

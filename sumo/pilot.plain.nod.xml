@@ -75,7 +75,7 @@
   <node id="11198039465" x="355.10" y="686.08" type="dead_end" />
   <node id="11198039468" x="354.72" y="650.42" type="dead_end" />
   <node id="11198039560" x="377.61" y="621.92" type="dead_end" keepClear="false" />
-  <node id="11198039561" x="377.56" y="610.89" type="right_before_left" />
+  <node id="11198039561" x="377.56" y="610.89" type="priority" />
   <node id="11198039568" x="377.59" y="617.00" type="priority" keepClear="false" />
   <node id="11204383323" x="375.77" y="716.62" type="dead_end" />
   <node id="11280657890" x="324.75" y="820.17" type="priority" keepClear="false" />

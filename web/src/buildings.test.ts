@@ -647,3 +647,62 @@ test('C-cluster near C1 (C3, C5, C10) renders D3/D5-style crimson railings and g
   assert.equal(excludedLayer.pickBuilding(new THREE.Raycaster(new THREE.Vector3(0, 30, 0), new THREE.Vector3(0, -1, 0))), null);
   excludedLayer.dispose();
 });
+
+test('C1 administrative building & Quảng trường C1 fountain, crest, arches and steps build and dispose cleanly', () => {
+  const c1Building: Footprint = {
+    id: '7f41b2fc-58c3-4b94-be91-f5a3bd2b0c1b-0',
+    name: 'C1',
+    isHust: true,
+    levels: 4,
+    height: 14.4,
+    archetype: 'hust_c1_admin',
+    polygons: [
+      [
+        [116.06, 815.14],
+        [282.23, 815.07],
+        [282.19, 832.45],
+        [116.09, 832.36],
+        [116.06, 815.14],
+      ],
+    ],
+    parts: [
+      {
+        id: 'part-1206532592',
+        height: 3.6,
+        levels: 1,
+        polygons: [
+          [
+            [183.06, 832.53],
+            [205.56, 832.55],
+            [205.56, 844.05],
+            [183.06, 844.04],
+            [183.06, 832.53],
+          ],
+        ],
+      },
+      {
+        id: 'part-1206532593',
+        height: 14.4,
+        levels: 4,
+        polygons: [
+          [
+            [116.06, 815.14],
+            [282.23, 815.07],
+            [282.19, 832.45],
+            [116.09, 832.36],
+            [116.06, 815.14],
+          ],
+        ],
+      },
+    ],
+  };
+
+  const c1Layer = buildBuildingsLayer([c1Building], [200, 780]);
+  const c1Ramp = c1Layer.navData.stairRamps.find((r) => r.buildingName === 'C1');
+  assert.ok(c1Ramp, 'Expected C1 front entrance stair ramp');
+  const fountainCol = c1Layer.navData.cylinders.find((c) => c.radius >= 7.5);
+  assert.ok(fountainCol, 'Expected Quảng trường C1 circular fountain cylinder collider');
+  assert.ok(c1Layer.navData.stepSeats.length >= 6, 'Expected C1 front granite step seats');
+  assert.ok(c1Layer.visualGroup.children.length >= 10, 'Expected C1 wings, crest, lattice, arches, flag & fountain');
+  c1Layer.dispose();
+});

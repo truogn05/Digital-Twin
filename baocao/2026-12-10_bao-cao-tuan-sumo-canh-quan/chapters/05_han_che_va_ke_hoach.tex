@@ -1,0 +1,21 @@
+\section{Hạn chế hiện tại và kế hoạch tuần tới}
+
+\subsection{Các điểm hạn chế kỹ thuật cần lưu ý}
+
+Dù hệ thống đã đạt độ ổn định cao ở lõi mô phỏng và chi tiết cảnh quan 3D, qua rà soát đối chiếu thực địa và bộ kiểm thử vẫn còn một số điểm cần tiếp tục xử lý:
+\begin{enumerate}
+  \item \textbf{Dữ liệu lưu lượng còn mang tính giả lập}: thông số 4 kịch bản và tỷ trọng rẽ nhánh được ước lượng theo khung giờ sinh hoạt trường học, chưa được hiệu chuẩn trực tiếp bằng số liệu đếm xe thực địa tại ngã tư Trần Đại Nghĩa và đường Tạ Quang Bửu.
+  \item \textbf{Ngưỡng giữ pha tối thiểu của đèn thích ứng khi bão hòa toàn phần}: như đã phân tích ở kịch bản Trưa thích ứng, thời gian xanh tối thiểu 6--8 giây khiến bộ điều khiển dễ chuyển pha quá nhanh khi cả 4 nhánh cùng đông, làm hao phí thời gian chuyển tiếp vàng 3--5 giây.
+  \item \textbf{Độ lệch giữa một số test cũ và tham số mới}: các bộ kiểm thử Python cũ (\texttt{tests/test\_simulation.py}, \texttt{tests/test\_network.py}) và 2 suite nhỏ ở Frontend (\texttt{scenarios.test.ts}, \texttt{markings.test.ts}) vẫn còn giữ một số ngưỡng assertion trước đợt tăng lưu lượng 1,5 lần và đợt xóa mũi tên trong khuôn viên.
+  \item \textbf{Mức độ chi tiết của các công trình ngoài vùng lõi}: trong 171 công trình ĐHBK, nhóm cụm nhà D, cụm C3--C10, tòa C7 và Thư viện Tạ Quang Bửu đã được dựng chi tiết cao; các khối nhà lân cận khác như C1, B1 và khu KTX hiện vẫn dùng cấu trúc khối giật cấp trắng cơ bản.
+\end{enumerate}
+
+\subsection{Kế hoạch trọng tâm cho tuần tiếp theo}
+
+Trong chu kỳ làm việc tiếp theo, nhóm phát triển đề xuất tập trung theo 4 hướng ưu tiên:
+\begin{enumerate}
+  \item \textbf{Tinh chỉnh thuật toán đèn thích ứng \texttt{adaptive}}: tăng thời gian giữ xanh tối thiểu khi phát hiện bão hòa đồng thời trên 3 nhánh, bổ sung cơ chế kéo dài xanh theo nhịp xả giao lộ cho kịch bản Trưa và Chiều nhằm tránh hiện tượng suy giảm tốc độ như Bảng~\ref{tab:weekly-benchmarks}.
+  \item \textbf{Đồng bộ hoàn toàn bộ kiểm thử tự động}: cập nhật các assertion cũ trong \texttt{tests/test\_simulation.py}, \texttt{tests/test\_network.py}, \texttt{scenarios.test.ts} và \texttt{markings.test.ts} theo chuẩn lưu lượng 1,5 lần và quy tắc bỏ vạch dừng nội khu để toàn bộ test suite đạt xanh 100\%.
+  \item \textbf{Hoàn thiện tài liệu ảnh chụp nghiệm thu cho C7 và Thư viện TQB}: trích xuất ảnh chụp trực tiếp từ trình duyệt 3D (góc nhìn từ D3 sang C7, mặt tiền đồng hồ TQB, thang chéo D5--D7 và hầm B1 C7) để bổ sung vào bộ minh họa báo cáo.
+  \item \textbf{Mở rộng mô hình chi tiết cho các tòa còn lại và tối ưu hiệu năng}: nghiên cứu bổ sung mặt tiền đặc trưng cho tòa C1 và khu Nhà B1 khi có thêm ảnh thực địa, đồng thời chia nhỏ cụm gói \texttt{map.json} hoặc nạp lười nếu số lượng đa giác tiếp tục tăng.
+\end{enumerate}

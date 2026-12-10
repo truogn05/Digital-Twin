@@ -1,0 +1,52 @@
+\section{Cảnh quan, hạ tầng và kiến trúc 3D hiện tại}
+
+\subsection{Phân tầng cao độ cảnh quan và kỹ thuật hợp nhất khung vẽ}
+
+Tầng hiển thị Web 3D sử dụng Three.js chuyển đổi tọa độ phẳng $(x, y)$ từ bản đồ SUMO sang không gian 3D $(wx, wy, wz) = (x - x_0,\; wy,\; -(y - y_0))$ với $y$ là chiều cao. Toàn bộ nền địa hình được sắp lớp cao độ chặt chẽ từ dưới lên trên nhằm loại bỏ hiện tượng nhấp nhô hay xuyên mặt phẳng:
+\begin{itemize}
+  \item \textbf{Nền đất gốc ($y = -0,15\,\text{m}$)} và \textbf{thảm xanh khuôn viên ($y = -0,03\,\text{m}$)}: riêng khu vực hầm gửi xe tòa C7 sử dụng danh sách vùng cắt \texttt{basementCutouts} để đục lỗ trực tiếp trên cả mặt phẳng nền \texttt{ground} và lớp \texttt{land}, cho phép lối dốc xuống tầng hầm B1 đạt cao độ thực $y = -3,0\,\text{m}$.
+  \item \textbf{Vùng chức năng nội khu}: bãi cỏ ($-0,01\,\text{m}$), sân thể thao ($0,015\,\text{m}$), mặt nước ($0,02\,\text{m}$), bãi gửi xe ($0,025\,\text{m}$), quảng trường ($0,035\,\text{m}$), lối đi bộ nội khu ($0,045\,\text{m}$) và đường nội bộ ($0,06\,\text{m}$).
+  \item \textbf{Mặt đường nhựa ($y = 0,08\,\text{m}$)} và \textbf{vạch kẻ QCVN 41:2019 ($y = 0,112\text{--}0,115\,\text{m}$)}: 284 vạch kẻ vàng/trắng, 50 mũi tên chỉ hướng và 4 dải zebra nổi 3D (nhịp vạch 0,36 m -- hở 0,36 m) tại ngã tư Cổng TĐN.
+  \item \textbf{Dải phân cách Đường đôi ($y = 0,08\text{--}0,32\,\text{m}$)} và \textbf{vỉa hè nâng cao ($y = 0,08\text{--}0,38\,\text{m}$)}: vỉa hè đùn khối 3D dày 0,30 m với gạch lát terrazzo procedurally-generated và bó vỉa xám sẫm; dải phân cách có gờ trắng, thảm cỏ và cây bụi trang trí.
+\end{itemize}
+
+Để giữ tốc độ khung hình mượt ngay cả khi cảnh có hơn 1.650 công trình và hàng nghìn chi tiết lan can, cửa sổ, hệ thống gom toàn bộ hình học tĩnh theo vật liệu (\texttt{GeometryBuckets}) và gộp bằng \texttt{mergeGeometries}, giảm số lần gọi vẽ GPU (\textit{draw calls}) xuống mức tối thiểu trong khi vẫn duy trì một \texttt{pickingMesh} dùng chung mảng ánh xạ tam giác $\rightarrow$ công trình để bấm chọn tòa nhà chính xác.
+
+\subsection{Hạ tầng đường phố: cây xanh, cổng trường, hàng rào, đèn tín hiệu và ghế đá}
+
+Cảnh quan xung quanh khuôn viên được tái hiện đồng bộ thông qua các mô-đun TypeScript chuyên biệt (Bảng~\ref{tab:landscape-modules}).
+
+\begin{table}[htbp]
+  \centering\small
+  \caption{Các thành phần cảnh quan và hạ tầng đường phố 3D hiện tại}
+  \label{tab:landscape-modules}
+  \begin{tabularx}{\textwidth}{|L{2.8cm}|L{2.5cm}|Y|}
+    \hline
+    \textbf{Hạng mục} & \textbf{Mã nguồn} & \textbf{Đặc tả hình học \& chi tiết hiện tại} \\
+    \hline
+    Cây xanh, bồn cây \& tiện ích vỉa hè & \texttt{streetscape.ts} & 472 cây xanh dọc phố và nội khu, bồn cây viền đá, cột đèn đường cần vươn, thùng rác đô thị và \textbf{5 bồn cây xây gờ nổi} dọc vỉa hè mặt tiền nhà D3. \\
+    \hline
+    Cổng trường \& hàng rào & \texttt{campusStructures.ts} & 30 dải hàng rào ĐHBK -- KTX -- ĐH Xây dựng và 7 cổng gồm Cổng Parabol, Cổng Trần Đại Nghĩa, Cổng KTX và tổ hợp mái tôn sóng nhà xe D3--D5. \\
+    \hline
+    Đèn tín hiệu ngã tư TĐN & \texttt{trafficLights.ts} & 2 cột thép chữ L cần vươn đôi đặt ở 2 góc đối diện (ĐN và TB) ngã tư TĐN, kết hợp 8 trụ đèn đi bộ hai đầu 4 vạch zebra; chuyển màu đồng bộ trực tiếp theo chuỗi trạng thái TraCI. \\
+    \hline
+    Ghế đá quảng trường & \texttt{benches.ts} & 26 ghế đá ba chỗ ngồi (mặt cao 0,46 m) bố trí đối xứng tại quảng trường TQB và khuôn viên nhà D, tạo thành 78 điểm ngồi cho tác nhân SUMO và người chơi. \\
+    \hline
+    Tác nhân SUMO trực quan & \texttt{agentModels.ts}, \texttt{chaosTraffic.ts} & Dựng tác nhân 3D tối ưu bằng \texttt{InstancedMesh} kèm hoạt ảnh bước đi, quay bánh xe và tư thế ngồi ghế đá; sử dụng lưới mặt đường \texttt{RoadSurfaceMask} (0,4 m/ô) giúp xe máy tìm khoảng trống, tách va chạm 2D và không leo lên vỉa hè. \\
+    \hline
+  \end{tabularx}
+\end{table}
+
+\subsection{Kiến trúc 3D chi tiết các công trình trọng điểm (Cập nhật tuần 10/12/2026)}
+
+Trong tuần này, diện mạo các công trình biểu tượng trong khuôn viên ĐHBK Hà Nội đã được nâng cấp toàn diện từ khối hộp biểu tượng sang kiến trúc 3D sát ảnh thực tế nhưng vẫn giữ đồng bộ tông sáng đặc trưng:
+
+\begin{itemize}
+  \item \textbf{Thư viện Tạ Quang Bửu (\texttt{buildSymbolicLibrary})}: xoay toàn bộ mặt tiền chính quay đúng về \textbf{hướng Bắc ($-Z$, đối diện Đường đôi và lệch phải so với D3)}; nâng 2 cánh Đông--Tây lên \textbf{8 tầng ($\approx 28,8\,\text{m}$)} kèm mái văng phẳng nhô 1,8 m; hoàn thiện tầng 9--10 mặt tiền với dải phào xanh dương và hàng 7 cột trụ lùi sâu; dựng khối sảnh đồng hồ nhô ra gồm 4 trụ tròn ghi bạc, bậc tam cấp đá granite tối, 2 mảng lam chắn nắng 10 thanh, \textbf{đồng hồ tròn} và bảng chữ đồng \textit{``THƯ VIỆN TẠ QUANG BỬU''} (bằng \texttt{CanvasTexture} sắc nét); dựng \textbf{vách kính thông 10 tầng} hai mặt hông, sảnh hậu 4 trụ hướng bãi xe và cụm chữ khối 3D đỏ \textbf{\texttt{HUST}} trên bệ đá phía trước bên trái.
+  \item \textbf{Tòa nhà C7 (\texttt{buildC7ModernBuilding})}: dựng đầy đủ tổ hợp 5 khối chữ E 8--9 tầng; đục rỗng tầng 1 phía Tây mặt Nam để tạo \textbf{đường dốc đi xuống hầm gửi xe B1 ($y = -3,0\,\text{m}$)} có vạch phản quang vàng--đen, thanh barie đồng, biển chỉ dẫn \textit{``GỬI XE NHÀ C7''}, giới hạn chiều cao \texttt{2.2m}, trần đèn hầm và wall/floor collider đi bộ; dựng sảnh chính với mái sảnh nhô 2,4 m và chữ nổi 3D đồng vàng \texttt{C7}; hoàn thiện \textbf{2 sân trong thụt hướng Tây} có bồn cây giật cấp và bao bọc chu vi bằng dải bồn gạch vàng trồng cây thấp.
+  \item \textbf{Cụm giảng đường D (\texttt{D3, D3-5, D5, D7, D9}) và cụm C (\texttt{C3--C10})}: hành lang hở với cột trắng, kính trong và lan can song sắt đỏ đặc trưng; \textbf{toàn bộ 6 buồng cầu thang cụm D} được chuẩn hóa cùng kích thước $5,70 \times 10,60\,\text{m}$ (rộng gấp 1,5 lần, đều đi lên từ vế bên phải) với hai mặt đầu hồi mở dùng lan can xi măng viền đỏ; \textbf{căng tin tầng 1} dưới gầm cầu thang mở thành khoang trống treo biển xanh \textit{``CĂNG TIN''}; tòa \texttt{D3-5} bịt kín góc ĐN giật cấp kèm phòng nối 2 đầu và bỏ cột chắn trước thang; bổ sung \textbf{cầu thang chéo \texttt{D5 NE} $\rightarrow$ \texttt{D7}} rộng hết ô 4,50 m nối thông sàn tầng 2--5 (chỉ giữ 1 lan can đỏ phía ngoài Đông--Nam). Đồng thời áp dụng cùng ngôn ngữ hành lang lan can đỏ cho cụm C3, C4, C4b, C5, C10, C10b và 4 dãy nối trục dọc.
+\end{itemize}
+
+\subsection{Chế độ đường phố góc nhìn thứ 3 và tinh gọn giao diện}
+
+Chế độ đường phố (\texttt{streetController.ts}, \texttt{streetWorld.ts}, \texttt{streetPlayerModel.ts}) cho phép người dùng hóa thân thành nhân vật sinh viên ĐHBK Hà Nội (~1,64 m, dựng liền khối bằng \texttt{LatheGeometry}) mặc \textbf{áo khoác thể dục đỏ HUST} (huy hiệu tay trái, dòng chữ sau lưng) và quần xanh than sọc trắng. Hệ thống va chạm không gian phân ô lưới 16 m hỗ trợ leo toàn bộ 6 cầu thang cụm D, đi qua thang chéo D5--D7 sang D7, đi bộ xuống hầm B1 tòa C7 (khi $y < -0,5\,\text{m}$ tự bỏ va chạm xe mặt đường phía trên), ngồi/đứng trên ghế đá hoặc bậc thềm và tự co khoảng cách camera tránh xuyên tường. Các phím thao tác đã được hiệu chỉnh thành \texttt{WASD} (di chuyển), \texttt{Shift} giữ chạy nhanh / \texttt{F} khóa chạy nhanh ($8,6\,\text{m/s}$), \texttt{Space} (nhảy), \texttt{E} (ngồi/đứng dậy), \texttt{R} (về Cổng TĐN) và \texttt{Esc} (thoát) nhằm tránh xung đột với tổ hợp phím tắt đóng tab \texttt{Ctrl+W} của trình duyệt. Trên thanh công cụ bản đồ (\texttt{main.ts}), hai nút ẩn/hiện \textit{Địa danh} và \textit{Khối nhà} cũng đã được loại bỏ để giữ cố định toàn cảnh kiến trúc 3D và loại nhãn nổi thừa.

@@ -7,6 +7,7 @@ Thư mục này lưu trữ toàn bộ các phiên bản báo cáo kỹ thuật c
 | Ngày lập | Thư mục | Phạm vi nội dung | Tệp đầu ra |
 | :--- | :--- | :--- | :--- |
 | 2026-12-03 | `2026-12-03_bao-cao-tong-hop/` | Báo cáo tổng hợp từ giai đoạn khởi tạo (03/11/2026) đến phiên bản có cụm giảng đường nhà D và Chế độ đường phố góc nhìn thứ 3 | `main.pdf` |
+| 2026-12-10 | `2026-12-10_bao-cao-tuan-sumo-canh-quan/` | Báo cáo tuần 03/12–10/12 tập trung vào hệ thống mô phỏng SUMO và cảnh quan / kiến trúc 3D hiện tại (C7 hầm B1, Thư viện TQB, cụm nhà D/C, nhân vật đường phố) | `main.pdf` |
 
 ## Quy ước lưu trữ cho các đợt báo cáo sau
 

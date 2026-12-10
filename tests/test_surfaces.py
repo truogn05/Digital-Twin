@@ -184,8 +184,8 @@ class SurfaceTests(unittest.TestCase):
             for b in self.data.get("benches", [])
             if 360.0 <= b["x"] <= 420.0 and 585.0 <= b["y"] <= 592.0
         ]
-        self.assertEqual(len(d3_front_benches), 4)
-        self.assertEqual(len(self.data.get("benches", [])), 30)
+        self.assertEqual(len(d3_front_benches), 0)
+        self.assertEqual(len(self.data.get("benches", [])), 26)
 
 
 if __name__ == "__main__":

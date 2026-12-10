@@ -41,13 +41,14 @@ function makeProfileGeometry(
 }
 
 /**
- * Compact (~1.50m), seamless 3D student avatar wearing the iconic HUST P.E. uniform:
+ * Proportionate (~1.64m standing), seamless 3D student avatar wearing the iconic HUST P.E. uniform:
  * red HUST track jacket with white side piping & back/chest "HUST" print, circular HUST
  * emblem on left sleeve, and navy gym track pants with crisp white outer stripes.
  * Local convention: feet at y = 0, forward = -Z, right = +X.
  */
 export class StreetPlayerAvatar {
   readonly group = new THREE.Group();
+  private readonly bodyRoot = new THREE.Group();
   private readonly shadowDisc: THREE.Mesh;
   private readonly pelvis = new THREE.Group();
   private readonly torso = new THREE.Group();
@@ -100,15 +101,19 @@ export class StreetPlayerAvatar {
     );
 
     // Compact ground contact drop shadow
-    const shadowGeom = this.trackGeom(new THREE.CircleGeometry(0.24, 18));
+    const shadowGeom = this.trackGeom(new THREE.CircleGeometry(0.26, 18));
     shadowGeom.rotateX(-Math.PI / 2);
     this.shadowDisc = new THREE.Mesh(shadowGeom, shadowMat);
     this.shadowDisc.position.y = 0.022;
     this.group.add(this.shadowDisc);
 
+    // Uniformly scale articulated body to ~1.64m to match SUMO pedestrians 1:1
+    this.bodyRoot.scale.setScalar(1.13);
+    this.group.add(this.bodyRoot);
+
     // Seamless sculpted pelvis bridging waist & hip sockets
     this.pelvis.position.set(0, STAND_PELVIS_Y, 0);
-    this.group.add(this.pelvis);
+    this.bodyRoot.add(this.pelvis);
 
     const hipGeom = this.trackGeom(
       makeProfileGeometry(
@@ -561,7 +566,7 @@ export class StreetPlayerAvatar {
       case 'sit_step': {
         const isBench = input.state === 'sit_bench';
         const breath = Math.sin(this.idleTime * 2.0);
-        pelvisY = Math.max(0.28, input.seatOffsetY) + breath * 0.008;
+        pelvisY = Math.max(0.24, input.seatOffsetY / 1.13) + breath * 0.008;
         torsoPitch = isBench ? 0.12 : -0.10;
         headPitch = isBench ? -0.06 : 0.05;
         headYaw = Math.sin(this.idleTime * 0.55) * 0.14;

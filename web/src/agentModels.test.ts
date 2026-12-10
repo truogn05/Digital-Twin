@@ -57,5 +57,11 @@ test('AgentRenderer builds seamless pedestrian, seated pedestrian, motorcycle ri
   // Shoulders must extend beyond arm pivot (±0.165) so arms seat cleanly inside shoulders with zero gap
   assert.ok(bb.max.x >= 0.22 && bb.min.x <= -0.22, `Expected seamless shoulder width >= 0.44m, got [${bb.min.x.toFixed(2)}, ${bb.max.x.toFixed(2)}]`);
 
+  // Motorcycle seated rider must remain lower than a standing student (~1.64m)
+  const motoChassisMesh = renderer.group.children[2] as THREE.InstancedMesh;
+  motoChassisMesh.geometry.computeBoundingBox();
+  const mbb = motoChassisMesh.geometry.boundingBox!;
+  assert.ok(mbb.max.y < 1.66, `Expected motorcycle+rider height < 1.66m, got ${mbb.max.y.toFixed(2)}`);
+
   renderer.dispose();
 });
