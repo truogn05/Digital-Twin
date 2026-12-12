@@ -1,4 +1,6 @@
 ﻿import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import test from 'node:test';
 import * as THREE from 'three';
 import { buildBuildingsLayer, createBuildingSelectionFrame } from './buildings.ts';
@@ -705,4 +707,23 @@ test('C1 administrative building & Quảng trường C1 fountain, crest, arches 
   assert.ok(c1Layer.navData.stepSeats.length >= 6, 'Expected C1 front granite step seats');
   assert.ok(c1Layer.visualGroup.children.length >= 10, 'Expected C1 wings, crest, lattice, arches, flag & fountain');
   c1Layer.dispose();
+});
+
+test('D7 SW entrance canopy, 5-floor switchback stairs & D7-D9 open multi-story connector pavilion render with Floor 2-5 continuity', () => {
+  const mapPath = path.resolve(import.meta.dirname, '..', 'public', 'map.json');
+  const mapData = JSON.parse(fs.readFileSync(mapPath, 'utf8'));
+  const d7d9 = mapData.buildings.filter((b: Footprint) => b.name === 'D7' || b.name === 'D9');
+  const layer = buildBuildingsLayer(d7d9, mapData.origin);
+
+  const d7SwRamps = layer.navData.stairRamps.filter((r) => r.label === 'Cầu thang D7 SW');
+  assert.equal(d7SwRamps.length, 8, 'Expected 4 floors x 2 flights = 8 switchback ramps inside D7 SW stairwell');
+  const d7EntryRamp = layer.navData.stairRamps.find((r) => r.label === 'Bậc cửa D7');
+  assert.ok(d7EntryRamp, 'Expected D7 canopy front step ramp');
+
+  const d7FloorsWithHoles = layer.navData.walkablePolys.filter((p) => p.buildingName === 'D7' && (p.holes?.length ?? 0) > 0);
+  assert.ok(d7FloorsWithHoles.length >= 4, 'Expected D7 Floors 2-5 slabs punched with SW stairwell hole');
+
+  const connectorPolys = layer.navData.walkablePolys.filter((p) => p.buildingName === 'D7-D9');
+  assert.equal(connectorPolys.length, 4, 'Expected D7-D9 connector pavilion to have open walkable slabs for Floors 2-5 only (open pilotis at Floor 1)');
+  layer.dispose();
 });

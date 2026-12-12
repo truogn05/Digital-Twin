@@ -571,10 +571,12 @@ test('D3 has open West N-S through-corridor, unified right-hand stairs on all HU
       rightOffset > 0.3,
       `expected ${low.label} lower flight to ascend on RIGHT-hand side, got rightOffset=${rightOffset}`,
     );
-    f1HalfWidths.push(low.halfW);
+    if (low.label !== 'Cầu thang D7 SW') {
+      f1HalfWidths.push(low.halfW);
+    }
     checkedStairwells++;
   }
-  assert.equal(checkedStairwells, 6, 'expected 6 HUST switchback stairwells (D3 x2, D5 x2, D9 x2)');
+  assert.equal(checkedStairwells, 7, 'expected 7 HUST switchback stairwells (D3 x2, D5 x2, D9 x2, D7 SW x1)');
   const minStairHalfW = Math.min(...f1HalfWidths);
   const maxStairHalfW = Math.max(...f1HalfWidths);
   assert.ok(
@@ -829,6 +831,70 @@ test('Unwanted D3-D5 block removed, D3-5 Floor 1 has 2 rooms & clear D5 steps, a
     climbedD3Corner.y > 0.95,
     `expected player to climb restored D3 NE corner steps onto Floor 1, got y=${climbedD3Corner.y}`,
   );
+
+  // 6. D7 SW entrance ("D7" canopy) climbs to Floor 2 via switchback stairs and crosses the open D7-D9 connector pavilion onto D9 Floor 2!
+  const d7EntryRamp = buildingsLayer.navData.stairRamps.find((r) => r.label === 'Bậc cửa D7');
+  assert.ok(d7EntryRamp, 'expected D7 entrance canopy step ramp');
+  controller.teleport(d7EntryRamp.cx, 0.08, d7EntryRamp.cz - d7EntryRamp.halfL - 0.1, Math.PI);
+  controller.setCameraAngles(Math.PI, 0.24);
+  controller.setMoveInput(1, 0, false);
+  for (let i = 0; i < 65; i++) controller.update(0.02);
+  assert.ok(controller.getState().y > 1.0, `expected player to climb D7 front steps onto Floor 1, got y=${controller.getState().y}`);
+
+  // Ascend D7 SW stairwell Floor 1 -> Floor 2 and cross Floor 2 West across D7 -> D7-D9 Connector -> D9!
+  const f1ToMid = buildingsLayer.navData.stairRamps.find((r) => r.label === 'Cầu thang D7 SW' && r.floorNum === 1);
+  assert.ok(f1ToMid, 'expected D7 SW Floor 1 lower flight');
+  controller.teleport(f1ToMid.cx, f1ToMid.yLow, f1ToMid.cz - f1ToMid.halfL + 0.25, Math.PI);
+  controller.setCameraAngles(Math.PI, 0.24);
+  controller.setMoveInput(1, 0, true);
+  for (let i = 0; i < 35; i++) controller.update(0.02);
+  assert.ok(controller.getState().y > 2.4, `expected player on D7 SW mid-landing, got y=${controller.getState().y}`);
+
+  // Walk Floor 2 along D7 SW front corridor (355.5, 490.2) -> D7-D9 Connector (349.5, 483.5) -> D9 NE (345.0, 480.0)
+  const f2Start = buildingsLayer.navData.walkablePolys.find((p) => p.buildingName === 'D7-D9' && p.floorNum === 2)!;
+  assert.ok(f2Start, 'expected D7-D9 connector Floor 2 walkable slab');
+  const walkYawSw = Math.atan2(0.75, -0.66); // forward (-0.75, +0.66) in XZ = (-0.75, -0.66) SW in map XY from D7 corridor -> Connector -> D9 NE
+  controller.teleport(355.5 - ox, f2Start.surfaceY, -(490.2 - oy), walkYawSw);
+  controller.setCameraAngles(walkYawSw, 0.24);
+  controller.setMoveInput(1, 0, true);
+  let hitSeam = false;
+  let hitDiagAt = '';
+  for (let i = 0; i < 110; i++) {
+    controller.update(0.02);
+    if (controller.getState().animState === 'bump_wall' && !hitSeam) {
+      hitSeam = true;
+      const st = controller.getState();
+      const nearWalls = buildingsLayer.navData.wallSegments
+        .filter((w) => {
+          if (w.yMax < st.y || w.yMin > st.y + 1.6) return false;
+          const vx = w.x2 - w.x1, vz = w.z2 - w.z1;
+          const l2 = vx * vx + vz * vz || 1;
+          const t = Math.max(0, Math.min(1, ((st.x - w.x1) * vx + (st.z - w.z1) * vz) / l2));
+          return Math.hypot(st.x - (w.x1 + t * vx), st.z - (w.z1 + t * vz)) < 1.2;
+        })
+        .map((w) => `[${(w.x1 + ox).toFixed(1)},${(oy - w.z1).toFixed(1)}->${(w.x2 + ox).toFixed(1)},${(oy - w.z2).toFixed(1)} k=${w.kind}]`);
+      const nearCols = buildingsLayer.navData.cylinders
+        .filter((c) => c.yMax >= st.y && c.yMin <= st.y + 1.6 && Math.hypot(st.x - c.x, st.z - c.z) < c.radius + 1.0)
+        .map((c) => `cyl(${(c.x + ox).toFixed(1)},${(oy - c.z).toFixed(1)},r=${c.radius})`);
+      hitDiagAt = `mapX=${(st.x + ox).toFixed(2)}, mapY=${(oy - st.z).toFixed(2)}, y=${st.y.toFixed(2)}, col=${[...nearWalls, ...nearCols].join('; ')}`;
+    }
+  }
+  const onD9F2 = controller.getState();
+  assert.equal(hitSeam, false, `D7 Floor 2 -> D7-D9 open connector -> D9 Floor 2 must have zero blocking wall/railing (hit at ${hitDiagAt})`);
+  assert.ok(onD9F2.x + ox < 346.2, `expected player to reach D9 Floor 2 across D7-D9 connector, got mapX=${onD9F2.x + ox}`);
+  assert.ok(onD9F2.y > 3.9, `expected player to stay elevated on Floor 2 across D7-D9 connector, got y=${onD9F2.y}`);
+
+  // Also verify open Floor 1 ground pilotis underneath D7-D9 connector (N-S walk at X=349.5 from Y=490 to Y=476 without obstacle!)
+  controller.teleport(349.5 - ox, 0.14, -(490.0 - oy), Math.PI);
+  controller.setCameraAngles(Math.PI, 0.24);
+  controller.setMoveInput(1, 0, true);
+  let hitUnderBridge = false;
+  for (let i = 0; i < 100; i++) {
+    controller.update(0.02);
+    if (controller.getState().animState === 'bump_wall') hitUnderBridge = true;
+  }
+  assert.equal(hitUnderBridge, false, 'ground breezeway under D7-D9 connector must stay completely open');
+  assert.ok(oy - controller.getState().z < 478.0, `expected unobstructed ground walk under D7-D9 connector, got mapY=${oy - controller.getState().z}`);
 
   controller.dispose();
 });

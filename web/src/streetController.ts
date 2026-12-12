@@ -362,6 +362,8 @@ export class StreetController {
     this.y = y;
     this.z = z;
     this.vy = 0;
+    this.bumpTimer = 0;
+    this.bumpKind = null;
     this.playerYaw = yaw;
     this.activeSeat = null;
     this.onGround = true;

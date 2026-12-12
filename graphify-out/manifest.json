@@ -90,15 +90,15 @@
     "semantic_hash": "fd702cdcc390fe1017ad04c534104daf"
   },
   "web/src/buildings.test.ts": {
-    "mtime": 1796882984.89485,
-    "seen": 1796883074.3631022,
-    "ast_hash": "54e834c80d2372e008727d3f412bfd8c",
+    "mtime": 1796884151.5544972,
+    "seen": 1796884461.444288,
+    "ast_hash": "e01a76fb971f2168635fd6f33430d6ad",
     "semantic_hash": ""
   },
   "web/src/buildings.ts": {
-    "mtime": 1796882984.834133,
-    "seen": 1796883074.3631022,
-    "ast_hash": "a68192513dd7bac063cf51848680ccea",
+    "mtime": 1796884416.1604807,
+    "seen": 1796884461.444288,
+    "ast_hash": "4ed7745ada27677a8dc49e3247d91341",
     "semantic_hash": ""
   },
   "web/src/camera.test.ts": {
@@ -210,21 +210,21 @@
     "semantic_hash": "453e159335b906ae03a003b3bb33d3aa"
   },
   ".agents/memory/active-context.md": {
-    "mtime": 1796883052.0541172,
-    "seen": 1796883074.3631022,
-    "ast_hash": "b94abc7ea216a5f1e2a6c15028e1c17f",
+    "mtime": 1796883232.5314476,
+    "seen": 1796884461.444288,
+    "ast_hash": "ecb090a0b68d0a8b80f4457e179b1093",
     "semantic_hash": ""
   },
   ".agents/memory/changelog.md": {
-    "mtime": 1796883052.001377,
-    "seen": 1796883074.3631022,
-    "ast_hash": "09d9fce7a4285c47b5adb920d8934a63",
+    "mtime": 1796883232.4487922,
+    "seen": 1796884461.444288,
+    "ast_hash": "8d68dd36d6d808479c22ab90df4b8355",
     "semantic_hash": ""
   },
   ".agents/memory/codebase-map.md": {
-    "mtime": 1796883052.1146407,
-    "seen": 1796883074.3631022,
-    "ast_hash": "d40b8606d811dff802669c916e1f261e",
+    "mtime": 1796884447.4410017,
+    "seen": 1796884461.444288,
+    "ast_hash": "b7aae013947cd94a1a1704147adc2005",
     "semantic_hash": ""
   },
   ".agents/memory/workflow.md": {
@@ -414,15 +414,15 @@
     "semantic_hash": ""
   },
   "web/src/streetController.test.ts": {
-    "mtime": 1796880328.9350035,
-    "seen": 1796880385.439189,
-    "ast_hash": "b32d5f861c4057f0c916874740355be6",
+    "mtime": 1796884397.614909,
+    "seen": 1796884461.444288,
+    "ast_hash": "8fda6bd96ec4f6fd49569859fedecc35",
     "semantic_hash": ""
   },
   "web/src/streetController.ts": {
-    "mtime": 1796831859.022203,
-    "seen": 1796832046.8992813,
-    "ast_hash": "9a55500fce998f9b3495fd84b47a2d89",
+    "mtime": 1796884351.7451344,
+    "seen": 1796884461.444288,
+    "ast_hash": "81849b9465ef0f14ff19d5fc63c8cf04",
     "semantic_hash": ""
   },
   "web/src/streetPlayerModel.ts": {
@@ -504,15 +504,15 @@
     "semantic_hash": ""
   },
   "GIAI_THICH_HE_THONG.md": {
-    "mtime": 1796883034.3638833,
-    "seen": 1796883074.3631022,
-    "ast_hash": "23fd6ae34ead0a31008d1cccdb74654a",
+    "mtime": 1796883232.3533866,
+    "seen": 1796884461.444288,
+    "ast_hash": "48a212a2d67921e29e1ea8d664b3cbee",
     "semantic_hash": ""
   },
   "baocao/2026-12-10_bao-cao-tuan-sumo-canh-quan/main.pdf": {
-    "mtime": 1796882981.941182,
-    "seen": 1796883074.3631022,
-    "ast_hash": "766d5e1a484edbce61e3f0ab53c32da2",
+    "mtime": 1796883259.534109,
+    "seen": 1796884461.444288,
+    "ast_hash": "b308c6440f669ce4efaffe6481cbb790",
     "semantic_hash": ""
   },
   "web/package-lock.json": {

@@ -15,6 +15,42 @@
 
 ---
 
+## [2026-12-10 13:34] Thêm cầu nối mở D7–D9 nhiều tầng, sảnh đón D7 & cầu thang 5 tầng D7 SW theo ảnh thực
+- **Yêu cầu / Nguyên nhân**: Trên bản đồ OSM, tòa D7 và D9 bị hở đoạn nối giữa hai đầu hồi. Thực tế có khoảng nối thông thoáng kiểu sảnh cầu qua các tầng (chỉ gồm sàn bê tông nhô mép mái, cột trụ đỡ để trống tầng 1 và lan can đỏ hai mặt ngoài), kèm sảnh cửa chính **`D7`** mái hiên chữ vàng và cầu thang lớn phía Tây–Nam D7 nhìn ra gạch hoa gió phía sau.
+- **Files & Vùng đã sửa**:
+  - `web/src/buildings.ts`:
+    - `computeDClusterPlan('D7')`: cắt lùi lõi phòng học khỏi đầu Tây–Nam (`X >= 363,2`) để khoang SW `[352,01..363,20]` thông suốt qua cả 5 tầng nối giữa hành lang D7, buồng cầu thang D7 và sảnh nối D7–D9.
+    - `addD7CanopySign()`, `addD7SwEntranceAndStair()`, `addHustHorizontalRedRailing()`: dựng sảnh mái che tầng 1 phía Bắc D7 gắn chữ đồng vàng **`D7`**, tường cửa chớp kỹ thuật cạnh sảnh, 4 bậc thềm đá granite (`Bậc cửa D7`), và **cầu thang 2 vế đi lên từ bên phải** (`Cầu thang D7 SW`, đục lỗ sàn tầng 2–5 `[354,1..360,7, 481,6..488,3]`, tường hậu gắn khung hoa gió `createC1BreezeLatticeMesh` sáng xuyên qua chiếu nghỉ).
+    - `addD7ToD9OpenConnector()`: dựng khoảng nối mở D7 ↔ D9 (`[346,45..352,65, 474,80..492,20]`), bỏ trống hoàn toàn tầng 1 thông thoáng bên dưới (`4` cột góc + sân nền), đúc sàn tầng 2–5 cùng mép mái bê tông vươn ra đặc trưng và gắn lan can đỏ hai mặt Bắc/Nam (để hở 2 đầu Đông/Tây thông thẳng giữa D7 và D9).
+    - `addOuterFacadeByRole()`: bỏ dải dầm/cột tường đầu hồi tiếp giáp ở mép Tây `D7` (`X < 354,5`) và mép Đông Bắc `D9` (`Y >= 474,6`), bỏ cột & lan can chắn miệng cửa `D7` tầng 1.
+  - `web/src/streetController.ts`: đặt lại `bumpTimer = 0` và `bumpKind = null` trong `teleport()`.
+  - `web/src/buildings.test.ts` & `web/src/streetController.test.ts`: bổ sung test kiểm tra 8 vế thang `Cầu thang D7 SW`, lỗ khoét sàn tầng 2–5 D7, 4 sàn `D7-D9` thông suốt từ tầng 2–5 và tầng 1 bên dưới đi bộ xuyên hoàn toàn không vướng cột/tường.
+- **Kiểm chứng**:
+  - `node --experimental-strip-types --test web/src/buildings.test.ts web/src/streetController.test.ts web/src/agentModels.test.ts` → `20/20 PASS`.
+  - `npm --prefix web run build` → `tsc --noEmit` & Vite build (`2,11s`) PASS.
+- **Ảnh hưởng / Lưu ý cho phiên sau**: Nhấn `Ctrl + F5` tại `http://127.0.0.1:5173`. Thay đổi đang ở working tree (chưa commit).
+
+## [2026-12-10 13:37] Bỏ toàn bộ khoảng và mốc thời gian cụ thể khỏi báo cáo tuần & tài liệu giải thích hệ thống
+- **Yêu cầu / Nguyên nhân**: Người dùng yêu cầu không ghi khoảng thời gian hay mốc ngày/tháng/năm cụ thể trong báo cáo tuần và `GIAI_THICH_HE_THONG.md`.
+- **Files & Vùng đã sửa**:
+  - `baocao/2026-12-10_bao-cao-tuan-sumo-canh-quan/main.tex`, `chapters/01_tong_quan_tuan.tex`, `chapters/03_canh_quan_3d_hien_tai.tex`, `chapters/04_ket_qua_kiem_thu.tex`: xóa toàn bộ mốc ngày/tháng (`03/12`, `07/12`, `08/12`, `09/12`, `10/12`, `12/2026`), chuyển bảng cột mốc tuần sang dạng 2 cột chỉ giữ *Hạng mục chính* và *Nội dung kỹ thuật đã hoàn thiện*, giữ nguyên bảng kết quả kiểm thử tự động trong Chương 4.
+  - `GIAI_THICH_HE_THONG.md`: xóa chú thích ngày cập nhật ở phần phạm vi tài liệu.
+- **Kiểm chứng**:
+  - Rà soát regex `2026|/12|03/|07/|08/|09/|10/|Mốc thời gian` → `0` chuỗi ngày/khoảng thời gian còn sót.
+  - `.\baocao\2026-12-10_bao-cao-tuan-sumo-canh-quan\build.ps1` (`BypassSandbox: true`) → PASS (`main.pdf` 11 trang, `201,9 KB`, `0` lỗi).
+- **Ảnh hưởng / Lưu ý cho phiên sau**: Đang ở working tree (chưa commit).
+
+## [2026-12-10 13:15] Tạo báo cáo tuần SUMO & cảnh quan 3D (10/12/2026) và tài liệu giải thích toàn hệ thống
+- **Yêu cầu / Nguyên nhân**: Người dùng yêu cầu viết báo cáo tuần mới tập trung vào hệ thống mô phỏng SUMO cùng cảnh quan 3D hiện tại, đồng thời tạo 1 file Markdown riêng giải thích chi tiết cách vận hành toàn bộ hệ thống từ lúc khởi động, chạy SUMO cho đến dựng cảnh quan và nhân vật đường phố.
+- **Files & Vùng đã sửa**:
+  - `baocao/2026-12-10_bao-cao-tuan-sumo-canh-quan/`: tạo `main.tex`, `build.ps1`, copy dữ liệu `data/` và biên soạn 5 chương (`01_tong_quan_tuan.tex` → `05_han_che_va_ke_hoach.tex`) bao gồm cả hạng mục mới nhất (`C1` & Quảng trường C1, xử lý kẹt xe nút `11198039561` trước hầm C7, xóa 4 ghế đá D3, đồng bộ tỷ lệ nhân vật `1,64 m`), biên dịch thành công `main.pdf` via XeLaTeX.
+  - `baocao/README.md`: cập nhật dòng chỉ mục cho đợt báo cáo `2026-12-10`.
+  - `GIAI_THICH_HE_THONG.md` *(mới)*: tài liệu kỹ thuật giải thích chi tiết toàn hệ thống (pipeline tách mạng đôi `build_network.py`, khởi động HTTP/WS `run.py`, vòng lặp TraCI `simulation.py`, xếp lớp cảnh quan `scene.ts`/`streetscape.ts`/`markings.ts`/`campusStructures.ts`/`trafficLights.ts`/`benches.ts`, kiến trúc thủ tục `buildings.ts`, hành vi phương tiện `chaosTraffic.ts`/`agentModels.ts`, camera & nhân vật đường phố HUST `street*`).
+- **Kiểm chứng**:
+  - `.\baocao\2026-12-10_bao-cao-tuan-sumo-canh-quan\build.ps1` (XeLaTeX 2 lượt, `BypassSandbox: true`) → PASS (`0` lỗi, `0` cảnh báo undefined).
+  - Xác thực chỉ số từ `pilot.manifest.json`, `map.json`, `node --experimental-strip-types --test` 10 suite lõi (`54/54 PASS`) và `tests/test_surfaces.py` (`11/11 PASS`).
+- **Ảnh hưởng / Lưu ý cho phiên sau**: Không sửa đổi code Python/TypeScript. `baocao/2026-12-10_bao-cao-tuan-sumo-canh-quan/` và `GIAI_THICH_HE_THONG.md` đang ở working tree (chưa commit).
+
 ## [2026-12-10 13:10] Dựng lại C1 & Quảng trường C1 theo ảnh thực, đồng bộ tỷ lệ nhân vật/SUMO, sửa kẹt xe trước hầm C7 và xóa ghế đá trước D3
 - **Yêu cầu / Nguyên nhân**:
   1. Dựng lại tòa nhà Hành chính **C1** và **Quảng trường C1** bám sát ảnh thực tế (bức hoa gió 3 nhịp, phù hiệu HUST ĐH Bách Khoa, mái che sảnh rộng + bậc granite, hàng vòm cong trên mái, cột cờ Tổ quốc, hành lang hai cánh lan can đỏ nâu, đài phun nước tròn đá tối kèm vòi phun, tiểu cảnh `I ❤️ BK` và đèn cầu đôi).
@@ -35,17 +71,6 @@
   - `node --experimental-strip-types --test web/src/buildings.test.ts web/src/streetController.test.ts web/src/agentModels.test.ts` → `19/19 PASS`.
   - `npm --prefix web run build` → `tsc --noEmit` & Vite build (`3,17s`) PASS.
 - **Ảnh hưởng / Lưu ý cho phiên sau**: Nhấn `Ctrl + F5` tại `http://127.0.0.1:5173`. Thay đổi đang ở working tree (chưa commit).
-
-## [2026-12-10 13:11] Tạo báo cáo tuần SUMO & cảnh quan 3D (10/12/2026) và tài liệu giải thích toàn hệ thống
-- **Yêu cầu / Nguyên nhân**: Người dùng yêu cầu viết báo cáo tuần mới tập trung vào hệ thống mô phỏng SUMO cùng cảnh quan 3D hiện tại, đồng thời tạo 1 file Markdown riêng giải thích chi tiết cách vận hành toàn bộ hệ thống từ lúc khởi động, chạy SUMO cho đến dựng cảnh quan và nhân vật đường phố.
-- **Files & Vùng đã sửa**:
-  - `baocao/2026-12-10_bao-cao-tuan-sumo-canh-quan/`: tạo `main.tex`, `build.ps1`, copy dữ liệu `data/` và biên soạn 5 chương (`01_tong_quan_tuan.tex` → `05_han_che_va_ke_hoach.tex`), biên dịch thành công `main.pdf` (`11` trang, `198,9 KB`).
-  - `baocao/README.md`: cập nhật dòng chỉ mục cho đợt báo cáo `2026-12-10`.
-  - `GIAI_THICH_HE_THONG.md` *(mới)*: tài liệu kỹ thuật giải thích chi tiết toàn hệ thống (pipeline tách mạng đôi `build_network.py`, khởi động HTTP/WS `run.py`, vòng lặp TraCI `simulation.py`, xếp lớp cảnh quan `scene.ts`/`streetscape.ts`/`markings.ts`/`campusStructures.ts`/`trafficLights.ts`/`benches.ts`, kiến trúc thủ tục `buildings.ts`, hành vi phương tiện `chaosTraffic.ts`/`agentModels.ts`, camera & nhân vật đường phố HUST `street*`).
-- **Kiểm chứng**:
-  - `.\baocao\2026-12-10_bao-cao-tuan-sumo-canh-quan\build.ps1` (XeLaTeX 2 lượt, `BypassSandbox: true`) → PASS (`11` trang, `0` lỗi, `0` cảnh báo undefined).
-  - Xác thực lại chỉ số từ `pilot.manifest.json`, `map.json`, `node --experimental-strip-types --test` 10 suite lõi (`54/54 PASS`) và `tests/test_surfaces.py` (`11/11 PASS`).
-- **Ảnh hưởng / Lưu ý cho phiên sau**: Không sửa đổi code Python/TypeScript. Cả `baocao/2026-12-10_bao-cao-tuan-sumo-canh-quan/` và `GIAI_THICH_HE_THONG.md` đang ở working tree (chưa commit).
 
 ## [2026-12-10 12:25] Căn thẳng cầu thang D5 NE theo trục D3, đổi căng tin tầng 1 thành phòng trống có biển & mở rộng thang chéo D5–D7
 - **Yêu cầu / Nguyên nhân**: Người dùng yêu cầu nhìn thẳng từ D3 thấy ngay vế cầu thang đi lên phía D5, bỏ cửa/đồ bên trong căng tin tầng 1 để thành phòng trống treo biển `CĂNG TIN`, đồng thời mở rộng toàn bộ thang chéo D5 → D7, bỏ lan can ở giữa & giữ duy nhất 1 lan can phía ngoài, và xóa hết dầm sàn/đầu hồi chắn ngang qua đoạn nối tầng này.
