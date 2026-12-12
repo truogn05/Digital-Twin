@@ -6,7 +6,7 @@ Toàn bộ dữ liệu mạng giao thông được biên dịch tự động qua
 
 Điểm cốt lõi trong kiến trúc dữ liệu mạng là \textbf{tách biệt nhánh mô phỏng SUMO và nhánh hiển thị 3D} (Hình~\ref{fig:sumo-dual-net}):
 \begin{itemize}
-  \item \textbf{Nhánh mô phỏng (\texttt{sumo/pilot.net.xml})}: chèn các nút cắt giữa đoạn (\texttt{cross\_*}, \texttt{med\_*}) để tạo cầu nối dải phân cách và điểm băng qua đường cho người đi bộ nội khu; khóa quyền ô tô vào đường nội bộ ĐHBK và KTX; rút gọn đèn tín hiệu để giữ duy nhất nút đèn có điều khiển tại ngã tư Cổng Trần Đại Nghĩa (\texttt{GS\_283127795}).
+  \item \textbf{Nhánh mô phỏng (\texttt{sumo/pilot.net.xml})}: chèn các nút cắt giữa đoạn (\texttt{cross\_*}, \texttt{med\_*}) để tạo cầu nối dải phân cách và điểm băng qua đường cho người đi bộ nội khu; khóa quyền ô tô vào đường nội bộ ĐHBK và KTX; đặt ưu tiên \texttt{priority=3} cho trục \texttt{856290137} và chuyển nút giao \texttt{11198039561} trước hầm C7 từ nhường phải sang phân cấp ưu tiên (\texttt{contPos=0}) nhằm dứt điểm ùn tắc trước lối xuống hầm C7 trong kịch bản Sáng; rút gọn đèn tín hiệu để giữ duy nhất nút đèn có điều khiển tại ngã tư Cổng Trần Đại Nghĩa (\texttt{GS\_283127795}).
   \item \textbf{Nhánh hiển thị (\texttt{build\_visual\_net()} $\rightarrow$ \texttt{web/public/map.json})}: dựng từ lưới gốc chưa bị băm nhỏ, mở rộng bề rộng phố Trần Đại Nghĩa và nhánh Đông KTX, lấp kín các khe vỉa hè dọc hàng rào ĐHBK và bo góc lối vào nhà xe D3--D5 để mặt đường 3D liền mạch, không răng cưa tại chỗ cắt nút. Cả hai nhánh dùng chung mã kiểm tra \texttt{networkId} (SHA-256) và danh sách \texttt{dwellPoints} cho người ngồi ghế đá.
 \end{itemize}
 
@@ -45,7 +45,7 @@ Toàn bộ dữ liệu mạng giao thông được biên dịch tự động qua
 
 Tệp cấu hình \texttt{sumo/pilot.sumocfg} vận hành với bước thời gian $\Delta t = 0,2\,\text{s}$ (5 bước mô phỏng mỗi giây thực ở tốc độ 1x) và bật đầy đủ các cơ chế hành vi đô thị Việt Nam:
 \begin{itemize}
-  \item \textbf{Mô hình làn phụ (Sublane SL2015)}: độ phân giải ngang \texttt{lateral-resolution = 0,64 m} kèm \texttt{lanechange.overtake-right = true}, cho phép nhiều xe máy chạy song song trong một làn 3,2 m và vượt phải hợp lệ. Các biến thể xe máy giữ thuộc tính căn lề quy chuẩn (\texttt{nice}, \texttt{compact}, \texttt{right}) thay vì \texttt{arbitrary} để tránh kẹt tại cuối làn chuyển tiếp ở các nhánh nội bộ hẹp 1,6 m, đồng thời không bật \texttt{lanechange.duration}.
+  \item \textbf{Mô hình làn phụ (Sublane SL2015)}: độ phân giải ngang \texttt{lateral-resolution = 0,64 m} kèm \texttt{lanechange.overtake-right = true}, cho phép nhiều xe máy chạy song song trong một làn 3,2 m và vượt phải hợp lệ. Các biến thể xe máy giữ thuộc tính căn lề quy chuẩn (\texttt{nice}, \texttt{compact}, \texttt{right}) thay vì \texttt{arbitrary} để tránh kẹt tại cuối làn chuyển tiếp ở các nhánh nội bộ hẹp 1,6 m, đồng thời nâng \texttt{lcCooperative = 1,0} cho 4 nhóm xe máy để chủ động nhường khe chuyển làn trước nút rẽ hầm C7 và không bật \texttt{lanechange.duration}.
   \item \textbf{Mô hình người đi bộ \texttt{striping}}: chiều rộng dải 0,52 m, độ lắc tự nhiên \texttt{dawdling = 0,28}, ngưỡng giải tỏa kẹt \texttt{jamtime = 60 s}.
   \item \textbf{Tắt dịch chuyển ẩn (\texttt{time-to-teleport = -1})}: toàn bộ điểm nghẽn và xung đột được giữ nguyên để đo đạc chính xác và hiển thị trực quan trên trình duyệt.
 \end{itemize}
