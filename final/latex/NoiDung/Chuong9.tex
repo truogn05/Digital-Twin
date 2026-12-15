@@ -1,0 +1,29 @@
+\chaptercustom{9}{HẠN CHẾ, HƯỚNG PHÁT TRIỂN VÀ KẾT LUẬN}
+
+\subsection{Các hạn chế hiện tại của hệ thống}
+Qua quá trình chạy thực nghiệm và kiểm toán độc lập toàn bộ mã nguồn, hệ thống vẫn tồn tại sáu điểm hạn chế cần nhìn nhận thẳng thắn:
+\begin{enumerate}
+    \item \textbf{Dữ liệu lưu lượng và tỷ trọng rẽ mang tính giả định}: Thông số 4 kịch bản thời điểm và chu kỳ đèn gốc được xây dựng theo kinh nghiệm quan sát ca học, chưa được hiệu chuẩn trực tiếp bằng dữ liệu đếm xe thực tế tại ngã tư Trần Đại Nghĩa và các nhánh lân cận.
+    \item \textbf{Phạm vi điều khiển tập trung ở một nút đèn đơn lẻ}: Hệ thống mới triển khai thuật toán thích ứng tại duy nhất nút giao trọng tâm \texttt{GS\_283127795}, chưa phối hợp liên nút trên toàn khu vực Bách--Kinh--Xây.
+    \item \textbf{Hiệu suất đèn \texttt{adaptive} suy giảm khi bão hòa đa hướng}: Như phân tích ở Chương 8, ngưỡng \texttt{min\_green} ngắn (6--8 s) làm thuật toán đổi pha quá nhanh trong kịch bản Trưa bão hòa, tốn thời gian chết ở các pha chuyển tiếp vàng 3--5 s.
+    \item \textbf{Mức độ chi tiết 3D chưa đồng đều ở các công trình ngoài lõi}: Trong 171 công trình ĐHBK, các khu trọng điểm (\texttt{C1}, Thư viện TQB, \texttt{C7}, cụm \texttt{D3--D9}, cụm \texttt{C3--C10}) đã đạt độ chi tiết kiến trúc cao, song một số khu phụ như Nhà B1, khu KTX (\texttt{B6}, \texttt{B7}, \texttt{B13}) và Nhà thi đấu mới dừng ở mức khối trắng giật cấp cơ bản.
+    \item \textbf{Chưa lặp thực nghiệm đa hạt giống (\textit{multi-seed})}: Sáu phiên benchmark 600 giây mới chạy trên một \texttt{seed} cố định nên chưa cung cấp độ lệch chuẩn và khoảng tin cậy thống kê.
+    \item \textbf{Cần đồng bộ hoàn toàn bộ kiểm thử và dữ liệu cấu hình phụ}: Cần đồng bộ bảng \texttt{SCENARIOS} giữa \texttt{simulation.py}, \texttt{web/src/scenarios.ts} và \texttt{README.md}, cập nhật 7 assertion unit test cũ (3 Python, 4 TypeScript) và đưa nhóm 6 test tích hợp SUMO thật (\texttt{SUMO\_INTEGRATION=1}) cùng \texttt{tests/check\_web.py} vào quy trình kiểm thử tự động ngoài sandbox.
+\end{enumerate}
+
+\subsection{Hướng phát triển trong tương lai}
+Từ nền tảng kiến trúc sẵn có, đề tài có thể phát triển sâu hơn theo sáu hướng thực tiễn:
+\begin{enumerate}
+    \item \textbf{Hiệu chuẩn lưu lượng thực địa bằng thị giác máy tính}: Ứng dụng mô hình phát hiện và theo vết đối tượng (YOLO kết hợp ByteTrack) trên video ghi hình thực tế tại ngã tư Cổng Trần Đại Nghĩa để đếm lưu lượng theo loại phương tiện và ước lượng ma trận O--D thật.
+    \item \textbf{Nâng cấp bộ điều khiển đèn \texttt{adaptive} chống bão hòa}: Bổ sung bộ phát hiện trạng thái bão hòa đồng thời ($\ge 3$ nhánh có hàng chờ vượt ngưỡng) để tự động nâng \texttt{min\_green} lên 14--18 giây kết hợp ngưỡng trễ chuyển pha (\textit{hysteresis}), sau đó chạy lại benchmark 600 giây nhằm cải thiện hiệu suất kịch bản Trưa.
+    \item \textbf{Mở rộng điều phối tín hiệu liên nút (\textit{Green Wave} / Học tăng cường)}: Khôi phục điều khiển đồng thời nhiều nút giao dọc trục Trần Đại Nghĩa -- Tạ Quang Bửu -- Lê Thanh Nghị -- Giải Phóng và thử nghiệm tác nhân học tăng cường (DQN/PPO) cho bài toán điều phối đa nút.
+    \item \textbf{Nâng cao chiều sâu thực nghiệm}: Chạy lặp mỗi kịch bản trên 5--10 hạt giống độc lập để báo cáo giá trị trung bình kèm khoảng tin cậy 95\%, đồng thời bổ sung các chỉ số độ trễ trung bình hành trình và ước lượng phát thải CO$_2$ từ mô hình phát thải tích hợp của SUMO.
+    \item \textbf{Hoàn thiện cảnh quan mở rộng và tối ưu phân tải Web 3D}: Bổ sung kiến trúc chi tiết cho Nhà B1, khu KTX và mở rộng sang khuôn viên ĐH Kinh tế Quốc dân, ĐH Xây dựng; tách mô-đun hóa \texttt{buildings.ts} theo từng cụm công trình, hỗ trợ mức chi tiết động (LOD) và tương thích thiết bị di động / thực tế ảo (WebXR).
+    \item \textbf{Tiến tới Bản sao số kết nối hai chiều thực tế}: Kết nối luồng dữ liệu cảm biến/camera thời gian thực vào Backend để tự động đồng bộ trạng thái dòng xe ngoài thực địa với cảnh 3D trực tuyến.
+\end{enumerate}
+
+\subsection{Kết luận}
+Đồ án Project III đã xây dựng thành công một hệ thống \textbf{Bản sao số mô phỏng giao thông vi mô và cảnh quan 3D cục bộ cho khu vực Bách--Kinh--Xây}, đáp ứng đầy đủ năm mục tiêu cốt lõi từ biên dịch dữ liệu bản đồ mở, điều khiển mô phỏng vi mô SUMO thời gian thực, dựng không gian kiến trúc 3D siêu nhẹ trên Web, trải nghiệm nhập vai Chế độ Đường phố cho đến hệ sinh thái công cụ biên tập lộ trình và kiểm thử tự động.
+
+Hai bài học kỹ thuật có giá trị tổng quát nhất rút ra từ đồ án là: thứ nhất, \textbf{kiến trúc tách mạng đôi (Dual-Network Pipeline)} đồng bộ bằng mã băm SHA-256 giải quyết triệt để mâu thuẫn giữa yêu cầu chia nhỏ topo định tuyến của SUMO và yêu cầu bề mặt mượt mà của đồ họa 3D; thứ hai, \textbf{bộ điều khiển đèn thích ứng Max-Pressure} phát huy ưu thế rất mạnh (+37,1\% vận tốc, -39,6\% xe dừng) khi dòng xe lệch hướng như giờ cao điểm buổi sáng, nhưng có điều kiện áp dụng rõ ràng và cần cơ chế chống đảo pha khi giao lộ rơi vào trạng thái bão hòa đa hướng buổi trưa. Kết hợp với kiến trúc đồ họa thủ tục 17 bucket không dùng tệp \texttt{.glb} và lớp tìm khe trống 2D \texttt{chaosTraffic}, hệ thống tạo ra một nền tảng gọn nhẹ, dễ mở rộng và sẵn sàng cho các bước hiệu chuẩn thực địa tiếp theo.
+\clearpage

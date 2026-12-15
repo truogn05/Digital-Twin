@@ -1,0 +1,59 @@
+@startuml
+left to right direction
+skinparam shadowing false
+skinparam backgroundColor #FFFFFF
+skinparam packageStyle rectangle
+skinparam actorStyle awesome
+skinparam usecase {
+  BackgroundColor #EFF6FF
+  BorderColor #1D4ED8
+  FontSize 12
+}
+skinparam rectangle {
+  BorderColor #334155
+  FontStyle bold
+}
+
+actor "Người dùng /\nSinh viên" as User
+actor "Nhà nghiên cứu\ngiao thông" as Researcher
+actor "Kỹ sư bản đồ /\nPhát triển" as Engineer
+
+rectangle "Hệ thống Digital Twin Bách - Kinh - Xây" {
+  package "Điều khiển mô phỏng thời gian thực" {
+    usecase "Chạy / Tạm dừng / Đặt lại\nmô phỏng (--web / Tkinter)" as UC_Run
+    usecase "Đổi kịch bản thời điểm\n(chuyển tiếp mượt 24s)" as UC_Scenario
+    usecase "Tùy chỉnh lưu lượng 3 loại\ntác nhân & tốc độ x1/x2/x4" as UC_Demand
+    usecase "Điều khiển đèn TĐN\n(fixed / adaptive / manual)" as UC_TLS
+    usecase "Kiểm tra khớp phiên bản\nSHA-256 networkId" as UC_VerifyNet
+  }
+
+  package "Trực quan hóa 3D & Nhập vai" {
+    usecase "Quan sát bản đồ 3D Bird View\n& chọn tòa nhà (Picking)" as UC_Bird
+    usecase "Trải nghiệm Street Mode\n(leo tầng, hầm C7, ngồi ghế)" as UC_Street
+  }
+
+  package "Thực nghiệm & Công cụ phụ trợ" {
+    usecase "Chạy benchmark Headless\n& xuất log runs/ (CSV, JSON)" as UC_Headless
+    usecase "Biên tập & kiểm định 625 route\nbằng SVG Editor (net-build/)" as UC_NetBuild
+    usecase "Dựng lại mạng đôi SUMO + 3D\n& tra cứu Way ID" as UC_BuildNet
+  }
+}
+
+User --> UC_Run
+User --> UC_Scenario
+User --> UC_Bird
+User --> UC_Street
+
+Researcher --> UC_Run
+Researcher --> UC_Demand
+Researcher --> UC_TLS
+Researcher --> UC_Headless
+
+Engineer --> UC_NetBuild
+Engineer --> UC_BuildNet
+Engineer --> UC_Headless
+
+UC_Run ..> UC_VerifyNet : <<include>>
+UC_Street ..> UC_Bird : <<extend>>
+UC_NetBuild ..> UC_VerifyNet : <<include>>
+@enduml

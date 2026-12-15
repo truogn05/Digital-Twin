@@ -1,0 +1,189 @@
+\chaptercustom{6}{TRỰC QUAN HÓA 3D TRÊN WEB (FRONTEND)}
+
+\subsection{Kiến trúc Frontend và tối ưu dung lượng}
+Tầng hiển thị Web 3D được xây dựng hoàn toàn bằng \textbf{TypeScript 5.9 + Three.js 0.180 + Vite 7.1}, không sử dụng framework UI cồng kềnh và \textbf{không tải bất kỳ tệp mô hình 3D ngoài (\texttt{.glb}/\texttt{.gltf}) hay tệp ảnh texture rời nào}. Sản phẩm đóng gói \texttt{web/dist/} chỉ gồm \textbf{785 KB} JavaScript, \textbf{15,6 KB} CSS và \textbf{876 KB} dữ liệu bản đồ \texttt{map.json}. Bảng~\ref{tab:frontend-modules} liệt kê chi tiết toàn bộ 19 tệp mã nguồn TypeScript (tổng 16.485 dòng, không tính 12 tệp unit test 3.058 dòng).
+
+\begin{table}[H]
+    \centering
+    \caption{Danh mục 19 module nguồn TypeScript trong \texttt{web/src/} (tổng 16.485 dòng)}
+    \label{tab:frontend-modules}
+    \small
+    \begin{tabularx}{\textwidth}{L{3.8cm} R{1.4cm} Y}
+        \toprule
+        \textbf{Tệp module} & \textbf{Số dòng} & \textbf{Chức năng chính} \\
+        \midrule
+        \texttt{buildings.ts} & 7.083 & Dựng thủ tục 1.654 công trình vào 17 bucket, \texttt{pickingMesh} và \texttt{BuildingNavData}. \\
+        \texttt{chaosTraffic.ts} & 1.170 & \texttt{RoadSurfaceMask} (0,4 m/ô), tìm khe trống 2D, chống đè hình xe máy. \\
+        \texttt{campusStructures.ts} & 1.049 & Dựng 30 dải hàng rào và 7 cổng trường (Parabol, Cổng TĐN, KTX, Nhà xe D3--D5). \\
+        \texttt{streetController.ts} & 957 & Điều khiển nhân vật Street Mode (WASD, nhảy, ngồi, HUD, camera góc nhìn thứ 3). \\
+        \texttt{streetscape.ts} & 815 & Gạch lát vỉa hè terrazzo, 3 đảo dải phân cách Đường đôi, 5 bồn cây D3, đèn đường. \\
+        \texttt{streetWorld.ts} & 769 & Thế giới vật lý lưới băm 16 m, \texttt{sampleSupport} đa tầng, hầm B1 và va chạm SUMO. \\
+        \texttt{main.ts} & 724 & Giao diện Sidebar thu gọn được, WS client, bảng đèn TĐN, thẻ tòa nhà, Street HUD. \\
+        \texttt{streetPlayerModel.ts} & 655 & Avatar sinh viên HUST liền khối (\texttt{LatheGeometry}, 1,64 m, 11 hoạt ảnh). \\
+        \texttt{camera.ts} & 625 & \texttt{MapCameraController}: kéo 1:1 mặt đất, xoay quanh điểm bấm, zoom về con trỏ. \\
+        \texttt{trafficLights.ts} & 622 & 2 cột đèn chữ L (4 tay vươn) + 8 trụ đi bộ đổi màu theo chuỗi pha SUMO. \\
+        \texttt{scene.ts} & 620 & Lớp \texttt{TrafficScene}: WebGLRenderer, ánh sáng, xếp lớp Y, vòng lặp 60 FPS, raycast. \\
+        \texttt{agentModels.ts} & 532 & \texttt{AgentRenderer}: vẽ người đi bộ, người ngồi, xe máy, ô tô bằng \texttt{InstancedMesh}. \\
+        \texttt{markings.ts} & 384 & 4 vạch zebra (0,36 m) cùng 284 vạch kẻ và 50 mũi tên theo QCVN 41:2019. \\
+        \texttt{types.ts}, \texttt{benches.ts}, \texttt{agentsPreview.ts}, \texttt{scenarios.ts}, \texttt{startup.ts}, \texttt{spatial.ts} & 480 & Kiểu dữ liệu (181), 26 ghế đá (97), xem trước model (72), metadata kịch bản (57), điều phối khởi động (52), quy đổi tọa độ và nội suy (21). \\
+        \bottomrule
+    \end{tabularx}
+\end{table}
+
+\subsection{Hệ tọa độ 3D và phân tầng cao độ trục $Y$ chống Z-Fighting}
+Trong Three.js, mặt phẳng đất là $XZ$ với $+Y$ hướng lên trời và $-Z$ hướng Bắc. Mọi tọa độ phẳng SUMO $(x, y)$ được chuyển sang không gian 3D theo gốc \texttt{origin} $= (x_0, y_0)$ và vì SUMO đặt gốc phương tiện tại \textbf{tâm cản trước} (góc hướng $\theta$ theo chiều kim đồng hồ từ hướng Bắc), hàm \texttt{bodyPosition()} trong \texttt{spatial.ts} dịch lùi nửa chiều dài $L/2$ để đặt khối xe đúng tâm hình học:
+\begin{equation}
+wx = x - x_0 - \sin(\theta)\frac{L}{2}, \qquad
+wz = -\left(y - y_0 - \cos(\theta)\frac{L}{2}\right), \qquad
+\text{yaw}_{\text{Three}} = -\theta \cdot \frac{\pi}{180}
+\label{eq:coord-transform}
+\end{equation}
+Riêng người đi bộ có độ dịch $L/2 = 0$. Giữa các gói WebSocket đến mỗi 200 ms (hoặc 100 ms ở \texttt{x2}/\texttt{x4}), \texttt{interpolateEntity()} nội suy tuyến tính vị trí và nội suy cung góc ngắn nhất $\Delta\theta = ((\theta_2 - \theta_1 + 540)\bmod 360) - 180$ (bỏ qua nếu bước nhảy lớn hơn 22 m khi sinh/hủy đột ngột), tuyệt đối không ngoại suy vượt $t = 1$.
+
+Để loại bỏ hoàn toàn hiện tượng nhấp nháy bộ đệm độ sâu (\textit{z-fighting}), toàn bộ bề mặt trong \texttt{scene.ts} được phân tầng cao độ $Y$ nghiêm ngặt như minh họa tại Hình~\ref{fig:y-layers} và Bảng~\ref{tab:y-layers}.
+
+\begin{figure}[H]
+    \centering
+    \begin{tikzpicture}[scale=1.0, font=\footnotesize]
+        % Trục cao độ bên trái
+        \draw[->, thick, hustblue] (0, -1.6) -- (0, 5.4) node[above, font=\small\bfseries] {Cao độ trục $Y$ (m)};
+
+        % Các lớp mặt cắt ngang (không vẽ theo đúng tỷ lệ tuyến tính để thấy rõ các khe mm)
+        \fill[gray!20] (0.5, -1.3) rectangle (12.2, -0.7);
+        \draw[gray!70, thick] (0.5, -0.7) -- (12.2, -0.7);
+        \node[left] at (0, -1.0) {\texttt{-3,00}};
+        \node[anchor=west] at (0.8, -1.0) {\textbf{Khoang Hầm gửi xe B1 tòa C7} (mở qua lỗ \texttt{basementCutouts})};
+
+        \fill[gray!35] (0.5, -0.45) rectangle (12.2, 0.05);
+        \node[left] at (0, -0.20) {\texttt{-0,15}};
+        \node[anchor=west] at (0.8, -0.20) {Nền đất tổng (\texttt{ground}, \texttt{-0,15 m}) và lớp đất chung \texttt{land} (\texttt{-0,03 m})};
+
+        \fill[green!18] (0.5, 0.25) rectangle (12.2, 0.85);
+        \node[left] at (0, 0.55) {\texttt{-0,01..0,06}};
+        \node[anchor=west] at (0.8, 0.55) {Khuôn viên: cỏ (\texttt{-0,01}), sân/nước/bãi/quảng trường (\texttt{0,015..0,035}), lối bộ (\texttt{0,045}), đường nội bộ (\texttt{0,06})};
+
+        \fill[gray!65] (0.5, 1.05) rectangle (12.2, 1.65);
+        \node[left] at (0, 1.35) {\texttt{0,080}};
+        \node[anchor=west, text=white] at (0.8, 1.35) {\textbf{Mặt đường nhựa chính (\texttt{surfaces.kind = 'road'})} -- Xe cơ giới vận hành tại \texttt{0,09 m}};
+
+        \fill[yellow!35] (0.5, 1.85) rectangle (12.2, 2.45);
+        \node[left] at (0, 2.15) {\texttt{0,112..0,115}};
+        \node[anchor=west] at (0.8, 2.15) {Vạch kẻ QCVN 41:2019: vạch vàng (\texttt{0,112}), vạch trắng \& mũi tên (\texttt{0,114}), vạch zebra (\texttt{0,115})};
+
+        \fill[green!30] (0.5, 2.65) rectangle (12.2, 3.25);
+        \node[left] at (0, 2.95) {\texttt{0,08..0,32}};
+        \node[anchor=west] at (0.8, 2.95) {3 đảo dải phân cách Đường đôi (\texttt{raisedMedians}: bó vỉa trắng, cỏ và cây bóng mát)};
+
+        \fill[blue!14] (0.5, 3.45) rectangle (12.2, 4.05);
+        \node[left] at (0, 3.75) {\texttt{0,340}};
+        \node[anchor=west] at (0.8, 3.75) {Chân công trình (\texttt{buildings.ts BASE\_Y = 0,34 m}) và chân hàng rào khuôn viên};
+
+        \fill[orange!25] (0.5, 4.25) rectangle (12.2, 4.95);
+        \draw[orange!70!black, thick] (0.5, 4.95) -- (12.2, 4.95);
+        \node[left] at (0, 4.60) {\texttt{0,08..0,38}};
+        \node[anchor=west] at (0.8, 4.60) {\textbf{Vỉa hè 3D đùn khối dày 0,30 m} (gạch terrazzo + bó vỉa tối màu, mặt trên \texttt{SIDEWALK\_TOP\_Y = 0,38 m})};
+    \end{tikzpicture}
+    \caption{Mặt cắt phân tầng cao độ trục $Y$ chống hiện tượng nhấp nháy Z-Fighting (không vẽ theo tỷ lệ tuyến tính)}
+    \label{fig:y-layers}
+\end{figure}
+
+\begin{table}[H]
+    \centering
+    \caption{Bảng cao độ chuẩn hóa theo trục $Y$ của các lớp bề mặt trong \texttt{scene.ts}}
+    \label{tab:y-layers}
+    \small
+    \begin{tabularx}{\textwidth}{L{4.8cm} R{2.4cm} Y}
+        \toprule
+        \textbf{Lớp hình học} & \textbf{Cao độ $Y$ (m)} & \textbf{Ghi chú kỹ thuật} \\
+        \midrule
+        Hầm gửi xe B1 tòa C7 & $-3,00$ & Đục thủng \texttt{ground} và \texttt{land} qua \texttt{basementCutouts}. \\
+        Nền đất tổng / Lớp \texttt{land} & $-0,15$ / $-0,03$ & Nhận danh sách lỗ hổng từ \texttt{buildingsLayer.navData}. \\
+        Cỏ / Sân / Nước / Bãi xe / Quảng trường & $-0,01 \dots 0,035$ & Hợp nhất từng lớp màu thành 1 lưới \texttt{ShapeGeometry}. \\
+        Lối đi bộ nội khu / Đường nội bộ & $0,045$ / $0,060$ & Tách riêng khỏi đường nhựa công cộng. \\
+        Mặt đường nhựa chính & $0,080$ & Dựng từ đa giác có lỗ của Shapely \texttt{unary\_union}. \\
+        Vạch vàng / Trắng \& mũi tên / Zebra & $0,112$ / $0,114$ / $0,115$ & Chênh 1--2 mm bảo đảm thứ tự hiển thị đúng chuẩn QCVN. \\
+        Đảo dải phân cách Đường đôi & $0,08 \rightarrow 0,32$ & Đùn khối cao 0,24 m, có cỏ và cây bụi/bóng mát. \\
+        Chân công trình (\texttt{BASE\_Y}) & $0,340$ & Đặt khít trên nền khuôn viên và vỉa hè. \\
+        Vỉa hè 3D (\texttt{SIDEWALK\_TOP\_Y}) & $0,08 \rightarrow 0,38$ & Đùn khối 0,30 m, 2 vật liệu: terrazzo mặt trên + bó vỉa. \\
+        \bottomrule
+    \end{tabularx}
+\end{table}
+
+\subsection{Cảnh quan đô thị và hạ tầng giao thông 3D}
+Toàn bộ lớp cảnh quan đường phố được dựng một lần khi nạp \texttt{map.json}:
+\begin{itemize}
+    \item \textbf{Vỉa hè, dải phân cách và cây xanh (\texttt{streetscape.ts}, \texttt{scene.ts})}: Vỉa hè sử dụng \texttt{ExtrudeGeometry} gắn \texttt{CanvasTexture} lát gạch terrazzo Hà Nội; 3 đảo dải phân cách Đường đôi có bó vỉa trắng và thảm cỏ; 5 cây xanh trước mặt tòa D3 được xây bồn cây gờ nổi (\texttt{isD3FrontSidewalkTree}); 472 cây xanh trên toàn bản đồ được kết xuất chỉ bằng \textbf{2 \texttt{InstancedMesh}} (thân trụ và tán đa diện).
+    \item \textbf{Vạch kẻ đường QCVN 41:2019 (\texttt{markings.ts})}~\cite{qcvn41}: Dựng 4 vạch zebra tại ngã tư TĐN (\texttt{ZEBRA\_STRIPE\_WIDTH = 0,36 m}, khoảng hở \texttt{0,36 m}), cùng 284 vạch kẻ và 50 mũi tên chỉ hướng gộp vào 2 lưới (vàng và trắng).
+    \item \textbf{Hàng rào, cổng trường và ghế đá (\texttt{campusStructures.ts}, \texttt{benches.ts})}: Gộp 30 dải hàng rào ĐHBK, HUCE, KTX; dựng chi tiết 7 cổng trường (Cổng Parabol vòm kép bằng \texttt{CatmullRomCurve3} + \texttt{TubeGeometry}, Cổng TĐN đá vôi có tường chữ và barie, Cổng KTX và tổ hợp mái tôn sóng nhà xe D3--D5); 26 ghế đá 3 chỗ ngồi cao 0,46 m dùng 1 \texttt{InstancedMesh}.
+    \item \textbf{Đèn tín hiệu 3D đồng bộ SUMO (\texttt{trafficLights.ts})}: Hàm \texttt{pairCornerVehiclePoles()} ghép 4 hướng tiếp cận ngã tư TĐN lên 2 cột thép chữ L ở hai góc chéo (mỗi cột mang 2 tay vươn vuông góc gắn hộp đèn 3 bóng nằm ngang) đi kèm 8 trụ đèn đi bộ hai đầu vạch zebra. Mọi bóng đèn nằm trong 1 \texttt{InstancedMesh}; hàm \texttt{update(signals)} đọc trực tiếp ký tự \texttt{G/g/y/r} theo \texttt{linkIndex} để đổi màu sáng/tối tức thời.
+\end{itemize}
+
+\screenshotfigure{fig-6-1-tdn-intersection.png}{Ngã tư Cổng Trần Đại Nghĩa với cột đèn 3D chữ L, vạch zebra QCVN và dòng xe máy}{Ảnh chụp ngã tư Cổng Trần Đại Nghĩa hiển thị cột đèn 3D, 4 vạch zebra, Cổng TĐN và dòng xe máy dàn nhiều hàng}{fig:tdn-3d}
+
+\subsection{Dựng thủ tục 1.654 công trình, Picking và \texttt{BuildingNavData}}
+Tệp \texttt{web/src/buildings.ts} (7.083 dòng) phân loại 1.654 công trình thành 6 nhóm kiến trúc và tạo đồng thời \textbf{3 đầu ra} trong duy nhất một lượt duyệt (Hình~\ref{fig:procedural-buildings}):
+\begin{enumerate}
+    \item \textbf{Hiển thị WebGL siêu nhẹ (\texttt{visualGroup})}: Toàn bộ tường, sàn, lan can đỏ, kính, bồn gạch, phào xanh và chữ nổi được phân vào \textbf{17 bucket vật liệu tĩnh (\texttt{GeometryBuckets})} rồi hợp nhất bằng \texttt{mergeGeometries()} thành tối đa \textbf{17 Mesh (17 draw calls)}, thay vì hàng chục nghìn Mesh rời.
+    \item \textbf{Bấm chọn chính xác (\texttt{pickingMesh} + \texttt{faceToBuilding})}: Các khối đặc gốc (\texttt{solidBlocks}) gộp vào 1 lưới ẩn kèm mảng \texttt{Int32Array} ánh xạ trực tiếp \texttt{faceIndex} của \texttt{Raycaster} về đúng công trình trong $O(1)$. Khi chọn, \texttt{createBuildingSelectionFrame()} dựng khung kính xanh và viền \texttt{EdgesGeometry} ôm sát hình khối thật.
+    \item \textbf{Dữ liệu điều hướng đa tầng (\texttt{BuildingNavData})}: Xuất đồng thời danh sách sàn đi bộ có khoét lỗ cầu thang (\texttt{walkablePolys}), vế thang (\texttt{stairRamps}), tường/lan can (\texttt{wallSegments}), cột trụ (\texttt{cylinders}), bậc ngồi (\texttt{stepSeats}) và lỗ khoét hầm (\texttt{basementCutouts}) cấp trực tiếp cho Street Mode.
+\end{enumerate}
+
+\diagramfigure[0.96]{fig-6-2-procedural-buildings.png}{Pipeline dựng thủ tục 1.654 công trình, hệ thống Picking $O(1)$ và dữ liệu \texttt{BuildingNavData}}{fig:procedural-buildings}
+
+Sáu nhóm kiến trúc nổi bật được dựng bám sát ảnh thực địa:
+\begin{itemize}
+    \item \textbf{Tòa Hành chính C1 và Quảng trường C1 (\texttt{buildC1AdminBuilding})}: Bức hoa gió 3 nhịp, phù hiệu tròn ĐHBK Hà Nội, mái che sảnh rộng + 5 bậc granite, hàng vòm cong mái, cột cờ Tổ quốc, hai cánh hành lang lan can đỏ nâu và Quảng trường C1 (đài phun nước tròn đá tối có tia nước, tiểu cảnh I $\heartsuit$ BK và đèn cầu đôi).
+    \item \textbf{Thư viện Tạ Quang Bửu (\texttt{buildSymbolicLibrary})}: Mặt tiền quay hướng Bắc ($-Z$) đối diện Đường đôi; tháp trung tâm 10 tầng (36 m), hai cánh Đông--Tây 8 tầng (28,8 m) có mái văng, phào xanh dương, hành lang 7 cột tầng 9--10, sảnh đồng hồ 4 trụ tròn + lam chắn nắng 10 thanh + đồng hồ tròn và bảng chữ \textit{``THƯ VIỆN TẠ QUANG BỬU''} (\texttt{CanvasTexture}), chân đế đá đen và cụm chữ 3D đỏ \textbf{HUST}.
+    \item \textbf{Tổ hợp C7 (\texttt{buildC7ModernBuilding})}: 5 khối chữ E (8--9 tầng), lưới 15 cột $\times$ 6 tầng cửa sổ vuông mặt Nam, mái sảnh nhô 2,4 m kèm chữ đồng vàng \textbf{C7}, 2 sân trong thụt hướng Tây, dải bồn gạch vàng trồng cây quanh chu vi và \textbf{hầm gửi xe B1 rỗng đi xuống tới $y = -3,0\text{ m}$} có vạch phản quang, dầm giới hạn \texttt{2.2m}, biển báo và đèn trần.
+    \item \textbf{Cụm Giảng đường D (\texttt{D3}, \texttt{D3-5}, \texttt{D5}, \texttt{D7}, \texttt{D9}) và Cụm C (\texttt{C3--C10} + 4 trục nối)}: Tách vai trò cạnh bằng \texttt{insetPolygonSelectiveXY()} để tạo hành lang thụt đi bộ được kèm lan can đỏ \texttt{\#b92b2b}; chuẩn hóa 6 buồng cầu thang $5,70 \times 10,60\text{ m}$ (rộng $\times 1,5$, đều đi lên từ vế bên phải, căng tin trống tầng 1 treo biển \texttt{CĂNG TIN}); \texttt{D3-5} rỗng tầng 1 làm sân gửi xe; bổ sung \textbf{cầu thang chéo \texttt{D5 NE $\rightarrow$ D7}} rộng 4,50 m (1 lan can đỏ phía ngoài Đông--Nam), sảnh và cầu thang 5 tầng \texttt{D7 SW} và \textbf{khối nối mở nhiều tầng \texttt{D7--D9}} (tầng 1 trống thông thoáng, tầng 2--5 thông hai đầu).
+    \item \textbf{Các công trình HUST còn lại và ngoài khuôn viên}: Khối HUST đa phần dựng khối trắng giật cấp kèm đường cắt tầng; công trình ngoài khuôn viên dùng khối xám nhạt để tập trung thị giác vào vùng lõi.
+\end{itemize}
+
+\screenshotfigure{fig-6-3-c1-plaza.png}{Tòa Hành chính C1 và Quảng trường C1 dựng thủ tục 3D}{Ảnh chụp Tòa C1 (bức hoa gió, phù hiệu HUST, cột cờ) và Quảng trường C1 (đài phun nước, tiểu cảnh I love BK)}{fig:c1-3d}
+\screenshotfigure{fig-6-4-library-tqb.png}{Thư viện Tạ Quang Bửu mặt tiền hướng Bắc và cụm chữ 3D HUST}{Ảnh chụp Thư viện Tạ Quang Bửu với sảnh đồng hồ quay hướng Bắc, tháp 10 tầng, cánh 8 tầng, chữ đỏ HUST và ghế đá}{fig:tqb-3d}
+\screenshotfigure{fig-6-5-c7-basement.png}{Tổ hợp tòa nhà C7 và lối dốc xuống Hầm gửi xe B1}{Ảnh chụp tòa C7 nhìn từ D3 với chữ nổi C7 đồng vàng, bồn gạch vàng, 2 sân trong Tây và cửa hầm gửi xe B1}{fig:c7-3d}
+\screenshotfigure{fig-6-6-d-cluster.png}{Cụm giảng đường D (D3, D3-5, D5, D7, D9), thang chéo D5--D7 và khối nối mở D7--D9}{Ảnh chụp cụm giảng đường nhà D thể hiện hành lang lan can đỏ, thang chéo D5--D7 và khối nối mở D7--D9}{fig:dcluster-3d}
+
+\subsection{Hành vi xe máy phía hiển thị (\texttt{chaosTraffic.ts})}
+Để hình ảnh dòng xe máy trên 3D phản ánh tự nhiên cảnh dàn 3--4 hàng ngang như thực tế Hà Nội mà \textbf{không làm thay đổi số liệu vật lý SUMO}, lớp \texttt{chaosTraffic.ts} (1.170 dòng) hoạt động thuần túy ở phía hiển thị theo lưu đồ Hình~\ref{fig:chaos-flow} và Thuật toán~\ref{alg:chaos-poses}:
+\begin{itemize}
+    \item \textbf{\texttt{RoadSurfaceMask}}: Raster hóa một lần lúc tải \texttt{map.json} toàn bộ mặt đường, vỉa hè, đường nội bộ, quảng trường và dải phân cách vào mảng \texttt{Uint8Array} độ phân giải \textbf{0,4 m/ô} với 5 bit cờ (\texttt{ROAD}, \texttt{SIDEWALK}, \texttt{SERVICE\_ROAD}, \texttt{WALKABLE}, \texttt{MEDIAN}), cho phép truy vấn $O(1)$.
+    \item \textbf{Tìm khe trống 2D và chống leo vỉa hè}: Mỗi xe máy nhận bộ đặc trưng lái xác định từ hàm băm FNV-1a của \texttt{entity.id} (\texttt{getRiderTraits}), quét 7 ứng viên độ lệch ngang \texttt{[-1,1; -0,74; -0,38; 0; 0,38; 0,74; 1,1] m}, rồi dùng tìm kiếm nhị phân 5 bước \texttt{clampLateral()} bảo đảm 100\% bề rộng thân xe nằm trên mặt nhựa đường, sau đó đẩy tách va chạm 2D. Xe đã dừng được khóa cứng độ lệch ngang để tránh giật hình.
+    \item \textbf{Tự động nâng cao độ người đi bộ}: \texttt{getPedestrianGroundY(wx, wz)} trả về độ cao chân theo đúng mặt đang bước: lòng đường (0,085 m), vỉa hè (0,38 m) và dải phân cách (0,53 m).
+\end{itemize}
+
+\diagramfigure[0.86]{fig-6-3-chaos-traffic-flow.png}{Lưu đồ xử lý trực quan xe máy và người đi bộ trong \texttt{chaosTraffic.ts}}{fig:chaos-flow}
+
+\begin{algorithm}[H]
+\caption{Tính vị trí trực quan tìm khe trống 2D -- \texttt{computeChaoticPoses()}}
+\label{alg:chaos-poses}
+\small
+\begin{algorithmic}[1]
+\Require Danh sách thực thể đã nội suy $\mathcal{E}$, gốc \texttt{origin}, thời gian $t$, mặt nạ \texttt{roadMask}
+\Ensure Bản đồ tư thế trực quan $\{(x, z, \text{yaw})\}$ cho từng thực thể
+\ForAll{$e \in \mathcal{E}$}
+    \State Quy đổi $(x_0, z_0) \leftarrow \texttt{bodyPosition}(e, \texttt{origin})$
+    \If{$e.\text{pose} = \texttt{"sit"}$}
+        \State Giữ cố định tại ghế đá và chuyển sang thực thể kế tiếp
+    \EndIf
+    \State $\tau \leftarrow \texttt{getRiderTraits}(e.\text{id})$ \Comment{Băm FNV-1a xác định 4 dải và biên độ lạng}
+    \If{$e.\text{type} = \texttt{"motorcycle"}$ \textbf{and} $e.\text{speed} > 0{,}25$}
+        \State Quét 7 ứng viên $d \in \texttt{MOTO\_GAP\_CANDIDATES}$ đánh giá khoảng trống phía trước
+        \State Chọn độ lệch tối ưu $d^*$ rồi dịch chuyển mượt về $d^*$ theo $\Delta t$
+        \State $d_{\text{safe}} \leftarrow \texttt{roadMask.clampLateral}(x_0, z_0, \vec{r}, d^*, \text{halfWidth})$ \Comment{Tìm kiếm nhị phân 5 bước}
+    \ElsIf{$e.\text{type} = \texttt{"pedestrian"}$}
+        \State Quét 5 ứng viên \texttt{PED\_GAP\_CANDIDATES} và kẹp bằng \texttt{clampPedestrianLateral()}
+    \EndIf
+\EndFor
+\State Thực hiện vòng lặp đẩy tách 2D giữa các cặp thân xe chồng lấn và kẹp lại trên \texttt{roadMask}
+\State \Return Bản đồ tư thế kết quả cho \texttt{AgentRenderer.update()}
+\end{algorithmic}
+\end{algorithm}
+
+\screenshotfigure{fig-6-7-chaos-compare.png}{Minh họa dòng xe máy dàn 3--4 hàng ngang tự nhiên nhờ lớp \texttt{chaosTraffic.ts}}{Ảnh chụp so sánh hoặc cận cảnh dòng xe máy dàn 3--4 hàng len cạnh ô tô trên mặt đường mà không lấn vỉa hè}{fig:chaos-compare}
+
+\subsection{Hiển thị tác nhân bằng \texttt{InstancedMesh}, Camera và giao diện}
+Trong \texttt{agentModels.ts} (532 dòng), mọi đối tượng động đều dựng liền khối bằng \texttt{LatheGeometry}, \texttt{RoundedBoxGeometry} và \texttt{CatmullRomCurve3} + \texttt{TubeGeometry} tô màu đỉnh (\texttt{vertexColors: true}): người đi bộ chuẩn hóa chiều cao \textbf{1,644 m} (khớp 1:1 nhân vật Street Mode), người ngồi ghế đá đặt hông chính xác tại \texttt{SIT\_HIP\_WORLD\_Y}, xe máy kèm người lái tổng cao \textbf{1,54 m} và ô tô sedan dài 4,6 m. Mỗi khung hình 60 FPS, \texttt{AgentRenderer.update()} cập nhật góc vung tay/chân (\texttt{STRIDE\_LENGTH = 1,4 m}), góc quay bánh xe và nhuộm màu \texttt{InstancedBufferAttribute} (xanh ngọc \texttt{0x2b9e86} cho người ngồi ghế đá, đỏ \texttt{0xdc2626} khi \texttt{entity.incident = true}).
+
+Camera toàn cảnh trong \texttt{camera.ts} (\texttt{MapCameraController}) hỗ trợ kéo bản đồ 1:1 theo mặt phẳng đất (\texttt{computeGroundPanPose}), xoay quanh đúng điểm bấm trên mặt đất hoặc công trình (\texttt{orbitPoseAroundPivot}) và thu phóng về vị trí con trỏ (\texttt{zoomPoseTowardPoint}). Giao diện Sidebar (\texttt{main.ts}) thu gọn được để mở rộng không gian 3D, tích hợp đầy đủ cụm điều khiển phiên, chọn 4 kịch bản, thanh tiến độ chuyển tiếp mượt 24 s, bảng điều khiển đèn TĐN 3 chế độ hiển thị hàng chờ từng nhánh theo thời gian thực và thẻ thông tin tòa nhà đang chọn.
+\clearpage

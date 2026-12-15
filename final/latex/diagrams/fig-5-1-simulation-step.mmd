@@ -1,0 +1,18 @@
+flowchart TD
+    Start([Bắt đầu Simulation.step<br/>dt = 0,2 giây]) --> S1[1. Cập nhật chuyển tiếp kịch bản 24 giây<br/>_step_transition và _transition_blend]
+    S1 --> S2[2. Tính hệ số điều tiết phát sinh<br/>compute_spawn_throttle trên 6 ngưỡng]
+    S2 --> S3[3. Tích lũy credits nhu cầu<br/>advance_demand không trôi phần lẻ]
+    S3 --> Gate{Người đi bộ băng đường<br/>vượt 8 người hoặc<br/>Đường đôi đang đông?}
+    Gate -->|Có| Reroute[Chuyển sang tuyến vỉa hè<br/>campus_walk và tăng throttled_crossings]
+    Gate -->|Không| Spawn[Gọi TraCI vehicle.add và person.add<br/>xoay vòng 4 vType xe máy + 6 vType đi bộ]
+    Reroute --> Spawn
+    Spawn --> S4[4. Tiến 1 bước SUMO: c.simulationStep<br/>Đăng ký TraCI Subscription cho tác nhân mới]
+    S4 --> S5[5. Đọc hàng loạt qua Subscription<br/>Position, Angle, Speed, Type, RoadID<br/>Tính pending, halting, meanSpeed]
+    S5 --> Col{Xe máy tốc độ từ 1,5 m/s<br/>áp sát người nội khu trong 1,5 m<br/>ngoài vùng miễn phanh 25 m?}
+    Col -->|Có| Brake[6. _resolve_campus_collisions:<br/>vehicle.slowDown + hãm tạm người đi bộ<br/>bật cờ incident 1,2 giây]
+    Col -->|Không| Release[Khôi phục tốc độ người đi bộ<br/>đã hết thời gian tạm dừng]
+    Brake --> S7
+    Release --> S7
+    S7[7. Điều khiển đèn ngã tư TĐN GS_283127795<br/>_step_tls_control theo fixed / adaptive / manual] --> S8[8. Sắp xếp thực thể quanh tâm TĐN<br/>và ghép 78 điểm ngồi select_dwell_entities]
+    S8 --> S9[9. Xuất sim.snapshot JSON<br/>và ghi thống kê phiên vào runs/]
+    S9 --> End([Kết thúc bước 0,2 giây])

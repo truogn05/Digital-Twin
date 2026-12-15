@@ -1,0 +1,186 @@
+\chaptercustom{5}{ĐỘNG CƠ MÔ PHỎNG VÀ ĐIỀU KHIỂN (BACKEND)}
+
+\subsection{Khởi chạy và ba chế độ vận hành}
+Tệp \texttt{run.py} (396 dòng) đóng vai trò điểm khởi chạy thống nhất cho cùng một lõi lớp \texttt{Simulation} trong \texttt{simulation.py} (1.688 dòng), hỗ trợ ba chế độ CLI:
+\begin{enumerate}
+    \item \textbf{Chế độ Web 3D (\texttt{python run.py --web})}: Kiểm tra tự động \texttt{sumo/pilot.sumocfg} và độ mới của \texttt{web/src/} so với \texttt{web/dist/} để gọi \texttt{npm --prefix web run build} khi cần, đồng bộ mới \texttt{map.json}, sau đó mở HTTP server (\texttt{:5173}) và WebSocket server (\texttt{:8765}). Nhịp bước theo tốc độ chọn trong \texttt{SPEED\_PACING} là \texttt{x1} (1 bước / 0,20 s thực), \texttt{x2} (1 bước / 0,10 s thực) và \texttt{x4} (2 bước / 0,10 s thực).
+    \item \textbf{Chế độ Desktop GUI (\texttt{python run.py})}: Mở cửa sổ điều khiển Tkinter gắn trực tiếp với tiến trình \texttt{sumo-gui} để quan sát 2D và gỡ lỗi mạng lưới.
+    \item \textbf{Chế độ Benchmark không giao diện (\texttt{python run.py --headless --duration 600})}: Chạy thuần tốc độ tối đa không mở đồ họa và ghi toàn bộ nhật ký phiên vào thư mục riêng \texttt{runs/<timestamp>\_<runId>/}, bao gồm \texttt{summary.json}, \texttt{statistics.csv}, \texttt{tripinfo.xml}, \texttt{demand.jsonl}, \texttt{departures.jsonl} và \texttt{sumo.log}.
+\end{enumerate}
+
+\subsection{Vòng lặp mô phỏng gồm 9 công đoạn}
+Tại mỗi bước thời gian cố định \texttt{STEP = 0,2 s}, phương thức \texttt{Simulation.step()} thực thi tuần tự 9 công đoạn như minh họa trên Hình~\ref{fig:sim-step}. Ba thiết kế nền tảng bảo đảm tính chính xác và hiệu năng của vòng lặp:
+\begin{itemize}
+    \item \textbf{Tích lũy phần lẻ nhu cầu (\texttt{advance\_demand})}: Thay vì làm tròn số xe sinh mỗi bước (gây sai số trôi khi lưu lượng thấp hoặc bước thời gian nhỏ), hệ thống tích lũy biến \texttt{credits[kind]} theo công thức $\text{credits}_k \leftarrow \text{credits}_k + \frac{D_k \cdot s_k \cdot \Delta t}{3600}$, chỉ phát sinh $\lfloor \text{credits}_k \rfloor$ tác nhân và giữ nguyên phần thập phân cho bước kế tiếp.
+    \item \textbf{Đọc dữ liệu hàng loạt qua TraCI Subscription}: Ngay khi xe hoặc người mới xuất phát, \texttt{Simulation.step()} đăng ký theo dõi vị trí, góc hướng, tốc độ, loại tác nhân, mã cạnh và kích thước. Ở các bước sau, toàn bộ thuộc tính được đọc trong một lần duy nhất ngay sau \texttt{c.simulationStep()}.
+    \item \textbf{Tính tái lập theo hạt giống (\texttt{seed})}: Mỗi loại tác nhân sở hữu bộ sinh số ngẫu nhiên độc lập \texttt{rngs[kind]} khởi tạo xác định từ \texttt{seed}, bảo đảm lặp lại hoàn toàn cùng một kịch bản thử nghiệm.
+\end{itemize}
+
+\diagramfigure[0.44]{fig-5-1-simulation-step.png}{Lưu đồ 9 công đoạn thực thi trong mỗi bước mô phỏng \texttt{Simulation.step()} ($\Delta t = 0,2$ s)}{fig:sim-step}
+
+\subsection{Bốn kịch bản thời điểm và phân bổ trọng số lộ trình}
+Hệ thống cung cấp 4 kịch bản đại diện cho nhịp sinh hoạt trong ngày quanh ĐHBK Hà Nội và khu KTX (Bảng~\ref{tab:scenarios}). Các hàm \texttt{\_moto\_route\_weight()}, \texttt{\_ped\_route\_weight()} và \texttt{scenario\_route\_weight()} gán trọng số bốc thăm động cho từng tuyến trong 625 tuyến:
+\begin{itemize}
+    \item \textbf{Sáng (\texttt{morning})}: Dồn trọng số cực mạnh (tới \textbf{95}) cho xe máy đi từ phố Trần Đại Nghĩa và Cổng Parabol hướng vào 3 bãi gửi xe \texttt{D3\_5}, \texttt{D7\_9}, \texttt{C7} (bao gồm tỷ lệ nhỏ $\approx 20\%$ tuyến rẽ ngược đoạn ngắn thực tế vào bãi \texttt{D3\_5}); người đi bộ ưu tiên tuyến tới cửa Thư viện Tạ Quang Bửu (trọng số \textbf{85}) và các cụm giảng đường (65--75).
+    \item \textbf{Trưa (\texttt{noon})}: Cân bằng tỷ trọng giữa chiều vào và chiều ra quanh 3 bãi xe và giảng đường; tỷ lệ sinh viên ngồi nghỉ tại ghế đá đạt cực đại (\texttt{dwellRatio = 1,00}).
+    \item \textbf{Chiều (\texttt{afternoon})}: Đảo chiều hoàn toàn so với buổi sáng, đẩy trọng số xe máy rời 3 bãi đỗ thoát ra Cổng Trần Đại Nghĩa lên tới \textbf{105} và người đi bộ tỏa từ Thư viện, nhà D, C7 về bãi xe, KTX và cổng ra.
+\end{itemize}
+
+\begin{table}[H]
+    \centering
+    \caption{Cấu hình chuẩn 4 kịch bản thời điểm trong \texttt{simulation.py} (\texttt{SCENARIOS})}
+    \label{tab:scenarios}
+    \small
+    \begin{tabularx}{\textwidth}{L{2.8cm} R{2.0cm} R{1.8cm} R{2.2cm} R{2.0cm} Y}
+        \toprule
+        \textbf{Kịch bản} & \textbf{Xe máy/h} & \textbf{Ô tô/h} & \textbf{Đi bộ/h} & \textbf{\texttt{dwellRatio}} & \textbf{Đặc trưng dòng lưu thông} \\
+        \midrule
+        \texttt{normal} (Bình thường) & 2.400 & 270 & 2.250 & 0,35 & Dòng nhẹ qua TĐN, sinh viên đi bộ rải rác. \\
+        \texttt{morning} (Sáng) & 5.400 & 495 & 4.500 & 0,55 & Chiều vào áp đảo về bãi xe \texttt{D3\_5}, \texttt{D7\_9}, \texttt{C7} và giảng đường. \\
+        \texttt{noon} (Trưa) & 6.300 & 630 & 4.950 & 1,00 & Đan xen bão hòa hai chiều vào--ra; kín 100\% ghế đá. \\
+        \texttt{afternoon} (Chiều) & 5.400 & 495 & 4.500 & 0,40 & Chiều ra áp đảo từ bãi xe và giảng đường qua Cổng TĐN. \\
+        \bottomrule
+    \end{tabularx}
+\end{table}
+
+\subsection{Cơ chế chuyển tiếp mượt 24 giây giữa các kịch bản}
+Nếu đổi đột ngột từ kịch bản Sáng sang Chiều khi đang chạy, hai dòng xe mật độ lớn ngược chiều nhau sẽ xung đột ngay tại Cổng Trần Đại Nghĩa. Khi nhận lệnh \texttt{set\_scenario(..., smooth=True)}, hệ thống giữ nguyên \texttt{runId} và đồng hồ mô phỏng, đồng thời chuyển tiếp mượt trong \texttt{TRANSITION\_DURATION = 24,0 s} qua hàm \texttt{\_transition\_blend(p)} với $p \in [0, 1]$ sử dụng đa thức mượt Hermite $s(t) = t^2(3 - 2t)$:
+\begin{equation}
+(w_{\text{from}}, w_{\text{neutral}}, w_{\text{to}}) =
+\begin{cases}
+\bigl(1 - 0{,}85\,s(p/0{,}35),\; 0{,}85\,s(p/0{,}35),\; 0\bigr), & 0 \le p < 0{,}35 \\
+\bigl(0{,}15\,(1 - \tfrac{p-0{,}35}{0{,}30}),\; 0{,}85,\; 0{,}15\,\tfrac{p-0{,}35}{0{,}30}\bigr), & 0{,}35 \le p < 0{,}65 \\
+\bigl(0,\; 0{,}85\,(1 - s(\tfrac{p-0{,}65}{0{,}35})),\; 0{,}15 + 0{,}85\,s(\tfrac{p-0{,}65}{0{,}35})\bigr), & 0{,}65 \le p \le 1
+\end{cases}
+\label{eq:hermite-blend}
+\end{equation}
+Ba chặng chuyển tiếp (rút về nền trung tính \texttt{normal} 85\% $\rightarrow$ xả giao lộ tại vùng đệm 35--65\% $\rightarrow$ dâng lên kịch bản đích) kết hợp tăng nhẹ hệ số tốc độ cho các xe cũ đi ngược chiều giúp nút giao giải tỏa trơn tru (Hình~\ref{fig:hermite-curve}).
+
+\begin{figure}[H]
+    \centering
+    \begin{tikzpicture}
+        \begin{axis}[
+            width=0.88\textwidth,
+            height=5.6cm,
+            xlabel={Tiến độ chuyển tiếp $p$ (trên tổng thời lượng 24,0 giây)},
+            ylabel={Trọng số phối trộn},
+            xmin=0, xmax=1,
+            ymin=-0.03, ymax=1.08,
+            xtick={0, 0.35, 0.65, 1.0},
+            xticklabels={0\% (0 s), 35\% (8,4 s), 65\% (15,6 s), 100\% (24 s)},
+            ytick={0, 0.15, 0.5, 0.85, 1.0},
+            grid=major,
+            grid style={dashed, gray!30},
+            legend pos=north east,
+            legend style={font=\footnotesize, fill=white, draw=gray!60},
+            tick label style={font=\footnotesize},
+            label style={font=\small}
+        ]
+            % Vùng nền 3 chặng
+            \fill[blue!5] (axis cs:0,0) rectangle (axis cs:0.35,1.05);
+            \fill[orange!8] (axis cs:0.35,0) rectangle (axis cs:0.65,1.05);
+            \fill[green!6] (axis cs:0.65,0) rectangle (axis cs:1.0,1.05);
+
+            % w_from
+            \addplot[hustblue, very thick, domain=0:0.35, samples=40]
+                {1 - 0.85*((x/0.35)^2*(3 - 2*(x/0.35)))};
+            \addlegendentry{$w_{\text{from}}$ (kịch bản nguồn)}
+            \addplot[hustblue, very thick, domain=0.35:0.65, samples=10, forget plot]
+                {0.15*(1 - (x-0.35)/0.30)};
+            \addplot[hustblue, very thick, domain=0.65:1.0, samples=5, forget plot] {0};
+
+            % w_neutral
+            \addplot[orange!85!black, very thick, dashed, domain=0:0.35, samples=40]
+                {0.85*((x/0.35)^2*(3 - 2*(x/0.35)))};
+            \addlegendentry{$w_{\text{neutral}}$ (nền trung tính \texttt{normal})}
+            \addplot[orange!85!black, very thick, dashed, domain=0.35:0.65, samples=5, forget plot] {0.85};
+            \addplot[orange!85!black, very thick, dashed, domain=0.65:1.0, samples=40, forget plot]
+                {0.85*(1 - (((x-0.65)/0.35)^2*(3 - 2*((x-0.65)/0.35))))};
+
+            % w_to
+            \addplot[hustred, very thick, dashdotted, domain=0:0.35, samples=5] {0};
+            \addlegendentry{$w_{\text{to}}$ (kịch bản đích)}
+            \addplot[hustred, very thick, dashdotted, domain=0.35:0.65, samples=10, forget plot]
+                {0.15*((x-0.35)/0.30)};
+            \addplot[hustred, very thick, dashdotted, domain=0.65:1.0, samples=40, forget plot]
+                {0.15 + 0.85*(((x-0.65)/0.35)^2*(3 - 2*((x-0.65)/0.35)))};
+
+            \node[font=\scriptsize, text=hustblue] at (axis cs:0.175, 0.97) {Chặng 1: Rút luồng cũ};
+            \node[font=\scriptsize, text=orange!80!black] at (axis cs:0.50, 0.97) {Chặng 2: Xả giao lộ};
+            \node[font=\scriptsize, text=hustred] at (axis cs:0.825, 0.97) {Chặng 3: Dâng luồng mới};
+        \end{axis}
+    \end{tikzpicture}
+    \caption{Đồ thị phối trộn ba trọng số chuyển tiếp mượt Hermite $(w_{\text{from}}, w_{\text{neutral}}, w_{\text{to}})$ trong 24 giây}
+    \label{fig:hermite-curve}
+\end{figure}
+
+\subsection{Điều tiết phát sinh thích ứng (\texttt{compute\_spawn\_throttle})}
+Để tránh tình trạng tràn hàng đợi phát sinh khi người dùng đặt lưu lượng rất lớn hoặc trong cao điểm kéo dài, hàm \texttt{compute\_spawn\_throttle()} áp dụng hàm suy giảm tuyến tính \texttt{\_crowd\_scale(count, soft, hard)} $\in [0, 1]$ trên 6 cặp ngưỡng mềm--cứng:
+\begin{itemize}
+    \item Quanh tâm ngã tư TĐN \texttt{(459,23; 606,87)}: số xe trong bán kính 70 m (\texttt{45..75}), số người đi bộ trong bán kính 50 m (\texttt{50..90}).
+    \item Toàn mạng: xe chờ chèn \texttt{pending} (\texttt{18..45}), tổng xe hoạt động (\texttt{160..230}), tổng người đi bộ hoạt động (\texttt{190..280}) và tổng tác nhân di chuyển (\texttt{330..440}).
+\end{itemize}
+Hệ số cuối cùng cho xe cơ giới và người đi bộ lấy giá trị nhỏ nhất (\texttt{min}) trong các ràng buộc tương ứng, giữ mật độ mạng luôn nằm trong vùng vận hành ổn định.
+
+\subsection{Xử lý xung đột nội khu, cổng băng đường và người ngồi ghế đá}
+\begin{itemize}
+    \item \textbf{Phát hiện và giảm tốc xung đột nội khu (\texttt{\_resolve\_campus\_collisions})}: Trong phạm vi \texttt{CAMPUS\_INTERNAL\_WAYS}, nếu một xe máy có tốc độ $\ge 1,5\text{ m/s}$ tiến vào bán kính \texttt{CAMPUS\_COLLISION\_RADIUS = 1,5 m} quanh người đi bộ (hết thời gian hồi \texttt{cooldown = 5,0 s}), hệ thống lập tức gửi lệnh TraCI \texttt{vehicle.slowDown(vid, 0.8, 1.0)}, hãm tạm người đi bộ về \texttt{0,05 m/s}, tăng bộ đếm \texttt{campusCollisions} và bật cờ \texttt{incident = true} trong \texttt{1,2 s}. Đặc biệt, vùng bán kính \texttt{TDN\_GATE\_NO\_BRAKE\_RADIUS = 25,0 m} và danh sách cạnh sát Cổng TĐN (\texttt{TDN\_GATE\_NO\_BRAKE\_EDGES}) được miễn phanh để tránh gây tắc cổ chai ngay miệng giao lộ.
+    \item \textbf{Cổng kiểm soát băng đường giữa đoạn (\textit{Crossing Gatekeeper})}: Giới hạn tối đa \texttt{MAX\_ACTIVE\_MIDBLOCK\_CROSSERS = 8} người băng qua Đường đôi cùng lúc. Khi cảm biến cạnh ghi nhận Đường đôi đang đông ($\ge 6$ xe với tốc độ trung bình $< 3,0\text{ m/s}$), người đi bộ phát sinh mới sẽ tự động chuyển hướng sang tuyến đi bộ dọc vỉa hè (\texttt{campus\_walk}).
+    \item \textbf{Người ngồi tĩnh trên ghế đá (\texttt{select\_dwell\_entities})}: Chọn xác định theo \texttt{seed + 97} và \texttt{dwellRatio} từ 78 điểm ngồi đã xuất trong \texttt{pilot.manifest.json}, ghép trực tiếp vào gói \texttt{entities} với nhãn \texttt{pose = "sit"} mà không tốn tài nguyên tính toán của SUMO và không làm sai lệch bộ đếm \texttt{issued}.
+\end{itemize}
+
+\subsection{Hệ thống điều khiển đèn giao thông ngã tư TĐN (\texttt{GS\_283127795})}
+Cụm đèn ngã tư Cổng Trần Đại Nghĩa gồm \textbf{8 pha}: 4 pha xanh chính (\texttt{0: tdn}, \texttt{2: campus}, \texttt{4: ktx}, \texttt{6: ped}) xen kẽ 4 pha chuyển tiếp an toàn (\texttt{1, 3, 5} vàng 3,0 giây; \texttt{7} xả đi bộ 5,0 giây), hoạt động theo 3 chế độ (Hình~\ref{fig:tls-state}):
+\begin{enumerate}
+    \item \textbf{Chế độ cố định (\texttt{fixed})}: Chu kỳ mặc định \texttt{24 / 18 / 10 / 10 s} (tổng thời gian xanh 62 s + 14 s chuyển tiếp = 76 s). Người dùng có thể tùy chỉnh từng pha trong biên \texttt{6..60 s} (\texttt{ped}: \texttt{6..30 s}) và nạp nóng qua \texttt{setProgramLogic} mà không cần đặt lại mô phỏng.
+    \item \textbf{Chế độ thích ứng (\texttt{adaptive} -- Max-Pressure + Anti-Starvation + Gap-Out)}: Hàm \texttt{compute\_tdn\_approach\_queues()} đếm số xe chạy chậm ($< 2,2\text{ m/s}$) trong bán kính 115 m theo từng hướng tiếp cận và số người đi bộ đứng chờ ($< 0,25\text{ m/s}$) trong bán kính 38 m. Áp suất của từng nhóm pha tính theo thời gian chờ $w_g$ và độ dài hàng chờ $q_g$:
+    \begin{equation}
+        P_g = q_g \left(1 + \frac{w_g}{30}\right) + 0{,}14\, w_g \cdot \mathbb{I}(q_g > 0), \qquad g \in \{\texttt{tdn}, \texttt{campus}, \texttt{ktx}\}
+        \label{eq:tls-pressure-veh}
+    \end{equation}
+    \begin{equation}
+        P_{\texttt{ped}} =
+        \begin{cases}
+            0, & q_{\texttt{ped}} < 8 \text{ và } w_{\texttt{ped}} < 35\,\text{s} \\
+            0{,}28\,q_{\texttt{ped}} \left(1 + \dfrac{w_{\texttt{ped}}}{40}\right) + 0{,}08\, w_{\texttt{ped}} \cdot \mathbb{I}(q_{\texttt{ped}} > 0), & \text{ngược lại}
+        \end{cases}
+        \label{eq:tls-pressure-ped}
+    \end{equation}
+    Giới hạn \texttt{min\_green} là \texttt{8 / 8 / 6 / 7 s} và \texttt{max\_green} là \texttt{36 / 32 / 20 / 12 s}. Chi tiết quyết định chuyển pha được mô tả tại Thuật toán~\ref{alg:adaptive-tls}.
+    \item \textbf{Chế độ thủ công (\texttt{manual})}: Kéo dài pha hiện hành lên 999 giây để giữ xanh theo hướng người điều khiển chọn; mọi lệnh chuyển pha đích hoặc \texttt{next} đều bắt buộc đi qua pha vàng an toàn (\texttt{\_start\_tls\_transition}).
+\end{enumerate}
+
+\begin{algorithm}[H]
+\caption{Lựa chọn nhóm pha xanh tiếp theo -- \texttt{select\_adaptive\_next\_group()}}
+\label{alg:adaptive-tls}
+\small
+\begin{algorithmic}[1]
+\Require Nhóm đang xanh $g_{\text{act}}$, thời gian đã xanh $e$, hàng chờ $q[g]$, thời gian chờ $w[g]$
+\Ensure Nhóm pha tiếp theo $g^*$ hoặc $\emptyset$ (tiếp tục giữ pha hiện tại)
+\If{$e < \text{min\_green}[g_{\text{act}}]$}
+    \State \Return $\emptyset$ \Comment{Chưa đạt thời gian xanh tối thiểu}
+\EndIf
+\ForAll{$g \in \{\texttt{tdn}, \texttt{campus}, \texttt{ktx}, \texttt{ped}\}$}
+    \State Tính áp suất $P[g]$ theo PT~\ref{eq:tls-pressure-veh} và PT~\ref{eq:tls-pressure-ped}
+\EndFor
+\State $g^* \leftarrow \arg\max_{g \ne g_{\text{act}}} \bigl(P[g],\; w[g],\; -\text{index}(g)\bigr)$
+\If{$q[g_{\text{act}}] = 0$ \textbf{and} $P[g^*] > 0$}
+    \State \Return $g^*$ \Comment{1. Early gap-out: nhánh hiện tại đã trống xe}
+\EndIf
+\If{$e \ge \text{max\_green}[g_{\text{act}}]$ \textbf{and} $(P[g^*] > 0 \text{ \textbf{or} } w[g^*] \ge 35)$}
+    \State \Return $g^*$ \Comment{2. Chạm ngưỡng xanh tối đa}
+\EndIf
+\If{$e \ge \text{min\_green}[g_{\text{act}}] + 4{,}0$}
+    \If{$w[g^*] \ge 48{,}0$ \textbf{and} $P[g^*] > 0$}
+        \State \Return $g^*$ \Comment{3a. Anti-starvation: chống bỏ đói pha}
+    \EndIf
+    \If{$q[g_{\text{act}}] \le 2$ \textbf{and} $P[g^*] \ge \max(6{,}0,\; 2{,}5 \cdot P[g_{\text{act}}])$}
+        \State \Return $g^*$ \Comment{3b. Mất cân bằng áp suất hàng chờ mạnh}
+    \EndIf
+\EndIf
+\State \Return $\emptyset$
+\end{algorithmic}
+\end{algorithm}
+
+\diagramfigure[0.95]{fig-5-3-tls-8phase-state.png}{Sơ đồ 8 pha và máy trạng thái chuyển pha an toàn tại nút đèn \texttt{GS\_283127795}}{fig:tls-state}
+\clearpage

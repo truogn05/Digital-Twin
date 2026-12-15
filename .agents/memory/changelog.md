@@ -15,6 +15,24 @@
 
 ---
 
+## [2026-12-15 10:15] Cài đặt global `/diagram-skills`, vẽ 13 sơ đồ kỹ thuật & hoàn thiện báo cáo LaTeX HUST (`final/latex/main.pdf`)
+- **Yêu cầu / Nguyên nhân**: Cài đặt gói `E:\Download\diagram-skills-package` cho Antigravity dưới tên `/diagram-skills`, sử dụng bộ skill vẽ đầy đủ sơ đồ kiến trúc/luồng/trạng thái/tuần tự/use case/swimlane, và viết báo cáo LaTeX hoàn chỉnh theo mẫu HUST (`ledangquangdangquang/GraduationThesisTemplate`) bám sát `final/latex/outline-bao-cao-cuoi-ky-digital-twin.md` và hồ sơ `final/docs/`.
+- **Files & Vùng đã sửa**:
+  - Global skill `C:\Users\nguye\.agents\skills\diagram-skills\` (`SKILL.md`, 11 sub-skill đã port sạch `0` tham chiếu `.claude/`, `scripts/mermaid-verify.mjs` vá Windows, `scripts/render-d2.ps1`, `scripts/render-plantuml.ps1`, `rules/`, `templates/`, `references/`, `agents/`). Cài đặt engine `d2` (`v0.11.0`) và `@mermaid-js/mermaid-cli` (`mmdc`).
+  - `final/latex/`: nạp khung HUST (`thesis-config.cls`, `main.tex`, `build.ps1`, `MoDau/*`, `NoiDung/Chuong1..9.tex`, `KetThuc/TaiLieuThamKhao.bib`, `KetThuc/TaiLieuThamKhao.tex`, `KetThuc/PhuLuc.tex`), copy `data/*.csv`, lưu 13 mã nguồn sơ đồ (`diagrams/*.d2,*.mmd,*.puml`) và 13 ảnh PNG độ phân giải cao (`Images/diagrams/*.png`). Không chỉnh sửa mã nguồn Python/TypeScript/SUMO của dự án chính.
+- **Thay đổi chính**: Hoàn thiện báo cáo Project III đầy đủ 9 chương + mở đầu (thông tin SV Nguyễn Hữu Trường `20235447`, Lớp Kĩ thuật Máy tính 01, GVHD TS. Nguyễn Kim Khánh) + tài liệu tham khảo IEEEtran + Phụ lục A–H, tích hợp 13 sơ đồ `/diagram-skills` + 3 biểu đồ/mặt cắt vector TikZ/`pgfplots` + 3 thuật toán giả mã + 9 khung giữ chỗ screenshot tự nhận ảnh trong `Images/screenshots/`. Thống nhất số liệu Frontend đo thực tế: `19` tệp TS nguồn (`16.485` dòng) + `12` tệp test (`3.058` dòng).
+- **Kiểm chứng**:
+  - `diagram-skills`: `13/13` sơ đồ compile & render PNG PASS (6 D2 + 5 Mermaid 3x + 2 PlantUML) và đã kiểm tra trực quan bố cục A4.
+  - `.\final\latex\build.ps1` (4 lượt `pdflatex` + `bibtex` + `pdflatex` × 2, `BypassSandbox: true`) → **PASS** (`final/latex/main.pdf`, **74 trang**, `12,95 MB`, `0` lỗi, `0` undefined reference/citation).
+- **Ảnh hưởng / Lưu ý cho phiên sau**: Reload Antigravity IDE để kích hoạt lệnh `/diagram-skills` trong mọi workspace. Để thay ảnh 3D thật cho 9 khung giữ chỗ, chỉ cần đặt đúng 9 tệp PNG vào `final/latex/Images/screenshots/` (danh sách ở Phụ lục H) rồi chạy lại `.\final\latex\build.ps1`.
+
+## [2026-12-12 11:42] Khởi tạo thư mục hoàn thiện `final/` (`docs/`, `defense-guide/`, `latex/`) & kiểm toán toàn dự án
+- **Yêu cầu / Nguyên nhân**: Tạo thư mục riêng `final/` gồm `docs/` (hồ sơ A–Z cho agent khác lập dàn ý báo cáo), `defense-guide/` (cây kiến trúc, bản đồ hàm/biến, giải thích đồ họa 3D, kịch bản sửa code trực tiếp & ngân hàng 36 câu Q&A bảo vệ), và `latex/` (chờ báo cáo chính thức); đồng thời kiểm toán toàn bộ dự án để báo cáo các điểm cần bổ sung/sửa mà chưa thay đổi mã nguồn.
+- **Files & Vùng đã sửa**: Tạo mới `final/README.md`, `final/latex/README.md`, `final/docs/00..07*.md` (8 tệp), `final/defense-guide/00..05*.md` (6 tệp). Không sửa mã nguồn/cấu hình hiện hành.
+- **Thay đổi chính**: Tổng hợp đầy đủ kiến trúc 3 tầng, số liệu chuẩn hóa từ `pilot.manifest.json`/`simulation.py`/`map.json`, phát hiện lệch lưu lượng `SCENARIOS` giữa `simulation.py` vs `web/src/scenarios.ts` vs `README.md`, xác định nguyên nhân gốc 7 unit test fail (3 Python + 4 TS), phát hiện `.gitignore` dòng `docs/` ảnh hưởng tới `final/docs/` và dòng trùng lặp tại `GIAI_THICH_HE_THONG.md:178`.
+- **Kiểm chứng**: Chạy kiểm toán read-only `python -m unittest discover -s tests -v` (`41 PASS / 3 FAIL / 6 SKIP`), `python -m unittest discover -s net-build -p "test_*.py" -v` (`6 PASS / 1 ERR sandbox socket`), `npm --prefix web test` (`60 PASS / 4 FAIL`); xác nhận toàn bộ 16 tệp trong `final/` tồn tại và không làm thay đổi mã nguồn dự án.
+- **Ảnh hưởng / Lưu ý cho phiên sau**: Chưa áp dụng bản vá cho các lỗi phát hiện (đợi người dùng xác nhận trong phiên sửa tiếp theo). Lưu ý `.gitignore` đang ghi `docs/` nên Git sẽ bỏ qua `final/docs/` cho tới khi đổi thành `/docs/`.
+
 ## [2026-12-10 13:34] Thêm cầu nối mở D7–D9 nhiều tầng, sảnh đón D7 & cầu thang 5 tầng D7 SW theo ảnh thực
 - **Yêu cầu / Nguyên nhân**: Trên bản đồ OSM, tòa D7 và D9 bị hở đoạn nối giữa hai đầu hồi. Thực tế có khoảng nối thông thoáng kiểu sảnh cầu qua các tầng (chỉ gồm sàn bê tông nhô mép mái, cột trụ đỡ để trống tầng 1 và lan can đỏ hai mặt ngoài), kèm sảnh cửa chính **`D7`** mái hiên chữ vàng và cầu thang lớn phía Tây–Nam D7 nhìn ra gạch hoa gió phía sau.
 - **Files & Vùng đã sửa**:

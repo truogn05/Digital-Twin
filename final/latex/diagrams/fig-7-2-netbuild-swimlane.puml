@@ -1,0 +1,55 @@
+@startuml
+skinparam shadowing false
+skinparam backgroundColor #FFFFFF
+skinparam activity {
+  BackgroundColor #EFF6FF
+  BorderColor #1D4ED8
+  DiamondBackgroundColor #FEF3C7
+  DiamondBorderColor #B45309
+}
+skinparam swimlane {
+  TitleBackgroundColor #F1F5F9
+  BorderColor #64748B
+}
+
+|Người dùng (SVG Editor - app.js)|
+start
+:Mở giao diện biên tập net-build/ trên trình duyệt;
+:Chọn loại tác nhân, lọc nhóm đường & bấm chọn các cạnh/waypoint;
+
+|Backend net-build (server.py + route_compiler.py)|
+:Trích ảnh chụp mạng network_snapshot.json;
+:Giải đường ngắn nhất qua các waypoint\n(hỗ trợ reverse chiều & snap mũi tên);
+:Lưu nháp vào net-build/custom_routes.xml\n(thao tác save - không chạm dự án chính);
+
+|Người dùng (SVG Editor - app.js)|
+:Gán siêu dữ liệu (flowDir, flowRole, parkingId)\nvà bấm Kiểm định (validate);
+
+|SUMO Headless & Manifest|
+:Chạy thử toàn bộ tuyến qua SUMO headless\nkiểm tra kết nối và đi tới đích;
+
+if (100% tuyến hợp lệ?) then (Không)
+  |Người dùng (SVG Editor - app.js)|
+  :Xem báo cáo cạnh lỗi / ngắt kết nối\nvà điều chỉnh lại waypoint;
+  stop
+else (Có)
+  |Người dùng (SVG Editor - app.js)|
+  :Xác nhận áp dụng vào dự án (apply);
+
+  |Backend net-build (server.py + route_compiler.py)|
+  :Tạo bản sao lưu tự động trước khi ghi đè;
+  :Biên dịch sang sumo/pilot.routes.json;
+
+  |SUMO Headless & Manifest|
+  :Tính lại mã băm routesSha256\nvà cập nhật sumo/pilot.manifest.json;
+
+  |Người dùng (SVG Editor - app.js)|
+  if (Cần hoàn tác về bản cũ?) then (Có)
+    |Backend net-build (server.py + route_compiler.py)|
+    :Chạy thao tác restore khôi phục tức thì;
+  else (Không)
+    :Hoàn tất cập nhật bộ lộ trình;
+  endif
+  stop
+endif
+@enduml

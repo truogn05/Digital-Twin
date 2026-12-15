@@ -1,0 +1,103 @@
+% Mẫu báo cáo LaTeX HUST (dựa trên ledangquangdangquang/GraduationThesisTemplate)
+\documentclass{thesis-config}
+
+%----- GÓI BỔ SUNG CHO BIỂU ĐỒ, BẢNG DÀI & KHUNG ẢNH -----
+\usepackage{xcolor}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{amssymb}
+\usetikzlibrary{positioning,arrows.meta,shapes.geometric,patterns}
+
+\definecolor{hustred}{RGB}{185,28,28}
+\definecolor{hustblue}{RGB}{29,78,216}
+\definecolor{mutedgray}{RGB}{100,116,139}
+\definecolor{placeholderbg}{RGB}{248,250,252}
+
+% Tự động nhúng ảnh thật nếu tồn tại trong Images/screenshots/<file>,
+% ngược lại hiển thị khung giữ chỗ chuẩn ghi rõ đường dẫn để thay nhanh.
+\newcommand{\screenshotfigure}[4]{%
+    \begin{figure}[H]
+        \centering
+        \IfFileExists{Images/screenshots/#1}{%
+            \includegraphics[width=0.94\textwidth,height=0.52\textheight,keepaspectratio]{Images/screenshots/#1}%
+        }{%
+            \fcolorbox{mutedgray}{placeholderbg}{%
+                \begin{minipage}{0.90\textwidth}
+                    \vspace{1.2cm}
+                    \centering
+                    {\sffamily\bfseries\color{hustblue} [KHUNG ẢNH CHỤP MÀN HÌNH 1920$\times$1080]}\\[0.5em]
+                    {\sffamily\small\textbf{Nội dung minh họa:} #3}\\[0.4em]
+                    {\ttfamily\footnotesize\color{mutedgray} Đặt tệp ảnh tại: final/latex/Images/screenshots/#1}
+                    \vspace{1.2cm}
+                \end{minipage}
+            }%
+        }
+        \caption{#2}
+        \label{#4}
+    \end{figure}
+}
+
+% Nhúng sơ đồ do /diagram-skills xuất ra (tự căn vừa trang A4)
+\newcommand{\diagramfigure}[4][0.96]{%
+    \begin{figure}[H]
+        \centering
+        \includegraphics[width=#1\textwidth,height=0.78\textheight,keepaspectratio]{Images/diagrams/#2}
+        \caption{#3}
+        \label{#4}
+    \end{figure}
+}
+
+% Kiểu cột tiện ích cho tabularx
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcolumntype{R}[1]{>{\raggedleft\arraybackslash}p{#1}}
+\newcolumntype{C}[1]{>{\centering\arraybackslash}p{#1}}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+
+%----- THÔNG TIN ĐỒ ÁN -----
+\title{Xây dựng Hệ thống Bản sao số (Digital Twin) Mô phỏng Giao thông Vi mô và Cảnh quan 3D Khu vực Bách--Kinh--Xây}
+\author{Nguyễn Hữu Trường}
+\specialization{Ngành Kỹ thuật Máy tính}
+\authoremail{truong.nh235447@sis.hust.edu.vn}
+\universitycity{HÀ NỘI}
+\university{ĐẠI HỌC BÁCH KHOA HÀ NỘI}
+\school{Công nghệ Thông tin và Truyền thông}
+\department{Project III}
+\advisor{TS. Nguyễn Kim Khánh}
+\degree{BÁO CÁO ĐỒ ÁN PROJECT III}
+\degreemonth{\the\month}
+\degreeyear{\the\year}
+\major{Kĩ thuật Máy tính 01}
+\members{Nguyễn Hữu Trường -- MSSV: 20235447}
+\classcode{Kĩ thuật Máy tính 01}
+
+%----- TÀI LIỆU CHÍNH -----
+\begin{document}
+    % PHẦN MỞ ĐẦU
+    \hypersetup{pageanchor=false}
+    \input{MoDau/Bia}
+    \input{MoDau/CamOnvaTomTat}
+    \input{MoDau/MucLuc}
+    \thesispagenumbering{roman}
+    \hypersetup{pageanchor=true}
+    \input{MoDau/DanhMucKyHieuVaChuVietTat}
+    \input{MoDau/DanhMucHinhVe}
+    \input{MoDau/DanhMucBangBieu}
+    \thesispagenumbering{arabic}
+
+    % PHẦN NỘI DUNG (9 CHƯƠNG)
+    \input{./NoiDung/Chuong1}
+    \input{./NoiDung/Chuong2}
+    \input{./NoiDung/Chuong3}
+    \input{./NoiDung/Chuong4}
+    \input{./NoiDung/Chuong5}
+    \input{./NoiDung/Chuong6}
+    \input{./NoiDung/Chuong7}
+    \input{./NoiDung/Chuong8}
+    \input{./NoiDung/Chuong9}
+
+    % PHẦN KẾT THÚC
+    \input{KetThuc/TaiLieuThamKhao}
+    \input{KetThuc/PhuLuc}
+\end{document}

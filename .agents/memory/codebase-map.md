@@ -57,6 +57,7 @@
   - `skills/` — `graphify`, `change-router`, `context-sync`, cùng bộ `speckit-*`.
 - **`graphify-out/`**: Đồ thị tri thức mã nguồn sinh tự động bởi Graphify (`graph.json`, `GRAPH_REPORT.md`, `graph.html`).
 - **`baocao/`**: Lưu trữ các phiên bản báo cáo kỹ thuật LaTeX theo mốc thời gian (`YYYY-MM-DD_ten-bao-cao/`), chỉ mục tại `baocao/README.md`.
+- **`final/`**: Khu vực hoàn thiện đồ án gồm `final/docs/` (hồ sơ kỹ thuật A–Z & kiểm toán cho agent lập dàn ý báo cáo), `final/defense-guide/` (cây kiến trúc, bản đồ hàm/biến, giải thích đồ họa 3D, live-coding & Q&A bảo vệ) và `final/latex/` (mã nguồn báo cáo LaTeX chính thức).
 
 ---
 

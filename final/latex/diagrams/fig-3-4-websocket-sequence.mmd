@@ -1,0 +1,60 @@
+sequenceDiagram
+    actor User as Người dùng
+    participant Main as main.ts + startup.ts
+    participant Run as run.py (WS :8765)
+    participant Sim as simulation.py (TraCI)
+    participant Sumo as Tiến trình SUMO
+    participant Scene as TrafficScene (60 FPS)
+
+    Note over Main,Run: Giai đoạn 1 - Khởi tạo và kiểm tra toàn vẹn dữ liệu
+    Main->>Run: HTTP GET /map.json (no-store)
+    Run-->>Main: map.json (chứa map.networkId)
+    Main->>Run: Mở kết nối WebSocket ws://127.0.0.1:8765
+    Run-->>Main: Snapshot ban đầu (status=idle, state.networkId)
+
+    alt map.networkId khớp state.networkId
+        Main->>Scene: TrafficScene.load(map.json)
+        Main-->>User: Mở khóa nút Bắt đầu
+    else Lệch phiên bản SHA-256
+        Main-->>User: Khóa điều khiển và yêu cầu Ctrl+F5
+    end
+
+    Note over User,Sumo: Giai đoạn 2 - Khởi chạy và điều khiển thời gian thực
+    User->>Main: Bấm Bắt đầu (scenario, demand, seed)
+    Main->>Run: JSON command start
+    Run->>Sim: asyncio.to_thread(handle_command -> sim.start)
+    Sim->>Sumo: Khởi chạy sumo và kết nối TraCI TCP
+    Sim->>Sumo: Khởi tạo đèn GS_283127795 và edge subscriptions
+    Sim-->>Run: Snapshot status=running
+    Run-->>Main: Broadcast JSON State
+
+    loop Vòng lặp Backend (200 ms ở x1, 100 ms ở x2/x4)
+        Run->>Sim: asyncio.Lock -> sim.step() (0,2 s/bước)
+        Sim->>Sumo: vehicle.add / person.add + simulationStep()
+        Sumo-->>Sim: Kết quả TraCI Subscriptions
+        Sim->>Sumo: slowDown nội khu + điều khiển đèn TĐN
+        Sim-->>Run: sim.snapshot() (entities + dwell + metrics + signals)
+        Run-->>Main: Broadcast JSON State
+        Main->>Scene: scene.update(state) và trafficLights.update(signals)
+    end
+
+    loop Vòng lặp Hiển thị WebGL (60 FPS - requestAnimationFrame)
+        Scene->>Scene: poses() nội suy mượt giữa previous và current
+        Scene->>Scene: computeChaoticPoses() + RoadSurfaceMask (0,4 m)
+        Scene->>Scene: agents.update() cập nhật InstancedMesh
+        opt Đang bật Street Mode
+            Scene->>Scene: streetController.update(dt, lastAgentPoses)
+        end
+        Scene-->>User: Kết xuất khung hình 3D WebGL
+    end
+
+    opt Người dùng đổi kịch bản hoặc chế độ đèn khi đang chạy
+        User->>Main: Gửi set_scenario / set_tls / set_speed
+        Main->>Run: JSON command tương ứng
+        alt Tham số hợp lệ
+            Run->>Sim: Áp dụng nóng (chuyển mượt 24s / pha vàng 3s)
+            Run-->>Main: Broadcast trạng thái mới
+        else Tham số không hợp lệ
+            Run-->>Main: JSON type=error (giữ nguyên trạng thái cũ)
+        end
+    end

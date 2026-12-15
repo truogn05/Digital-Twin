@@ -1,0 +1,61 @@
+direction: right
+
+title: "Pipeline dựng thủ tục 1.654 công trình, Picking và BuildingNavData (web/src/buildings.ts)" {
+  near: top-center
+  shape: text
+  style.font-size: 20
+  style.bold: true
+}
+
+in_data: "map.json\n1.654 công trình\n(171 thuộc ĐHBK)" {
+  shape: cylinder
+  style.fill: "#DBEAFE"
+}
+
+dispatch: "Bộ phân loại kiến trúc\nbuildBuildingsLayer()" {
+  direction: down
+  style.fill: "#FFF7ED"
+  style.stroke: "#C2410C"
+
+  g1: "1. Tòa C1 & Quảng trường C1\n(Hoa gió, phù hiệu HUST, đài phun nước)"
+  g2: "2. Thư viện Tạ Quang Bửu\n(Quay Bắc, 8-10 tầng, sảnh đồng hồ)"
+  g3: "3. Tổ hợp C7 (5 khối chữ E)\n(Hầm B1 -3,0 m, 2 sân Tây, bồn gạch vàng)"
+  g4: "4. Cụm D (D3, D3-5, D5, D7, D9)\n(Hành lang lan can đỏ, 6 thang x1,5,\nthang chéo D5-D7, nối mở D7-D9)"
+  g5: "5. Cụm C (C3 - C10 + 4 trục nối)\n(Phong cách hành lang hở lan can đỏ)"
+  g6: "6. HUST còn lại & Ngoài trường\n(Khối trắng cắt tầng / khối xám nhạt)"
+}
+
+outputs: "3 Đầu ra sinh song song trong 1 lượt duyệt" {
+  direction: down
+  style.fill: "#ECFDF5"
+  style.stroke: "#047857"
+
+  render_out: "A. Nhánh hiển thị WebGL (visualGroup)\n17 GeometryBuckets -> mergeGeometries()\n= Tối đa 17 Mesh (17 Draw Calls) + CanvasTexture" {
+    style.fill: "#D1FAE5"
+    style.bold: true
+  }
+  pick_out: "B. Nhánh chọn tòa nhà (pickingMesh)\nGộp solidBlocks + mảng Int32Array faceToBuilding\nRaycaster O(1) -> createBuildingSelectionFrame()" {
+    style.fill: "#FFFFFF"
+  }
+  nav_out: "C. Dữ liệu điều hướng Street Mode (BuildingNavData)\nwalkablePolys (có lỗ thang) · stairRamps\nwallSegments · cylinders · stepSeats · basementCutouts" {
+    style.fill: "#FEF9C3"
+  }
+}
+
+consumers: "Các thành phần tiêu thụ" {
+  direction: down
+  style.fill: "#F8FAFC"
+  scene_g: "scene.ts: Đục lỗ nền đất & land\ntừ basementCutouts (Hầm C7)"
+  ui_card: "main.ts: Thẻ thông tin tòa nhà\n& khung viền EdgesGeometry"
+  street_w: "streetWorld.ts: Lưới băm 16 m\nđi bộ đa tầng & xuống hầm B1"
+}
+
+in_data -> dispatch: "Lọc tòa thừa 2c20e477*"
+dispatch -> outputs.render_out: "Đẩy khối vào 17 bucket"
+dispatch -> outputs.pick_out: "Ghi tam giác khối đặc"
+dispatch -> outputs.nav_out: "Ghi sàn, thang, tường, lỗ hầm"
+
+outputs.render_out -> consumers.scene_g: "Gắn vào Three.js Scene"
+outputs.nav_out -> consumers.scene_g: "basementCutouts"
+outputs.pick_out -> consumers.ui_card: "Click chuột -> Footprint"
+outputs.nav_out -> consumers.street_w: "Collider & Mặt đỡ"

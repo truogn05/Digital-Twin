@@ -1,0 +1,76 @@
+direction: down
+
+title: "Pipeline 6 bước và kiến trúc tách mạng đôi (scripts/build_network.py)" {
+  near: top-center
+  shape: text
+  style.font-size: 20
+  style.bold: true
+}
+
+inputs: "Dữ liệu đầu vào (map/)" {
+  direction: right
+  style.fill: "#F8FAFC"
+  osm: "map/map.osm\n(Đường, nút, cổng, rào)" { shape: cylinder; style.fill: "#DBEAFE" }
+  overture: "Overture Maps GeoJSON\n(building, building_part, land, water)" { shape: cylinder; style.fill: "#DCFCE7" }
+}
+
+step1: "Bước 1: Lọc 5 khung CLIPS & chèn 8 synthetic ways\n(filtered_osm, _append_synthetic_campus_ways -> 139 ways)" {
+  style.fill: "#EFF6FF"
+}
+
+step2: "Bước 2: Biên dịch netconvert lần 1 -> pilot.import.net.xml\n(Hệ chiếu UTM, lane 3,2 m, sidewalk 2,0 m, --no-turnarounds)" {
+  style.fill: "#EFF6FF"
+}
+
+dual: "TÁCH MẠNG ĐÔI (Dual-Network Split)" {
+  direction: right
+  style.fill: "#FEFCE8"
+  style.stroke: "#CA8A04"
+
+  sim_branch: "Nhánh 1: Mạng mô phỏng SUMO" {
+    direction: down
+    style.fill: "#FFF7ED"
+    style.stroke: "#C2410C"
+
+    s2b: "Cắt nút midblock (cross_*, med_*)\nCấm ô tô nội khu (passenger)\nPhân cấp nút hầm C7 (11198039561)"
+    s2c: "Hạ cấp 11 nút đèn biên\nChuẩn hóa 8 pha nút GS_283127795"
+    s2d: "netconvert lần 2 -> sumo/pilot.net.xml"
+    s3: "Bước 3: write_config()\npilot.sumocfg (SL2015 0,64 m, teleport=-1)\npilot.types.rou.xml (11 vType)"
+    s4: "Bước 4: route_pools() + validate_routes()\nKiểm định SUMO headless -> 625 routes\n(246 XM / 46 ÔT / 333 ĐB)"
+
+    s2b -> s2c -> s2d
+    s2d -> s3
+    s2d -> s4
+  }
+
+  vis_branch: "Nhánh 2: Mạng hiển thị 3D (build_visual_net)" {
+    direction: down
+    style.fill: "#ECFDF5"
+    style.stroke: "#047857"
+
+    v1: "Giữ lưới gốc KHÔNG cắt nút midblock\n(Tránh răng cưa & méo mặt đường 3D)"
+    v2: "Shapely unary_union mặt đường có lỗ\nBo góc Cổng TĐN & cắt khe bãi xe D3-D5"
+    v3: "Tạo 4 zebra, 284 vạch + 50 mũi tên,\n30 hàng rào, 7 cổng, 26 ghế đá, 472 cây"
+    v4: "Chiếu Overture + OSM -> 1.654 công trình\n(Lọc bỏ tòa thừa sân D3-D5)"
+
+    v1 -> v2 -> v3 -> v4
+  }
+}
+
+step6: "Bước 6: Niêm phong toàn vẹn & Xuất tệp đích (export_map)" {
+  direction: right
+  style.fill: "#F3E8FF"
+  style.stroke: "#7E22CE"
+
+  manifest: "sumo/pilot.manifest.json\nnetworkId (SHA-256) + routesSha256" { shape: cylinder; style.fill: "#FFFFFF" }
+  mapjson: "web/public/map.json (876 KB)\nHình học 3D + 78 dwellPoints + networkId" { shape: cylinder; style.fill: "#FFFFFF" }
+}
+
+inputs.osm -> step1
+step1 -> step2
+step2 -> dual.sim_branch.s2b: "Nhánh định tuyến SUMO"
+step2 -> dual.vis_branch.v1: "Nhánh hình học mượt"
+inputs.overture -> dual.vis_branch.v4: "Footprints & parts"
+dual.sim_branch.s4 -> step6.manifest: "Mã băm mạng & route"
+dual.sim_branch.s2d -> step6.mapjson: "networkId, signalAssemblies, dwellPoints"
+dual.vis_branch.v4 -> step6.mapjson: "surfaces, buildings, cảnh quan"

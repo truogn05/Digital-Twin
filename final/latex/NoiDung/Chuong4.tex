@@ -1,0 +1,104 @@
+\chaptercustom{4}{XÂY DỰNG MẠNG GIAO THÔNG VÀ PIPELINE DỮ LIỆU}
+
+\subsection{Xung đột hình học giữa SUMO và đồ họa 3D}
+Khi kết hợp mô phỏng vi mô với hiển thị 3D, việc dùng chung duy nhất một tệp hình học mạng đường phát sinh mâu thuẫn kiến trúc cơ bản:
+\begin{itemize}
+    \item \textbf{Yêu cầu của động cơ SUMO}: Để người đi bộ có thể sang đường giữa đoạn (\textit{midblock crossing}) dọc Đường đôi Bách khoa và xe máy có thể rẽ vào các bãi gửi xe hay hầm ngầm C7, mạng lưới bắt buộc phải chèn thêm nhiều nút cắt giữa đoạn (\texttt{cross\_*}, \texttt{med\_*}) và các đoạn vi cạnh (\textit{micro-edges}). Tại mỗi nút cắt như vậy, \texttt{netconvert} tự động sinh thêm đa giác nút giao (\textit{junction}) làm bóp méo chiều rộng lòng đường.
+    \item \textbf{Yêu cầu của không gian 3D Three.js}: Mặt đường nhựa và vỉa hè cần liền khối, bo góc mềm tại ngã tư Cổng Trần Đại Nghĩa, có khe mở bó vỉa mượt tại lối vào nhà xe D3--D5 và hoàn toàn không bị răng cưa hay đứt gãy tại các nút ảo phục vụ định tuyến.
+\end{itemize}
+
+\subsection{Kiến trúc tách mạng đôi (Dual-Network Pipeline)}
+Để giải quyết triệt để mâu thuẫn trên, kịch bản \texttt{scripts/build\_network.py} (3.909 dòng) biên dịch dữ liệu OpenStreetMap và Overture Maps thành \textbf{hai nhánh độc lập nhưng đồng bộ chặt chẽ} (Hình~\ref{fig:dual-network}):
+\begin{enumerate}
+    \item \textbf{Nhánh mô phỏng (\texttt{sumo/pilot.net.xml})}: Áp dụng đầy đủ các phép cắt nút \texttt{cross\_*}/\texttt{med\_*}, cầu nối dải phân cách, phân quyền cấm ô tô và cấu trúc nút ưu tiên để phục vụ động cơ SUMO cùng 625 tuyến đường.
+    \item \textbf{Nhánh hiển thị 3D (\texttt{build\_visual\_net()} $\rightarrow$ \texttt{export\_map()} $\rightarrow$ \texttt{web/public/map.json})}: Dựng hình học mặt đường, vỉa hè, nút giao và đường nội bộ từ mạng gốc chưa bị băm nhỏ, sau đó hợp nhất bằng Shapely để bảo toàn lỗ dải phân cách, đồng thời kế thừa đúng \texttt{networkId}, \texttt{benches}, \texttt{dwellPoints}, \texttt{signalAssemblies} và \texttt{crosswalks} từ nhánh mô phỏng.
+\end{enumerate}
+
+\diagramfigure[0.92]{fig-4-1-dual-network-pipeline.png}{Pipeline 6 bước và kiến trúc tách mạng đôi trong \texttt{scripts/build\_network.py}}{fig:dual-network}
+
+\subsection{Sáu bước thực thi của pipeline dữ liệu}
+Bảng~\ref{tab:pipeline-steps} tóm lược 6 bước tuần tự khi chạy lệnh \texttt{python scripts/build\_network.py}.
+
+\begin{table}[H]
+    \centering
+    \caption{Sáu bước xử lý trong pipeline \texttt{scripts/build\_network.py}}
+    \label{tab:pipeline-steps}
+    \small
+    \begin{tabularx}{\textwidth}{C{1.0cm} L{4.2cm} Y}
+        \toprule
+        \textbf{Bước} & \textbf{Hàm / Công đoạn chính} & \textbf{Nội dung kỹ thuật và kết quả đầu ra} \\
+        \midrule
+        1 & \texttt{filtered\_osm()}, \texttt{\_append\_synthetic\_campus\_ways()} & Cắt 5 khung tọa độ \texttt{CLIPS} (TĐN, TQB, LTN, ĐCV, Giải Phóng), giữ các nhóm đường lõi và bổ sung 8 tuyến giả lập \texttt{9990000001..9990000008} (nhánh bãi xe D4--6--8, B1, nhánh rẽ ngắn vào D3--D5 và 5 lối đi bộ). Tổng cộng \textbf{139 ways}. \\
+        2 & \texttt{convert()}, \texttt{\_build\_split\_definitions()}, \texttt{\_patch\_plain\_network()} & Chạy \texttt{netconvert} lần 1 (hệ chiếu UTM, làn rộng 3,2 m, vỉa hè 2,0 m, \texttt{--no-turnarounds}). Phân tách nhánh hiển thị; trên nhánh mô phỏng thực hiện cắt midblock, cấm ô tô nội khu, phân cấp nút C7, hạ cấp 11 nút đèn biên và chuẩn hóa 8 pha cho \texttt{GS\_283127795}, rồi chạy \texttt{netconvert} lần 2 ra \texttt{pilot.net.xml}. \\
+        3 & \texttt{write\_config()} & Xuất \texttt{pilot.sumocfg} (bước 0,2 s, SL2015 \texttt{lateral-resolution = 0,64 m}, \texttt{striping} 0,52 m, \texttt{time-to-teleport = -1}) và \texttt{pilot.types.rou.xml} gồm 11 \texttt{vType}. \\
+        4 & \texttt{route\_pools()}, \texttt{check\_coverage()}, \texttt{validate\_routes()} & Sinh tuyến cho 7 cụm bãi đỗ xe (\texttt{D4\_6\_8}, \texttt{D7\_9}, \texttt{D3\_5}, \texttt{C7}, \texttt{B1}, \texttt{B6}, \texttt{B13}) và đồ thị đi bộ nội khu kèm siêu dữ liệu (\texttt{subkind}, \texttt{flowDir}, \texttt{flowRole}, \texttt{parkingId}); kiểm định 100\% bằng SUMO headless ra \textbf{625 tuyến hợp lệ} (246 xe máy, 46 ô tô, 333 người đi bộ). \\
+        5 & \texttt{build\_visual\_net()}, \texttt{surface\_geometries()}, \texttt{export\_map()} & Hợp nhất bề mặt bằng \texttt{shapely.ops.unary\_union} giữ nguyên lỗ dải phân cách, bo góc Cổng TĐN (\texttt{\_shape\_tdn\_gate\_corners}), mở khe bãi xe D3--D5, chiếu 1.654 công trình Overture/OSM (lọc tòa thừa sân D3--D5) và xuất \texttt{web/public/map.json}. \\
+        6 & Niêm phong \texttt{pilot.manifest.json} & Tính SHA-256 cho \texttt{pilot.net.xml} (\texttt{networkId}) và \texttt{pilot.routes.json} (\texttt{routesSha256}), ghi đồng bộ vào manifest và \texttt{map.json}. \\
+        \bottomrule
+    \end{tabularx}
+\end{table}
+
+\subsection{Quy định giao thông đặc thù nội khu}
+Quá trình vá mạng trong \texttt{\_patch\_plain\_network()} áp đặt trung thực các quy tắc tổ chức giao thông thực tế quanh khu vực Bách khoa:
+\begin{itemize}
+    \item \textbf{Cấm ô tô nội khu ĐHBK và KTX}: Theo quy định áp dụng từ ngày 01/04/2025 của Đại học Bách khoa Hà Nội~\cite{hust2025traffic}, lớp phương tiện \texttt{passenger} bị chặn hoàn toàn trên toàn bộ hành lang Đường đôi (\texttt{HUST\_CORRIDOR}), các trục xương sống khuôn viên (\texttt{CAMPUS\_SPINES}), các nhánh đường bãi xe (\texttt{CAMPUS\_BLUE\_ROADS}) và trục nội bộ KTX (\texttt{KTX\_PATHS}).
+    \item \textbf{Ngoại lệ Ngõ 30 Tạ Quang Bửu và Phố Nguyễn Hiền}: Way \texttt{472431975} (Ngõ 30 TQB) giữ đúng quy tắc thực tế: ô tô chỉ đi một chiều từ Tạ Quang Bửu sang Trần Đại Nghĩa, trong khi xe máy được phép lưu thông hai chiều. Đoạn Phố Nguyễn Hiền mang thẻ \texttt{motorcar=destination} không được sử dụng làm lối tắt xuyên mạng cho ô tô.
+    \item \textbf{Nguyên tắc 7 cụm bãi gửi xe (\texttt{PARKING\_CLUSTERS})}: Các tuyến đi vào bãi gửi xe chỉ dùng làm điểm xuất phát (\texttt{from\_parking}) hoặc kết thúc chuyến (\texttt{to\_parking}), tuyệt đối không cho xe chạy xuyên qua bãi đỗ như đường tắt. Riêng nhà xe KTX (\texttt{1222990806}) được tách đôi thành Đầu Đông (\texttt{12229908061}) và Đầu Tây (\texttt{12229908062}).
+\end{itemize}
+
+\subsection{Mô hình 11 loại tác nhân (vType) và bài học SL2015}
+Tệp \texttt{sumo/pilot.types.rou.xml} định nghĩa 11 \texttt{vType} chi tiết (Bảng~\ref{tab:vtypes}), tạo sự đa dạng hành vi thực tế cho dòng phương tiện hỗn hợp. Một kinh nghiệm kỹ thuật quan trọng rút ra trong quá trình hiệu chỉnh SL2015 là \textbf{không sử dụng \texttt{latAlignment="arbitrary"}} cho xe máy: trên các nhánh nội bộ ĐHBK rộng chỉ 1,6 m, chế độ \texttt{arbitrary} khiến xe máy dễ dừng lệch mép ở cuối làn nội bộ (\textit{internal lane}) và không tự căn chỉnh qua nút được. Chuyển sang phân bổ 4 nhóm \texttt{nice}/\texttt{compact}/\texttt{right} kết hợp \texttt{lcCooperative="1.0"} và không dùng đồng thời \texttt{lanechange.duration} với \texttt{lateral-resolution} đã khắc phục triệt để tình trạng này.
+
+\begin{table}[H]
+    \centering
+    \caption{Tham số động học của 11 loại tác nhân (\texttt{vType}) trong \texttt{pilot.types.rou.xml}}
+    \label{tab:vtypes}
+    \small
+    \begin{tabularx}{\textwidth}{L{2.5cm} C{1.6cm} R{1.4cm} R{1.4cm} R{1.6cm} Y}
+        \toprule
+        \textbf{ID (\texttt{vType})} & \textbf{Lớp} & \textbf{Dài (m)} & \textbf{Rộng (m)} & \textbf{$v_{\max}$ (m/s)} & \textbf{Đặc trưng hành vi lái / đi bộ} \\
+        \midrule
+        \texttt{car} & Ô tô & 3,80 & 1,52 & 16,5 & \texttt{latAlignment="center"}, \texttt{lcCooperative=0,7}, cấm vào nội khu. \\
+        \texttt{motorcycle} & Xe máy & 1,60 & 0,56 & 16,0 & Nhóm chuẩn: \texttt{nice}, \texttt{lcSpeedGain=3,0}, \texttt{lcCooperative=1,0}, vượt phải. \\
+        \texttt{moto\_fast} & Xe máy & 1,60 & 0,56 & 18,5 & Chạy nhanh: \texttt{accel=4,8}, \texttt{speedFactor=1,25}, \texttt{lcSpeedGain=3,8}. \\
+        \texttt{moto\_filter} & Xe máy & 1,60 & 0,56 & 17,0 & Len lỏi khe hẹp: \texttt{latAlignment="compact"}, \texttt{lcSpeedGain=3,5}. \\
+        \texttt{moto\_slow} & Xe máy & 1,60 & 0,56 & 13,5 & Đi chậm bám phải: \texttt{latAlignment="right"}, \texttt{lcSpeedGain=1,6}. \\
+        \texttt{pedestrian} & Đi bộ & --- & 0,44 & 1,40 & Lớp người đi bộ cơ sở (\texttt{minGap=0,25 m}). \\
+        \texttt{ped\_normal} & Đi bộ & --- & 0,44 & 1,35 & Đi bộ phổ thông (\texttt{speedDev=0,14}). \\
+        \texttt{ped\_fast} & Đi bộ & --- & 0,44 & 1,65 & Sinh viên đi nhanh (\texttt{speedDev=0,16}). \\
+        \texttt{ped\_slow} & Đi bộ & --- & 0,44 & 1,05 & Đi chậm dạo sân (\texttt{minGap=0,28 m}). \\
+        \texttt{ped\_jaywalker} & Đi bộ & --- & 0,44 & 1,45 & Băng đường sớm (\texttt{jmTimegapMinor=1,1 s}). \\
+        \texttt{ped\_rash} & Đi bộ & --- & 0,44 & 1,60 & Băng đường vội (\texttt{jmTimegapMinor=0,75 s}). \\
+        \bottomrule
+    \end{tabularx}
+\end{table}
+
+\subsection{Xử lý điểm nghẽn nút giao trước hầm gửi xe C7}
+Trong các thử nghiệm cao điểm buổi Sáng ban đầu, nút giao \texttt{11198039561} (giao giữa trục Đường đôi \texttt{856290137\#1.54} và nhánh xuống hầm gửi xe C7 \texttt{1208525181}) xuất hiện hàng dài xe máy đứng kẹt bất động. Nguyên nhân là nút mặc định dùng quy tắc nhường bên phải (\texttt{right\_before\_left}), khiến dòng đi thẳng và dòng rẽ vào nhánh hầm khóa chéo nhau trên đoạn vi cạnh ngắn.
+
+Giải pháp xử lý trực tiếp trong \texttt{\_patch\_plain\_network()} và \texttt{write\_config()} gồm bốn điều chỉnh đồng bộ: (i) gán \texttt{priority="3"} cho trục chính \texttt{856290137}, (ii) chuyển nút \texttt{11198039561} sang \texttt{type="priority"}, (iii) đặt \texttt{contPos="0"} cho kết nối vào nút và \texttt{keepClear="false"} trên vi cạnh nhánh hầm (\texttt{1208525181\#0} $\leftrightarrow$ \texttt{1208525181\#1}), và (iv) nâng \texttt{lcCooperative="1.0"} cho cả 4 biến thể xe máy để chủ động nhường khe chuyển làn. Kiểm chứng mô phỏng 600 giây kịch bản Sáng sau khi sửa ghi nhận: \textbf{549 lượt xuất phát, 469 lượt hoàn thành, 99 xe vào hầm C7, 233 xe đi thẳng hướng Tây, thời gian chờ lớn nhất chỉ 2,6 giây, 0 xe kẹt quá 45 giây, 0 va chạm và 0 lượt teleport}.
+
+\subsection{Thống kê dữ liệu đầu ra của pipeline}
+Bảng~\ref{tab:map-output-stats} tổng hợp toàn bộ đối tượng hình học và topo xuất ra từ pipeline (đối chiếu trực tiếp từ \texttt{sumo/pilot.manifest.json} và \texttt{web/public/map.json}).
+
+\begin{table}[H]
+    \centering
+    \caption{Thống kê đối tượng mạng SUMO và hình học 3D trong \texttt{map.json} (876 KB)}
+    \label{tab:map-output-stats}
+    \small
+    \begin{tabularx}{\textwidth}{L{4.5cm} R{2.4cm} Y}
+        \toprule
+        \textbf{Hạng mục dữ liệu} & \textbf{Số lượng} & \textbf{Ghi chú chi tiết} \\
+        \midrule
+        Phạm vi mạng lưới (\texttt{netBounds}) & 954,11 $\times$ 984,90 m & Gốc quy chiếu 3D \texttt{origin = (477,055; 492,45)}. \\
+        Tuyến đường nguồn OSM (+ synthetic) & 139 ways & Bao gồm 8 tuyến giả lập nội khu (\texttt{9990000001..9990000008}). \\
+        Lộ trình hợp lệ (\texttt{pilot.routes.json}) & 625 routes & 246 xe máy, 46 ô tô, 333 người đi bộ (100\% đã kiểm định). \\
+        Công trình 3D (\texttt{buildings}) & 1.654 khối & Gồm 171 công trình ĐHBK; đã lọc tòa thừa \texttt{2c20e477*} giữa D3--D5. \\
+        Hình học giao thông & 640 / 180 / 106 & 640 tim làn (\texttt{roads}), 180 đa giác bề mặt (\texttt{surfaces}), 106 nút. \\
+        Báo hiệu và đèn tín hiệu & 1 / 4 / 284 / 50 & 1 nút đèn \texttt{GS\_283127795}, 4 zebra, 284 vạch kẻ và 50 mũi tên QCVN. \\
+        Hạ tầng và cảnh quan khuôn viên & 30 / 7 / 26 / 78 & 30 hàng rào, 7 cổng trường, 26 ghế đá (bỏ 4 ghế trước D3), 78 \texttt{dwellPoints}. \\
+        Cây xanh, đảo phân cách, đất \& nước & 472 / 3 / 88 / 5 & 472 cây xanh, 3 đảo dải phân cách Đường đôi, 88 vùng đất, 5 vùng nước. \\
+        \bottomrule
+    \end{tabularx}
+\end{table}
+\clearpage

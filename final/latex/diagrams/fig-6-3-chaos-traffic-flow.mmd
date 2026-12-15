@@ -1,0 +1,23 @@
+flowchart TD
+    Start([Khung hình 60 FPS<br/>Entity đã nội suy từ spatial.ts]) --> SitCheck{Người đi bộ<br/>đang ngồi ghế đá?}
+    SitCheck -->|Có pose=sit| Anchor[Giữ cố định trên ghế đá<br/>tại BENCH_SEAT_TOP_Y]
+    SitCheck -->|Không| Traits[Tính đặc trưng xác định từ băm FNV-1a<br/>getRiderTraits: 4 dải làn, tần số lạng]
+
+    Traits --> Kind{Loại tác nhân?}
+    Kind -->|Ô tô| CarBase[Giữ ổn định tâm làn<br/>không lạng ngang]
+    Kind -->|Người đi bộ| PedGap[Quét 5 độ lệch ngang PED_GAP_CANDIDATES<br/>và gọi clampPedestrianLateral trên RoadSurfaceMask]
+    Kind -->|Xe máy| SpeedCheck{Xe máy đang dừng<br/>hay di chuyển?}
+
+    SpeedCheck -->|Đang dừng| KeepStopped[Giữ nguyên vị trí ngang hiện tại<br/>chống giật ngang khi dừng đèn đỏ]
+    SpeedCheck -->|Đang chạy| MotoGap[Quét 7 khe ngang MOTO_GAP_CANDIDATES<br/>từ -1,1 m đến +1,1 m để vượt ô tô và xe chậm]
+
+    MotoGap --> Clamp[Tìm kiếm nhị phân 5 bước clampLateral<br/>trên RoadSurfaceMask 0,4 m/ô<br/>đảm bảo 100% thân xe trên mặt nhựa đường]
+    CarBase --> Repulse
+    KeepStopped --> Repulse
+    Clamp --> Repulse
+    PedGap --> Elev[Tính cao độ chân getPedestrianGroundY:<br/>lòng đường 0,085 m · vỉa hè 0,38 m · phân cách 0,53 m]
+
+    Repulse[Đẩy tách va chạm hình học 2D<br/>loại bỏ chồng thân xe máy và ô tô] --> Render[AgentRenderer.update:<br/>Cập nhật ma trận InstancedMesh<br/>quay bánh xe, vung tay chân, màu sự cố]
+    Elev --> Render
+    Anchor --> Render
+    Render --> End([Kết xuất WebGL 60 FPS])

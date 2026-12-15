@@ -2,13 +2,13 @@
 
 > **Đọc file này đầu tiên ở mọi phiên làm việc** (giữ ngắn < 80 dòng). Cập nhật sau mỗi lần hoàn thành sửa đổi bằng skill `context-sync`.
 
-- **Cập nhật lần cuối**: 2026-12-10 13:37 (+07:00)
-- **Nhánh / Commit gần nhất trước phiên này**: `bc8b3b4` (`2026-12-10`: *sửa cầu thang D5-D7*)
+- **Cập nhật lần cuối**: 2026-12-15 10:15 (+07:00)
+- **Nhánh / Commit gần nhất trước phiên này**: `6a9e3d6` (`2026-12-12`: *sửa toà C1 và logic đường*)
 
 ## 1. Lần cuối đã làm gì
-- Bổ sung **khối nối mở D7–D9 nhiều tầng** (`addD7ToD9OpenConnector` trong `web/src/buildings.ts`: tầng 1 trống thông thoáng dưới 4 cột góc, sàn tầng 2–5 nhô mép mái vươn ra & lan can đỏ 2 mặt Bắc/Nam, mở thông 2 đầu Đông/Tây sang D7 & D9) kèm **sảnh chính `D7` & cầu thang 5 tầng D7 SW** (`addD7SwEntranceAndStair`: mái hiên chữ vàng `D7`, bậc thềm, tường hậu hoa gió và thang 2 vế xuyên tầng 1–5). Đặt lại `bumpTimer = 0` khi `teleport()` trong `web/src/streetController.ts`, bổ sung test (`20/20 PASS`) & `npm --prefix web run build` (`2,11s` PASS).
-- Gỡ bỏ toàn bộ khoảng thời gian và mốc ngày/tháng cụ thể khỏi báo cáo tuần (`baocao/2026-12-10_bao-cao-tuan-sumo-canh-quan/`: đổi bảng cột mốc sang 2 cột, giữ bảng kiểm thử ở Chương 4) và `GIAI_THICH_HE_THONG.md`; biên dịch lại sạch `main.pdf` (`11` trang, `201,9 KB`, `0` lỗi).
-- Các chỉnh sửa trước đó (khối nối D7–D9 & sảnh D7 SW, `C1` & Quảng trường C1, cân bằng tỷ lệ SUMO/avatar, sửa nút C7, xóa ghế đá D3) đang ở working tree (chưa commit).
+- Cài đặt thành công bộ 11 skill vẽ sơ đồ ở phạm vi Global cho Antigravity tại `C:\Users\nguye\.agents\skills\diagram-skills\` với tên **`/diagram-skills`** (0 tham chiếu `.claude/` sót lại), vá Windows cho `mermaid-verify.mjs`, thêm `render-d2.ps1`/`render-plantuml.ps1`, và cài đủ engine `d2 v0.11.0` + `mmdc`.
+- Dùng `/diagram-skills` vẽ, kiểm định và xuất **13 sơ đồ kỹ thuật PNG độ phân giải cao** (6 D2 ELK, 5 Mermaid 3x, 2 PlantUML) tại `final/latex/Images/diagrams/` (13/13 PASS, đã rà soát bố cục A4).
+- Dựng hoàn chỉnh báo cáo đồ án **Project III** theo mẫu LaTeX HUST (`ledangquangdangquang/GraduationThesisTemplate`) trong `final/latex/` (Mở đầu, 9 chương `Chuong1..9.tex`, 3 biểu đồ/mặt cắt TikZ/`pgfplots`, 3 thuật toán, 12 nguồn BibTeX IEEEtran, Phụ lục A–H, 9 khung giữ chỗ tự nhận ảnh trong `Images/screenshots/`) và biên dịch sạch `final/latex/main.pdf` (**74 trang**, `0` lỗi, `0` undefined ref/cite). Không sửa mã nguồn dự án chính.
 
 ## 2. Trạng thái hiện tại của dự án
 - **Backend (`simulation.py`, `run.py`, `scripts/build_network.py`)**: `139` OSM ways, `625` routes (`246` XM / `46` ÔT / `333` ĐB), `11` `vType` SL2015 (`lcCooperative=1.0`), nút trước hầm C7 (`11198039561`) phân cấp ưu tiên chống kẹt, 4 kịch bản (`normal`, `morning`, `noon`, `afternoon`), chuyển tiếp mượt 24s, điều tiết phát sinh, đèn TĐN 3 chế độ (`fixed`, `adaptive`, `manual`), `26` ghế đá / `78` `dwellPoints`, `284` vạch + `50` mũi tên, `30` hàng rào, `7` cổng trong `map.json` (`1.654` công trình).
@@ -22,4 +22,4 @@
 - **Cấm ô tô vào hành lang nội bộ ĐHBK** (cổng Trần Đại Nghĩa & đường đôi) theo quy định HUST từ 1/4/2025.
 
 ## 4. Việc còn mở / Bước tiếp theo
-- Chưa có tác vụ code dở dang. (Tùy chọn sau: đồng bộ lại các unit test cũ bị lệch sau commit `84ccec2` nếu người dùng yêu cầu).
+- Đợi người dùng xác nhận để thực hiện các mục trong `final/docs/07-kiem-tra-va-de-xuat-hoan-thien.md`: đồng bộ `SCENARIOS` + sửa 7 test fail về 100% PASS, sửa `.gitignore` (`/docs/`), xóa dòng trùng `GIAI_THICH_HE_THONG.md:178`, chạy bộ `SUMO_INTEGRATION=1`, (tùy chọn) tối ưu đèn `adaptive` lúc bão hòa Trưa, chụp ảnh 3D và triển khai báo cáo LaTeX trong `final/latex/`.

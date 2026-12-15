@@ -1,0 +1,156 @@
+\phantomsection\section*{\centering PHỤ LỤC}
+\addcontentsline{toc}{section}{\numberline{}PHỤ LỤC}
+
+\subsection*{Phụ lục A. Hướng dẫn cài đặt môi trường và chạy hệ thống}
+Hệ thống được kiểm chứng trên Windows với SUMO 1.28.0, Python 3.12 và Node.js (npm). Các lệnh cài đặt và khởi chạy chính từ thư mục gốc dự án:
+\begin{lstlisting}[language=bash]
+# 1. Thiết lập biến môi trường SUMO và cài thư viện Python + Frontend
+$env:SUMO_HOME = 'C:\Program Files (x86)\SUMO'
+$env:Path = "$env:SUMO_HOME\bin;$env:Path"
+python -m pip install -r requirements.txt
+npm --prefix web ci
+
+# 2. Dựng lại mạng đôi SUMO + map.json và build giao diện Web 3D
+python scripts/build_network.py
+npm --prefix web run build
+
+# 3. Khởi chạy ở 3 chế độ vận hành
+python run.py --web --scenario morning --speed 1   # Web 3D (:5173) + WS (:8765)
+python run.py                                      # Desktop Tkinter + sumo-gui
+python run.py --headless --duration 600 --scenario noon
+\end{lstlisting}
+
+\subsection*{Phụ lục B. Cấu trúc thư mục tổng thể của dự án}
+\begin{lstlisting}
+digitalTwin/
+|-- scripts/
+|   |-- build_network.py        (3.909 dòng - Pipeline tách mạng đôi)
+|   `-- build_way_id_map.py     (490 dòng - Sinh way-id-map.html)
+|-- map/                        (map.osm & 10 tệp Overture GeoJSON)
+|-- sumo/                       (pilot.net.xml, pilot.routes.json, sumocfg, manifest)
+|-- simulation.py               (1.688 dòng - Lõi mô phỏng TraCI & đèn TĐN)
+|-- run.py                      (396 dòng - CLI, HTTP :5173, WS :8765, Tkinter)
+|-- web/
+|   |-- public/map.json         (876 KB - Dữ liệu bản đồ 3D chia sẻ)
+|   |-- dist/                   (Gói build Vite: 785 KB JS + 15,6 KB CSS)
+|   `-- src/                    (19 tệp TS nguồn 16.485 dòng + 12 tệp test 3.058 dòng)
+|-- net-build/                  (route_compiler.py, server.py, editor/app.js)
+|-- tests/                      (test_network, test_simulation, test_surfaces, check_web)
+|-- runs/                       (Nhật ký từng phiên chạy: summary.json, statistics.csv...)
+`-- final/                      (docs/ A-Z, defense-guide/, latex/ báo cáo HUST)
+\end{lstlisting}
+
+\subsection*{Phụ lục C. Cấu hình đầy đủ \texttt{sumo/pilot.sumocfg}}
+\begin{lstlisting}[language=XML]
+<configuration>
+  <input>
+    <net-file value="pilot.net.xml" />
+    <route-files value="pilot.types.rou.xml" />
+  </input>
+  <time><step-length value="0.2" /></time>
+  <processing>
+    <lateral-resolution value="0.64" />
+    <lanechange.overtake-right value="true" />
+    <pedestrian.model value="striping" />
+    <pedestrian.striping.stripe-width value="0.52" />
+    <pedestrian.striping.dawdling value="0.28" />
+    <pedestrian.striping.jamtime value="60" />
+    <collision.action value="warn" />
+    <collision.check-junctions value="true" />
+    <collision.mingap-factor value="0" />
+    <time-to-teleport value="-1" />
+  </processing>
+</configuration>
+\end{lstlisting}
+
+\subsection*{Phụ lục D. Tóm tắt trọng số phân bổ lộ trình theo kịch bản}
+\begin{table}[H]
+    \centering
+    \footnotesize
+    \begin{tabularx}{\textwidth}{L{3.4cm} C{1.3cm} C{1.5cm} C{1.3cm} C{1.6cm} Y}
+        \toprule
+        \textbf{Nhóm lộ trình} & \textbf{\texttt{normal}} & \textbf{\texttt{morning}} & \textbf{\texttt{noon}} & \textbf{\texttt{afternoon}} & \textbf{Ghi chú nhân hệ số} \\
+        \midrule
+        Xe máy vào 3 bãi \texttt{D3\_5/D7\_9/C7} & 14 & 55--95 & 34--52 & 1--2 & Tuyến đi qua TĐN nhân $\times 2$; \texttt{wrongWay} D3--D5: 16--24 (Sáng). \\
+        Xe máy rời 3 bãi qua Cổng TĐN & 12 & 1--2 & 28--64 & 45--105 & Buổi chiều ưu tiên tuyệt đối chiều thoát ra TĐN. \\
+        Người đi bộ hướng Thư viện TQB & 10--14 & 75--85 & 62--70 & 75--85 & Hướng vào buổi Sáng, hai chiều buổi Trưa, hướng ra buổi Chiều. \\
+        Người đi bộ bãi xe $\leftrightarrow$ giảng đường & 3--10 & 65--75 & 55--60 & 65--75 & Kết hợp trọng số KTX (45 Sáng/Chiều, 38 Trưa). \\
+        Ô tô trục TĐN (\texttt{is\_tdn}) & 3--6 & 3--6 & 3--6 & 3--6 & Bị chặn hoàn toàn khỏi nội khu ĐHBK và KTX. \\
+        \bottomrule
+    \end{tabularx}
+\end{table}
+
+\subsection*{Phụ lục E. Cấu hình 8 pha đèn và tham số nút \texttt{GS\_283127795}}
+\begin{table}[H]
+    \centering
+    \footnotesize
+    \begin{tabularx}{\textwidth}{C{1.1cm} L{2.8cm} C{1.6cm} C{1.7cm} C{1.7cm} Y}
+        \toprule
+        \textbf{Pha} & \textbf{Nhóm / Chức năng} & \textbf{Cố định (s)} & \textbf{Biên chỉnh (s)} & \textbf{\texttt{min/max} (s)} & \textbf{Ghi chú điều khiển} \\
+        \midrule
+        0 / 1 & \texttt{tdn} (Trục B--N) / Vàng & 24 / 3 & 6--60 & 8 / 36 & Đo hàng chờ 115 m trên way \texttt{1231582014}, \texttt{1226367640}, \texttt{-37731777}. \\
+        2 / 3 & \texttt{campus} (Cổng ra) / Vàng & 18 / 3 & 6--60 & 8 / 32 & Đo hàng chờ trên way \texttt{856290140}, \texttt{-1106598528}, \texttt{-856290139}. \\
+        4 / 5 & \texttt{ktx} (Nhánh KTX) / Vàng & 10 / 3 & 6--60 & 6 / 20 & Đo hàng chờ nhánh \texttt{37731470}. \\
+        6 / 7 & \texttt{ped} (Đi bộ) / Xả an toàn & 10 / 5 & 6--30 & 7 / 12 & Chỉ cạnh tranh áp suất khi $q \ge 8$ hoặc chờ $\ge 35\text{ s}$. \\
+        \bottomrule
+    \end{tabularx}
+\end{table}
+
+\subsection*{Phụ lục F. Danh sách 17 bucket vật liệu tĩnh (\texttt{buildings.ts})}
+\begin{table}[H]
+    \centering
+    \footnotesize
+    \begin{tabularx}{\textwidth}{C{0.8cm} L{4.6cm} C{1.9cm} Y}
+        \toprule
+        \textbf{STT} & \textbf{Tên bucket (\texttt{GeometryBuckets})} & \textbf{Mã màu Hex} & \textbf{Đối tượng kiến trúc áp dụng} \\
+        \midrule
+        1 & \texttt{genericMass} & \texttt{0xd8dfe6} & Khối công trình ngoài khuôn viên ĐHBK. \\
+        2 & \texttt{hustWhiteMass} & \texttt{0xffffff} & Khối tường, cột, sàn trắng công trình ĐHBK. \\
+        3 & \texttt{hustFloorSlice} & \texttt{0xcbd5e1} & Đường cắt tầng ngang và khung cửa sổ sáng. \\
+        4 & \texttt{hustSubtleCap} & \texttt{0xebeef2} & Viền mái và các khối kỹ thuật trên mái. \\
+        5 & \texttt{hustRedRailing} & \texttt{0xb92b2b} & Lan can đỏ đặc trưng cụm D (\texttt{D3--D9}) và cụm C (\texttt{C3--C10}). \\
+        6 & \texttt{hustCorridorShadow} & \texttt{0xe6ecf2} & Nền hành lang thụt và tường hậu chiếu nghỉ. \\
+        7 & \texttt{hustWindowGlass} & \texttt{0xdaf0fc} & Vách kính cửa sổ, sảnh kính (\texttt{opacity = 0,68}). \\
+        8 & \texttt{hustParkingFloor} & \texttt{0xe5d8bd} & Mặt sân tầng 1 gửi xe tòa \texttt{D3-5} và nền hầm. \\
+        9 & \texttt{hustDarkFrame} & \texttt{0x414b59} & Khung cửa tối, mái sảnh C7, nan chớp và trần hầm B1. \\
+        10 & \texttt{hustWarmBrick} & \texttt{0xd4aa6a} & Dải bồn gạch vàng thấp quanh chu vi tòa C7. \\
+        11 & \texttt{hustBronzeGold} & \texttt{0xc29b57} & Bộ chữ nổi đồng vàng \texttt{C7}, \texttt{D3}, \texttt{D7} và thanh barie. \\
+        12 & \texttt{hustLibraryBlue} & \texttt{0x244c8f} & Phào xanh dương đặc trưng mặt tiền Thư viện TQB. \\
+        13 & \texttt{hustDarkPlinth} & \texttt{0x2a3038} & Chân đế đá granite tối màu Thư viện TQB, bậc C1, đài phun. \\
+        14 & \texttt{hustPlanterFoliage} & \texttt{0x2f6e31} & Tán cây bụi xanh đậm trong các bồn cây tòa C7. \\
+        15 & \texttt{hustPlanterFoliageLight} & \texttt{0x4b8f3e} & Tán cây bụi xanh sáng tạo lớp chiều sâu tiểu cảnh C7. \\
+        16 & \texttt{hustBasementLight} & \texttt{0xfefce8} & Dải đèn trần tự phát sáng bên trong hầm gửi xe B1 C7. \\
+        17 & \texttt{hustHazardYellow} & \texttt{0xeab308} & Vạch sơn cảnh báo vàng tại lối dốc hầm gửi xe C7. \\
+        \bottomrule
+    \end{tabularx}
+\end{table}
+
+\subsection*{Phụ lục G. Lệnh kiểm thử đầy đủ}
+\begin{lstlisting}[language=bash]
+# 1. Kiểm thử Python (mạng, mô phỏng, bề mặt 3D)
+python -m unittest discover -s tests -v
+# Tích hợp SUMO thật (chạy ngoài sandbox):
+$env:SUMO_INTEGRATION = '1'; python -m unittest discover -s tests -v
+
+# 2. Kiểm thử công cụ biên tập lộ trình net-build/
+python -m unittest discover -s net-build -p "test_*.py" -v
+
+# 3. Kiểm thử 12 suite TypeScript Frontend và kiểm tra build Vite
+npm --prefix web test
+npm --prefix web run build
+\end{lstlisting}
+
+\subsection*{Phụ lục H. Danh mục ảnh chụp màn hình 1920$\times$1080 chuẩn bị cho bản in cuối}
+Các vị trí khung giữ chỗ trong báo cáo sẽ tự động hiển thị ảnh thật ngay khi đặt đúng tên tệp vào thư mục \texttt{final/latex/Images/screenshots/} và chạy lại \texttt{build.ps1}:
+\begin{enumerate}
+    \item \texttt{fig-1-1-bird-view.png}: Toàn cảnh khu vực Bách--Kinh--Xây ở góc nhìn Bird View.
+    \item \texttt{fig-6-1-tdn-intersection.png}: Ngã tư Cổng Trần Đại Nghĩa với cột đèn 3D chữ L, vạch zebra và xe máy.
+    \item \texttt{fig-6-3-c1-plaza.png}: Tòa Hành chính C1 và Quảng trường C1 (đài phun nước, phù hiệu HUST, I $\heartsuit$ BK).
+    \item \texttt{fig-6-4-library-tqb.png}: Thư viện Tạ Quang Bửu mặt tiền hướng Bắc và cụm chữ đỏ HUST.
+    \item \texttt{fig-6-5-c7-basement.png}: Tổ hợp tòa C7 nhìn từ D3 cùng bồn gạch vàng và lối dốc hầm gửi xe B1.
+    \item \texttt{fig-6-6-d-cluster.png}: Cụm giảng đường D (\texttt{D3--D9}), thang chéo \texttt{D5--D7} và cầu nối mở \texttt{D7--D9}.
+    \item \texttt{fig-6-7-chaos-compare.png}: Cận cảnh dòng xe máy dàn 3--4 hàng len cạnh ô tô nhờ \texttt{chaosTraffic.ts}.
+    \item \texttt{fig-7-1-street-mode.png}: Nhân vật đồng phục thể dục HUST trong Street Mode (leo tầng nhà D / hầm C7 / ghế đá).
+    \item \texttt{fig-7-2-netbuild-editor.png}: Giao diện biên tập lộ trình SVG của công cụ \texttt{net-build/}.
+\end{enumerate}
+\clearpage

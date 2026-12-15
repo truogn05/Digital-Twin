@@ -1,0 +1,71 @@
+\thispagestyle {empty}
+\contentsline {section}{\hbox to\@tempdima {\hfil }DANH MỤC KÝ HIỆU VÀ CHỮ VIẾT TẮT}{i}{section*.2}%
+\contentsline {section}{\hbox to\@tempdima {\hfil } DANH MỤC HÌNH VẼ}{iii}{section*.3}%
+\contentsline {section}{\hbox to\@tempdima {\hfil } DANH MỤC BẢNG BIỂU}{iv}{section*.4}%
+\contentsline {section}{\hbox to\@tempdima {\hfil }CHƯƠNG 1. MỞ ĐẦU}{1}{section.1}%
+\contentsline {subsection}{\numberline {1.1}Bối cảnh và động lực}{1}{subsection.1.1}%
+\contentsline {subsection}{\numberline {1.2}Phát biểu bài toán}{2}{subsection.1.2}%
+\contentsline {subsection}{\numberline {1.3}Mục tiêu của đồ án}{2}{subsection.1.3}%
+\contentsline {subsection}{\numberline {1.4}Phạm vi và giới hạn}{3}{subsection.1.4}%
+\contentsline {subsection}{\numberline {1.5}Các đóng góp chính}{5}{subsection.1.5}%
+\contentsline {subsection}{\numberline {1.6}Bố cục báo cáo}{5}{subsection.1.6}%
+\contentsline {section}{\hbox to\@tempdima {\hfil }CHƯƠNG 2. CƠ SỞ LÝ THUYẾT VÀ CÔNG NGHỆ}{7}{section.2}%
+\contentsline {subsection}{\numberline {2.1}Bản sao số (Digital Twin) trong giao thông đô thị}{7}{subsection.2.1}%
+\contentsline {subsection}{\numberline {2.2}Mô phỏng giao thông vi mô với SUMO}{7}{subsection.2.2}%
+\contentsline {subsubsection}{\numberline {2.2.1}Mô hình bám xe và chuyển làn}{7}{subsubsection.2.2.1}%
+\contentsline {subsubsection}{\numberline {2.2.2}Mô hình làn phụ SL2015 cho giao thông xe máy}{8}{subsubsection.2.2.2}%
+\contentsline {subsubsection}{\numberline {2.2.3}Mô hình người đi bộ Striping và giao diện TraCI}{8}{subsubsection.2.2.3}%
+\contentsline {subsection}{\numberline {2.3}Lý thuyết điều khiển tín hiệu giao thông}{8}{subsection.2.3}%
+\contentsline {subsection}{\numberline {2.4}Dữ liệu bản đồ mở và hệ tọa độ phẳng}{9}{subsection.2.4}%
+\contentsline {subsection}{\numberline {2.5}Đồ họa 3D thời gian thực trên Web}{9}{subsection.2.5}%
+\contentsline {subsection}{\numberline {2.6}Ngăn xếp công nghệ}{10}{subsection.2.6}%
+\contentsline {section}{\hbox to\@tempdima {\hfil }CHƯƠNG 3. PHÂN TÍCH VÀ THIẾT KẾ HỆ THỐNG}{11}{section.3}%
+\contentsline {subsection}{\numberline {3.1}Phân tích yêu cầu hệ thống}{11}{subsection.3.1}%
+\contentsline {subsubsection}{\numberline {3.1.1}Yêu cầu chức năng}{11}{subsubsection.3.1.1}%
+\contentsline {subsubsection}{\numberline {3.1.2}Yêu cầu phi chức năng}{12}{subsubsection.3.1.2}%
+\contentsline {subsection}{\numberline {3.2}Kiến trúc tổng thể: 3 tầng và 2 công cụ phụ trợ}{12}{subsection.3.2}%
+\contentsline {subsection}{\numberline {3.3}Sơ đồ triển khai cục bộ, luồng dữ liệu và giao thức}{14}{subsection.3.3}%
+\contentsline {subsubsection}{\numberline {3.3.1}Cấu trúc gói Snapshot và 8 lệnh WebSocket}{15}{subsubsection.3.3.1}%
+\contentsline {subsection}{\numberline {3.4}Cơ chế đảm bảo dữ liệu khớp phiên bản}{17}{subsection.3.4}%
+\contentsline {subsection}{\numberline {3.5}Tổ chức mã nguồn}{18}{subsection.3.5}%
+\contentsline {section}{\hbox to\@tempdima {\hfil }CHƯƠNG 4. XÂY DỰNG MẠNG GIAO THÔNG VÀ PIPELINE DỮ LIỆU}{19}{section.4}%
+\contentsline {subsection}{\numberline {4.1}Xung đột hình học giữa SUMO và đồ họa 3D}{19}{subsection.4.1}%
+\contentsline {subsection}{\numberline {4.2}Kiến trúc tách mạng đôi (Dual-Network Pipeline)}{19}{subsection.4.2}%
+\contentsline {subsection}{\numberline {4.3}Sáu bước thực thi của pipeline dữ liệu}{20}{subsection.4.3}%
+\contentsline {subsection}{\numberline {4.4}Quy định giao thông đặc thù nội khu}{21}{subsection.4.4}%
+\contentsline {subsection}{\numberline {4.5}Mô hình 11 loại tác nhân (vType) và bài học SL2015}{22}{subsection.4.5}%
+\contentsline {subsection}{\numberline {4.6}Xử lý điểm nghẽn nút giao trước hầm gửi xe C7}{23}{subsection.4.6}%
+\contentsline {subsection}{\numberline {4.7}Thống kê dữ liệu đầu ra của pipeline}{24}{subsection.4.7}%
+\contentsline {section}{\hbox to\@tempdima {\hfil }CHƯƠNG 5. ĐỘNG CƠ MÔ PHỎNG VÀ ĐIỀU KHIỂN (BACKEND)}{25}{section.5}%
+\contentsline {subsection}{\numberline {5.1}Khởi chạy và ba chế độ vận hành}{25}{subsection.5.1}%
+\contentsline {subsection}{\numberline {5.2}Vòng lặp mô phỏng gồm 9 công đoạn}{25}{subsection.5.2}%
+\contentsline {subsection}{\numberline {5.3}Bốn kịch bản thời điểm và phân bổ trọng số lộ trình}{26}{subsection.5.3}%
+\contentsline {subsection}{\numberline {5.4}Cơ chế chuyển tiếp mượt 24 giây giữa các kịch bản}{28}{subsection.5.4}%
+\contentsline {subsection}{\numberline {5.5}Điều tiết phát sinh thích ứng (\texttt {compute\_spawn\_throttle})}{29}{subsection.5.5}%
+\contentsline {subsection}{\numberline {5.6}Xử lý xung đột nội khu, cổng băng đường và người ngồi ghế đá}{29}{subsection.5.6}%
+\contentsline {subsection}{\numberline {5.7}Hệ thống điều khiển đèn giao thông ngã tư TĐN (\texttt {GS\_283127795})}{30}{subsection.5.7}%
+\contentsline {section}{\hbox to\@tempdima {\hfil }CHƯƠNG 6. TRỰC QUAN HÓA 3D TRÊN WEB (FRONTEND)}{33}{section.6}%
+\contentsline {subsection}{\numberline {6.1}Kiến trúc Frontend và tối ưu dung lượng}{33}{subsection.6.1}%
+\contentsline {subsection}{\numberline {6.2}Hệ tọa độ 3D và phân tầng cao độ trục $Y$ chống Z-Fighting}{34}{subsection.6.2}%
+\contentsline {subsection}{\numberline {6.3}Cảnh quan đô thị và hạ tầng giao thông 3D}{36}{subsection.6.3}%
+\contentsline {subsection}{\numberline {6.4}Dựng thủ tục 1.654 công trình, Picking và \texttt {BuildingNavData}}{37}{subsection.6.4}%
+\contentsline {subsection}{\numberline {6.5}Hành vi xe máy phía hiển thị (\texttt {chaosTraffic.ts})}{40}{subsection.6.5}%
+\contentsline {subsection}{\numberline {6.6}Hiển thị tác nhân bằng \texttt {InstancedMesh}, Camera và giao diện}{42}{subsection.6.6}%
+\contentsline {section}{\hbox to\@tempdima {\hfil }CHƯƠNG 7. CHẾ ĐỘ ĐƯỜNG PHỐ (STREET MODE) VÀ CÔNG CỤ PHỤ TRỢ}{44}{section.7}%
+\contentsline {subsection}{\numberline {7.1}Chế độ Đường phố góc nhìn thứ ba (Street Mode)}{44}{subsection.7.1}%
+\contentsline {subsubsection}{\numberline {7.1.1}Mô hình nhân vật sinh viên ĐHBK và 11 trạng thái hoạt ảnh}{44}{subsubsection.7.1.1}%
+\contentsline {subsubsection}{\numberline {7.1.2}Thế giới vật lý đa tầng, hầm B1 và tương tác phương tiện SUMO}{45}{subsubsection.7.1.2}%
+\contentsline {subsection}{\numberline {7.2}Công cụ biên tập lộ trình trực quan \texttt {net-build/}}{48}{subsection.7.2}%
+\contentsline {subsection}{\numberline {7.3}Bản đồ tra cứu Way ID độc lập (\texttt {way-id-map.html})}{49}{subsection.7.3}%
+\contentsline {section}{\hbox to\@tempdima {\hfil }CHƯƠNG 8. THỰC NGHIỆM, KIỂM THỬ VÀ ĐÁNH GIÁ}{50}{section.8}%
+\contentsline {subsection}{\numberline {8.1}Thiết kế thực nghiệm}{50}{subsection.8.1}%
+\contentsline {subsection}{\numberline {8.2}Kết quả định lượng qua 6 phiên mô phỏng 600 giây}{50}{subsection.8.2}%
+\contentsline {subsection}{\numberline {8.3}Phân tích chuyên sâu năm phát hiện thực nghiệm}{52}{subsection.8.3}%
+\contentsline {subsection}{\numberline {8.4}Kết quả kiểm thử phần mềm tự động}{53}{subsection.8.4}%
+\contentsline {subsection}{\numberline {8.5}Đánh giá tổng thể mức độ đạt mục tiêu}{54}{subsection.8.5}%
+\contentsline {section}{\hbox to\@tempdima {\hfil }CHƯƠNG 9. HẠN CHẾ, HƯỚNG PHÁT TRIỂN VÀ KẾT LUẬN}{55}{section.9}%
+\contentsline {subsection}{\numberline {9.1}Các hạn chế hiện tại của hệ thống}{55}{subsection.9.1}%
+\contentsline {subsection}{\numberline {9.2}Hướng phát triển trong tương lai}{55}{subsection.9.2}%
+\contentsline {subsection}{\numberline {9.3}Kết luận}{56}{subsection.9.3}%
+\contentsline {section}{\hbox to\@tempdima {\hfil }TÀI LIỆU THAM KHẢO}{58}{section*.46}%
+\contentsline {section}{\hbox to\@tempdima {\hfil }PHỤ LỤC}{60}{section*.47}%

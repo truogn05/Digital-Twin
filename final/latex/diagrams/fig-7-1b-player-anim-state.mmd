@@ -1,0 +1,38 @@
+stateDiagram-v2
+    [*] --> idle: Vào Street Mode (Cổng TĐN)
+
+    idle --> walk: Bấm WASD (3,4 m/s)
+    walk --> run: Bật F (6,2 m/s)
+    walk --> run: Giữ Shift (8,6 m/s)
+    run --> walk: Nhả Shift hoặc tắt F
+    walk --> idle: Dừng di chuyển
+    run --> idle: Dừng di chuyển
+
+    walk --> climb: Bước lên stairRamps cụm D / dốc C7
+    run --> climb: Chạy lên cầu thang
+    climb --> walk: Rời cầu thang về hành lang
+    climb --> idle: Đứng yên trên bậc thang
+
+    idle --> jump_up: Bấm Space (có Coyote 0,10s / Buffer 0,12s)
+    walk --> jump_up: Bấm Space (vy = 5,4 m/s)
+    run --> jump_up: Bấm Space
+    jump_up --> airborne: Rời mặt đất (GRAVITY = -22 m/s2)
+    airborne --> land: Chạm mặt đỡ (sàn / vỉa hè / hầm B1)
+    land --> idle: Hết 0,18s và tốc độ = 0
+    land --> walk: Hết 0,18s và đang bấm WASD
+
+    idle --> sit_bench: Bấm E gần ghế đá quảng trường
+    walk --> sit_bench: Bấm E gần ghế đá
+    sit_bench --> idle: Bấm E hoặc WASD để đứng dậy
+
+    idle --> sit_step: Bấm E gần bậc thềm tòa nhà
+    walk --> sit_step: Bấm E gần bậc thềm
+    sit_step --> idle: Bấm E hoặc WASD để đứng dậy
+
+    walk --> bump_wall: Chạm tường / lan can / bồn cây D3
+    run --> bump_wall: Va tường (wall-sliding + 0,28s)
+    bump_wall --> idle: Hết thời gian nảy (cooldown 0,65s)
+
+    walk --> bump_agent: Va xe máy / ô tô / người SUMO
+    idle --> bump_agent: Bị phương tiện SUMO va chạm
+    bump_agent --> idle: Bật lùi và hiện cảnh báo HUD (cooldown 0,70s)

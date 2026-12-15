@@ -210,15 +210,15 @@
     "semantic_hash": "453e159335b906ae03a003b3bb33d3aa"
   },
   ".agents/memory/active-context.md": {
-    "mtime": 1796883232.5314476,
-    "seen": 1796884461.444288,
-    "ast_hash": "ecb090a0b68d0a8b80f4457e179b1093",
+    "mtime": 1796884674.8596704,
+    "seen": 1797049292.606866,
+    "ast_hash": "bf1f0351a8b79ffb5f71748a1c2b5790",
     "semantic_hash": ""
   },
   ".agents/memory/changelog.md": {
-    "mtime": 1796883232.4487922,
-    "seen": 1796884461.444288,
-    "ast_hash": "8d68dd36d6d808479c22ab90df4b8355",
+    "mtime": 1796884655.6310475,
+    "seen": 1797049292.606866,
+    "ast_hash": "54cbc16bcc3e8f1c6eebfed19a115da7",
     "semantic_hash": ""
   },
   ".agents/memory/codebase-map.md": {
@@ -504,15 +504,15 @@
     "semantic_hash": ""
   },
   "GIAI_THICH_HE_THONG.md": {
-    "mtime": 1796883232.3533866,
-    "seen": 1796884461.444288,
-    "ast_hash": "48a212a2d67921e29e1ea8d664b3cbee",
+    "mtime": 1796884578.9900918,
+    "seen": 1797049292.606866,
+    "ast_hash": "71b76b20638c3ef860312288c79850b4",
     "semantic_hash": ""
   },
   "baocao/2026-12-10_bao-cao-tuan-sumo-canh-quan/main.pdf": {
-    "mtime": 1796883259.534109,
-    "seen": 1796884461.444288,
-    "ast_hash": "b308c6440f669ce4efaffe6481cbb790",
+    "mtime": 1796884628.3329818,
+    "seen": 1797049292.606866,
+    "ast_hash": "92ca60c39e0c2f3e20a0a1b059807a7b",
     "semantic_hash": ""
   },
   "web/package-lock.json": {

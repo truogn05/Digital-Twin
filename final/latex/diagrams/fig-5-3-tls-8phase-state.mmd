@@ -1,0 +1,37 @@
+stateDiagram-v2
+    [*] --> P0_TDN: Khởi tạo đèn GS_283127795
+
+    state "Pha 0: Xanh Trục TĐN (B-N)<br/>fixed: 24s | adaptive: 8..36s" as P0_TDN
+    state "Pha 1: Vàng an toàn TĐN (3,0 s)" as P1_YEL
+    state "Pha 2: Xanh Cổng ĐHBK ra<br/>fixed: 18s | adaptive: 8..32s" as P2_CAM
+    state "Pha 3: Vàng an toàn Cổng ra (3,0 s)" as P3_YEL
+    state "Pha 4: Xanh Nhánh KTX vào<br/>fixed: 10s | adaptive: 6..20s" as P4_KTX
+    state "Pha 5: Vàng an toàn KTX (3,0 s)" as P5_YEL
+    state "Pha 6: Xanh Đi bộ 4 hướng<br/>fixed: 10s | adaptive: 7..12s" as P6_PED
+    state "Pha 7: Xả an toàn Đi bộ (5,0 s)" as P7_CLR
+
+    P0_TDN --> P1_YEL: Hết giờ fixed / gap-out / max_green / anti-starvation / lệnh manual
+    P1_YEL --> P2_CAM: Hết 3,0s (chu kỳ fixed hoặc adaptive/manual chọn campus)
+    P1_YEL --> P4_KTX: adaptive/manual chọn nhánh áp suất cao nhất = ktx
+    P1_YEL --> P6_PED: adaptive/manual chọn ped (q >= 8 hoặc chờ >= 35s)
+
+    P2_CAM --> P3_YEL: Hết giờ fixed / gap-out / max_green / anti-starvation / lệnh manual
+    P3_YEL --> P4_KTX: Hết 3,0s (chu kỳ fixed hoặc đích = ktx)
+    P3_YEL --> P0_TDN: adaptive/manual chọn đích = tdn
+    P3_YEL --> P6_PED: adaptive/manual chọn đích = ped
+
+    P4_KTX --> P5_YEL: Hết giờ fixed / gap-out / max_green / anti-starvation / lệnh manual
+    P5_YEL --> P6_PED: Hết 3,0s (chu kỳ fixed hoặc đích = ped)
+    P5_YEL --> P0_TDN: adaptive/manual chọn đích = tdn
+    P5_YEL --> P2_CAM: adaptive/manual chọn đích = campus
+
+    P6_PED --> P7_CLR: Hết giờ fixed / gap-out / max_green / lệnh manual
+    P7_CLR --> P0_TDN: Hết 5,0s (trở về chu kỳ hoặc nhánh đích đã chọn)
+    P7_CLR --> P2_CAM: adaptive/manual chọn đích = campus
+    P7_CLR --> P4_KTX: adaptive/manual chọn đích = ktx
+
+    note right of P0_TDN
+        Chế độ manual đặt giữ pha 999s
+        Mọi chuyển pha đều BẮT BUỘC đi qua
+        pha vàng 3,0s hoặc xả đi bộ 5,0s
+    end note
