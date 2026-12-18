@@ -1,0 +1,52 @@
+direction: down
+
+src: "1. Dữ liệu nguồn" {
+  direction: right
+  style.fill: "#F8FAFC"
+  osm: "OpenStreetMap\nMạng đường bộ" { shape: cylinder; style.fill: "#DBEAFE" }
+  ov: "Overture Maps\nCông trình, đất, nước" { shape: cylinder; style.fill: "#DCFCE7" }
+}
+
+prep: "2. Lọc vùng và chuyển đổi ban đầu qua netconvert" {
+  style.fill: "#EFF6FF"
+}
+
+split: "3. Tách hai nhánh mạng" {
+  direction: right
+  style.fill: "#FEFCE8"
+  style.stroke: "#CA8A04"
+
+  b1: "Nhánh mô phỏng SUMO" {
+    direction: down
+    style.fill: "#FFF7ED"
+    style.stroke: "#C2410C"
+    s1: "Cắt đoạn giữa đường\nvà áp quyền đi lại"
+    s2: "Tạo cấu hình SL2015\nvà kiểm định tuyến đường"
+    s1 -> s2
+  }
+
+  b2: "Nhánh hiển thị 3D" {
+    direction: down
+    style.fill: "#ECFDF5"
+    style.stroke: "#047857"
+    v1: "Giữ hình học gốc\nkhông cắt đoạn giữa đường"
+    v2: "Hợp nhất mặt đường có lỗ\nvà gắn khối công trình"
+    v1 -> v2
+  }
+}
+
+out: "4. Đầu ra đồng bộ" {
+  direction: right
+  style.fill: "#F3E8FF"
+  style.stroke: "#7E22CE"
+  m1: "Tệp SUMO và manifest\n(chứa networkId)" { shape: cylinder; style.fill: "#FFFFFF" }
+  m2: "map.json cho trình duyệt\n(chứa cùng networkId)" { shape: cylinder; style.fill: "#FFFFFF" }
+}
+
+src.osm -> prep
+prep -> split.b1.s1: "Nhánh định tuyến"
+prep -> split.b2.v1: "Nhánh hình học"
+src.ov -> split.b2.v2: "Dấu vết công trình"
+split.b1.s2 -> out.m1
+split.b1.s2 -> out.m2: "Đồng bộ mã băm và vị trí"
+split.b2.v2 -> out.m2

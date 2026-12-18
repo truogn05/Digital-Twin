@@ -15,6 +15,19 @@
 
 ---
 
+## [2026-12-18 17:35] Cài đặt `/humanizer` global, chuẩn hóa báo cáo LaTeX XeLaTeX Times New Roman (`oneside`, bìa `baocao.docx`, 6 chương, 47 trang) & vẽ lại 8 sơ đồ quy tắc 4
+- **Yêu cầu / Nguyên nhân**: Cài đặt `e:\Download\humanizer-main\humanizer-main` làm skill toàn cục `/humanizer`; chuyển báo cáo LaTeX (`final/latex/`) sang bố cục bìa và kích thước logo `2,99 cm × 4,42 cm` từ `baocao.docx`, phông `Times New Roman` (XeLaTeX + `fontspec`), in một mặt `oneside` căn đều hai bên, sắp xếp lại thứ tự Mở đầu (Lời cảm ơn → Mở đầu → Cam đoan → Mục lục → Danh mục), thu gọn còn ~50 trang với Chương 6 là Kết quả thực nghiệm, hạn chế và hướng phát triển (bỏ chương kiểm thử phần mềm), và biên tập toàn văn cùng 8 sơ đồ theo `/humanizer` và 5 nhóm quy tắc văn phong học thuật tiếng Việt.
+- **Files & Vùng đã sửa**:
+  - Global skill `C:\Users\nguye\.agents\skills\humanizer\SKILL.md` (cài đặt từ `e:\Download\humanizer-main\humanizer-main\SKILL.md`, `name: humanizer`).
+  - `final/latex/Images/Logo_Hust_Docx.png` (tách từ `word/media/image1.png` trong `baocao.docx`), `final/latex/thesis-config.cls` (XeLaTeX + `fontspec`, `Times New Roman`, `Consolas`, `oneside`, lề `3.0/2.0/2.5/2.5 cm`, `\PassOptionsToPackage{hyphens}{url}`, `\projectCover` theo `baocao.docx`), `final/latex/main.tex`, `final/latex/build.ps1`, `final/latex/README.md`.
+  - `final/latex/MoDau/*` (`Bia.tex`, `LoiCamOn.tex`, `MoDau.tex`, `LoiCamDoan.tex`, `DanhMucKyHieuVaChuVietTat.tex`), `final/latex/NoiDung/Chuong1.tex`..`Chuong6.tex`, `final/latex/KetThuc/*` (`KetLuan.tex`, `TaiLieuThamKhao.bib`, `TaiLieuThamKhao.tex`, `PhuLuc.tex` A–C). Xóa `Chuong7..9.tex` và `MoDau/CamOnvaTomTat.tex`.
+  - `final/latex/diagrams/*` & `final/latex/Images/diagrams/*.png`: vẽ lại 8 sơ đồ lõi (`fig-2-1-architecture`, `fig-2-2-deployment`, `fig-2-3-ws-sequence`, `fig-3-1-dual-network`, `fig-4-1-sim-step`, `fig-4-3-tls-state`, `fig-5-2-buildings-3d`, `fig-5-4-street-mode`) dưới ngưỡng `<= 12` khối, nhãn tiếng Việt chuẩn hóa.
+- **Kiểm chứng**:
+  - `render-d2.ps1` (5/5 D2 PNG) & `mermaid-verify.mjs` (3/3 Mermaid PNG) → PASS; kiểm tra trực quan từng PNG.
+  - `Select-String` kiểm tra từ cấm, gạch nối, nhãn in đậm hai chấm, ngoặc tiếng Anh và đánh dấu 4 vị trí `[CẦN NGUỒN: ...]`.
+  - `.\final\latex\build.ps1` (`BypassSandbox: true`, XeLaTeX + BibTeX) → **PASS** (`final/latex/main.pdf`, **47 trang**, `3.507,3 KB`, `0` lỗi, `0` undefined ref/cite, `Overfull \hbox` lớn nhất `3,48 pt`).
+- **Ảnh hưởng / Lưu ý cho phiên sau**: Người dùng cần tự kiểm tra và cung cấp nguồn cho 4 chỗ `[CẦN NGUỒN: ...]` (trong `MoDau.tex`, `Chuong1.tex`, `Chuong4.tex`) và đặt 5 ảnh PNG chụp màn hình vào `final/latex/Images/screenshots/` theo Phụ lục C.
+
 ## [2026-12-15 10:15] Cài đặt global `/diagram-skills`, vẽ 13 sơ đồ kỹ thuật & hoàn thiện báo cáo LaTeX HUST (`final/latex/main.pdf`)
 - **Yêu cầu / Nguyên nhân**: Cài đặt gói `E:\Download\diagram-skills-package` cho Antigravity dưới tên `/diagram-skills`, sử dụng bộ skill vẽ đầy đủ sơ đồ kiến trúc/luồng/trạng thái/tuần tự/use case/swimlane, và viết báo cáo LaTeX hoàn chỉnh theo mẫu HUST (`ledangquangdangquang/GraduationThesisTemplate`) bám sát `final/latex/outline-bao-cao-cuoi-ky-digital-twin.md` và hồ sơ `final/docs/`.
 - **Files & Vùng đã sửa**:

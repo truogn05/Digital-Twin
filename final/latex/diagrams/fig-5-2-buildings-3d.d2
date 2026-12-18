@@ -1,0 +1,41 @@
+direction: right
+
+in_b: "Dữ liệu công trình\n(map.json)" {
+  shape: cylinder
+  style.fill: "#DBEAFE"
+}
+
+classify: "Phân loại trong buildBuildingsLayer()" {
+  direction: down
+  style.fill: "#FFF7ED"
+  style.stroke: "#C2410C"
+  b1: "Công trình trọng điểm\n(C1, Thư viện, C7, Cụm D, Cụm C)"
+  b2: "Công trình còn lại\n(Khối trắng và khối xám)"
+}
+
+outputs: "Ba đầu ra song song" {
+  direction: down
+  style.fill: "#ECFDF5"
+  style.stroke: "#047857"
+  o1: "Lưới hiển thị gộp\n(mergeGeometries theo vật liệu)" { style.fill: "#D1FAE5" }
+  o2: "Lưới chọn tòa nhà\n(pickingMesh và faceToBuilding)" { style.fill: "#FFFFFF" }
+  o3: "Dữ liệu đi bộ nhiều tầng\n(BuildingNavData)" { style.fill: "#FEF9C3" }
+}
+
+use: "Thành phần sử dụng" {
+  direction: down
+  style.fill: "#F8FAFC"
+  u1: "scene.ts\nHiển thị và đục lỗ hầm C7"
+  u2: "main.ts\nHiển thị khung và thông tin nhà"
+  u3: "streetWorld.ts\nVa chạm và đi bộ nhiều tầng"
+}
+
+in_b -> classify
+classify -> outputs.o1: "Gộp khối cùng vật liệu"
+classify -> outputs.o2: "Ghi khối đặc và chỉ số mặt"
+classify -> outputs.o3: "Ghi sàn, thang, tường, lỗ hầm"
+
+outputs.o1 -> use.u1
+outputs.o3 -> use.u1: "Lỗ mở hầm"
+outputs.o2 -> use.u2: "Tia bấm chuột"
+outputs.o3 -> use.u3: "Bề mặt đỡ và va chạm"

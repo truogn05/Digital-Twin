@@ -2,13 +2,13 @@
 
 > **Đọc file này đầu tiên ở mọi phiên làm việc** (giữ ngắn < 80 dòng). Cập nhật sau mỗi lần hoàn thành sửa đổi bằng skill `context-sync`.
 
-- **Cập nhật lần cuối**: 2026-12-15 10:15 (+07:00)
+- **Cập nhật lần cuối**: 2026-12-18 17:35 (+07:00)
 - **Nhánh / Commit gần nhất trước phiên này**: `6a9e3d6` (`2026-12-12`: *sửa toà C1 và logic đường*)
 
 ## 1. Lần cuối đã làm gì
-- Cài đặt thành công bộ 11 skill vẽ sơ đồ ở phạm vi Global cho Antigravity tại `C:\Users\nguye\.agents\skills\diagram-skills\` với tên **`/diagram-skills`** (0 tham chiếu `.claude/` sót lại), vá Windows cho `mermaid-verify.mjs`, thêm `render-d2.ps1`/`render-plantuml.ps1`, và cài đủ engine `d2 v0.11.0` + `mmdc`.
-- Dùng `/diagram-skills` vẽ, kiểm định và xuất **13 sơ đồ kỹ thuật PNG độ phân giải cao** (6 D2 ELK, 5 Mermaid 3x, 2 PlantUML) tại `final/latex/Images/diagrams/` (13/13 PASS, đã rà soát bố cục A4).
-- Dựng hoàn chỉnh báo cáo đồ án **Project III** theo mẫu LaTeX HUST (`ledangquangdangquang/GraduationThesisTemplate`) trong `final/latex/` (Mở đầu, 9 chương `Chuong1..9.tex`, 3 biểu đồ/mặt cắt TikZ/`pgfplots`, 3 thuật toán, 12 nguồn BibTeX IEEEtran, Phụ lục A–H, 9 khung giữ chỗ tự nhận ảnh trong `Images/screenshots/`) và biên dịch sạch `final/latex/main.pdf` (**74 trang**, `0` lỗi, `0` undefined ref/cite). Không sửa mã nguồn dự án chính.
+- Cài đặt skill toàn cục **`/humanizer`** tại `C:\Users\nguye\.agents\skills\humanizer\SKILL.md` từ `e:\Download\humanizer-main\humanizer-main`.
+- Cấu trúc lại báo cáo LaTeX trong `final/latex/` sang **XeLaTeX + Times New Roman (`fontspec`)**, in một mặt `oneside` (lề `3,0 / 2,0 / 2,5 / 2,5 cm`), bìa và logo `2,99 cm × 4,42 cm` (`Logo_Hust_Docx.png`) khớp `baocao.docx`, thứ tự mới (Bìa → Lời cảm ơn → Mở đầu → Lời cam đoan → Mục lục → Danh mục → 6 Chương → Kết luận → Tài liệu tham khảo → Phụ lục A–C).
+- Biên tập lại toàn văn theo `/humanizer` và 5 quy tắc văn phong học thuật tiếng Việt, vẽ lại **8 sơ đồ lõi** (5 D2 + 3 Mermaid), bỏ chương kiểm thử phần mềm để giữ Chương 6 là *Kết quả thực nghiệm, hạn chế và hướng phát triển*, biên dịch sạch `final/latex/main.pdf` (**47 trang**, `3.507,3 KB`, `0` lỗi, `0` undefined ref/cite). Không sửa mã nguồn Python/TypeScript/SUMO.
 
 ## 2. Trạng thái hiện tại của dự án
 - **Backend (`simulation.py`, `run.py`, `scripts/build_network.py`)**: `139` OSM ways, `625` routes (`246` XM / `46` ÔT / `333` ĐB), `11` `vType` SL2015 (`lcCooperative=1.0`), nút trước hầm C7 (`11198039561`) phân cấp ưu tiên chống kẹt, 4 kịch bản (`normal`, `morning`, `noon`, `afternoon`), chuyển tiếp mượt 24s, điều tiết phát sinh, đèn TĐN 3 chế độ (`fixed`, `adaptive`, `manual`), `26` ghế đá / `78` `dwellPoints`, `284` vạch + `50` mũi tên, `30` hàng rào, `7` cổng trong `map.json` (`1.654` công trình).

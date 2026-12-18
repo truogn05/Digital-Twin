@@ -1,96 +1,77 @@
-\chaptercustom{3}{PHÂN TÍCH VÀ THIẾT KẾ HỆ THỐNG}
+\chaptercustom{3}{XỬ LÝ BẢN ĐỒ VÀ MẠNG MÔ PHỎNG SUMO}
 
-\subsection{Phân tích yêu cầu hệ thống}
-\subsubsection{Yêu cầu chức năng}
-Từ 3 nhóm đối tượng sử dụng chính (Người dùng/Sinh viên tham quan, Nhà nghiên cứu giao thông và Kỹ sư bản đồ/Phát triển), hệ thống xác định các nhóm chức năng như minh họa trên sơ đồ Use Case tại Hình~\ref{fig:usecase}:
-\begin{itemize}
-    \item \textbf{Biên dịch và quản trị dữ liệu mạng}: Nạp dữ liệu OSM/Overture, dựng mạng đôi SUMO--3D, tra cứu nhanh Way ID và biên tập trực quan bộ 625 tuyến đường qua \texttt{net-build/}.
-    \item \textbf{Điều khiển mô phỏng trực tuyến}: Bắt đầu, tạm dừng, tiếp tục, đặt lại theo hạt giống \texttt{seed}; thay đổi tốc độ \texttt{x1}/\texttt{x2}/\texttt{x4}; chuyển đổi giữa 4 kịch bản thời điểm có chuyển tiếp mượt; tùy chỉnh lưu lượng độc lập cho xe máy, ô tô và người đi bộ (0--100.000 lượt/giờ).
-    \item \textbf{Điều khiển đèn giao thông ngã tư TĐN}: Chuyển nóng giữa 3 chế độ (\texttt{fixed}, \texttt{adaptive}, \texttt{manual}), tùy chỉnh thời lượng từng pha xanh (6--60 giây) hoặc ép chuyển pha an toàn qua pha vàng.
-    \item \textbf{Trực quan hóa 3D và nhập vai}: Quan sát bản đồ góc nhìn chim bay (Bird View), bấm chọn công trình xem khung 3D ôm sát và chuyển sang Chế độ Đường phố (Street Mode) đi bộ nhiều tầng, xuống hầm C7 và ngồi ghế đá.
-    \item \textbf{Chạy thực nghiệm không giao diện}: Hỗ trợ chế độ \texttt{--headless} xuất tự động đầy đủ tệp thống kê \texttt{summary.json}, \texttt{statistics.csv}, \texttt{tripinfo.xml} và \texttt{departures.jsonl}.
-\end{itemize}
+\subsection{Xung đột hình học và giải pháp tách mạng đôi}
+Một mạng giao thông phục vụ bộ mô phỏng vi mô SUMO có yêu cầu rất khác so với lưới bề mặt dùng để vẽ trên trình duyệt 3D. Để người đi bộ có thể sang đường giữa đoạn dọc Đường đôi Bách khoa và xe máy có thể rẽ vào các bãi gửi xe hoặc hầm tòa C7, mạng SUMO phải chèn nhiều nút cắt giữa đoạn mang tiền tố \texttt{cross\_} hoặc \texttt{med\_} cùng các đoạn cạnh ngắn. Khi công cụ \texttt{netconvert} gặp những nút cắt này, nó tự động sinh đa giác nút giao làm cạnh lòng đường bị gãy khúc. Nếu đưa nguyên hình học đó lên Three.js, mặt đường 3D sẽ xuất hiện vết răng cưa và khoảng hở tại các điểm cắt ảo.
 
-\diagramfigure[0.92]{fig-3-1-usecase.png}{Sơ đồ Use Case tổng thể của hệ thống Digital Twin Bách--Kinh--Xây}{fig:usecase}
+Tập lệnh \texttt{scripts/build\_network.py} giải quyết vấn đề bằng mô hình tách mạng đôi thể hiện trên Hình~\ref{fig:dual-network}. Từ cùng một kết quả chuyển đổi ban đầu qua \texttt{netconvert}, quy trình chia thành hai nhánh độc lập. Nhánh mô phỏng thực hiện cắt đoạn giữa đường, áp quyền cấm ô tô nội khu, phân cấp ưu tiên tại các nút dễ ùn tắc và sinh tệp \texttt{pilot.net.xml}. Nhánh hiển thị giữ lại mạng gốc chưa cắt nhỏ thông qua hàm \texttt{build\_visual\_net()}, dùng Shapely hợp nhất các đa giác mặt đường nhằm bảo toàn khoảng trống dải phân cách rồi xuất ra \texttt{web/public/map.json}. Hai nhánh chia sẻ chung mã băm \texttt{networkId}, vị trí cột đèn, vạch qua đường và tọa độ ghế đá nên không bị lệch nhau khi hiển thị.
 
-\subsubsection{Yêu cầu phi chức năng}
-\begin{itemize}
-    \item \textbf{Hiệu năng mô phỏng}: Đạt tốc độ xử lý nhanh hơn thời gian thực tối thiểu $4\times$ ở chế độ không giao diện để đáp ứng mượt tốc độ \texttt{x4} trên Web.
-    \item \textbf{Hiệu năng đồ họa và dung lượng nhẹ}: Không phụ thuộc tệp \texttt{.glb}; tổng dung lượng gói sản phẩm dưới 2 MB, duy trì tốc độ hiển thị xấp xỉ 60 FPS trên GPU tích hợp phổ thông.
-    \item \textbf{Tính tái lập (\textit{Determinism})}: Cùng một \texttt{seed} và cùng chuỗi lệnh điều khiển tại cùng thời điểm mô phỏng phải cho kết quả thống kê lặp lại.
-    \item \textbf{Tính toàn vẹn và an toàn dữ liệu}: Kiểm tra khớp mã băm SHA-256 giữa Backend và Frontend trước khi cho phép chạy; toàn bộ lệnh WebSocket phải được kiểm tra hợp lệ trước khi áp dụng.
-\end{itemize}
+\diagramfigure[0.92]{fig-3-1-dual-network.png}{Quy trình xử lý tách mạng đôi từ dữ liệu mở sang SUMO và dữ liệu hiển thị 3D}{fig:dual-network}
 
-\subsection{Kiến trúc tổng thể: 3 tầng và 2 công cụ phụ trợ}
-Hệ thống được tổ chức tách rời thành \textbf{ba tầng độc lập} giao tiếp qua các hợp đồng dữ liệu rõ ràng (\texttt{sumo/pilot.*}, \texttt{web/public/map.json} và giao thức JSON qua WebSocket), kèm \textbf{hai công cụ phụ trợ ngoại tuyến} như trên Hình~\ref{fig:arch-3tier}:
+\subsection{Quy trình sáu bước tạo dữ liệu mạng và bản đồ}
+Quá trình chuẩn bị dữ liệu được tự động hóa hoàn toàn khi chạy \texttt{python scripts/build\_network.py} qua sáu bước nối tiếp nhau:
 \begin{enumerate}
-    \item \textbf{Tầng 1 -- Tiền xử lý dữ liệu ngoại tuyến (\texttt{scripts/build\_network.py})}: Biên dịch OSM và Overture GeoJSON thành mạng mô phỏng SUMO và dữ liệu hình học 3D \texttt{map.json}.
-    \item \textbf{Tầng 2 -- Điều phối và Mô phỏng vi mô (\texttt{run.py}, \texttt{simulation.py}, SUMO)}: Quản lý vòng đời tiến trình SUMO qua TraCI, điều phối kịch bản, đèn TĐN, phục vụ giao diện Web tĩnh qua HTTP và phát trạng thái qua WebSocket.
-    \item \textbf{Tầng 3 -- Trực quan hóa và Tương tác Web 3D (\texttt{web/src/})}: Gồm 19 tệp nguồn TypeScript xây dựng trên Three.js, chia thành lớp tĩnh (cảnh quan, 1.654 công trình), lớp động (\texttt{chaosTraffic}, \texttt{agentModels}) và lớp điều khiển góc nhìn (Bird Mode và Street Mode).
-    \item \textbf{Hai công cụ phụ trợ}: Trình biên tập lộ trình trực quan \texttt{net-build/} (3.906 dòng) và kịch bản sinh bản đồ tra cứu \texttt{build\_way\_id\_map.py} $\rightarrow$ \texttt{way-id-map.html}.
+    \item Lọc dữ liệu \texttt{map/map.osm} theo năm khung tọa độ trục đường chính trong hằng số \texttt{CLIPS}, giữ lại toàn bộ các nhóm đường nội khu bắt buộc và bổ sung tám đoạn đường giả lập (\texttt{9990000001} đến \texttt{9990000008}) cho những lối rẽ bãi xe hoặc lối đi bộ bị thiếu trên bản đồ mở, tạo thành 139 đoạn đường nguồn.
+    \item Chạy \texttt{netconvert} lần thứ nhất để chiếu tọa độ phẳng UTM, tự sinh vỉa hè rộng 2,0 m, bề rộng làn mặc định 3,2 m và tắt quay đầu tự động tại nút. Sau đó phân nhánh để chỉnh sửa trực tiếp các tệp XML trung gian trên nhánh mô phỏng rồi biên dịch lần thứ hai ra \texttt{pilot.net.xml}.
+    \item Gọi hàm \texttt{write\_config()} để tạo tệp cấu hình \texttt{pilot.sumocfg} (bước thời gian 0,2 giây, độ phân giải làn phụ SL2015 bằng 0,64 m, mô hình đi bộ theo dải rộng 0,52 m, tắt cơ chế tự dịch chuyển giải tỏa xe kẹt bằng \texttt{time-to-teleport = -1}) cùng tệp \texttt{pilot.types.rou.xml} chứa 11 loại tác nhân.
+    \item Sinh tập lộ trình qua \texttt{route\_pools()} cho bảy cụm bãi gửi xe và đồ thị đi bộ nội khu, gắn siêu dữ liệu phân loại hướng (\texttt{flowDir}, \texttt{flowRole}, \texttt{subkind}, \texttt{parkingId}), sau đó chạy kiểm định 100\% bằng SUMO để thu được 625 tuyến hợp lệ.
+    \item Chạy \texttt{build\_visual\_net()} và \texttt{export\_map()} để dùng hàm \texttt{shapely.ops.\allowbreak unary\_union} ghép liền mặt đường có lỗ, bo cong hai góc vỉa hè trước Cổng Trần Đại Nghĩa, tạo khe mở vỉa hè tại lối vào nhà xe D3-D5, chiếu 1.654 công trình từ Overture Maps và xuất \texttt{web/public/map.json}.
+    \item Tính mã băm SHA-256 cho mạng đường và tập lộ trình, ghi niêm phong vào \texttt{sumo/pilot.manifest.json}.
 \end{enumerate}
 
-\diagramfigure[0.86]{fig-3-2-architecture-3tier.png}{Kiến trúc tổng thể 3 tầng và 2 công cụ phụ trợ của hệ thống}{fig:arch-3tier}
+\subsection{Quy định phân luồng nội khu và cấu hình mười một loại tác nhân}
+Trong hàm \texttt{\_patch\_plain\_network()}, hệ thống áp dụng lệnh cấm ô tô (\texttt{passenger}) trên toàn bộ hành lang Đường đôi Bách khoa, các trục xương sống nội khu, các nhánh đường bãi gửi xe và trục nội bộ khu ký túc xá theo quy định từ ngày 01/04/2025 của Đại học Bách khoa Hà Nội~\cite{hust2025traffic}. Riêng Ngõ 30 Phố Tạ Quang Bửu giữ đúng quy tắc thực địa là ô tô đi một chiều hướng ra Phố Trần Đại Nghĩa còn xe máy đi hai chiều; Phố Nguyễn Hiền mang thuộc tính điểm đến không được dùng làm đường tắt xuyên mạng cho ô tô. Đối với bảy cụm bãi gửi xe gồm \texttt{D3\_5}, \texttt{D7\_9}, \texttt{C7}, \texttt{D4\_6\_8}, \texttt{B1}, \texttt{B6} và \texttt{B13}, các tuyến chỉ xuất phát hoặc kết thúc tại bãi đỗ chứ không đi xuyên qua bãi.
 
-\subsection{Sơ đồ triển khai cục bộ, luồng dữ liệu và giao thức}
-Khi vận hành ở chế độ chủ lực \texttt{python run.py --web}, tiến trình Python đồng thời mở hai kênh cục bộ trên địa chỉ \texttt{127.0.0.1} (Hình~\ref{fig:deploy-flow}): máy chủ \texttt{ThreadingHTTPServer} tại cổng \textbf{5173} phục vụ thư mục \texttt{web/dist/} với tiêu đề \texttt{Cache-Control: no-store} cho \texttt{/}, \texttt{/index.html} và \texttt{/map.json}; và máy chủ \texttt{websockets.asyncio.server} tại cổng \textbf{8765} (giới hạn kích thước gói lệnh \texttt{max\_size = 4096} byte và lọc \texttt{origins} chỉ nhận \texttt{localhost}/\texttt{127.0.0.1}).
-
-\diagramfigure[0.64]{fig-3-3-deployment-flow.png}{Sơ đồ triển khai cục bộ và cơ chế đồng bộ phiên bản \texttt{networkId}}{fig:deploy-flow}
-
-\subsubsection{Cấu trúc gói Snapshot và 8 lệnh WebSocket}
-Mỗi nhịp mô phỏng (\texttt{5 Hz} ở tốc độ \texttt{x1}; \texttt{10 Hz} ở tốc độ \texttt{x2} và \texttt{x4}), Backend phát quảng bá (\texttt{broadcast}) gói JSON trạng thái \texttt{sim.snapshot()} gồm các trường: \texttt{type} (\texttt{"state"}), \texttt{status} (\texttt{idle/running/paused/error}), \texttt{networkId}, \texttt{runId}, \texttt{simTime}, \texttt{scenario}, \texttt{simSpeed}, \texttt{transition} (\texttt{\{from, to, progress\}} hoặc \texttt{null}), \texttt{demand}, \texttt{seed}, \texttt{entities}, \texttt{metrics} (\texttt{active}, \texttt{pending}, \texttt{insertedLast60}, \texttt{halting}, \texttt{meanSpeed}, \texttt{issued}, \texttt{campusCollisions}), \texttt{signals} và \texttt{trafficLight}.
-
-Phía trình duyệt gửi 8 lệnh điều khiển theo Bảng~\ref{tab:ws-commands}. Hàm \texttt{handle\_command()} trong \texttt{run.py} thực hiện kiểm tra hợp lệ toàn bộ tham số (\texttt{validate\_*}) trước khi thay đổi bất kỳ biến trạng thái nào; nếu có tham số sai, máy chủ trả về gói \texttt{\{"type": "error", "message": "..."\}} và bảo toàn nguyên vẹn trạng thái đang chạy. Luồng tương tác đầy đủ giữa hai nhịp vòng lặp (Backend 5--10 Hz và WebGL 60 FPS) được thể hiện trên biểu đồ tuần tự Hình~\ref{fig:ws-sequence}.
+Để tạo tính đa dạng hành vi cho dòng giao thông hỗn hợp, tệp \texttt{pilot.types.rou.xml} định nghĩa 11 \texttt{vType} như liệt kê tại Bảng~\ref{tab:vtypes}. Trong quá trình thử nghiệm mô hình SL2015, cấu hình căn lề tự do (\texttt{latAlignment="arbitrary"}) từng gây kẹt xe cục bộ tại các nhánh nội bộ rộng chỉ 1,6 m do xe máy dừng lệch mép ở cuối làn nối trong nút giao và không tự căn lại hướng đi tiếp. Đồ án đã thay bằng bốn biến thể dùng \texttt{nice}, \texttt{compact} và \texttt{right} kết hợp hệ số hợp tác chuyển làn \texttt{lcCooperative="1.0"} để giải quyết lỗi này.
 
 \begin{table}[H]
     \centering
-    \caption{Danh sách 8 lệnh điều khiển WebSocket giữa Frontend và Backend}
-    \label{tab:ws-commands}
+    \caption{Tham số động học của 11 loại tác nhân trong \texttt{pilot.types.rou.xml}}
+    \label{tab:vtypes}
     \small
-    \begin{tabularx}{\textwidth}{L{2.6cm} L{4.8cm} Y}
+    \begin{tabularx}{\textwidth}{L{2.5cm} C{1.5cm} R{1.3cm} R{1.3cm} R{1.5cm} Y}
         \toprule
-        \textbf{Lệnh (\texttt{command})} & \textbf{Tham số chính} & \textbf{Hành vi xử lý tại \texttt{handle\_command()}} \\
+        \textbf{Định danh} & \textbf{Loại} & \textbf{Dài (m)} & \textbf{Rộng (m)} & \textbf{$v_{\max}$ (m/s)} & \textbf{Tham số hành vi chính} \\
         \midrule
-        \texttt{start} & \texttt{scenario?}, \texttt{demand?}, \texttt{seed?}, \texttt{simSpeed?} & Khởi chạy tiến trình SUMO (nếu chưa mở) hoặc tiếp tục chạy; chặn đổi \texttt{seed} khi đang kết nối. \\
-        \texttt{pause} & \texttt{scenario?}, \texttt{demand?} & Tạm dừng bước mô phỏng, giữ nguyên đồng hồ và không tích lũy thêm nhu cầu theo thời gian thực. \\
-        \texttt{resume} & \texttt{simSpeed?} & Tiếp tục chạy phiên đang tạm dừng (yêu cầu kết nối TraCI đã tồn tại). \\
-        \texttt{reset} & \texttt{seed?}, \texttt{scenario?}, \texttt{demand?} & Đóng phiên cũ sạch sẽ, tạo thư mục \texttt{runs/} mới và khởi động lại từ \texttt{00:00}. \\
-        \texttt{set\_demand} & \texttt{demand: \{motorcycle, car, pedestrian\}} & Kiểm tra hữu hạn trong $[0;\,100.000]$ lượt/giờ và áp dụng cho lượt phát sinh tiếp theo. \\
-        \texttt{set\_scenario} & \texttt{scenario}, \texttt{demand?} & Kích hoạt chuyển tiếp mượt 24 giây (\texttt{smooth=True}) sang kịch bản đích mà không đặt lại \texttt{runId}. \\
-        \texttt{set\_speed} & \texttt{simSpeed} (hoặc \texttt{speed}: \texttt{1|2|4}) & Đổi trực tiếp nhịp \texttt{SPEED\_PACING} giữa 5 Hz và 10 Hz khi đang chạy. \\
-        \texttt{set\_tls} & \texttt{mode?}, \texttt{phase?}, \texttt{durations?} & Đổi chế độ đèn TĐN (\texttt{fixed/adaptive/manual}), ép pha an toàn qua pha vàng hoặc cập nhật chu kỳ xanh 6--60 s. \\
+        \texttt{car} & Ô tô & 3,80 & 1,52 & 16,5 & Căn giữa làn (\texttt{center}), \texttt{lcCooperative=0,7}. \\
+        \texttt{motorcycle} & Xe máy & 1,60 & 0,56 & 16,0 & Căn lề \texttt{nice}, \texttt{lcSpeedGain=3,0}, vượt phải. \\
+        \texttt{moto\_fast} & Xe máy & 1,60 & 0,56 & 18,5 & Gia tốc 4,8 m/s$^2$, \texttt{speedFactor=1,25}, \texttt{lcSpeedGain=3,8}. \\
+        \texttt{moto\_filter} & Xe máy & 1,60 & 0,56 & 17,0 & Căn gọn \texttt{compact}, \texttt{lcSpeedGain=3,5}. \\
+        \texttt{moto\_slow} & Xe máy & 1,60 & 0,56 & 13,5 & Bám phải \texttt{right}, gia tốc 3,4 m/s$^2$. \\
+        \texttt{pedestrian} & Đi bộ & - & 0,44 & 1,40 & Lớp cơ sở, khoảng cách tối thiểu 0,25 m. \\
+        \texttt{ped\_normal} & Đi bộ & - & 0,44 & 1,35 & Độ lệch tốc độ \texttt{speedDev=0,14}. \\
+        \texttt{ped\_fast} & Đi bộ & - & 0,44 & 1,65 & Đi nhanh, \texttt{speedDev=0,16}. \\
+        \texttt{ped\_slow} & Đi bộ & - & 0,44 & 1,05 & Đi chậm, khoảng cách tối thiểu 0,28 m. \\
+        \texttt{ped\_jaywalker} & Đi bộ & - & 0,44 & 1,45 & Khoảng trống an toàn cắt dòng 1,1 s. \\
+        \texttt{ped\_rash} & Đi bộ & - & 0,44 & 1,60 & Khoảng trống an toàn cắt dòng 0,75 s. \\
         \bottomrule
     \end{tabularx}
 \end{table}
 
-\diagramfigure[0.98]{fig-3-4-websocket-sequence.png}{Biểu đồ tuần tự vòng lệnh WebSocket và đồng bộ trạng thái hai nhịp (Backend 5--10 Hz / WebGL 60 FPS)}{fig:ws-sequence}
+\subsection{Xử lý điểm nghẽn trước hầm gửi xe C7}
+Khi chạy thử nghiệm kịch bản buổi sáng ở mật độ cao, nút giao mã \texttt{11198039561} nằm trước lối xuống hầm gửi xe tòa C7 phát sinh hàng dài xe máy dừng chờ bất động. Nguyên nhân xuất phát từ quy tắc nhường đường bên phải mặc định khiến xe đi thẳng trên Đường đôi và xe rẽ xuống hầm khóa chéo nhau tại đoạn cạnh ngắn.
 
-\subsection{Cơ chế đảm bảo dữ liệu khớp phiên bản}
-Vì hình học bản đồ 3D (\texttt{web/public/map.json}) và mạng mô phỏng (\texttt{sumo/pilot.net.xml}, \texttt{pilot.routes.json}) là các tệp tách biệt, sai lệch phiên bản sẽ dẫn đến phương tiện chạy lệch khỏi mặt đường hoặc đèn tín hiệu sai chỉ số \texttt{linkIndex}. Hệ thống khóa chặt tính toàn vẹn bằng hai lớp mã băm SHA-256:
-\begin{itemize}
-    \item \textbf{Xác thực phía Backend}: Trước khi khởi chạy tiến trình SUMO, \texttt{Simulation.start()} tính lại SHA-256 của \texttt{pilot.net.xml} (đối chiếu \texttt{networkId}) và \texttt{pilot.routes.json} (đối chiếu \texttt{routesSha256}) trong \texttt{pilot.manifest.json}; nếu không khớp sẽ từ chối chạy ngay.
-    \item \textbf{Xác thực phía Frontend}: Hàm \texttt{networksMatch()} trong \texttt{web/src/startup.ts} so sánh chuỗi \texttt{map.networkId} (tải qua HTTP) với \texttt{state.networkId} (nhận qua WebSocket). Khi phát hiện sai lệch, giao diện khóa toàn bộ nút điều khiển và yêu cầu người dùng tải lại trang bằng \texttt{Ctrl+F5}.
-\end{itemize}
+Trong \texttt{\_patch\_plain\_network()}, trục chính Đường đôi hướng về Cổng Parabol được nâng mức ưu tiên lên \texttt{priority="3"}, nút \texttt{11198039561} chuyển sang kiểu \texttt{priority}, đặt \texttt{contPos="0"} cho các kết nối đi vào nút và đặt \texttt{keepClear="false"} trên hai đoạn cạnh ngắn nhánh hầm C7. Kết hợp với \texttt{lcCooperative="1.0"} trên các biến thể xe máy, phiên kiểm chứng dài 600 giây kịch bản Sáng ghi nhận 549 lượt xe xuất phát, 99 xe đi vào hầm C7 với thời gian chờ lớn nhất tại nút chỉ còn 2,6 giây và không có xe nào kẹt quá 45 giây.
 
-\subsection{Tổ chức mã nguồn}
-Quy mô mã nguồn thực tế đo trực tiếp trên kho mã nguồn hiện hành được thống kê trong Bảng~\ref{tab:codebase-loc}. Phía Frontend gồm chính xác \textbf{19 tệp nguồn TypeScript (16.485 dòng)} chưa tính CSS và \textbf{12 tệp kiểm thử (3.058 dòng)}.
+\subsection{Thống kê dữ liệu đầu ra}
+Bảng~\ref{tab:map-output-stats} tổng hợp số lượng các đối tượng đã sinh ra và kiểm định từ \texttt{sumo/pilot.manifest.json} cùng \texttt{web/public/map.json}.
 
 \begin{table}[H]
     \centering
-    \caption{Thống kê tổ chức và quy mô mã nguồn theo từng phân hệ}
-    \label{tab:codebase-loc}
+    \caption{Thống kê dữ liệu đầu ra của quy trình xử lý bản đồ}
+    \label{tab:map-output-stats}
     \small
-    \begin{tabularx}{\textwidth}{L{3.5cm} L{4.2cm} R{1.8cm} Y}
+    \begin{tabularx}{\textwidth}{L{4.8cm} R{2.4cm} Y}
         \toprule
-        \textbf{Phân hệ} & \textbf{Tệp / Thư mục chính} & \textbf{Số dòng} & \textbf{Vai trò chính} \\
+        \textbf{Thành phần dữ liệu} & \textbf{Số lượng} & \textbf{Chi tiết} \\
         \midrule
-        Tiền xử lý bản đồ & \texttt{scripts/build\_network.py} & 3.909 & Pipeline tách mạng đôi OSM/Overture $\rightarrow$ SUMO và \texttt{map.json}. \\
-        Lõi mô phỏng & \texttt{simulation.py} & 1.688 & Quản lý TraCI, 4 kịch bản, throttle, va chạm nội khu, đèn TĐN. \\
-        Máy chủ \& CLI & \texttt{run.py} & 396 & Giao diện CLI, Tkinter, HTTP :5173, WebSocket :8765. \\
-        Frontend Web 3D & \texttt{web/src/*.ts} (19 tệp nguồn) & 16.485 & Dựng 3D thủ tục (\texttt{buildings.ts} 7.083 dòng), \texttt{chaosTraffic}, Street Mode, UI. \\
-        Công cụ biên tập & \texttt{net-build/} (3 tệp lõi) & 3.906 & \texttt{route\_compiler.py} (1.430), \texttt{server.py} (287), \texttt{app.js} (2.189). \\
-        Tra cứu Way ID & \texttt{scripts/build\_way\_id\_map.py} & 490 & Sinh trang HTML tĩnh \texttt{way-id-map.html}. \\
-        Kiểm thử tự động & \texttt{tests/}, \texttt{net-build/}, \texttt{web/src/*.test.ts} & 4.920+ & Tổng cộng 121 test case kiểm thử 3 tầng (chưa kể \texttt{check\_web.py}). \\
+        Phạm vi mạng lưới & 954 $\times$ 985 m & Tọa độ phẳng UTM quy chiếu về gốc cục bộ. \\
+        Đoạn đường nguồn OSM và bổ sung & 139 đoạn & Bao gồm 8 đoạn bổ sung cho lối nội khu thiếu trên OSM. \\
+        Tập lộ trình hợp lệ & 625 tuyến & 246 tuyến xe máy, 46 tuyến ô tô, 333 tuyến người đi bộ. \\
+        Công trình 3D & 1.654 khối & 171 công trình thuộc Đại học Bách khoa Hà Nội; đã lọc khối thừa giữa sân D3-D5. \\
+        Mặt đường, vỉa hè, nút giao & 640 / 180 / 106 & 640 tim làn, 180 đa giác bề mặt hợp nhất và 106 nút giao. \\
+        Báo hiệu đường bộ & 4 / 284 / 50 & 4 vạch qua đường tại TĐN, 284 vạch kẻ và 50 mũi tên chỉ hướng. \\
+        Hạ tầng khuôn viên & 30 / 7 / 26 / 78 & 30 dải hàng rào, 7 cổng trường, 26 ghế đá và 78 tọa độ ngồi nghỉ. \\
+        Cảnh quan và đèn tín hiệu & 472 / 3 / 1 & 472 cây xanh, 3 đảo dải phân cách Đường đôi và 1 cụm đèn TĐN. \\
         \bottomrule
     \end{tabularx}
 \end{table}

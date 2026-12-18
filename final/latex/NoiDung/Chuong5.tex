@@ -1,186 +1,123 @@
-\chaptercustom{5}{ĐỘNG CƠ MÔ PHỎNG VÀ ĐIỀU KHIỂN (BACKEND)}
+\chaptercustom{5}{HIỂN THỊ 3D TRÊN WEB, CHẾ ĐỘ ĐƯỜNG PHỐ VÀ CÔNG CỤ HỖ TRỢ}
 
-\subsection{Khởi chạy và ba chế độ vận hành}
-Tệp \texttt{run.py} (396 dòng) đóng vai trò điểm khởi chạy thống nhất cho cùng một lõi lớp \texttt{Simulation} trong \texttt{simulation.py} (1.688 dòng), hỗ trợ ba chế độ CLI:
-\begin{enumerate}
-    \item \textbf{Chế độ Web 3D (\texttt{python run.py --web})}: Kiểm tra tự động \texttt{sumo/pilot.sumocfg} và độ mới của \texttt{web/src/} so với \texttt{web/dist/} để gọi \texttt{npm --prefix web run build} khi cần, đồng bộ mới \texttt{map.json}, sau đó mở HTTP server (\texttt{:5173}) và WebSocket server (\texttt{:8765}). Nhịp bước theo tốc độ chọn trong \texttt{SPEED\_PACING} là \texttt{x1} (1 bước / 0,20 s thực), \texttt{x2} (1 bước / 0,10 s thực) và \texttt{x4} (2 bước / 0,10 s thực).
-    \item \textbf{Chế độ Desktop GUI (\texttt{python run.py})}: Mở cửa sổ điều khiển Tkinter gắn trực tiếp với tiến trình \texttt{sumo-gui} để quan sát 2D và gỡ lỗi mạng lưới.
-    \item \textbf{Chế độ Benchmark không giao diện (\texttt{python run.py --headless --duration 600})}: Chạy thuần tốc độ tối đa không mở đồ họa và ghi toàn bộ nhật ký phiên vào thư mục riêng \texttt{runs/<timestamp>\_<runId>/}, bao gồm \texttt{summary.json}, \texttt{statistics.csv}, \texttt{tripinfo.xml}, \texttt{demand.jsonl}, \texttt{departures.jsonl} và \texttt{sumo.log}.
-\end{enumerate}
+\subsection{Quy đổi tọa độ, nội suy và phân tầng cao độ trục \texorpdfstring{$Y$}{Y}}
+Trong Three.js, mặt đất nằm trên mặt phẳng $XZ$ với $+Y$ hướng lên trên và $-Z$ hướng về phía Bắc. Vì SUMO xuất tọa độ $(x, y)$ tại cản trước phương tiện kèm góc hướng $\theta$ tính từ hướng Bắc theo chiều kim đồng hồ, hàm \texttt{bodyPosition()} trong \texttt{spatial.ts} dịch lùi nửa chiều dài $L/2$ để đặt khối xe 3D khớp tâm hình học:
+\begin{equation}
+wx = x - x_0 - \sin(\theta)\frac{L}{2}, \qquad
+wz = -\left(y - y_0 - \cos(\theta)\frac{L}{2}\right), \qquad
+\text{yaw} = -\theta \cdot \frac{\pi}{180}
+\label{eq:coord-transform}
+\end{equation}
+Giữa các gói trạng thái đến mỗi 100 ms hoặc 200 ms, hàm \texttt{interpolateEntity()} nội suy tuyến tính vị trí và góc quay theo cung ngắn nhất (bỏ qua nếu bước nhảy vượt quá 22 m khi xe vừa xuất hiện hoặc rời mạng) để khung hình đạt 60 FPS mà không ngoại suy vượt quá trạng thái thật.
 
-\subsection{Vòng lặp mô phỏng gồm 9 công đoạn}
-Tại mỗi bước thời gian cố định \texttt{STEP = 0,2 s}, phương thức \texttt{Simulation.step()} thực thi tuần tự 9 công đoạn như minh họa trên Hình~\ref{fig:sim-step}. Ba thiết kế nền tảng bảo đảm tính chính xác và hiệu năng của vòng lặp:
-\begin{itemize}
-    \item \textbf{Tích lũy phần lẻ nhu cầu (\texttt{advance\_demand})}: Thay vì làm tròn số xe sinh mỗi bước (gây sai số trôi khi lưu lượng thấp hoặc bước thời gian nhỏ), hệ thống tích lũy biến \texttt{credits[kind]} theo công thức $\text{credits}_k \leftarrow \text{credits}_k + \frac{D_k \cdot s_k \cdot \Delta t}{3600}$, chỉ phát sinh $\lfloor \text{credits}_k \rfloor$ tác nhân và giữ nguyên phần thập phân cho bước kế tiếp.
-    \item \textbf{Đọc dữ liệu hàng loạt qua TraCI Subscription}: Ngay khi xe hoặc người mới xuất phát, \texttt{Simulation.step()} đăng ký theo dõi vị trí, góc hướng, tốc độ, loại tác nhân, mã cạnh và kích thước. Ở các bước sau, toàn bộ thuộc tính được đọc trong một lần duy nhất ngay sau \texttt{c.simulationStep()}.
-    \item \textbf{Tính tái lập theo hạt giống (\texttt{seed})}: Mỗi loại tác nhân sở hữu bộ sinh số ngẫu nhiên độc lập \texttt{rngs[kind]} khởi tạo xác định từ \texttt{seed}, bảo đảm lặp lại hoàn toàn cùng một kịch bản thử nghiệm.
-\end{itemize}
+Nhằm tránh lỗi nhấp nháy độ sâu giữa các bề mặt phẳng gần nhau, lớp \texttt{TrafficScene} trong \texttt{scene.ts} sắp xếp toàn bộ mặt phẳng theo bậc thang cao độ trục $Y$ như trên Hình~\ref{fig:y-layers}. Hầm gửi xe B1 của tòa C7 nằm tại cao độ $-3,0\text{ m}$ được mở hở nhờ đục lỗ trực tiếp các đa giác \texttt{basementCutouts} trên lớp nền đất ($-0,15\text{ m}$) và lớp đất chung ($-0,03\text{ m}$).
 
-\diagramfigure[0.44]{fig-5-1-simulation-step.png}{Lưu đồ 9 công đoạn thực thi trong mỗi bước mô phỏng \texttt{Simulation.step()} ($\Delta t = 0,2$ s)}{fig:sim-step}
+\begin{figure}[H]
+    \centering
+    \begin{tikzpicture}[scale=0.95, font=\footnotesize]
+        \draw[->, thick, hustblue] (0, -1.4) -- (0, 4.9) node[above, font=\small\bfseries] {Cao độ $Y$ (m)};
 
-\subsection{Bốn kịch bản thời điểm và phân bổ trọng số lộ trình}
-Hệ thống cung cấp 4 kịch bản đại diện cho nhịp sinh hoạt trong ngày quanh ĐHBK Hà Nội và khu KTX (Bảng~\ref{tab:scenarios}). Các hàm \texttt{\_moto\_route\_weight()}, \texttt{\_ped\_route\_weight()} và \texttt{scenario\_route\_weight()} gán trọng số bốc thăm động cho từng tuyến trong 625 tuyến:
-\begin{itemize}
-    \item \textbf{Sáng (\texttt{morning})}: Dồn trọng số cực mạnh (tới \textbf{95}) cho xe máy đi từ phố Trần Đại Nghĩa và Cổng Parabol hướng vào 3 bãi gửi xe \texttt{D3\_5}, \texttt{D7\_9}, \texttt{C7} (bao gồm tỷ lệ nhỏ $\approx 20\%$ tuyến rẽ ngược đoạn ngắn thực tế vào bãi \texttt{D3\_5}); người đi bộ ưu tiên tuyến tới cửa Thư viện Tạ Quang Bửu (trọng số \textbf{85}) và các cụm giảng đường (65--75).
-    \item \textbf{Trưa (\texttt{noon})}: Cân bằng tỷ trọng giữa chiều vào và chiều ra quanh 3 bãi xe và giảng đường; tỷ lệ sinh viên ngồi nghỉ tại ghế đá đạt cực đại (\texttt{dwellRatio = 1,00}).
-    \item \textbf{Chiều (\texttt{afternoon})}: Đảo chiều hoàn toàn so với buổi sáng, đẩy trọng số xe máy rời 3 bãi đỗ thoát ra Cổng Trần Đại Nghĩa lên tới \textbf{105} và người đi bộ tỏa từ Thư viện, nhà D, C7 về bãi xe, KTX và cổng ra.
-\end{itemize}
+        \fill[gray!20] (0.5, -1.2) rectangle (12.2, -0.65);
+        \node[left] at (0, -0.92) {\texttt{-3,00}};
+        \node[anchor=west] at (0.7, -0.92) {Khoang hầm gửi xe B1 tòa C7 (đục lỗ \texttt{basementCutouts})};
+
+        \fill[gray!35] (0.5, -0.45) rectangle (12.2, 0.05);
+        \node[left] at (0, -0.20) {\texttt{-0,15}};
+        \node[anchor=west] at (0.7, -0.20) {Nền đất tổng (\texttt{-0,15 m}) và lớp đất chung \texttt{land} (\texttt{-0,03 m})};
+
+        \fill[green!16] (0.5, 0.22) rectangle (12.2, 0.78);
+        \node[left] at (0, 0.50) {\texttt{-0,01..0,06}};
+        \node[anchor=west] at (0.7, 0.50) {Thảm cỏ, mặt nước, bãi xe, quảng trường, lối đi bộ và đường nội bộ};
+
+        \fill[gray!65] (0.5, 0.95) rectangle (12.2, 1.50);
+        \node[left] at (0, 1.22) {\texttt{0,080}};
+        \node[anchor=west, text=white] at (0.7, 1.22) {\textbf{Mặt đường nhựa chính (\texttt{surfaces.kind = 'road'})}};
+
+        \fill[yellow!35] (0.5, 1.68) rectangle (12.2, 2.22);
+        \node[left] at (0, 1.95) {\texttt{0,112..0,115}};
+        \node[anchor=west] at (0.7, 1.95) {Vạch vàng (\texttt{0,112}), vạch trắng và mũi tên (\texttt{0,114}), vạch qua đường (\texttt{0,115})};
+
+        \fill[green!28] (0.5, 2.40) rectangle (12.2, 2.95);
+        \node[left] at (0, 2.68) {\texttt{0,08..0,32}};
+        \node[anchor=west] at (0.7, 2.68) {Dải phân cách Đường đôi và phần chân công trình (\texttt{0,34 m})};
+
+        \fill[orange!25] (0.5, 3.15) rectangle (12.2, 3.80);
+        \draw[orange!70!black, thick] (0.5, 3.80) -- (12.2, 3.80);
+        \node[left] at (0, 3.48) {\texttt{0,08..0,38}};
+        \node[anchor=west] at (0.7, 3.48) {\textbf{Vỉa hè 3D đùn khối dày 0,30 m} (gạch lát mặt trên \texttt{0,38 m} và bó vỉa)};
+    \end{tikzpicture}
+    \caption{Phân tầng cao độ trục $Y$ giữa các lớp địa hình và mặt đường (không vẽ theo tỷ lệ tuyến tính)}
+    \label{fig:y-layers}
+\end{figure}
+
+\screenshotfigure{fig-5-1-overview.png}{Toàn cảnh khu vực Bách - Kinh - Xây trên giao diện Web 3D}{Ảnh chụp toàn cảnh Web 3D thể hiện bảng điều khiển bên trái, Đường đôi, ngã tư Trần Đại Nghĩa và các tòa nhà}{fig:web-overview}
+
+\subsection{Cảnh quan đô thị và sinh công trình 3D tự động}
+Các mô-đun \texttt{streetscape.ts}, \texttt{markings.ts}, \texttt{campusStructures.ts}, \texttt{benches.ts} và \texttt{trafficLights.ts} dựng toàn bộ hạ tầng tĩnh một lần khi nạp \texttt{map.json}. Mặt trên vỉa hè dùng họa tiết gạch lát vẽ qua HTML5 Canvas; dải phân cách Đường đôi có bó vỉa trắng và cây xanh; trước mặt tòa D3 có năm bồn cây xây gờ nổi. Vạch kẻ đường và bốn vạch qua đường tại ngã tư Trần Đại Nghĩa tuân theo quy chuẩn báo hiệu đường bộ~\cite{qcvn41}. Hai cột đèn thép chữ L đặt ở hai góc chéo ngã tư mang bốn tay vươn cùng tám trụ đèn đi bộ đổi màu theo từng ký tự trong chuỗi \texttt{state.signals} của SUMO qua \texttt{InstancedMesh}. Hàng trăm cây xanh và toàn bộ ghế đá cũng dùng \texttt{InstancedMesh} để giảm số lần gọi vẽ GPU.
+
+\screenshotfigure{fig-5-2-tdn.png}{Ngã tư Cổng Trần Đại Nghĩa với cột đèn chữ L, vạch qua đường và cổng trường}{Ảnh chụp ngã tư Cổng Trần Đại Nghĩa hiển thị cột đèn 3D, vạch người đi bộ và Cổng Trần Đại Nghĩa}{fig:tdn-scene}
+
+Đối với 1.654 công trình kiến trúc, hàm \texttt{buildBuildingsLayer()} trong \texttt{buildings.ts} tránh nạp tệp mô hình nặng bên ngoài bằng cách phân loại và gộp toàn bộ hình học vào 17 nhóm vật liệu tĩnh thông qua \texttt{mergeGeometries()}~\cite{threejs} (Hình~\ref{fig:buildings-3d}). Trong cùng một lượt duyệt, hàm tạo thêm lưới chọn ẩn \texttt{pickingMesh} kèm mảng chỉ mục \texttt{faceToBuilding} giúp ánh xạ cú nhấp chuột về đúng tòa nhà trong độ phức tạp $O(1)$ và dựng khung viền ôm sát khối thật, đồng thời xuất cấu trúc \texttt{BuildingNavData} phục vụ đi bộ nhiều tầng.
+
+\diagramfigure[0.92]{fig-5-2-buildings-3d.png}{Quy trình phân loại và sinh ba đầu ra cho 1.654 công trình trong \texttt{buildings.ts}}{fig:buildings-3d}
+
+Các công trình trọng tâm của Đại học Bách khoa Hà Nội được dựng chi tiết theo ảnh thực địa gồm năm cụm sau. Tòa Hành chính C1 và Quảng trường C1 có tường hoa gió ba nhịp, phù hiệu tròn của trường, hàng vòm mái, cột cờ, hai cánh hành lang và đài phun nước tròn cùng tiểu cảnh chữ. Thư viện Tạ Quang Bửu quay mặt tiền về hướng Bắc với tháp giữa 10 tầng, hai cánh 8 tầng, sảnh đồng hồ bốn trụ tròn và dòng chữ \textit{``THƯ VIỆN TẠ QUANG BỬU''}. Tổ hợp tòa C7 gồm năm khối chữ E, hai sân trong thụt hướng Tây, bồn gạch vàng quanh chu vi và hầm gửi xe B1 rỗng có đường dốc đi xuống được tới $-3,0\text{ m}$. Cụm giảng đường nhà D (\texttt{D3}, \texttt{D3-5}, \texttt{D5}, \texttt{D7}, \texttt{D9}) và cụm C (\texttt{C3} đến \texttt{C10}) tách hành lang thụt gắn lan can đỏ, chuẩn hóa sáu buồng cầu thang hai vế đi lên từ bên phải, có khoảng trống tầng 1 gửi xe tại \texttt{D3-5}, thang chéo nối \texttt{D5} sang \texttt{D7} và cầu nối mở nhiều tầng giữa \texttt{D7} và \texttt{D9}.
+
+\screenshotfigure{fig-5-3-buildings.png}{Các công trình trọng điểm dựng tự động: C1, Thư viện Tạ Quang Bửu, C7 và cụm nhà D}{Ảnh ghép hoặc góc nhìn cận cảnh Tòa C1, Thư viện Tạ Quang Bửu, tòa C7 và cụm giảng đường nhà D}{fig:buildings-shot}
+
+\subsection{Mô phỏng trực quan xe máy trên trình duyệt}
+Ở tầng hiển thị, lớp \texttt{chaosTraffic.ts} bổ sung chuyển động ngang cho xe máy mà không làm thay đổi trạng thái vật lý bên trong SUMO. Khi khởi tạo bản đồ, lớp \texttt{RoadSurfaceMask} chuyển đổi toàn bộ đa giác mặt đường, vỉa hè, đường nội bộ và dải phân cách thành lưới ô vuông độ phân giải 0,4 m mỗi ô. Tại mỗi khung hình, hàm \texttt{computeChaoticPoses()} thực hiện theo Thuật toán~\ref{alg:chaos-poses} để phân bổ xe máy thành nhiều hàng ngang, né xe chậm phía trước và không bao giờ chạm lên vỉa hè, còn xe đã dừng được giữ đứng yên tuyệt đối. Mô hình 3D của xe máy, ô tô và người đi bộ trong \texttt{agentModels.ts} dùng \texttt{InstancedMesh} tô màu đỉnh, có chuyển động tay chân theo sải bước 1,4 m, quay bánh xe theo vận tốc và đổi sang màu đỏ cảnh báo khi có cờ \texttt{incident}.
+
+\begin{algorithm}[H]
+\caption{Tìm khoảng trống ngang trực quan trên trình duyệt (\texttt{computeChaoticPoses})}
+\label{alg:chaos-poses}
+\small
+\begin{algorithmic}[1]
+\Require Danh sách thực thể đã nội suy $\mathcal{E}$, gốc \texttt{origin}, thời gian $t$, mặt nạ \texttt{roadMask}
+\Ensure Vị trí hiển thị $(x, z, \text{yaw})$ cho từng thực thể
+\ForAll{$e \in \mathcal{E}$}
+    \State $(x_0, z_0) \leftarrow \texttt{bodyPosition}(e, \texttt{origin})$
+    \If{$e.\text{pose} = \texttt{"sit"}$} \textbf{continue} \EndIf
+    \State Tính bộ tham số lái từ hàm băm FNV-1a của mã định danh $e.\text{id}$
+    \If{$e.\text{type} = \texttt{"motorcycle"}$ \textbf{and} $e.\text{speed} > 0{,}25$}
+        \State Thử bảy độ lệch ngang trong $[-1{,}1;\; +1{,}1]\text{ m}$ để tìm khe trống phía trước
+        \State Dùng tìm kiếm nhị phân 5 bước \texttt{clampLateral()} trên lưới 0,4 m giữ xe trong lòng đường
+    \ElsIf{$e.\text{type} = \texttt{"pedestrian"}$}
+        \State Thử năm độ lệch ngang và giữ trên phần vỉa hè hoặc lối đi bộ hợp lệ
+    \EndIf
+\EndFor
+\State Đẩy tách nhẹ các cặp thân xe giao cắt trên mặt phẳng và gửi kết quả tới \texttt{AgentRenderer}
+\end{algorithmic}
+\end{algorithm}
+
+\screenshotfigure{fig-5-4-chaos.png}{Dòng xe máy dàn nhiều hàng ngang trên mặt đường nhờ lớp \texttt{chaosTraffic.ts}}{Ảnh chụp xe máy đi song song nhiều hàng bên cạnh ô tô trên trục Trần Đại Nghĩa và Đường đôi}{fig:chaos-shot}
+
+\subsection{Chế độ Đường phố góc nhìn thứ ba và công cụ hỗ trợ}
+Chế độ Đường phố chuyển góc nhìn toàn cảnh (\texttt{FOV = 42$^\circ$}) sang camera theo sau vai nhân vật (\texttt{FOV = 54$^\circ$}) thông qua ba mô-đun giao tiếp như trên Hình~\ref{fig:street-mode}. Nhân vật trong \texttt{streetPlayerModel.ts} mặc bộ đồng phục thể dục áo đỏ, quần xanh than của trường, cao 1,64 m (khớp với người đi bộ SUMO 1,644 m) và chuyển mượt giữa 11 trạng thái hoạt ảnh khi đi bộ (3,4 m/s), chạy (6,2 m/s), chạy nhanh khi giữ \texttt{Shift} (8,6 m/s), nhảy (\texttt{Space}), leo cầu thang hoặc ngồi trên ghế đá và bậc thềm (\texttt{E}).
+
+\diagramfigure[0.92]{fig-5-4-street-mode.png}{Tương tác giữa điều khiển nhân vật, xử lý vật lý nhiều tầng và mô hình hiển thị}{fig:street-mode}
+
+Mô-đun \texttt{streetWorld.ts} đánh chỉ mục tường và cột trụ vào lưới băm ô 16 m để kiểm tra va chạm tức thời. Hàm \texttt{sampleSupport()} xác định độ cao mặt đỡ hợp lệ gần chân nhất trên vỉa hè, sàn nhiều tầng có lỗ cầu thang, các vế thang chéo và đường dốc xuống hầm B1 tòa C7 (bước lên bậc tối đa 0,48 m). Khi nhân vật di chuyển xuống hầm dưới mặt đất ($y_{\text{feet}} < -0,5\text{ m}$), hệ thống tự động bỏ qua va chạm với xe đang chạy trên mặt đường phía trên, đồng thời thu ngắn khoảng cách cần camera trong khoảng 1,8 đến 6,8 m nếu chạm tường hay trần. Bảng~\ref{tab:street-params} tóm tắt bộ phím điều khiển và ngưỡng vật lý chính.
 
 \begin{table}[H]
     \centering
-    \caption{Cấu hình chuẩn 4 kịch bản thời điểm trong \texttt{simulation.py} (\texttt{SCENARIOS})}
-    \label{tab:scenarios}
+    \caption{Phím điều khiển và tham số vật lý trong Chế độ Đường phố}
+    \label{tab:street-params}
     \small
-    \begin{tabularx}{\textwidth}{L{2.8cm} R{2.0cm} R{1.8cm} R{2.2cm} R{2.0cm} Y}
+    \begin{tabularx}{\textwidth}{L{3.4cm} L{4.2cm} Y}
         \toprule
-        \textbf{Kịch bản} & \textbf{Xe máy/h} & \textbf{Ô tô/h} & \textbf{Đi bộ/h} & \textbf{\texttt{dwellRatio}} & \textbf{Đặc trưng dòng lưu thông} \\
+        \textbf{Phím / Tham số} & \textbf{Giá trị / Thao tác} & \textbf{Chức năng} \\
         \midrule
-        \texttt{normal} (Bình thường) & 2.400 & 270 & 2.250 & 0,35 & Dòng nhẹ qua TĐN, sinh viên đi bộ rải rác. \\
-        \texttt{morning} (Sáng) & 5.400 & 495 & 4.500 & 0,55 & Chiều vào áp đảo về bãi xe \texttt{D3\_5}, \texttt{D7\_9}, \texttt{C7} và giảng đường. \\
-        \texttt{noon} (Trưa) & 6.300 & 630 & 4.950 & 1,00 & Đan xen bão hòa hai chiều vào--ra; kín 100\% ghế đá. \\
-        \texttt{afternoon} (Chiều) & 5.400 & 495 & 4.500 & 0,40 & Chiều ra áp đảo từ bãi xe và giảng đường qua Cổng TĐN. \\
+        \texttt{W A S D} / Chuột & 3,4 m/s (đi); 6,2 m/s (chạy) & Di chuyển theo hướng nhìn và xoay camera tự do $360^\circ$. \\
+        \texttt{Shift} / \texttt{F} & 8,6 m/s (chạy nhanh) & Tăng tốc di chuyển khi giữ phím \texttt{Shift} hoặc bật bằng \texttt{F}. \\
+        \texttt{Space} & $v_y = 5,4\text{ m/s}$, $g = -22\text{ m/s}^2$ & Nhảy cao khoảng 0,66 m, có độ trễ đệm 0,10 s và 0,12 s. \\
+        \texttt{E} / \texttt{R} / \texttt{Esc} & Tương tác / Đặt lại / Thoát & Ngồi hoặc đứng dậy tại ghế và bậc; về Cổng TĐN; thoát về góc nhìn trên cao. \\
+        Hình trụ va chạm & Bán kính 0,24 m, cao 1,66 m & Cho phép trượt dọc tường và phát cảnh báo khi va quệt xe SUMO. \\
         \bottomrule
     \end{tabularx}
 \end{table}
 
-\subsection{Cơ chế chuyển tiếp mượt 24 giây giữa các kịch bản}
-Nếu đổi đột ngột từ kịch bản Sáng sang Chiều khi đang chạy, hai dòng xe mật độ lớn ngược chiều nhau sẽ xung đột ngay tại Cổng Trần Đại Nghĩa. Khi nhận lệnh \texttt{set\_scenario(..., smooth=True)}, hệ thống giữ nguyên \texttt{runId} và đồng hồ mô phỏng, đồng thời chuyển tiếp mượt trong \texttt{TRANSITION\_DURATION = 24,0 s} qua hàm \texttt{\_transition\_blend(p)} với $p \in [0, 1]$ sử dụng đa thức mượt Hermite $s(t) = t^2(3 - 2t)$:
-\begin{equation}
-(w_{\text{from}}, w_{\text{neutral}}, w_{\text{to}}) =
-\begin{cases}
-\bigl(1 - 0{,}85\,s(p/0{,}35),\; 0{,}85\,s(p/0{,}35),\; 0\bigr), & 0 \le p < 0{,}35 \\
-\bigl(0{,}15\,(1 - \tfrac{p-0{,}35}{0{,}30}),\; 0{,}85,\; 0{,}15\,\tfrac{p-0{,}35}{0{,}30}\bigr), & 0{,}35 \le p < 0{,}65 \\
-\bigl(0,\; 0{,}85\,(1 - s(\tfrac{p-0{,}65}{0{,}35})),\; 0{,}15 + 0{,}85\,s(\tfrac{p-0{,}65}{0{,}35})\bigr), & 0{,}65 \le p \le 1
-\end{cases}
-\label{eq:hermite-blend}
-\end{equation}
-Ba chặng chuyển tiếp (rút về nền trung tính \texttt{normal} 85\% $\rightarrow$ xả giao lộ tại vùng đệm 35--65\% $\rightarrow$ dâng lên kịch bản đích) kết hợp tăng nhẹ hệ số tốc độ cho các xe cũ đi ngược chiều giúp nút giao giải tỏa trơn tru (Hình~\ref{fig:hermite-curve}).
+\screenshotfigure{fig-5-5-street.png}{Nhân vật sinh viên trong Chế độ Đường phố di chuyển trong khuôn viên và cầu thang nhà D}{Ảnh chụp nhân vật đồng phục thể dục trong Chế độ Đường phố đang đứng tại sân trường hoặc trên cầu thang cụm D}{fig:street-shot}
 
-\begin{figure}[H]
-    \centering
-    \begin{tikzpicture}
-        \begin{axis}[
-            width=0.88\textwidth,
-            height=5.6cm,
-            xlabel={Tiến độ chuyển tiếp $p$ (trên tổng thời lượng 24,0 giây)},
-            ylabel={Trọng số phối trộn},
-            xmin=0, xmax=1,
-            ymin=-0.03, ymax=1.08,
-            xtick={0, 0.35, 0.65, 1.0},
-            xticklabels={0\% (0 s), 35\% (8,4 s), 65\% (15,6 s), 100\% (24 s)},
-            ytick={0, 0.15, 0.5, 0.85, 1.0},
-            grid=major,
-            grid style={dashed, gray!30},
-            legend pos=north east,
-            legend style={font=\footnotesize, fill=white, draw=gray!60},
-            tick label style={font=\footnotesize},
-            label style={font=\small}
-        ]
-            % Vùng nền 3 chặng
-            \fill[blue!5] (axis cs:0,0) rectangle (axis cs:0.35,1.05);
-            \fill[orange!8] (axis cs:0.35,0) rectangle (axis cs:0.65,1.05);
-            \fill[green!6] (axis cs:0.65,0) rectangle (axis cs:1.0,1.05);
-
-            % w_from
-            \addplot[hustblue, very thick, domain=0:0.35, samples=40]
-                {1 - 0.85*((x/0.35)^2*(3 - 2*(x/0.35)))};
-            \addlegendentry{$w_{\text{from}}$ (kịch bản nguồn)}
-            \addplot[hustblue, very thick, domain=0.35:0.65, samples=10, forget plot]
-                {0.15*(1 - (x-0.35)/0.30)};
-            \addplot[hustblue, very thick, domain=0.65:1.0, samples=5, forget plot] {0};
-
-            % w_neutral
-            \addplot[orange!85!black, very thick, dashed, domain=0:0.35, samples=40]
-                {0.85*((x/0.35)^2*(3 - 2*(x/0.35)))};
-            \addlegendentry{$w_{\text{neutral}}$ (nền trung tính \texttt{normal})}
-            \addplot[orange!85!black, very thick, dashed, domain=0.35:0.65, samples=5, forget plot] {0.85};
-            \addplot[orange!85!black, very thick, dashed, domain=0.65:1.0, samples=40, forget plot]
-                {0.85*(1 - (((x-0.65)/0.35)^2*(3 - 2*((x-0.65)/0.35))))};
-
-            % w_to
-            \addplot[hustred, very thick, dashdotted, domain=0:0.35, samples=5] {0};
-            \addlegendentry{$w_{\text{to}}$ (kịch bản đích)}
-            \addplot[hustred, very thick, dashdotted, domain=0.35:0.65, samples=10, forget plot]
-                {0.15*((x-0.35)/0.30)};
-            \addplot[hustred, very thick, dashdotted, domain=0.65:1.0, samples=40, forget plot]
-                {0.15 + 0.85*(((x-0.65)/0.35)^2*(3 - 2*((x-0.65)/0.35)))};
-
-            \node[font=\scriptsize, text=hustblue] at (axis cs:0.175, 0.97) {Chặng 1: Rút luồng cũ};
-            \node[font=\scriptsize, text=orange!80!black] at (axis cs:0.50, 0.97) {Chặng 2: Xả giao lộ};
-            \node[font=\scriptsize, text=hustred] at (axis cs:0.825, 0.97) {Chặng 3: Dâng luồng mới};
-        \end{axis}
-    \end{tikzpicture}
-    \caption{Đồ thị phối trộn ba trọng số chuyển tiếp mượt Hermite $(w_{\text{from}}, w_{\text{neutral}}, w_{\text{to}})$ trong 24 giây}
-    \label{fig:hermite-curve}
-\end{figure}
-
-\subsection{Điều tiết phát sinh thích ứng (\texttt{compute\_spawn\_throttle})}
-Để tránh tình trạng tràn hàng đợi phát sinh khi người dùng đặt lưu lượng rất lớn hoặc trong cao điểm kéo dài, hàm \texttt{compute\_spawn\_throttle()} áp dụng hàm suy giảm tuyến tính \texttt{\_crowd\_scale(count, soft, hard)} $\in [0, 1]$ trên 6 cặp ngưỡng mềm--cứng:
-\begin{itemize}
-    \item Quanh tâm ngã tư TĐN \texttt{(459,23; 606,87)}: số xe trong bán kính 70 m (\texttt{45..75}), số người đi bộ trong bán kính 50 m (\texttt{50..90}).
-    \item Toàn mạng: xe chờ chèn \texttt{pending} (\texttt{18..45}), tổng xe hoạt động (\texttt{160..230}), tổng người đi bộ hoạt động (\texttt{190..280}) và tổng tác nhân di chuyển (\texttt{330..440}).
-\end{itemize}
-Hệ số cuối cùng cho xe cơ giới và người đi bộ lấy giá trị nhỏ nhất (\texttt{min}) trong các ràng buộc tương ứng, giữ mật độ mạng luôn nằm trong vùng vận hành ổn định.
-
-\subsection{Xử lý xung đột nội khu, cổng băng đường và người ngồi ghế đá}
-\begin{itemize}
-    \item \textbf{Phát hiện và giảm tốc xung đột nội khu (\texttt{\_resolve\_campus\_collisions})}: Trong phạm vi \texttt{CAMPUS\_INTERNAL\_WAYS}, nếu một xe máy có tốc độ $\ge 1,5\text{ m/s}$ tiến vào bán kính \texttt{CAMPUS\_COLLISION\_RADIUS = 1,5 m} quanh người đi bộ (hết thời gian hồi \texttt{cooldown = 5,0 s}), hệ thống lập tức gửi lệnh TraCI \texttt{vehicle.slowDown(vid, 0.8, 1.0)}, hãm tạm người đi bộ về \texttt{0,05 m/s}, tăng bộ đếm \texttt{campusCollisions} và bật cờ \texttt{incident = true} trong \texttt{1,2 s}. Đặc biệt, vùng bán kính \texttt{TDN\_GATE\_NO\_BRAKE\_RADIUS = 25,0 m} và danh sách cạnh sát Cổng TĐN (\texttt{TDN\_GATE\_NO\_BRAKE\_EDGES}) được miễn phanh để tránh gây tắc cổ chai ngay miệng giao lộ.
-    \item \textbf{Cổng kiểm soát băng đường giữa đoạn (\textit{Crossing Gatekeeper})}: Giới hạn tối đa \texttt{MAX\_ACTIVE\_MIDBLOCK\_CROSSERS = 8} người băng qua Đường đôi cùng lúc. Khi cảm biến cạnh ghi nhận Đường đôi đang đông ($\ge 6$ xe với tốc độ trung bình $< 3,0\text{ m/s}$), người đi bộ phát sinh mới sẽ tự động chuyển hướng sang tuyến đi bộ dọc vỉa hè (\texttt{campus\_walk}).
-    \item \textbf{Người ngồi tĩnh trên ghế đá (\texttt{select\_dwell\_entities})}: Chọn xác định theo \texttt{seed + 97} và \texttt{dwellRatio} từ 78 điểm ngồi đã xuất trong \texttt{pilot.manifest.json}, ghép trực tiếp vào gói \texttt{entities} với nhãn \texttt{pose = "sit"} mà không tốn tài nguyên tính toán của SUMO và không làm sai lệch bộ đếm \texttt{issued}.
-\end{itemize}
-
-\subsection{Hệ thống điều khiển đèn giao thông ngã tư TĐN (\texttt{GS\_283127795})}
-Cụm đèn ngã tư Cổng Trần Đại Nghĩa gồm \textbf{8 pha}: 4 pha xanh chính (\texttt{0: tdn}, \texttt{2: campus}, \texttt{4: ktx}, \texttt{6: ped}) xen kẽ 4 pha chuyển tiếp an toàn (\texttt{1, 3, 5} vàng 3,0 giây; \texttt{7} xả đi bộ 5,0 giây), hoạt động theo 3 chế độ (Hình~\ref{fig:tls-state}):
-\begin{enumerate}
-    \item \textbf{Chế độ cố định (\texttt{fixed})}: Chu kỳ mặc định \texttt{24 / 18 / 10 / 10 s} (tổng thời gian xanh 62 s + 14 s chuyển tiếp = 76 s). Người dùng có thể tùy chỉnh từng pha trong biên \texttt{6..60 s} (\texttt{ped}: \texttt{6..30 s}) và nạp nóng qua \texttt{setProgramLogic} mà không cần đặt lại mô phỏng.
-    \item \textbf{Chế độ thích ứng (\texttt{adaptive} -- Max-Pressure + Anti-Starvation + Gap-Out)}: Hàm \texttt{compute\_tdn\_approach\_queues()} đếm số xe chạy chậm ($< 2,2\text{ m/s}$) trong bán kính 115 m theo từng hướng tiếp cận và số người đi bộ đứng chờ ($< 0,25\text{ m/s}$) trong bán kính 38 m. Áp suất của từng nhóm pha tính theo thời gian chờ $w_g$ và độ dài hàng chờ $q_g$:
-    \begin{equation}
-        P_g = q_g \left(1 + \frac{w_g}{30}\right) + 0{,}14\, w_g \cdot \mathbb{I}(q_g > 0), \qquad g \in \{\texttt{tdn}, \texttt{campus}, \texttt{ktx}\}
-        \label{eq:tls-pressure-veh}
-    \end{equation}
-    \begin{equation}
-        P_{\texttt{ped}} =
-        \begin{cases}
-            0, & q_{\texttt{ped}} < 8 \text{ và } w_{\texttt{ped}} < 35\,\text{s} \\
-            0{,}28\,q_{\texttt{ped}} \left(1 + \dfrac{w_{\texttt{ped}}}{40}\right) + 0{,}08\, w_{\texttt{ped}} \cdot \mathbb{I}(q_{\texttt{ped}} > 0), & \text{ngược lại}
-        \end{cases}
-        \label{eq:tls-pressure-ped}
-    \end{equation}
-    Giới hạn \texttt{min\_green} là \texttt{8 / 8 / 6 / 7 s} và \texttt{max\_green} là \texttt{36 / 32 / 20 / 12 s}. Chi tiết quyết định chuyển pha được mô tả tại Thuật toán~\ref{alg:adaptive-tls}.
-    \item \textbf{Chế độ thủ công (\texttt{manual})}: Kéo dài pha hiện hành lên 999 giây để giữ xanh theo hướng người điều khiển chọn; mọi lệnh chuyển pha đích hoặc \texttt{next} đều bắt buộc đi qua pha vàng an toàn (\texttt{\_start\_tls\_transition}).
-\end{enumerate}
-
-\begin{algorithm}[H]
-\caption{Lựa chọn nhóm pha xanh tiếp theo -- \texttt{select\_adaptive\_next\_group()}}
-\label{alg:adaptive-tls}
-\small
-\begin{algorithmic}[1]
-\Require Nhóm đang xanh $g_{\text{act}}$, thời gian đã xanh $e$, hàng chờ $q[g]$, thời gian chờ $w[g]$
-\Ensure Nhóm pha tiếp theo $g^*$ hoặc $\emptyset$ (tiếp tục giữ pha hiện tại)
-\If{$e < \text{min\_green}[g_{\text{act}}]$}
-    \State \Return $\emptyset$ \Comment{Chưa đạt thời gian xanh tối thiểu}
-\EndIf
-\ForAll{$g \in \{\texttt{tdn}, \texttt{campus}, \texttt{ktx}, \texttt{ped}\}$}
-    \State Tính áp suất $P[g]$ theo PT~\ref{eq:tls-pressure-veh} và PT~\ref{eq:tls-pressure-ped}
-\EndFor
-\State $g^* \leftarrow \arg\max_{g \ne g_{\text{act}}} \bigl(P[g],\; w[g],\; -\text{index}(g)\bigr)$
-\If{$q[g_{\text{act}}] = 0$ \textbf{and} $P[g^*] > 0$}
-    \State \Return $g^*$ \Comment{1. Early gap-out: nhánh hiện tại đã trống xe}
-\EndIf
-\If{$e \ge \text{max\_green}[g_{\text{act}}]$ \textbf{and} $(P[g^*] > 0 \text{ \textbf{or} } w[g^*] \ge 35)$}
-    \State \Return $g^*$ \Comment{2. Chạm ngưỡng xanh tối đa}
-\EndIf
-\If{$e \ge \text{min\_green}[g_{\text{act}}] + 4{,}0$}
-    \If{$w[g^*] \ge 48{,}0$ \textbf{and} $P[g^*] > 0$}
-        \State \Return $g^*$ \Comment{3a. Anti-starvation: chống bỏ đói pha}
-    \EndIf
-    \If{$q[g_{\text{act}}] \le 2$ \textbf{and} $P[g^*] \ge \max(6{,}0,\; 2{,}5 \cdot P[g_{\text{act}}])$}
-        \State \Return $g^*$ \Comment{3b. Mất cân bằng áp suất hàng chờ mạnh}
-    \EndIf
-\EndIf
-\State \Return $\emptyset$
-\end{algorithmic}
-\end{algorithm}
-
-\diagramfigure[0.95]{fig-5-3-tls-8phase-state.png}{Sơ đồ 8 pha và máy trạng thái chuyển pha an toàn tại nút đèn \texttt{GS\_283127795}}{fig:tls-state}
+Ngoài ứng dụng chính, đồ án cung cấp công cụ chỉnh sửa lộ trình \texttt{net-build/} gồm máy chủ Python cục bộ (\texttt{server.py}), bộ biên dịch \texttt{route\_compiler.py} và giao diện SVG tương tác (\texttt{editor/app.js}). Người chỉnh sửa có thể bấm chọn chuỗi cạnh trên bản đồ, tự động tìm đường ngắn nhất qua điểm trung gian, kiểm tra qua SUMO trước khi ghi đè vào tệp tuyến chính và cập nhật lại mã băm \texttt{routesSha256}. Để tra cứu nhanh mã đoạn đường OpenStreetMap khi sửa luật giao thông, tập lệnh \texttt{scripts/build\_way\_id\_map.py} xuất ra trang HTML độc lập \texttt{way-id-map.html} phân màu theo từng loại đường.
 \clearpage

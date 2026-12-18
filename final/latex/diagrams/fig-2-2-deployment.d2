@@ -1,0 +1,45 @@
+direction: down
+
+user: "Người dùng" {
+  shape: person
+  style.fill: "#E8F0FE"
+}
+
+browser: "Trình duyệt Web (127.0.0.1)" {
+  direction: right
+  style.fill: "#ECFDF5"
+  style.stroke: "#047857"
+
+  app: "Giao diện Web\n(web/dist/)"
+  check: "startup.ts\nĐối chiếu networkId" { style.fill: "#FEF3C7" }
+  webgl: "Vòng lặp hiển thị\nThree.js"
+
+  app -> check: "So sánh mã băm"
+  check -> webgl: "Khớp phiên bản"
+}
+
+host: "Máy chủ Python (run.py)" {
+  direction: right
+  style.fill: "#EFF6FF"
+  style.stroke: "#1D4ED8"
+
+  http: "Máy chủ HTTP\nCổng 5173"
+  ws: "Máy chủ WebSocket\nCổng 8765"
+  worker: "Luồng xử lý mô phỏng\nKhóa tuần tự TraCI" { style.fill: "#FFFFFF" }
+
+  ws <-> worker: "Điều phối lệnh"
+}
+
+sumo_p: "Tiến trình SUMO" {
+  direction: right
+  style.fill: "#FFF7ED"
+  style.stroke: "#C2410C"
+  traci: "Cổng TraCI\nTCP cục bộ"
+  core: "Tính toán vi mô\nTác nhân và đèn tín hiệu"
+  traci <-> core
+}
+
+user -> browser.app: "Truy cập giao diện"
+browser.app -> host.http: "Tải trang và map.json"
+browser.app <-> host.ws: "Gửi lệnh và nhận snapshot"
+host.worker <-> sumo_p.traci: "Đọc và điều khiển từng bước"

@@ -1,14 +1,10 @@
 \phantomsection\section*{\centering KẾT LUẬN}
 \addcontentsline{toc}{section}{\numberline{}KẾT LUẬN}
 
-\phantomsection\subsection*{Kết luận chung}
-\addcontentsline{toc}{subsection}{\numberline{}Kết luận chung}
-Kết luận chung cho các chương trong đồ án. Mục này cần nhấn mạnh những vấn đề cần giải quyết và vấn đề chưa giải quyết để đưa ra đánh giá về mức độ hoàn thành công việc đánh giá này bao gồm so sánh kết quả thu được với mục tiêu đề ra ban đầu.
+Đồ án Project III đã hoàn thành việc xây dựng một hệ thống bản sao số cục bộ cho khu vực Bách - Kinh - Xây, kết hợp mô phỏng giao thông vi mô SUMO với không gian cảnh quan 3D trên nền Web. Năm mục tiêu ban đầu của đề tài đều được hiện thực hóa thành sản phẩm hoàn chỉnh từ khâu xử lý dữ liệu OpenStreetMap và Overture Maps, chạy mô phỏng điều khiển trực tuyến, sinh cảnh quan và công trình 3D nhẹ trên trình duyệt, cung cấp chế độ đi bộ góc nhìn thứ ba đến các công cụ hỗ trợ biên tập lộ trình.
 
-\phantomsection\subsection*{Hướng phát triển}
-\addcontentsline{toc}{subsection}{\numberline{}Hướng phát triển}
+Hai giải pháp kỹ thuật cốt lõi tạo nên sự ổn định của hệ thống gồm kiến trúc tách mạng đôi và lớp mô phỏng trực quan phía trình duyệt. Việc tách nhánh mạng mô phỏng SUMO khỏi nhánh hình học hiển thị nhưng khóa chặt bằng chung mã băm SHA-256 \texttt{networkId} giúp mạng giao thông vừa hỗ trợ cắt đoạn sang đường và nút rẽ hầm C7, vừa giữ mặt đường 3D liền khối. Trong khi đó, lớp \texttt{RoadSurfaceMask} kết hợp \texttt{chaosTraffic.ts} giúp xe máy dàn nhiều hàng ngang tự nhiên trên trình duyệt mà không sai lệch số liệu động học SUMO hay lấn lên vỉa hè.
 
-\phantomsection\subsection*{Kiến nghị và đề xuất (nếu có)}
-\addcontentsline{toc}{subsection}{\numberline{}Kiến nghị và đề xuất (nếu có)}
+Qua thực nghiệm 600 giây ở tốc độ nhanh gấp 9,91 đến 17,09 lần thời gian thực với 0 lượt \texttt{teleport}, bộ điều khiển đèn thích ứng chứng tỏ hiệu quả rõ rệt khi dòng xe lệch hướng buổi sáng (tăng 37,1\% vận tốc trung bình và giảm 39,6\% số xe dừng), đồng thời bộc lộ giới hạn khi bão hòa đồng thời buổi trưa. Các số liệu kiểm chứng này cùng danh mục hạn chế hiện có là cơ sở rõ ràng cho các bước hiệu chuẩn thực địa và nâng cấp thuật toán điều khiển ở giai đoạn tiếp theo.
 
 \clearpage

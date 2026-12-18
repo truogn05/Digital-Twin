@@ -1,0 +1,31 @@
+stateDiagram-v2
+    [*] --> P0: Khởi tạo chu kỳ đèn
+
+    state "Pha 0: Xanh trục Trần Đại Nghĩa" as P0
+    state "Pha 1: Vàng trục Trần Đại Nghĩa (3 s)" as P1
+    state "Pha 2: Xanh cổng trường đi ra" as P2
+    state "Pha 3: Vàng cổng trường đi ra (3 s)" as P3
+    state "Pha 4: Xanh nhánh ký túc xá" as P4
+    state "Pha 5: Vàng nhánh ký túc xá (3 s)" as P5
+    state "Pha 6: Xanh người đi bộ bốn hướng" as P6
+    state "Pha 7: Xả an toàn đi bộ (5 s)" as P7
+
+    P0 --> P1: Hết giờ, trống xe hoặc chờ lâu
+    P1 --> P2: Mặc định hoặc chọn cổng ra
+    P1 --> P4: Chế độ thích ứng / thủ công chọn KTX
+    P1 --> P6: Chế độ thích ứng / thủ công chọn đi bộ
+
+    P2 --> P3: Hết giờ, trống xe hoặc chờ lâu
+    P3 --> P4: Mặc định hoặc chọn KTX
+    P3 --> P0: Chọn trục chính
+    P3 --> P6: Chọn đi bộ
+
+    P4 --> P5: Hết giờ, trống xe hoặc chờ lâu
+    P5 --> P6: Mặc định hoặc chọn đi bộ
+    P5 --> P0: Chọn trục chính
+    P5 --> P2: Chọn cổng ra
+
+    P6 --> P7: Hết giờ, trống hướng hoặc chạm trần
+    P7 --> P0: Mặc định hoặc chọn trục chính
+    P7 --> P2: Chọn cổng ra
+    P7 --> P4: Chọn KTX

@@ -1,71 +1,71 @@
-\chaptercustom{2}{CƠ SỞ LÝ THUYẾT VÀ CÔNG NGHỆ}
+\chaptercustom{2}{PHÂN TÍCH VÀ THIẾT KẾ HỆ THỐNG}
 
-\subsection{Bản sao số (Digital Twin) trong giao thông đô thị}
-Trong kỹ thuật hệ thống hiện đại và đô thị thông minh, khái niệm Bản sao số (\textit{Digital Twin}) thường được phân tách theo ba mức độ trưởng thành dựa trên chiều truyền dữ liệu giữa thực thể vật lý và thực thể số~\cite{kritzinger2018digital,batty2018digital}:
-\begin{itemize}
-    \item \textbf{Mô hình số (\textit{Digital Model})}: Bản biểu diễn số của đối tượng vật lý nhưng chưa có kênh trao đổi dữ liệu tự động theo thời gian thực giữa hai bên; mọi thay đổi ở thế giới thực hoặc thế giới số đều phải cập nhật thủ công.
-    \item \textbf{Bóng số (\textit{Digital Shadow})}: Có luồng dữ liệu tự động một chiều từ thế giới thực (cảm biến, camera) đổ vào mô hình số để phản ánh trạng thái hiện thời, nhưng mô hình số không tác động ngược lại hệ thống thực.
-    \item \textbf{Bản sao số hoàn chỉnh (\textit{Digital Twin})}: Tồn tại vòng lặp tích hợp hai chiều theo thời gian thực: dữ liệu thực tế liên tục hiệu chuẩn mô hình số, còn các quyết định tối ưu (như điều chỉnh pha đèn tín hiệu) từ mô hình số có thể phản hồi điều khiển ngược lại hạ tầng thực.
-\end{itemize}
+\subsection{Yêu cầu chức năng và phi chức năng}
+Hệ thống phục vụ ba nhóm tác vụ chính tương ứng với người xem trực quan, người thử nghiệm kịch bản giao thông và người chỉnh sửa mạng lưới. Về chức năng, ứng dụng cho phép nạp bản đồ số hóa khu vực, phát sinh ba loại tác nhân (xe máy, ô tô và người đi bộ), chuyển đổi kịch bản thời điểm ngay khi đang chạy, điều chỉnh tốc độ mô phỏng và điều khiển đèn tín hiệu tại ngã tư Cổng Trần Đại Nghĩa. Ở góc độ hiển thị, người dùng có thể quan sát toàn cảnh từ trên cao, bấm chọn từng công trình để xem thông tin hoặc chuyển sang chế độ đi bộ góc nhìn thứ ba. Bên cạnh giao diện web, hệ thống hỗ trợ chạy không giao diện đồ họa để thu thập số liệu thực nghiệm và cung cấp trình biên tập lộ trình bằng SVG.
 
-Đối chiếu với thang phân loại này, đồ án hiện hành nằm ở tầng \textbf{Bản sao mô phỏng tương tác thời gian thực (\textit{Interactive Simulation-Driven Digital Twin})}: hình học không gian được trích xuất trực tiếp từ dữ liệu địa lý thực tế (OSM và Overture Maps), vòng điều khiển hai chiều đã được khép kín giữa giao diện Web 3D và động cơ mô phỏng vật lý SUMO (thay đổi kịch bản, lưu lượng, pha đèn tác động tức thời xuống dòng xe và ngược lại), song dữ liệu lưu lượng đầu vào vẫn đang là kịch bản giả định chứ chưa kết nối trực tiếp cảm biến đếm xe ngoài thực địa. Việc nối luồng thị giác máy tính từ camera giao thông được định vị rõ trong hướng phát triển tại Chương 9.
+Về phi chức năng, bộ mô phỏng cần đạt tốc độ xử lý nhanh hơn thời gian thực ít nhất 4 lần để chạy mượt tùy chọn \texttt{x4} trên trình duyệt. Kết quả mô phỏng phải lặp lại được khi dùng chung hạt giống ngẫu nhiên và chuỗi lệnh điều khiển. Phía trình duyệt phải giữ dung lượng nhẹ, không phụ thuộc tệp mô hình 3D rời, đạt tốc độ khung hình khoảng 60 FPS và luôn kiểm tra khớp phiên bản bản đồ với máy chủ trước khi cho phép khởi chạy.
 
-\subsection{Mô phỏng giao thông vi mô với SUMO}
-\textbf{SUMO} (\textit{Simulation of Urban MObility}) là bộ mô phỏng giao thông vi mô mã nguồn mở được sử dụng rộng rãi trong nghiên cứu giao thông đô thị~\cite{lopez2018microscopic}. Ở cấp độ vi mô, từng phương tiện và từng người đi bộ được mô hình hóa như một tác nhân độc lập với vị trí, vận tốc, gia tốc và lộ trình riêng tại mỗi bước thời gian $\Delta t$.
+\subsection{Kiến trúc ba tầng và công cụ hỗ trợ}
+Kiến trúc hệ thống được tách thành ba tầng độc lập giao tiếp qua tệp dữ liệu chuẩn hóa và giao thức WebSocket, đi kèm hai công cụ hỗ trợ ngoại tuyến như trên Hình~\ref{fig:arch-3tier}.
 
-\subsubsection{Mô hình bám xe và chuyển làn}
-Chuyển động dọc làn của phương tiện trong SUMO mặc định tuân theo mô hình bám xe \textbf{Krauss}, tính toán vận tốc an toàn $v_{\text{safe}}$ dựa trên khoảng cách tới xe phía trước, vận tốc xe trước, độ trễ phản xạ người lái $\tau$ (\texttt{tau}), gia tốc tối đa (\texttt{accel}), độ giảm tốc (\texttt{decel}) và tham số bất hoàn hảo của người lái $\sigma$ (\texttt{sigma}). Hành vi chuyển làn tiêu chuẩn kết hợp các động cơ chiến lược (\texttt{lcStrategic} -- chuyển làn sớm để rẽ đúng hướng), cải thiện vận tốc (\texttt{lcSpeedGain}) và hợp tác nhường khe (\texttt{lcCooperative}).
+\diagramfigure[0.90]{fig-2-1-architecture.png}{Kiến trúc ba tầng của hệ thống và các công cụ hỗ trợ}{fig:arch-3tier}
 
-\subsubsection{Mô hình làn phụ SL2015 cho giao thông xe máy}
-Hạn chế cố hữu của mô hình chuyển làn cổ điển là mỗi làn đường tại một thời điểm chỉ chứa duy nhất một phương tiện theo chiều ngang. Để mô phỏng đặc thù xe máy đi song song và len lỏi tại Việt Nam, SUMO cung cấp mô hình làn phụ \textbf{SL2015} (\textit{Sublane Model})~\cite{sumo_sublane}: mỗi làn xe được chia ảo thành nhiều dải hẹp có bề rộng bằng tham số \texttt{lateral-resolution}. Khi \texttt{lateral-resolution = 0,64 m} trên làn rộng 3,2 m, tới 3--4 xe máy bề rộng 0,56 m có thể đồng thời chiếm các dải ngang khác nhau, vượt phải (\texttt{lanechange.overtake-right = true}) và căn chỉnh vị trí ngang theo đặc tính từng nhóm lái (\texttt{latAlignment}, \texttt{minGapLat}, \texttt{maxSpeedLat}).
+Tầng tiền xử lý dữ liệu sử dụng tập lệnh \texttt{build\_network.py} để chuyển dữ liệu OpenStreetMap và Overture Maps thành hai nhánh đầu ra: tập tệp cấu hình cho SUMO và tệp \texttt{map.json} cho trình duyệt. Tầng điều phối và mô phỏng gồm \texttt{run.py} và \texttt{simulation.py}, chịu trách nhiệm mở máy chủ HTTP, máy chủ WebSocket, quản lý tiến trình SUMO qua TraCI và xử lý logic kịch bản, đèn tín hiệu cũng như va chạm nội khu. Tầng hiển thị Web 3D chạy hoàn toàn trên trình duyệt bằng TypeScript và Three.js, nhận trạng thái từ WebSocket để cập nhật vị trí phương tiện, đèn giao thông và phản hồi thao tác camera hay nhân vật đường phố. Hai công cụ phụ trợ gồm \texttt{net-build/} giúp biên tập lộ trình trực quan và \texttt{build\_way\_id\_map.py} xuất trang HTML tra cứu mã đoạn đường.
 
-\subsubsection{Mô hình người đi bộ Striping và giao diện TraCI}
-Người đi bộ được mô phỏng bằng mô hình \textbf{Striping}~\cite{sumo_pedestrians}, chia vỉa hè và lối đi thành các dải dọc rộng \texttt{stripe-width = 0,52 m}, hỗ trợ tránh ngược chiều, vượt người đi chậm và có độ chần chừ ngẫu nhiên (\texttt{dawdling = 0,28}).
+\subsection{Mô hình triển khai cục bộ và giao thức trao đổi dữ liệu}
+Khi khởi chạy lệnh \texttt{python run.py --web}, tiến trình Python mở đồng thời hai dịch vụ trên địa chỉ loopback \texttt{127.0.0.1} (Hình~\ref{fig:deploy-flow}). Máy chủ \texttt{ThreadingHTTPServer} phục vụ gói ứng dụng tĩnh \texttt{web/dist/} tại cổng 5173, gắn tiêu đề \texttt{Cache-Control: no-store} cho trang gốc và tệp \texttt{map.json} để trình duyệt không nạp nhầm dữ liệu cũ. Máy chủ WebSocket chạy bất đồng bộ tại cổng 8765, chỉ chấp nhận kết nối từ nguồn \texttt{localhost} hoặc \texttt{127.0.0.1} với giới hạn gói tin tối đa 4.096 byte. Do thư viện TraCI yêu cầu tuần tự trên một kết nối tại cùng thời điểm, mọi lời gọi \texttt{Simulation.step()} và xử lý lệnh đều được bảo vệ bằng khóa \texttt{asyncio.Lock()} và đẩy sang luồng phụ qua \texttt{asyncio.to\_thread()} để không làm treo vòng lặp mạng.
 
-Giao tiếp điều khiển trực tuyến với SUMO thực hiện qua \textbf{TraCI} (\textit{Traffic Control Interface}) trên kết nối TCP cục bộ. Thay vì gửi hàng nghìn yêu cầu đơn lẻ ở mỗi bước mô phỏng (gây nghẽn độ trễ IPC), đồ án tận dụng cơ chế \textbf{TraCI Subscription}: mỗi tác nhân mới xuất phát chỉ cần đăng ký danh sách biến cần theo dõi một lần duy nhất, sau đó SUMO đóng gói toàn bộ kết quả trả về ngay trong lời gọi \texttt{simulationStep()}. Ngoài ra, bộ công cụ \texttt{netconvert} và thư viện Python \texttt{sumolib} đóng vai trò biên dịch và truy vấn cấu trúc đồ thị đường.
+\diagramfigure[0.86]{fig-2-2-deployment.png}{Mô hình triển khai cục bộ và các kênh giao tiếp giữa trình duyệt, Python và SUMO}{fig:deploy-flow}
 
-\subsection{Lý thuyết điều khiển tín hiệu giao thông}
-Hai họ phương pháp điều khiển đèn tín hiệu tại nút giao độc lập được áp dụng và đối chứng trong đồ án:
-\begin{itemize}
-    \item \textbf{Điều khiển chu kỳ cố định (\textit{Fixed-Time Control})}: Xây dựng trên nền tảng cổ điển của Webster~\cite{webster1958traffic}, ấn định trước thứ tự pha và thời lượng xanh cố định cho từng hướng tiếp cận dựa trên lưu lượng kỳ vọng. Ưu điểm là tính ổn định cao và dễ dự đoán, nhưng kém linh hoạt khi dòng xe lệch pha mạnh giữa các hướng.
-    \item \textbf{Điều khiển thích ứng theo áp suất hàng chờ (\textit{Max-Pressure Adaptive Control})}: Khởi nguồn từ mô hình Max-Pressure của Varaiya~\cite{varaiya2013max}, nguyên lý là đo số lượng phương tiện đang chờ tại các nhánh vào nút giao để ưu tiên cấp đèn xanh cho pha có áp suất lớn nhất. Trong triển khai thực tế tại một nút giao đơn lẻ, thuật toán cần bổ sung ba cơ chế bảo vệ bắt buộc: (i) giới hạn thời gian xanh tối thiểu/tối đa (\texttt{min\_green}, \texttt{max\_green}), (ii) cắt xanh sớm khi nhánh đang xanh đã trống xe (\textit{early gap-out}), và (iii) chống bỏ đói pha (\textit{anti-starvation}) bằng cách tăng trọng số theo thời gian chờ tích lũy để nhánh ít xe không bị chờ vô hạn.
-\end{itemize}
+\subsubsection{Định dạng trạng thái và lệnh điều khiển}
+Backend gửi gói tin JSON \texttt{snapshot} tới mọi trình duyệt đang kết nối theo nhịp 5 Hz ở tốc độ \texttt{x1} và 10 Hz ở tốc độ \texttt{x2} hoặc \texttt{x4}. Mỗi gói chứa các trường \texttt{status}, \texttt{networkId}, \texttt{runId}, \texttt{simTime}, \texttt{scenario}, \texttt{simSpeed}, \texttt{transition}, \texttt{demand}, \texttt{seed}, danh sách tác nhân \texttt{entities}, bộ đếm thống kê \texttt{metrics}, trạng thái màu từng bóng đèn \texttt{signals} và thông tin chi tiết cụm đèn \texttt{trafficLight}.
 
-\subsection{Dữ liệu bản đồ mở và hệ tọa độ phẳng}
-Hệ thống kết hợp hai nguồn dữ liệu địa lý mở bổ trợ nhau:
-\begin{itemize}
-    \item \textbf{OpenStreetMap (OSM)}~\cite{osm}: Cung cấp đồ thị đường bộ chi tiết gồm các đối tượng \texttt{node} (điểm nút kinh--vĩ độ), \texttt{way} (đoạn đường, vỉa hè, lối đi bộ, hàng rào) và hệ thống thẻ thuộc tính \texttt{tag} (\texttt{highway}, \texttt{lanes}, \texttt{oneway}, \texttt{motorcar}, \texttt{maxspeed}, \texttt{barrier}).
-    \item \textbf{Overture Maps Foundation}~\cite{overture}: Cung cấp bộ dữ liệu GeoJSON chuẩn hóa cho dấu vết công trình (\texttt{building}), khối thành phần giật cấp (\texttt{building\_part} kèm chiều cao \texttt{height} và số tầng \texttt{num\_floors}), lớp đất (\texttt{land}) và mặt nước (\texttt{water}).
-    \item \textbf{Phép chiếu UTM và gốc cục bộ}: Vì dữ liệu gốc dùng hệ tọa độ cầu WGS84 (độ kinh, độ vĩ), \texttt{netconvert} và \texttt{pyproj} quy chiếu toàn bộ sang hệ tọa độ phẳng \textbf{UTM} (đơn vị mét) rồi dịch về gốc cục bộ bằng độ lệch \texttt{netOffset = [-587427,63; -2322330,3]} để tránh sai số dấu phẩy động 32-bit trên GPU WebGL.
-\end{itemize}
-
-\subsection{Đồ họa 3D thời gian thực trên Web}
-Nền tảng Web 3D sử dụng \textbf{Three.js} bao bọc trên chuẩn \textbf{WebGL 2.0}. Để duy trì tốc độ kết xuất khoảng 60 FPS trên trình duyệt khi đồng thời hiển thị hơn 1.600 công trình, hàng trăm cây xanh và hàng trăm phương tiện di động, đồ án vận dụng năm kỹ thuật cốt lõi:
-\begin{enumerate}
-    \item \textbf{Gộp hình học tĩnh (\texttt{mergeGeometries})}~\cite{threejs}: Hợp nhất hàng nghìn khối hình học có chung vật liệu vào một \texttt{BufferGeometry} duy nhất nhằm giảm số lệnh vẽ (\textit{draw calls}) từ hàng chục nghìn xuống chỉ còn vài chục lệnh.
-    \item \textbf{Vẽ thực thể hàng loạt (\texttt{InstancedMesh})}: Tái sử dụng một lưới mẫu duy nhất cho hàng trăm xe máy, ô tô, người đi bộ, 472 cây xanh, 26 ghế đá và các bóng đèn giao thông; mỗi bản sao chỉ truyền một ma trận biến đổi $4\times 4$ và màu đỉnh (\textit{vertex colors} / \texttt{instanceColor}).
-    \item \textbf{Vật liệu thủ tục (\texttt{CanvasTexture})}: Sinh họa tiết động bằng HTML5 Canvas 2D trong bộ nhớ (gạch terrazzo, đồng hồ thư viện, phù hiệu HUST, biển báo, đồng phục sinh viên) thay vì tải hàng chục tệp ảnh rời.
-    \item \textbf{Chọn đối tượng bằng tia (\textit{Raycast Picking})}: Thay vì bắn tia kiểm tra lần lượt lên 1.654 đối tượng, toàn bộ khối đặc được gộp vào một lưới ẩn \texttt{pickingMesh} đi kèm bảng ánh xạ phẳng \texttt{faceToBuilding} giúp xác định tòa nhà bị bấm trúng trong thời gian $O(1)$.
-    \item \textbf{Chống nhấp nháy độ sâu (\textit{Z-Fighting Prevention})}: Do bộ đệm độ sâu (\textit{depth buffer}) có độ chính xác hữu hạn, hai mặt phẳng đồng phẳng rất dễ nhấp nháy khi xoay camera; giải pháp là phân tầng cao độ trục $Y$ nghiêm ngặt cho từng lớp địa hình, mặt đường, vạch kẻ và vỉa hè.
-\end{enumerate}
-
-\subsection{Ngăn xếp công nghệ}
-Bảng~\ref{tab:tech-stack} tổng hợp toàn bộ công nghệ và phiên bản đã kiểm chứng trên môi trường Windows của đồ án.
+Theo chiều ngược lại, trình duyệt gửi 8 lệnh JSON được liệt kê trong Bảng~\ref{tab:ws-commands}. Hàm \texttt{handle\_command()} trong \texttt{run.py} kiểm tra toàn bộ tham số đầu vào trước khi áp dụng để đảm bảo lệnh lỗi không làm biến đổi trạng thái đang chạy. Chuỗi tương tác hoàn chỉnh từ lúc khởi động đến vòng lặp hai nhịp được mô tả ở Hình~\ref{fig:ws-sequence}.
 
 \begin{table}[H]
     \centering
-    \caption{Ngăn xếp công nghệ sử dụng trong hệ thống Digital Twin Bách--Kinh--Xây}
-    \label{tab:tech-stack}
+    \caption{Danh sách tám lệnh điều khiển qua giao thức WebSocket}
+    \label{tab:ws-commands}
     \small
-    \begin{tabularx}{\textwidth}{L{2.8cm} L{4.6cm} Y}
+    \begin{tabularx}{\textwidth}{L{2.5cm} L{4.6cm} Y}
         \toprule
-        \textbf{Tầng hệ thống} & \textbf{Công nghệ / Thư viện} & \textbf{Vai trò cụ thể} \\
+        \textbf{Tên lệnh} & \textbf{Tham số chính} & \textbf{Xử lý phía máy chủ} \\
         \midrule
-        Mô phỏng vi mô & SUMO 1.28.0 (\texttt{netconvert}, \texttt{sumo}, \texttt{sumo-gui}, TraCI, \texttt{sumolib}) & Biên dịch mạng OSM, mô phỏng làn phụ SL2015, người đi bộ \texttt{striping} và điều khiển đèn. \\
-        Backend \& Không gian & Python 3.12, \texttt{shapely} 2.x, \texttt{pyproj} 3.6+, \texttt{websockets} 16.x, \texttt{tkinter}, \texttt{http.server} & Hợp nhất đa giác mặt đường có lỗ, vòng lặp TraCI, máy chủ HTTP tĩnh, WebSocket và giao diện desktop. \\
-        Frontend Web 3D & TypeScript 5.9.2, Three.js 0.180.0, Vite 7.1.7, HTML5 Canvas 2D & Dựng cảnh 3D thủ tục, sinh \texttt{CanvasTexture}, lớp \texttt{chaosTraffic}, Street Mode và UI Sidebar. \\
-        Công cụ phụ trợ & Vanilla JavaScript, SVG, Python \texttt{http.server} & Trình biên tập lộ trình trực quan \texttt{net-build/} và bản đồ tra cứu \texttt{way-id-map.html}. \\
-        Kiểm thử tự động & Python \texttt{unittest}, Node.js native test runner (\texttt{--experimental-strip-types}) & Kiểm thử mạng, bề mặt 3D, logic mô phỏng, công cụ biên tập route và 12 suite Frontend TypeScript. \\
+        \texttt{start} & \texttt{scenario?}, \texttt{demand?}, \texttt{seed?}, \texttt{simSpeed?} & Mở tiến trình SUMO hoặc tiếp tục chạy; từ chối đổi \texttt{seed} khi phiên đang mở. \\
+        \texttt{pause} & \texttt{scenario?}, \texttt{demand?} & Tạm dừng bước mô phỏng, giữ nguyên đồng hồ và ngừng tích lũy nhu cầu. \\
+        \texttt{resume} & \texttt{simSpeed?} & Tiếp tục chạy phiên đang tạm dừng khi kết nối TraCI đã sẵn sàng. \\
+        \texttt{reset} & \texttt{seed?}, \texttt{scenario?}, \texttt{demand?} & Đóng tiến trình cũ, tạo thư mục nhật ký mới và đặt lại thời gian về \texttt{00:00}. \\
+        \texttt{set\_demand} & \texttt{demand} (\texttt{0..100.000}/giờ) & Kiểm tra giá trị hữu hạn và áp dụng cho lượt phát sinh tiếp theo. \\
+        \texttt{set\_scenario} & \texttt{scenario}, \texttt{demand?} & Kích hoạt chuyển tiếp mượt 24 giây sang kịch bản mới mà giữ nguyên phiên. \\
+        \texttt{set\_speed} & \texttt{simSpeed} (\texttt{1}, \texttt{2} hoặc \texttt{4}) & Thay đổi nhịp bước mô phỏng giữa 5 Hz và 10 Hz ngay khi đang chạy. \\
+        \texttt{set\_tls} & \texttt{mode?}, \texttt{phase?}, \texttt{durations?} & Đổi chế độ đèn tín hiệu, ép pha an toàn qua pha vàng hoặc chỉnh thời lượng xanh. \\
+        \bottomrule
+    \end{tabularx}
+\end{table}
+
+\diagramfigure[0.95]{fig-2-3-ws-sequence.png}{Biểu đồ tuần tự quá trình kiểm tra phiên bản, điều khiển và đồng bộ trạng thái hai nhịp}{fig:ws-sequence}
+
+\subsection{Cơ chế kiểm tra tính toàn vẹn dữ liệu}
+Vì dữ liệu đường của SUMO và dữ liệu hiển thị của Web 3D nằm ở các tệp khác nhau, việc dựng lại mạng lưới mà quên cập nhật một bên sẽ khiến xe chạy lệch khỏi mặt đường hoặc sai chỉ số đèn giao thông. Khi tập lệnh \texttt{build\_network.py} chạy xong, nó tính mã băm SHA-256 của tệp mạng SUMO (\texttt{networkId}) và tệp tuyến đường (\texttt{routesSha256}), lưu đồng bộ vào \texttt{pilot.manifest.json} cùng \texttt{map.json}. Phía máy chủ kiểm tra khớp cả hai mã băm trước khi khởi động SUMO. Phía trình duyệt, hàm \texttt{networksMatch()} trong \texttt{startup.ts} đối chiếu \texttt{map.networkId} với \texttt{state.networkId}; nếu sai lệch, giao diện khóa toàn bộ nút điều khiển và nhắc người dùng tải lại trang.
+
+\subsection{Tổ chức mã nguồn}
+Mã nguồn hệ thống được chia gọn theo từng tầng chức năng, được tóm tắt ở Bảng~\ref{tab:code-org}. Tổng khối lượng phần mềm gồm 19 tệp mã nguồn TypeScript ở giao diện web (không tính 12 tệp kiểm thử đơn vị), hai tệp lõi Python ở máy chủ, một tập lệnh tiền xử lý dữ liệu và bộ công cụ biên tập lộ trình.
+
+\begin{table}[H]
+    \centering
+    \caption{Tổ chức thư mục và tệp mã nguồn chính của đồ án}
+    \label{tab:code-org}
+    \small
+    \begin{tabularx}{\textwidth}{L{2.8cm} L{5.4cm} Y}
+        \toprule
+        \textbf{Phân hệ} & \textbf{Đường dẫn chính} & \textbf{Chức năng} \\
+        \midrule
+        Tiền xử lý dữ liệu & \texttt{scripts/\allowbreak build\_network.py}, \texttt{scripts/\allowbreak build\_way\_id\_map.py} & Chuyển đổi OSM và Overture sang tệp SUMO, \texttt{map.json} và trang tra cứu mã đoạn đường. \\
+        Dữ liệu nguồn \& SUMO & \texttt{map/}, \texttt{sumo/} & Chứa bản đồ đầu vào chỉ đọc và các tệp cấu hình, mạng, tuyến đường sinh ra. \\
+        Máy chủ \& Mô phỏng & \texttt{simulation.py}, \texttt{run.py} & Lõi vòng lặp TraCI, điều khiển đèn, phục vụ HTTP, WebSocket và giao diện Tkinter. \\
+        Giao diện Web 3D & \texttt{web/src/*.ts} (19 tệp nguồn) & Sinh công trình 3D, cảnh quan, tìm khe trống xe máy, hoạt ảnh và chế độ đường phố. \\
+        Công cụ biên tập & \texttt{net-build/} (\texttt{route\_compiler.py}, \texttt{server.py}, \texttt{editor/app.js}) & Trình biên tập lộ trình tương tác bằng SVG kèm kiểm định qua SUMO. \\
+        Kiểm thử tự động & \texttt{tests/}, \texttt{net-build/\allowbreak test\_net\_build.py}, \texttt{web/src/*.test.ts} & Bộ kiểm thử đơn vị và kiểm thử hình học cho cả Python và TypeScript. \\
         \bottomrule
     \end{tabularx}
 \end{table}

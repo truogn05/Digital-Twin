@@ -37,9 +37,12 @@
   "35": "2026-12-10_bao-cao-tuan-sumo-canh-quan/build.ps1",
   "36": "types.ts",
   "37": "desktop",
+  "38": "latex/build.ps1",
   "39": ".update",
+  "40": "main.toc",
   "41": "route_compiler.py",
   "42": "export_map",
   "43": "make_handler",
+  "44": "thesis-config.cls",
   "47": "web_server"
 }

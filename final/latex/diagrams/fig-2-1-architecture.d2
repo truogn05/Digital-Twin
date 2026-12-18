@@ -1,0 +1,57 @@
+direction: down
+
+t1: "1. Tiền xử lý dữ liệu" {
+  direction: right
+  style.fill: "#EFF6FF"
+  style.stroke: "#1D4ED8"
+
+  raw: "Bản đồ mở\nOpenStreetMap, Overture" { shape: cylinder; style.fill: "#DBEAFE" }
+  builder: "build_network.py\nTách hai nhánh mạng" { style.fill: "#FFFFFF" }
+  out_sumo: "Dữ liệu SUMO\n(mạng, tuyến, cấu hình)" { shape: cylinder; style.fill: "#FEF3C7" }
+  out_3d: "Dữ liệu 3D\n(map.json)" { shape: cylinder; style.fill: "#DCFCE7" }
+
+  raw -> builder: "Đầu vào thô"
+  builder -> out_sumo: "Mạng mô phỏng"
+  builder -> out_3d: "Hình học mượt"
+}
+
+t2: "2. Điều phối và mô phỏng" {
+  direction: right
+  style.fill: "#FFF7ED"
+  style.stroke: "#C2410C"
+
+  srv: "run.py\nMáy chủ HTTP và WebSocket" { style.fill: "#FFFFFF" }
+  sim: "simulation.py\nKịch bản, đèn TĐN, va chạm" { style.fill: "#FFEDD5" }
+  sumo: "Bộ mô phỏng SUMO\nSL2015 và đi bộ theo dải" { style.fill: "#FEE2E2" }
+
+  srv <-> sim: "Lệnh và trạng thái"
+  sim <-> sumo: "Giao tiếp TraCI"
+}
+
+t3: "3. Hiển thị 3D trên Web" {
+  direction: right
+  style.fill: "#ECFDF5"
+  style.stroke: "#047857"
+
+  ui: "main.ts và startup.ts\nGiao diện và kiểm tra phiên bản" { style.fill: "#FFFFFF" }
+  sc: "scene.ts\nCảnh Three.js và lớp tĩnh" { style.fill: "#D1FAE5" }
+  dyn: "Lớp xe và người động\nchaosTraffic.ts, agentModels.ts" { style.fill: "#FFFFFF" }
+  cam: "Góc nhìn thứ ba\nChế độ Đường phố" { style.fill: "#FEF9C3" }
+
+  ui -> sc: "Cập nhật trạng thái"
+  sc -> dyn: "Nội suy vị trí"
+  sc -> cam: "Chuyển góc nhìn"
+}
+
+tools: "Công cụ hỗ trợ" {
+  direction: right
+  style.stroke-dash: 4
+  style.fill: "#F8FAFC"
+  nb: "net-build/\nChỉnh sửa tuyến đường SVG"
+  wm: "build_way_id_map.py\nTra cứu mã đoạn đường"
+}
+
+t1.out_sumo -> t2.sumo: "Nạp mạng và tuyến"
+t1.out_3d -> t3.ui: "Tải bản đồ 3D"
+t2.srv <-> t3.ui: "Trao đổi JSON thời gian thực"
+tools.nb -> t1.out_sumo: "Cập nhật tệp tuyến"

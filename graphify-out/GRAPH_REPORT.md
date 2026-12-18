@@ -1,18 +1,18 @@
-# Graph Report - digitalTwin  (2026-12-10)
+# Graph Report - digitalTwin  (2026-12-15)
 
 ## Corpus Check
-- 49 files · ~207,152 words
+- 52 files · ~236,241 words
 - Verdict: corpus is large enough that graph structure adds value.
-- Unclassified: 23 file(s) not represented in the graph (top: .tex 13, (none) 4, .csv 4)
-- WARNING: 23 of 109 files seen (21%) have no supported extractor and are missing from this graph entirely. It may look complete while representing only part of the codebase.
+- Unclassified: 67 file(s) not represented in the graph (top: .tex 34, .csv 6, .d2 6)
+- WARNING: 67 of 187 files seen (36%) have no supported extractor and are missing from this graph entirely. It may look complete while representing only part of the codebase.
 
 ## Summary
-- 1057 nodes · 2761 edges · 43 communities (36 shown, 7 thin omitted)
+- 1060 nodes · 2761 edges · 46 communities (36 shown, 10 thin omitted)
 - Extraction: 95% EXTRACTED · 5% INFERRED · 0% AMBIGUOUS · INFERRED: 129 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `954ab104`
+- Built from commit: `a207be6d`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -67,9 +67,9 @@
 5. `TrafficScene` - 30 edges
 6. `source_id()` - 27 edges
 7. `renderAll()` - 25 edges
-8. `makeBox()` - 24 edges
-9. `MapCameraController` - 24 edges
-10. `NetworkCoverageTests` - 24 edges
+8. `MapCameraController` - 24 edges
+9. `NetworkCoverageTests` - 24 edges
+10. `makeBox()` - 24 edges
 
 ## Surprising Connections (you probably didn't know these)
 - `DemandTests` --uses--> `Simulation`  [INFERRED]
@@ -86,7 +86,7 @@
 ## Import Cycles
 - None detected.
 
-## Communities (43 total, 7 thin omitted)
+## Communities (46 total, 10 thin omitted)
 
 ### Community 0 - "app.js"
 Cohesion: 0.12
@@ -233,22 +233,22 @@ Cohesion: 0.53
 Nodes (5): check(), observe_departures(), receive(), send(), until()
 
 ## Knowledge Gaps
-- **7 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **10 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `three` connect `streetController.test.ts` to `scene.ts`, `agentModels.ts`, `streetController.ts`, `trafficLights.ts`, `package.json`, `types.ts`, `buildings.ts`, `streetscape.ts`, `benches.ts`, `streetController.ts`, `campusStructures.ts`, `TrafficScene`?**
-  _High betweenness centrality (0.045) - this node is a cross-community bridge._
+  _High betweenness centrality (0.037) - this node is a cross-community bridge._
 - **Are the 2 inferred relationships involving `Simulation` (e.g. with `DemandTests` and `SumoIntegrationTests`) actually correct?**
   _`Simulation` has 2 INFERRED edges - model-reasoned connections that need verification._
 - **Should `app.js` be split into smaller, more focused modules?**
   _Cohesion score 0.12074592074592075 - nodes in this community are weakly interconnected._
 - **Why does `StreetController` connect `StreetController` to `.resetToSpawn`, `scene.ts`, `streetController.test.ts`, `.update`, `streetscape.ts`, `StreetWorld`, `streetController.ts`, `TrafficScene`?**
-  _High betweenness centrality (0.042) - this node is a cross-community bridge._
+  _High betweenness centrality (0.034) - this node is a cross-community bridge._
 - **Are the 3 inferred relationships involving `RouteEngine` (e.g. with `make_handler()` and `NetBuildCompilerTests`) actually correct?**
   _`RouteEngine` has 3 INFERRED edges - model-reasoned connections that need verification._
 - **Should `main.ts` be split into smaller, more focused modules?**
   _Cohesion score 0.09343200740055504 - nodes in this community are weakly interconnected._
-- **Why does `Simulation` connect `Simulation` to `desktop`, `simulation.py`, `.set_scenario`, `run.py`, `test_simulation.py`?**
-  _High betweenness centrality (0.036) - this node is a cross-community bridge._
+- **Why does `TrafficScene` connect `scene.ts` to `.resetToSpawn`, `main.ts`, `trafficLights.ts`, `streetscape.ts`, `XY`, `StreetController`, `StreetWorld`, `TrafficScene`?**
+  _High betweenness centrality (0.027) - this node is a cross-community bridge._

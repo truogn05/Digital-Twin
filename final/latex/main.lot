@@ -1,15 +1,8 @@
-\contentsline {table}{\numberline {1.1}{\ignorespaces Đối chiếu mục tiêu đề tài với bố cục các chương báo cáo}}{6}{table.caption.7}%
-\contentsline {table}{\numberline {2.1}{\ignorespaces Ngăn xếp công nghệ sử dụng trong hệ thống Digital Twin Bách--Kinh--Xây}}{10}{table.caption.8}%
-\contentsline {table}{\numberline {3.1}{\ignorespaces Danh sách 8 lệnh điều khiển WebSocket giữa Frontend và Backend}}{16}{table.caption.12}%
-\contentsline {table}{\numberline {3.2}{\ignorespaces Thống kê tổ chức và quy mô mã nguồn theo từng phân hệ}}{18}{table.caption.14}%
-\contentsline {table}{\numberline {4.1}{\ignorespaces Sáu bước xử lý trong pipeline \texttt {scripts/build\_network.py}}}{21}{table.caption.16}%
-\contentsline {table}{\numberline {4.2}{\ignorespaces Tham số động học của 11 loại tác nhân (\texttt {vType}) trong \texttt {pilot.types.rou.xml}}}{23}{table.caption.17}%
-\contentsline {table}{\numberline {4.3}{\ignorespaces Thống kê đối tượng mạng SUMO và hình học 3D trong \texttt {map.json} (876 KB)}}{24}{table.caption.18}%
-\contentsline {table}{\numberline {5.1}{\ignorespaces Cấu hình chuẩn 4 kịch bản thời điểm trong \texttt {simulation.py} (\texttt {SCENARIOS})}}{28}{table.caption.20}%
-\contentsline {table}{\numberline {6.1}{\ignorespaces Danh mục 19 module nguồn TypeScript trong \texttt {web/src/} (tổng 16.485 dòng)}}{34}{table.caption.23}%
-\contentsline {table}{\numberline {6.2}{\ignorespaces Bảng cao độ chuẩn hóa theo trục $Y$ của các lớp bề mặt trong \texttt {scene.ts}}}{36}{table.caption.25}%
-\contentsline {table}{\numberline {7.1}{\ignorespaces Danh mục phím điều khiển trong Chế độ Đường phố (\texttt {streetController.ts})}}{47}{table.caption.36}%
-\contentsline {table}{\numberline {7.2}{\ignorespaces Tham số vật lý và camera cốt lõi của Chế độ Đường phố}}{47}{table.caption.37}%
-\contentsline {table}{\numberline {8.1}{\ignorespaces Kết quả thực nghiệm 6 phiên mô phỏng SUMO headless dài 600 giây (\texttt {time-to-teleport = -1})}}{51}{table.caption.41}%
-\contentsline {table}{\numberline {8.2}{\ignorespaces Kết quả kiểm thử tự động trên toàn bộ hệ thống (hiện trạng kho mã nguồn)}}{53}{table.caption.44}%
-\contentsline {table}{\numberline {8.3}{\ignorespaces Đánh giá mức độ đạt mục tiêu của đồ án}}{54}{table.caption.45}%
+\contentsline {table}{\numberline {1.1}{\ignorespaces Các công nghệ và thư viện sử dụng trong đồ án}}{4}{table.caption.7}%
+\contentsline {table}{\numberline {2.1}{\ignorespaces Danh sách tám lệnh điều khiển qua giao thức WebSocket}}{8}{table.caption.10}%
+\contentsline {table}{\numberline {2.2}{\ignorespaces Tổ chức thư mục và tệp mã nguồn chính của đồ án}}{10}{table.caption.12}%
+\contentsline {table}{\numberline {3.1}{\ignorespaces Tham số động học của 11 loại tác nhân trong \texttt {pilot.types.rou.xml}}}{14}{table.caption.14}%
+\contentsline {table}{\numberline {3.2}{\ignorespaces Thống kê dữ liệu đầu ra của quy trình xử lý bản đồ}}{15}{table.caption.15}%
+\contentsline {table}{\numberline {4.1}{\ignorespaces Tham số lưu lượng giả định của bốn kịch bản trong \texttt {simulation.py}}}{18}{table.caption.17}%
+\contentsline {table}{\numberline {5.1}{\ignorespaces Phím điều khiển và tham số vật lý trong Chế độ Đường phố}}{28}{table.caption.27}%
+\contentsline {table}{\numberline {6.1}{\ignorespaces Kết quả sáu phiên mô phỏng 600 giây (\texttt {time-to-teleport = -1})}}{29}{table.caption.29}%

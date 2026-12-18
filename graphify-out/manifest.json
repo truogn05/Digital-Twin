@@ -210,21 +210,21 @@
     "semantic_hash": "453e159335b906ae03a003b3bb33d3aa"
   },
   ".agents/memory/active-context.md": {
-    "mtime": 1796884674.8596704,
-    "seen": 1797049292.606866,
-    "ast_hash": "bf1f0351a8b79ffb5f71748a1c2b5790",
+    "mtime": 1797304548.5767963,
+    "seen": 1797316214.9770637,
+    "ast_hash": "2775f3df09fb62a59014a4308f9fb319",
     "semantic_hash": ""
   },
   ".agents/memory/changelog.md": {
-    "mtime": 1796884655.6310475,
-    "seen": 1797049292.606866,
-    "ast_hash": "54cbc16bcc3e8f1c6eebfed19a115da7",
+    "mtime": 1797304548.525956,
+    "seen": 1797316214.9770637,
+    "ast_hash": "3401878f4c3c0f3cc20dc7cb85497b4b",
     "semantic_hash": ""
   },
   ".agents/memory/codebase-map.md": {
-    "mtime": 1796884447.4410017,
-    "seen": 1796884461.444288,
-    "ast_hash": "b7aae013947cd94a1a1704147adc2005",
+    "mtime": 1797050544.895005,
+    "seen": 1797316214.9770637,
+    "ast_hash": "787e040e319b957bef1994ac29ca8972",
     "semantic_hash": ""
   },
   ".agents/memory/workflow.md": {
@@ -513,6 +513,210 @@
     "mtime": 1796884628.3329818,
     "seen": 1797049292.606866,
     "ast_hash": "92ca60c39e0c2f3e20a0a1b059807a7b",
+    "semantic_hash": ""
+  },
+  "final/latex/build.ps1": {
+    "mtime": 1797304470.0680568,
+    "seen": 1797316214.9760602,
+    "ast_hash": "6feab39d0d540e464245d50e7f42dbb6",
+    "semantic_hash": ""
+  },
+  "final/latex/main.toc": {
+    "mtime": 1797304503.4269276,
+    "seen": 1797316214.9760602,
+    "ast_hash": "383d7e2a13a271a5a2450534c1d1bdb8",
+    "semantic_hash": ""
+  },
+  "final/latex/thesis-config.cls": {
+    "mtime": 1797302589.935747,
+    "seen": 1797316214.9760602,
+    "ast_hash": "dfe960eae53698b52b2d177a2b2d3c41",
+    "semantic_hash": ""
+  },
+  "final/README.md": {
+    "mtime": 1797050238.6081126,
+    "seen": 1797316214.9770637,
+    "ast_hash": "6846ac809dd4239cf1264fec1166c3e6",
+    "semantic_hash": ""
+  },
+  "final/defense-guide/00-lo-trinh-on-tap-bao-ve.md": {
+    "mtime": 1797050393.2498143,
+    "seen": 1797316214.9770637,
+    "ast_hash": "c512e6649bf5420d2524294219703a54",
+    "semantic_hash": ""
+  },
+  "final/defense-guide/01-cay-kien-truc-va-luong-du-lieu.md": {
+    "mtime": 1797050393.2669802,
+    "seen": 1797316214.9770637,
+    "ast_hash": "f6eeda860efaa1c7ad0509a4c59aeea5",
+    "semantic_hash": ""
+  },
+  "final/defense-guide/02-ban-do-ham-va-bien-quan-trong.md": {
+    "mtime": 1797050393.2942278,
+    "seen": 1797316214.9770637,
+    "ast_hash": "54c791833bf70d1b37d38c1b9a9d69a3",
+    "semantic_hash": ""
+  },
+  "final/defense-guide/03-giai-thich-do-hoa-3d-web.md": {
+    "mtime": 1797050511.7604282,
+    "seen": 1797316214.9770637,
+    "ast_hash": "ca0e02fafe7b29b23fd9f615dc5e8fcc",
+    "semantic_hash": ""
+  },
+  "final/defense-guide/04-kich-ban-sua-code-truc-tiep.md": {
+    "mtime": 1797050511.7763848,
+    "seen": 1797316214.9770637,
+    "ast_hash": "d9c74f3051220f4f44c3b8de3eb8ec19",
+    "semantic_hash": ""
+  },
+  "final/defense-guide/05-ngan-hang-cau-hoi-bao-ve-qa.md": {
+    "mtime": 1797050511.7955592,
+    "seen": 1797316214.9770637,
+    "ast_hash": "524675b801fc7dfe500fba3d3e74b46c",
+    "semantic_hash": ""
+  },
+  "final/latex/README.md": {
+    "mtime": 1797304257.5543003,
+    "seen": 1797316214.9770637,
+    "ast_hash": "9e0a8f87483fb7fe4d5bc0b75a3b0ee8",
+    "semantic_hash": ""
+  },
+  "final/latex/outline-bao-cao-cuoi-ky-digital-twin.md": {
+    "mtime": 1797301635.644542,
+    "seen": 1797316214.9770637,
+    "ast_hash": "3d7245349ca8229cff8b2664647ae37c",
+    "semantic_hash": ""
+  },
+  "final/latex/Images/signal.pdf": {
+    "mtime": 1797302589.899793,
+    "seen": 1797316214.9770637,
+    "ast_hash": "9ed2c406e231baca67a123869df1b338",
+    "semantic_hash": ""
+  },
+  "final/latex/main.pdf": {
+    "mtime": 1797304503.5057206,
+    "seen": 1797316214.9770637,
+    "ast_hash": "b38a945e879b7f24848bc849a0f0041a",
+    "semantic_hash": ""
+  },
+  "final/latex/Images/Logo_Hust.png": {
+    "mtime": 1797302589.8885696,
+    "seen": 1797316214.9770637,
+    "ast_hash": "7abe300fcb5c4c980e2b1781254bf0c1",
+    "semantic_hash": ""
+  },
+  "final/latex/Images/diagrams/fig-1-2-scope-map.png": {
+    "mtime": 1797303244.2500317,
+    "seen": 1797316214.9770637,
+    "ast_hash": "e6f1692ccb648937e9d2e8c57fdf6e8e",
+    "semantic_hash": ""
+  },
+  "final/latex/Images/diagrams/fig-1-2-scope-map.svg": {
+    "mtime": 1797303243.1925702,
+    "seen": 1797316214.9770637,
+    "ast_hash": "b3fa740c305b4109e0ff2752491ac687",
+    "semantic_hash": ""
+  },
+  "final/latex/Images/diagrams/fig-3-1-usecase.png": {
+    "mtime": 1797303284.7195833,
+    "seen": 1797316214.9770637,
+    "ast_hash": "1659dd999839f59d4aca550c6b38ed74",
+    "semantic_hash": ""
+  },
+  "final/latex/Images/diagrams/fig-3-2-architecture-3tier.png": {
+    "mtime": 1797303351.243959,
+    "seen": 1797316214.9770637,
+    "ast_hash": "0da5f6c447999fe6609b28d72e2f1eb8",
+    "semantic_hash": ""
+  },
+  "final/latex/Images/diagrams/fig-3-2-architecture-3tier.svg": {
+    "mtime": 1797303349.4079332,
+    "seen": 1797316214.9770637,
+    "ast_hash": "6df38a09687886a706f32d59d9e3513f",
+    "semantic_hash": ""
+  },
+  "final/latex/Images/diagrams/fig-3-3-deployment-flow.png": {
+    "mtime": 1797303352.2885818,
+    "seen": 1797316214.9770637,
+    "ast_hash": "06b166413b1f0b4c0696458dd2d84938",
+    "semantic_hash": ""
+  },
+  "final/latex/Images/diagrams/fig-3-3-deployment-flow.svg": {
+    "mtime": 1797303351.61296,
+    "seen": 1797316214.9770637,
+    "ast_hash": "511a0d18394653442e0ffc5012d8cd03",
+    "semantic_hash": ""
+  },
+  "final/latex/Images/diagrams/fig-3-4-websocket-sequence.png": {
+    "mtime": 1797303263.026679,
+    "seen": 1797316214.9770637,
+    "ast_hash": "7b46e89c6efb22d90c6e7f5ad47c3c0f",
+    "semantic_hash": ""
+  },
+  "final/latex/Images/diagrams/fig-4-1-dual-network-pipeline.png": {
+    "mtime": 1797303249.0600781,
+    "seen": 1797316214.9770637,
+    "ast_hash": "a4f454d70b23d6a5811f125a11d9643c",
+    "semantic_hash": ""
+  },
+  "final/latex/Images/diagrams/fig-4-1-dual-network-pipeline.svg": {
+    "mtime": 1797303248.0675504,
+    "seen": 1797316214.9770637,
+    "ast_hash": "838e92fcd749f44a58d4fbfcda36811e",
+    "semantic_hash": ""
+  },
+  "final/latex/Images/diagrams/fig-5-1-simulation-step.png": {
+    "mtime": 1797303265.7612612,
+    "seen": 1797316214.9770637,
+    "ast_hash": "6c9a31b978ad6f81b8cff6b0a765a050",
+    "semantic_hash": ""
+  },
+  "final/latex/Images/diagrams/fig-5-3-tls-8phase-state.png": {
+    "mtime": 1797303268.319086,
+    "seen": 1797316214.9770637,
+    "ast_hash": "3926fb653841d6474a233b7506dbba6b",
+    "semantic_hash": ""
+  },
+  "final/latex/Images/diagrams/fig-6-2-procedural-buildings.png": {
+    "mtime": 1797303250.1979234,
+    "seen": 1797316214.9770637,
+    "ast_hash": "8845b61508592ffeec088d64d826baf6",
+    "semantic_hash": ""
+  },
+  "final/latex/Images/diagrams/fig-6-2-procedural-buildings.svg": {
+    "mtime": 1797303249.4295638,
+    "seen": 1797316214.9770637,
+    "ast_hash": "c6a1679d46db6e7f8964136ed88f51e2",
+    "semantic_hash": ""
+  },
+  "final/latex/Images/diagrams/fig-6-3-chaos-traffic-flow.png": {
+    "mtime": 1797303270.5335639,
+    "seen": 1797316214.9770637,
+    "ast_hash": "7b50c67a8a14a7597742700da788785d",
+    "semantic_hash": ""
+  },
+  "final/latex/Images/diagrams/fig-7-1-street-mode-arch.png": {
+    "mtime": 1797303251.801123,
+    "seen": 1797316214.9770637,
+    "ast_hash": "596125d8d9150f3740de22f0a3b73a33",
+    "semantic_hash": ""
+  },
+  "final/latex/Images/diagrams/fig-7-1-street-mode-arch.svg": {
+    "mtime": 1797303250.5341759,
+    "seen": 1797316214.9770637,
+    "ast_hash": "1f127ec7e99cd75fba575c015950c139",
+    "semantic_hash": ""
+  },
+  "final/latex/Images/diagrams/fig-7-1b-player-anim-state.png": {
+    "mtime": 1797303272.8430767,
+    "seen": 1797316214.9770637,
+    "ast_hash": "86263a7758c6972fdda6b28a37c91798",
+    "semantic_hash": ""
+  },
+  "final/latex/Images/diagrams/fig-7-2-netbuild-swimlane.png": {
+    "mtime": 1797303286.715256,
+    "seen": 1797316214.9770637,
+    "ast_hash": "060c539985efc9f0befaa7c480536bb8",
     "semantic_hash": ""
   },
   "web/package-lock.json": {

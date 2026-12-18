@@ -1,0 +1,13 @@
+\phantomsection
+\section*{\centering MỞ ĐẦU}
+\addcontentsline{toc}{section}{\numberline{}MỞ ĐẦU}
+
+Khu vực Bách - Kinh - Xây gồm Đại học Bách khoa Hà Nội, Đại học Kinh tế Quốc dân và Trường Đại học Xây dựng Hà Nội, nằm kề nhau trên cụm năm tuyến đường Đại Cồ Việt, Giải Phóng, Lê Thanh Nghị, Tạ Quang Bửu và Trần Đại Nghĩa. Hàng ngày, sinh viên và người dân di chuyển qua lại giữa khu giảng đường, khu ký túc xá và các bãi gửi xe, tạo nên dòng giao thông hỗn hợp gồm xe máy, ô tô và người đi bộ với mật độ thay đổi theo giờ học và giờ tan học [CẦN NGUỒN: khảo sát hoặc báo cáo về mật độ và khung giờ giao thông khu Bách - Kinh - Xây].
+
+Từ ngày 01/04/2025, Đại học Bách khoa Hà Nội áp dụng quy định cấm ô tô đi qua Đường đôi Bách khoa và ra vào Cổng Trần Đại Nghĩa~\cite{hust2025traffic}. Việc đánh giá tác động của quy định phân luồng hoặc điều chỉnh đèn tín hiệu tại ngã tư Cổng Trần Đại Nghĩa đòi hỏi một công cụ mô phỏng có thể kiểm soát luồng xe vi mô, đồng thời cho phép quan sát trực quan không gian kiến trúc xung quanh. Phần mềm SUMO đi kèm giao diện hai chiều \texttt{sumo-gui} đáp ứng tốt khâu tính toán, nhưng chỉ hiển thị dạng mặt phẳng nên khó giúp người xem hình dung cảnh quan công trình hay góc nhìn của người đi bộ.
+
+Đồ án xây dựng một hệ thống bản sao số cục bộ cho khu vực Bách - Kinh - Xây nhằm gắn kết mô phỏng giao thông vi mô SUMO với cảnh quan 3D thời gian thực trên nền Web. Hệ thống gồm ba phần chính: quy trình chuyển đổi mạng đường tách đôi từ dữ liệu OpenStreetMap và Overture Maps, máy chủ Python điều phối SUMO kèm bộ điều khiển đèn tín hiệu ba chế độ, và ứng dụng Three.js sinh cảnh 3D tự động kết hợp chế độ đi bộ góc nhìn thứ ba.
+
+Phần nội dung chính của báo cáo được chia thành sáu chương. Chương 1 trình bày tổng quan bài toán, mục tiêu, phạm vi và cơ sở kỹ thuật. Chương 2 mô tả kiến trúc hệ thống, mô hình triển khai cục bộ và giao thức trao đổi dữ liệu. Chương 3 đi sâu vào quy trình xử lý bản đồ và tạo mạng mô phỏng SUMO. Chương 4 giải thích cơ chế mô phỏng vi mô, các kịch bản lưu lượng và thuật toán điều khiển đèn tín hiệu. Chương 5 trình bày phương pháp dựng cảnh 3D trên trình duyệt, chế độ đi bộ đường phố và các công cụ hỗ trợ. Chương 6 tổng hợp kết quả chạy thử nghiệm, chỉ ra các hạn chế hiện có và hướng phát triển tiếp theo.
+
+\clearpage

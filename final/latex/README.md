@@ -1,9 +1,9 @@
-# Báo cáo LaTeX Chuẩn HUST (`final/latex/`)
+# Báo cáo LaTeX Đồ án Project III (`final/latex/`)
 
-Báo cáo đồ án học phần **Project III** được dựng theo mẫu luận văn/đồ án Đại học Bách khoa Hà Nội (`ledangquangdangquang/GraduationThesisTemplate`) với thông tin cá nhân đã cấu hình sẵn trong `main.tex`:
+Báo cáo đồ án học phần **Project III** được biên dịch bằng **XeLaTeX** với phông chữ **Times New Roman**, lề một mặt (`oneside`: trái 3,0 cm, phải 2,0 cm, trên 2,5 cm, dưới 2,5 cm) và trang bìa theo bố cục báo cáo `baocao.docx`:
 
-- **Sinh viên thực hiện**: Nguyễn Hữu Trường — MSSV: `20235447` (`Kĩ thuật Máy tính 01`)
-- **Đơn vị**: Trường Công nghệ Thông tin và Truyền thông — Đại học Bách khoa Hà Nội
+- **Sinh viên thực hiện**: Nguyễn Hữu Trường (MSSV: `20235447`, lớp `Kĩ thuật Máy tính 01`)
+- **Đơn vị**: Trường Công nghệ Thông tin và Truyền thông, Đại học Bách khoa Hà Nội
 - **Giảng viên hướng dẫn**: TS. Nguyễn Kim Khánh
 - **Học phần**: Project III
 
@@ -11,30 +11,29 @@ Báo cáo đồ án học phần **Project III** được dựng theo mẫu lu�
 
 ```text
 final/latex/
-├── main.tex                                 # Tệp gốc (khai báo thông tin, macro ảnh/sơ đồ & gọi 9 chương)
-├── main.pdf                                 # Bản PDF đã biên dịch hoàn chỉnh
-├── thesis-config.cls                        # Lớp định dạng chuẩn HUST
-├── build.ps1                                # Script tự động biên dịch 4 lượt (pdflatex + bibtex + pdflatex x2)
-├── outline-bao-cao-cuoi-ky-digital-twin.md  # Dàn ý gốc đối chiếu
-├── MoDau/                                   # Bìa, Lời cam đoan, Lời cảm ơn, Tóm tắt VI/EN, Mục lục, Danh mục
-├── NoiDung/                                 # Chuong1.tex .. Chuong9.tex (đủ 9 chương theo dàn ý)
-├── KetThuc/                                 # TaiLieuThamKhao.bib, TaiLieuThamKhao.tex, PhuLuc.tex (A–H)
-├── data/                                    # scenarios_series.csv, tls_compare_series.csv cho biểu đồ pgfplots
-├── diagrams/                                # Mã nguồn 13 sơ đồ (/diagram-skills: .d2, .mmd, .puml)
+├── main.tex                       # Tệp gốc (khai báo thông tin, macro ảnh và 6 chương)
+├── main.pdf                       # Bản PDF đã biên dịch hoàn chỉnh
+├── thesis-config.cls              # Lớp định dạng XeLaTeX + Times New Roman + oneside
+├── build.ps1                      # Tập lệnh biên dịch 4 lượt (xelatex + bibtex + xelatex x2)
+├── MoDau/                         # Bìa, Lời cảm ơn, Mở đầu, Cam đoan, Mục lục, Danh mục
+├── NoiDung/                       # Chuong1.tex .. Chuong6.tex (6 chương)
+├── KetThuc/                       # KetLuan.tex, TaiLieuThamKhao.bib/.tex, PhuLuc.tex (A-C)
+├── data/                          # scenarios_series.csv, tls_compare_series.csv
+├── diagrams/                      # Mã nguồn 8 sơ đồ kiến trúc và luồng xử lý (.d2, .mmd)
 └── Images/
-    ├── Logo_Hust.png                        # Quốc huy / Logo ĐHBK Hà Nội
-    ├── diagrams/                            # 13 ảnh PNG độ phân giải cao đã render từ diagrams/
-    └── screenshots/                         # Thả ảnh chụp màn hình 1920x1080 vào đây để tự động thay khung giữ chỗ
+    ├── Logo_Hust_Docx.png         # Logo đúng kích thước (2,99 cm x 4,42 cm) từ baocao.docx
+    ├── diagrams/                  # 8 ảnh PNG độ phân giải cao đã render từ diagrams/
+    └── screenshots/               # Đặt 5 ảnh chụp màn hình vào đây để thay khung giữ chỗ
 ```
 
 ## Cách biên dịch lại PDF
 
-Mở PowerShell tại gốc dự án hoặc trong `final/latex/` và chạy:
+Mở PowerShell tại thư mục gốc dự án và chạy:
 
 ```powershell
 .\final\latex\build.ps1
 ```
 
-## Thay ảnh chụp màn hình Web 3D thật (không cần sửa `.tex`)
+## Thay ảnh chụp màn hình Web 3D thật
 
-Macro `\screenshotfigure` trong `main.tex` tự động kiểm tra thư mục `final/latex/Images/screenshots/`. Bạn chỉ cần đặt đúng tên tệp PNG (`1920×1080`) liệt kê trong **Phụ lục H** (`fig-1-1-bird-view.png`, `fig-6-1-tdn-intersection.png`, `fig-6-3-c1-plaza.png`, `fig-6-4-library-tqb.png`, `fig-6-5-c7-basement.png`, `fig-6-6-d-cluster.png`, `fig-6-7-chaos-compare.png`, `fig-7-1-street-mode.png`, `fig-7-2-netbuild-editor.png`) rồi chạy lại `.\final\latex\build.ps1`.
+Macro `\screenshotfigure` trong `main.tex` tự động kiểm tra thư mục `final/latex/Images/screenshots/`. Chỉ cần đặt đúng 5 tệp PNG liệt kê ở **Phụ lục C** (`fig-5-1-overview.png`, `fig-5-2-tdn.png`, `fig-5-3-buildings.png`, `fig-5-4-chaos.png`, `fig-5-5-street.png`) rồi chạy lại `.\final\latex\build.ps1`.

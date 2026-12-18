@@ -1,0 +1,16 @@
+flowchart LR
+    subgraph G1["Nửa đầu: Điều tiết và phát sinh"]
+        direction TB
+        S1["1. Cập nhật tiến độ chuyển tiếp 24 giây"] --> S2["2. Tính hệ số điều tiết phát sinh"]
+        S2 --> S3["3. Tích lũy nhu cầu và phát sinh tác nhân"]
+        S3 --> S4["4. Né kẹt vỉa hè khi đường đôi đông"]
+    end
+
+    subgraph G2["Nửa sau: Mô phỏng, đèn và đồng bộ"]
+        direction TB
+        S5["5. Chạy một bước SUMO và đọc dữ liệu"] --> S6["6. Giảm tốc xe máy nội khu áp sát"]
+        S6 --> S7["7. Điều khiển pha đèn ngã tư Trần Đại Nghĩa"]
+        S7 --> S8["8. Ghép ghế đá và xuất gói snapshot"]
+    end
+
+    G1 --> G2

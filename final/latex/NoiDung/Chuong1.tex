@@ -1,72 +1,50 @@
-\chaptercustom{1}{MỞ ĐẦU}
+\chaptercustom{1}{TỔNG QUAN VÀ CƠ SỞ KỸ THUẬT}
 
-\subsection{Bối cảnh và động lực}
-Khu vực Bách--Kinh--Xây, nơi giao thoa giữa Đại học Bách khoa Hà Nội (HUST), Đại học Kinh tế Quốc dân (NEU) và Trường Đại học Xây dựng Hà Nội (HUCE), là một trong những nút giao thông đô thị phức tạp bậc nhất tại nội đô Hà Nội. Trọng tâm nghiên cứu của đồ án tập trung vào hành lang \textbf{Cổng Trần Đại Nghĩa -- Đường đôi Bách khoa -- Khu Ký túc xá (KTX) Bách khoa}, nơi hội tụ đầy đủ những đặc trưng khó mô hình hóa của giao thông hỗn hợp Việt Nam:
-\begin{itemize}
-    \item \textbf{Mật độ xe máy áp đảo và hành vi đi làn phụ}: Khác với dòng giao thông phương Tây tuân thủ nghiêm ngặt một xe trên một làn, xe máy tại khu vực này thường dàn từ 3 đến 4 hàng song song trong cùng một làn đường rộng 3,2 m, chủ động len lỏi vượt phải và tìm khoảng trống ngang (\textit{gap-seeking}) mỗi khi gặp ô tô hoặc hàng xe dừng chờ đèn đỏ.
-    \item \textbf{Biến động lưu lượng mạnh theo ca học}: Vào khung giờ sáng, dòng xe máy từ phố Trần Đại Nghĩa và đường Giải Phóng (Cổng Parabol) đổ dồn vào các bãi gửi xe nội khu (\texttt{D3\_5}, \texttt{D7\_9}, \texttt{C7}); buổi trưa là trạng thái giao ca đan xen hai chiều kèm lượng lớn sinh viên tập trung nghỉ ngơi tại quảng trường; buổi chiều chiều di chuyển đảo ngược hoàn toàn, dồn áp lực thoát qua nhánh Cổng Trần Đại Nghĩa.
-    \item \textbf{Quy định phân luồng nội khu đặc thù}: Từ ngày 01/04/2025, Đại học Bách khoa Hà Nội triển khai quy định giao thông mới trong khuôn viên trường, theo đó \textbf{cấm ô tô đi qua Đường đôi Bách khoa và không ra/vào Cổng Trần Đại Nghĩa}~\cite{hust2025traffic}. Cùng lúc đó, người đi bộ di chuyển mật độ cao trên các lối nội bộ và thường xuyên băng qua đường giữa đoạn (\textit{midblock crossing}).
-    \item \textbf{Hạn chế về trực quan hóa của công cụ 2D truyền thống}: Phần mềm mô phỏng vi mô SUMO đi kèm giao diện \texttt{sumo-gui} rất mạnh về phân tích kỹ thuật, nhưng chỉ cung cấp góc nhìn 2D phẳng, thiếu bối cảnh kiến trúc công trình, khó đánh giá tầm nhìn người tham gia giao thông và khó trình diễn trực quan cho các bên không chuyên.
-\end{itemize}
+\subsection{Bối cảnh và bài toán}
+Khu vực Bách - Kinh - Xây nằm tại quận Hai Bà Trưng, Hà Nội, bao quanh bởi năm trục đường chính gồm Đường Đại Cồ Việt, Đường Giải Phóng, Phố Lê Thanh Nghị, Phố Tạ Quang Bửu và Phố Trần Đại Nghĩa. Trong khu vực này có Đại học Bách khoa Hà Nội, Đại học Kinh tế Quốc dân, Trường Đại học Xây dựng Hà Nội cùng khu ký túc xá và các ngõ dân cư lân cận. Lưu lượng người và phương tiện qua lại khu vực thay đổi rõ rệt theo giờ học sáng, giờ nghỉ trưa và giờ tan học buổi chiều [CẦN NGUỒN: số liệu hoặc khảo sát về biến động lưu lượng theo khung giờ tại khu Bách - Kinh - Xây].
 
-\screenshotfigure{fig-1-1-bird-view.png}{Toàn cảnh khu vực Bách--Kinh--Xây trên nền tảng Web 3D ở góc nhìn chim bay (Bird View)}{Ảnh chụp toàn cảnh Web 3D khu vực Bách--Kinh--Xây hiển thị Đường đôi Bách khoa, Cổng Trần Đại Nghĩa, C1, Thư viện TQB, C7 và cụm nhà D}{fig:bird-view}
+Về tổ chức luồng xe, phương tiện cơ giới phổ biến trong vùng thí điểm là xe máy bên cạnh ô tô và người đi bộ [CẦN NGUỒN: khảo sát tỷ lệ phương tiện tại khu vực]. Từ ngày 01/04/2025, Đại học Bách khoa Hà Nội áp dụng quy định cấm ô tô đi qua Đường đôi Bách khoa và không ra vào Cổng Trần Đại Nghĩa~\cite{hust2025traffic}. Điều này dồn phần lớn hoạt động rẽ nhánh và giao cắt của người đi bộ lẫn xe máy về ngã tư Cổng Trần Đại Nghĩa và các nhánh dẫn vào bãi gửi xe nội khu.
 
-\subsection{Phát biểu bài toán}
-Xuất phát từ thực tế trên, bài toán đặt ra là xây dựng một \textbf{hệ thống Bản sao số (Digital Twin) cục bộ} cho khu vực Bách--Kinh--Xây kết nối khép kín bốn thành phần: (i) mạng lưới giao thông chuẩn thực địa biên dịch tự động từ dữ liệu bản đồ mở, (ii) động cơ mô phỏng vi mô SUMO có thể điều khiển nóng theo thời gian thực qua giao thức TraCI, (iii) ứng dụng trực quan hóa cảnh quan và kiến trúc 3D siêu nhẹ trên nền Web đạt xấp xỉ 60 FPS, và (iv) chế độ nhập vai góc nhìn thứ ba (Street Mode) cho phép người dùng di chuyển, leo tầng công trình và tương tác vật lý trực tiếp với dòng phương tiện đang mô phỏng.
+Bài toán đặt ra cho đồ án là xây dựng một bản sao số (\textit{Digital Twin}) chạy cục bộ, kết hợp bốn khối chức năng: chuyển đổi mạng đường từ dữ liệu bản đồ mở, chạy mô phỏng vi mô SUMO có thể điều chỉnh khi đang hoạt động, hiển thị không gian 3D nhẹ trên trình duyệt web, và hỗ trợ chế độ đi bộ góc nhìn thứ ba trong chính cảnh quan đang mô phỏng.
 
-\subsection{Mục tiêu của đồ án}
-Hệ thống hướng tới năm mục tiêu kỹ thuật cụ thể sau:
-\begin{enumerate}
-    \item \textbf{Dựng mạng giao thông chuẩn từ dữ liệu mở}: Biên dịch dữ liệu OpenStreetMap và Overture Maps thành mạng SUMO hợp lệ, bảo toàn định danh nguồn, áp đặt quy định cấm ô tô nội khu ĐHBK--KTX và kiểm định thông suốt 100\% lộ trình trước khi chạy.
-    \item \textbf{Mô phỏng vi mô tái lập và điều khiển thời gian thực}: Hỗ trợ chạy tái lập theo hạt giống ngẫu nhiên (\texttt{seed}), đổi giữa 4 kịch bản thời điểm có chuyển tiếp mượt mà không cần đặt lại phiên, thay đổi tốc độ \texttt{x1}/\texttt{x2}/\texttt{x4}, tùy chỉnh độc lập lưu lượng 3 loại tác nhân và điều khiển đèn tín hiệu ngã tư Cổng Trần Đại Nghĩa theo 3 chế độ (\texttt{fixed}, \texttt{adaptive}, \texttt{manual}).
-    \item \textbf{Trực quan hóa Web 3D chi tiết nhưng tối ưu hiệu năng}: Dựng 1.654 công trình (trong đó dựng chi tiết cao các công trình biểu tượng ĐHBK) và hạ tầng đô thị hoàn toàn bằng hình học thủ tục, không sử dụng tệp mô hình \texttt{.glb} nặng, đạt tốc độ khung hình mượt khoảng 60 FPS.
-    \item \textbf{Tương tác nhập vai Chế độ Đường phố (Street Mode)}: Cho phép điều khiển nhân vật sinh viên ĐHBK góc nhìn thứ ba đi bộ trên nhiều tầng giảng đường cụm D, xuống hầm gửi xe B1 tòa C7, ngồi ghế đá/bậc thềm và xử lý va chạm trực tiếp với dòng phương tiện SUMO.
-    \item \textbf{Công cụ phụ trợ và kiểm thử tự động}: Xây dựng công cụ biên tập lộ trình trực quan bằng SVG (\texttt{net-build/}), bản đồ tra cứu Way ID độc lập và bộ kiểm thử tự động đa tầng cho cả Python và TypeScript.
-\end{enumerate}
+\subsection{Mục tiêu và phạm vi của đồ án}
+Đồ án hướng tới năm mục tiêu kỹ thuật cụ thể. Thứ nhất, hệ thống chuyển đổi dữ liệu OpenStreetMap và Overture Maps thành mạng SUMO hợp lệ, giữ nguyên mã định danh gốc, áp dụng lệnh cấm ô tô nội khu và kiểm định toàn bộ tập lộ trình trước khi chạy. Thứ hai, bộ mô phỏng cho phép lặp lại kết quả theo hạt giống ngẫu nhiên (\texttt{seed}), chuyển đổi mượt giữa các kịch bản thời điểm mà không cần khởi động lại phiên, đổi tốc độ chạy (\texttt{x1}, \texttt{x2}, \texttt{x4}), tùy chỉnh lưu lượng và điều khiển đèn tín hiệu tại ngã tư Cổng Trần Đại Nghĩa theo ba chế độ. Thứ ba, giao diện web 3D dựng tự động các công trình và hạ tầng giao thông mà không tải tệp mô hình bên ngoài, duy trì tốc độ hiển thị khoảng 60 FPS. Thứ tư, chế độ đường phố góc nhìn thứ ba cho phép người dùng điều khiển nhân vật đi bộ trên nhiều tầng nhà, xuống hầm gửi xe và va chạm trực tiếp với xe đang chạy. Thứ năm, đồ án cung cấp công cụ chỉnh sửa lộ trình trực quan và trang tra cứu mã đoạn đường phục vụ bảo trì.
 
-\subsection{Phạm vi và giới hạn}
-Mạng lưới thí điểm bao phủ hình chữ nhật kích thước \textbf{954,11 m $\times$ 984,90 m} (hệ chiếu UTM), bao gồm 5 trục đường chính (Đường Đại Cồ Việt, Đường Giải Phóng, Phố Lê Thanh Nghị, Phố Tạ Quang Bửu, Phố Trần Đại Nghĩa) cùng khuôn viên nội bộ ĐHBK và KTX Bách khoa (Hình~\ref{fig:scope-map}).
+Phạm vi địa lý thí điểm giới hạn trong vùng chữ nhật kích thước khoảng 954 m $\times$ 985 m bao phủ năm trục đường nêu trên cùng khuôn viên Đại học Bách khoa Hà Nội và khu ký túc xá Bách khoa. Các mức lưu lượng theo giờ, tỷ lệ rẽ nhánh và chu kỳ đèn ban đầu đều là tham số giả định phục vụ thử nghiệm, chưa được hiệu chuẩn từ camera hay cảm biến đếm xe ngoài thực địa. Việc điều khiển đèn tín hiệu cũng chỉ áp dụng tại một nút giao trọng tâm là ngã tư Cổng Trần Đại Nghĩa (\texttt{GS\_283127795}).
 
-\diagramfigure[0.88]{fig-1-2-scope-map.png}{Sơ đồ phạm vi 5 trục đường chính và các khu chức năng trọng tâm Bách--Kinh--Xây}{fig:scope-map}
+\subsection{Bản sao số trong giao thông đô thị}
+Tài liệu nghiên cứu về bản sao số thường phân chia hệ thống theo ba mức độ trao đổi dữ liệu giữa thực thể vật lý và bản thể số~\cite{kritzinger2018digital,batty2018digital}. Ở mức mô hình số, hệ thống chỉ mô tả hình học hoặc hành vi một chiều mà không có kết nối thời gian thực. Ở mức bóng số, dữ liệu từ cảm biến ngoài thực tế truyền một chiều vào mô hình để phản ánh trạng thái hiện tại. Ở mức bản sao số hoàn chỉnh, thông tin luân chuyển hai chiều liên tục giữa thực địa và mô hình tính toán.
 
-Cần nhấn mạnh rõ ngay từ phần mở đầu ba giới hạn phạm vi của đồ án:
-\begin{itemize}
-    \item \textbf{Nhu cầu lưu lượng mang tính giả định}: Các mức lưu lượng theo giờ của 4 kịch bản, tỷ trọng rẽ nhánh và chu kỳ đèn gốc được ước lượng theo khung giờ sinh hoạt trường học, chưa được hiệu chuẩn trực tiếp từ số liệu đếm xe bằng camera hay cảm biến thực địa.
-    \item \textbf{Điều khiển tập trung một nút đèn trọng điểm}: Trong 12 nút đèn có thể suy đoán từ OSM, hệ thống hạ cấp 11 nút ngoại vi và tập trung mô hình hóa, điều khiển sâu duy nhất nút giao trọng tâm \texttt{GS\_283127795} tại ngã tư Cổng Trần Đại Nghĩa.
-    \item \textbf{Triển khai cục bộ}: Các dịch vụ HTTP và WebSocket lắng nghe trên giao diện loopback (\texttt{127.0.0.1}) phục vụ nghiên cứu, thử nghiệm và trình diễn cục bộ, không đặt mục tiêu triển khai công khai đa người dùng trên Internet.
-\end{itemize}
+Hệ thống trong đồ án đang ở mức bản sao mô phỏng tương tác thời gian thực. Dữ liệu hình học lấy trực tiếp từ bản đồ địa lý thực tế và vòng phản hồi hai chiều đã khép kín giữa giao diện web với bộ mô phỏng SUMO, tuy nhiên đầu vào lưu lượng vẫn dùng kịch bản giả định thay vì nối trực tiếp cảm biến thực địa.
 
-\subsection{Các đóng góp chính}
-Đồ án đạt được năm đóng góp kỹ thuật cốt lõi:
-\begin{enumerate}
-    \item \textbf{Kiến trúc tách mạng đôi (\textit{Dual-Network Pipeline})}: Tách riêng nhánh mạng mô phỏng SUMO (cắt nhỏ nút giữa đoạn \texttt{cross\_*}, \texttt{med\_*}) và nhánh hình học hiển thị 3D (\texttt{build\_visual\_net()} không cắt nút), đồng bộ chặt qua mã băm SHA-256 \texttt{networkId}.
-    \item \textbf{Bộ điều khiển đèn thích ứng Max-Pressure kết hợp Anti-Starvation và Gap-Out}: Được cài đặt và đánh giá đối chứng cả ở tình huống hoạt động vượt trội (kịch bản Sáng, vận tốc tăng +37,1\%) lẫn tình huống suy giảm do bão hòa đa hướng (kịch bản Trưa).
-    \item \textbf{Hệ thống dựng kiến trúc 3D hoàn toàn thủ tục không dùng \texttt{.glb}}: Gộp 1.654 công trình vào 17 bucket vật liệu tĩnh (\texttt{mergeGeometries}), dùng \texttt{InstancedMesh} cho phương tiện và cây xanh, đồng thời sinh song song dữ liệu điều hướng đa tầng \texttt{BuildingNavData}.
-    \item \textbf{Lớp trực quan hóa vi mô phía trình duyệt (\texttt{RoadSurfaceMask} và \texttt{chaosTraffic})}: Raster hóa bề mặt đường/vỉa hè độ phân giải 0,4 m/ô để xe máy dàn 3--4 hàng tự nhiên và né nhau 2D mà không làm sai lệch số liệu động học SUMO và không bao giờ leo lên vỉa hè.
-    \item \textbf{Chế độ Đường phố, bộ công cụ biên tập lộ trình \texttt{net-build/} và 121 kiểm thử tự động}: Hoàn thiện quy trình khép kín từ dựng mạng, chỉnh tuyến, chạy mô phỏng đến trải nghiệm trực quan.
-\end{enumerate}
+\subsection{Mô phỏng vi mô bằng SUMO và điều khiển đèn tín hiệu}
+SUMO là bộ mô phỏng giao thông vi mô mã nguồn mở theo dõi từng phương tiện và người đi bộ qua từng bước thời gian rời rạc~\cite{lopez2018microscopic}. Chuyển động dọc làn mặc định dựa trên mô hình bám xe Krauss, tính vận tốc an toàn theo khoảng cách, độ giảm tốc và thời gian phản xạ người lái. Để mô tả khả năng xe máy chạy song song nhiều hàng trong cùng một làn đường, đồ án bật mô hình làn phụ (\textit{Sublane Model}) SL2015~\cite{sumo_sublane}, chia ảo làn đường rộng 3,2 m thành nhiều dải hẹp có bề rộng bằng tham số \texttt{lateral-resolution}. Người đi bộ sử dụng mô hình đi theo dải (\textit{Striping Model})~\cite{sumo_pedestrians} giúp tránh người đi ngược chiều và vượt người đi chậm.
 
-\subsection{Bố cục báo cáo}
-Bảng~\ref{tab:goal-mapping} đối chiếu từng mục tiêu của đồ án với các chương nội dung tương ứng trong báo cáo.
+Giao tiếp thời gian thực giữa Python và tiến trình SUMO thực hiện qua giao diện TraCI trên kết nối TCP cục bộ. Nhằm tránh tắc nghẽn do gửi quá nhiều lệnh lẻ mỗi bước, hệ thống dùng cơ chế đăng ký theo dõi hàng loạt (\textit{subscription}) một lần khi tác nhân vừa xuất phát để nhận toàn bộ tọa độ, góc hướng và vận tốc chỉ trong một lần phản hồi.
+
+Đối với nút giao có đèn, hai chiến lược điều khiển phổ biến được dùng để đối chứng trong đồ án gồm điều khiển chu kỳ cố định theo hướng tiếp cận cổ điển của Webster~\cite{webster1958traffic} và điều khiển thích ứng dựa trên áp suất hàng chờ Max-Pressure của Varaiya~\cite{varaiya2013max}. Điều khiển cố định giữ thời gian xanh bất biến nên ổn định nhưng dễ lãng phí thời gian xanh khi một nhánh vắng xe. Điều khiển thích ứng đo hàng chờ thực tế trên từng hướng tiếp cận để cấp xanh cho nhánh có áp suất cao nhất, kết hợp giới hạn thời gian xanh tối thiểu, tối đa, cắt xanh sớm khi hết xe và chống bỏ đói pha đối với nhánh ít lưu lượng.
+
+\subsection{Dữ liệu bản đồ mở và đồ họa 3D trên nền Web}
+Dữ liệu đầu vào kết hợp hai nguồn mở bổ trợ cho nhau. OpenStreetMap cung cấp đồ thị đường bộ gồm các nút tọa độ, các đoạn đường và thẻ thuộc tính về số làn, tốc độ tối đa cũng như quyền lưu thông~\cite{osm}. Overture Maps cung cấp lớp đa giác công trình, khối giật cấp kèm chiều cao ước lượng, mặt nước và thảm thực vật~\cite{overture}. Toàn bộ tọa độ cầu được chiếu sang hệ phẳng mét UTM rồi dịch về gốc cục bộ nhằm tránh sai số dấu phẩy động 32 bit khi kết xuất trên GPU.
+
+Phía trình duyệt sử dụng thư viện Three.js trên nền tảng WebGL. Để duy trì tốc độ khung hình ổn định khi hiển thị hơn một nghìn công trình cùng hàng trăm phương tiện, hệ thống áp dụng kỹ thuật gộp lưới tĩnh có cùng vật liệu (\texttt{mergeGeometries})~\cite{threejs}, vẽ bản sao hàng loạt bằng \texttt{InstancedMesh}, tạo họa tiết trực tiếp trên HTML5 Canvas trong bộ nhớ và phân tầng cao độ trục $Y$ nhằm ngăn hiện tượng nhấp nháy độ sâu giữa các mặt phẳng gần nhau.
+
+\subsection{Công nghệ sử dụng}
+Bảng~\ref{tab:tech-used} tóm tắt các công nghệ và thư viện sử dụng trong từng phần của hệ thống.
 
 \begin{table}[H]
     \centering
-    \caption{Đối chiếu mục tiêu đề tài với bố cục các chương báo cáo}
-    \label{tab:goal-mapping}
+    \caption{Các công nghệ và thư viện sử dụng trong đồ án}
+    \label{tab:tech-used}
     \small
-    \begin{tabularx}{\textwidth}{L{1.8cm} L{4.2cm} Y}
+    \begin{tabularx}{\textwidth}{L{3.0cm} L{4.6cm} Y}
         \toprule
-        \textbf{Chương} & \textbf{Chủ đề chính} & \textbf{Mục tiêu đáp ứng và nội dung trọng tâm} \\
+        \textbf{Thành phần} & \textbf{Công nghệ / Thư viện} & \textbf{Vai trò} \\
         \midrule
-        Chương 1 & Mở đầu & Bối cảnh, phát biểu bài toán, 5 mục tiêu, phạm vi và đóng góp. \\
-        Chương 2 & Cơ sở lý thuyết và công nghệ & Digital Twin đô thị, SUMO SL2015/TraCI, lý thuyết đèn tín hiệu, OSM/Overture, WebGL/Three.js, ngăn xếp công nghệ. \\
-        Chương 3 & Phân tích và thiết kế hệ thống & Kiến trúc 3 tầng + 2 công cụ phụ trợ, giao thức WebSocket, toàn vẹn \texttt{networkId}, tổ chức mã nguồn. \\
-        Chương 4 & Mạng giao thông và pipeline dữ liệu & Mục tiêu 1: Kiến trúc tách mạng đôi, 6 bước pipeline, cấm ô tô nội khu, 11 \texttt{vType}, sửa nút hầm C7, 625 routes. \\
-        Chương 5 & Động cơ mô phỏng (Backend) & Mục tiêu 2: Vòng lặp 9 công đoạn, 4 kịch bản, chuyển tiếp mượt 24 s, điều tiết phát sinh, va chạm nội khu, đèn TĐN 3 chế độ. \\
-        Chương 6 & Trực quan hóa 3D (Frontend) & Mục tiêu 3: Hệ tọa độ và xếp lớp Y, cảnh quan đô thị, dựng thủ tục 1.654 công trình, \texttt{chaosTraffic}, \texttt{agentModels}. \\
-        Chương 7 & Street Mode và công cụ phụ trợ & Mục tiêu 4 \& 5: Nhân vật HUST 1,64 m, vật lý đa tầng và hầm B1, trình biên tập SVG \texttt{net-build/}, bản đồ \texttt{way-id-map.html}. \\
-        Chương 8 & Thực nghiệm, kiểm thử và đánh giá & Đánh giá 6 phiên benchmark 600 s, so sánh \texttt{fixed} vs \texttt{adaptive}, hiện trạng 121 kiểm thử tự động và đối chiếu mục tiêu. \\
-        Chương 9 & Hạn chế, hướng phát triển và kết luận & Phân tích trung thực 6 hạn chế, đề xuất 6 hướng phát triển và tổng kết đồ án. \\
+        Mô phỏng giao thông & SUMO 1.28.0 (\texttt{netconvert}, \texttt{sumo}, TraCI, \texttt{sumolib}) & Chuyển đổi mạng đường, chạy mô phỏng SL2015, đi bộ theo dải và điều khiển đèn. \\
+        Máy chủ \& Xử lý & Python 3.12, Shapely 2.x, PyProj 3.6+, Websockets 16.x, Tkinter & Hợp nhất đa giác mặt đường, chạy vòng lặp TraCI, phục vụ HTTP và WebSocket. \\
+        Giao diện Web 3D & TypeScript 5.9, Three.js 0.180, Vite 7.1, HTML5 Canvas & Sinh cảnh 3D tự động, điều khiển camera, giao diện người dùng và chế độ đi bộ. \\
+        Công cụ hỗ trợ & JavaScript thuần, SVG, máy chủ HTTP Python & Chỉnh sửa lộ trình trực quan trong \texttt{net-build/} và tạo trang tra cứu mã đường. \\
         \bottomrule
     \end{tabularx}
 \end{table}

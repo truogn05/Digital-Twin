@@ -1,0 +1,34 @@
+sequenceDiagram
+    actor User as Người dùng
+    participant Main as main.ts / startup.ts
+    participant Run as run.py (WebSocket)
+    participant Sim as simulation.py (TraCI)
+    participant Scene as TrafficScene (WebGL)
+
+    Main->>Run: Tải map.json và mở WebSocket
+    Run-->>Main: Trạng thái ban đầu (state.networkId)
+
+    alt map.networkId khớp state.networkId
+        Main->>Scene: Nạp cảnh 3D bản đồ
+        Main-->>User: Mở khóa nút Bắt đầu
+    else Lệch mã băm phiên bản
+        Main-->>User: Khóa điều khiển và yêu cầu tải lại
+    end
+
+    User->>Main: Bấm Bắt đầu
+    Main->>Run: Gửi lệnh start
+    Run->>Sim: Khởi chạy tiến trình SUMO
+    Sim-->>Run: Trạng thái đang chạy
+    Run-->>Main: Phát trạng thái tới trình duyệt
+
+    loop Nhịp mô phỏng Backend (200 ms ở x1, 100 ms ở x2/x4)
+        Run->>Sim: Gọi Simulation.step()
+        Sim-->>Run: Xuất gói snapshot mới
+        Run-->>Main: Phát gói snapshot
+        Main->>Scene: Cập nhật tác nhân và màu đèn
+    end
+
+    loop Nhịp hiển thị trình duyệt (khoảng 60 FPS)
+        Scene->>Scene: Nội suy vị trí và tìm khoảng trống xe máy
+        Scene-->>User: Kết xuất khung hình 3D
+    end
