@@ -210,15 +210,15 @@
     "semantic_hash": "453e159335b906ae03a003b3bb33d3aa"
   },
   ".agents/memory/active-context.md": {
-    "mtime": 1797304548.5767963,
-    "seen": 1797316214.9770637,
-    "ast_hash": "2775f3df09fb62a59014a4308f9fb319",
+    "mtime": 1797590061.5194285,
+    "seen": 1797590401.4616017,
+    "ast_hash": "ec2ef172672932526593cfa7aa29a0e1",
     "semantic_hash": ""
   },
   ".agents/memory/changelog.md": {
-    "mtime": 1797304548.525956,
-    "seen": 1797316214.9770637,
-    "ast_hash": "3401878f4c3c0f3cc20dc7cb85497b4b",
+    "mtime": 1797590061.4874866,
+    "seen": 1797590401.4616017,
+    "ast_hash": "d4e384e158d27d22ab9c0d27e158db3b",
     "semantic_hash": ""
   },
   ".agents/memory/codebase-map.md": {
@@ -516,21 +516,21 @@
     "semantic_hash": ""
   },
   "final/latex/build.ps1": {
-    "mtime": 1797304470.0680568,
-    "seen": 1797316214.9760602,
-    "ast_hash": "6feab39d0d540e464245d50e7f42dbb6",
+    "mtime": 1797589538.863862,
+    "seen": 1797590401.4616017,
+    "ast_hash": "a9b6f2513b243051e497130ecc3fd002",
     "semantic_hash": ""
   },
   "final/latex/main.toc": {
-    "mtime": 1797304503.4269276,
-    "seen": 1797316214.9760602,
-    "ast_hash": "383d7e2a13a271a5a2450534c1d1bdb8",
+    "mtime": 1797590026.9233625,
+    "seen": 1797590401.4616017,
+    "ast_hash": "7c088bedb5f7e481fd7804be4efe707f",
     "semantic_hash": ""
   },
   "final/latex/thesis-config.cls": {
-    "mtime": 1797302589.935747,
-    "seen": 1797316214.9760602,
-    "ast_hash": "dfe960eae53698b52b2d177a2b2d3c41",
+    "mtime": 1797589975.3929427,
+    "seen": 1797590401.4616017,
+    "ast_hash": "dce524673140988867ced872c3d70392",
     "semantic_hash": ""
   },
   "final/README.md": {
@@ -576,9 +576,9 @@
     "semantic_hash": ""
   },
   "final/latex/README.md": {
-    "mtime": 1797304257.5543003,
-    "seen": 1797316214.9770637,
-    "ast_hash": "9e0a8f87483fb7fe4d5bc0b75a3b0ee8",
+    "mtime": 1797589863.1963944,
+    "seen": 1797590401.4616017,
+    "ast_hash": "eb8a1e6298a6e6899d03be999104d52f",
     "semantic_hash": ""
   },
   "final/latex/outline-bao-cao-cuoi-ky-digital-twin.md": {
@@ -594,9 +594,9 @@
     "semantic_hash": ""
   },
   "final/latex/main.pdf": {
-    "mtime": 1797304503.5057206,
-    "seen": 1797316214.9770637,
-    "ast_hash": "b38a945e879b7f24848bc849a0f0041a",
+    "mtime": 1797590027.0008457,
+    "seen": 1797590401.4616017,
+    "ast_hash": "c0b7a9eea5c3fd584e679da1835e5fef",
     "semantic_hash": ""
   },
   "final/latex/Images/Logo_Hust.png": {
@@ -605,118 +605,88 @@
     "ast_hash": "7abe300fcb5c4c980e2b1781254bf0c1",
     "semantic_hash": ""
   },
-  "final/latex/Images/diagrams/fig-1-2-scope-map.png": {
-    "mtime": 1797303244.2500317,
-    "seen": 1797316214.9770637,
-    "ast_hash": "e6f1692ccb648937e9d2e8c57fdf6e8e",
+  "final/latex/Images/Logo_Hust_Docx.png": {
+    "mtime": 1797589503.6959596,
+    "seen": 1797590401.4616017,
+    "ast_hash": "8de5c99a0ac6ddeee0245a4e4d1b762c",
     "semantic_hash": ""
   },
-  "final/latex/Images/diagrams/fig-1-2-scope-map.svg": {
-    "mtime": 1797303243.1925702,
-    "seen": 1797316214.9770637,
-    "ast_hash": "b3fa740c305b4109e0ff2752491ac687",
+  "final/latex/Images/diagrams/fig-2-1-architecture.png": {
+    "mtime": 1797589588.1832185,
+    "seen": 1797590401.4616017,
+    "ast_hash": "f2f5cf27a4e7053d89119cc5d5c956c0",
     "semantic_hash": ""
   },
-  "final/latex/Images/diagrams/fig-3-1-usecase.png": {
-    "mtime": 1797303284.7195833,
-    "seen": 1797316214.9770637,
-    "ast_hash": "1659dd999839f59d4aca550c6b38ed74",
+  "final/latex/Images/diagrams/fig-2-1-architecture.svg": {
+    "mtime": 1797589587.5975575,
+    "seen": 1797590401.4616017,
+    "ast_hash": "b11e76f8bee41e48a7f58de453c78bae",
     "semantic_hash": ""
   },
-  "final/latex/Images/diagrams/fig-3-2-architecture-3tier.png": {
-    "mtime": 1797303351.243959,
-    "seen": 1797316214.9770637,
-    "ast_hash": "0da5f6c447999fe6609b28d72e2f1eb8",
+  "final/latex/Images/diagrams/fig-2-2-deployment.png": {
+    "mtime": 1797589588.810158,
+    "seen": 1797590401.4616017,
+    "ast_hash": "9cc1c11a380c0cfe513a399a2548bb2d",
     "semantic_hash": ""
   },
-  "final/latex/Images/diagrams/fig-3-2-architecture-3tier.svg": {
-    "mtime": 1797303349.4079332,
-    "seen": 1797316214.9770637,
-    "ast_hash": "6df38a09687886a706f32d59d9e3513f",
+  "final/latex/Images/diagrams/fig-2-2-deployment.svg": {
+    "mtime": 1797589588.4853344,
+    "seen": 1797590401.4616017,
+    "ast_hash": "13fc796ee4d8fb6a576b2e018e17593c",
     "semantic_hash": ""
   },
-  "final/latex/Images/diagrams/fig-3-3-deployment-flow.png": {
-    "mtime": 1797303352.2885818,
-    "seen": 1797316214.9770637,
-    "ast_hash": "06b166413b1f0b4c0696458dd2d84938",
+  "final/latex/Images/diagrams/fig-2-3-ws-sequence.png": {
+    "mtime": 1797589593.3263535,
+    "seen": 1797590401.4616017,
+    "ast_hash": "d1e2ba85dddf4694234d579b8a33b47a",
     "semantic_hash": ""
   },
-  "final/latex/Images/diagrams/fig-3-3-deployment-flow.svg": {
-    "mtime": 1797303351.61296,
-    "seen": 1797316214.9770637,
-    "ast_hash": "511a0d18394653442e0ffc5012d8cd03",
+  "final/latex/Images/diagrams/fig-3-1-dual-network.png": {
+    "mtime": 1797589589.5959358,
+    "seen": 1797590401.4616017,
+    "ast_hash": "0e39bf7c205c03a6fa2776ebff7ab398",
     "semantic_hash": ""
   },
-  "final/latex/Images/diagrams/fig-3-4-websocket-sequence.png": {
-    "mtime": 1797303263.026679,
-    "seen": 1797316214.9770637,
-    "ast_hash": "7b46e89c6efb22d90c6e7f5ad47c3c0f",
+  "final/latex/Images/diagrams/fig-3-1-dual-network.svg": {
+    "mtime": 1797589589.1310468,
+    "seen": 1797590401.4616017,
+    "ast_hash": "169ec3cece04e79b1c8c6eefade1333b",
     "semantic_hash": ""
   },
-  "final/latex/Images/diagrams/fig-4-1-dual-network-pipeline.png": {
-    "mtime": 1797303249.0600781,
-    "seen": 1797316214.9770637,
-    "ast_hash": "a4f454d70b23d6a5811f125a11d9643c",
+  "final/latex/Images/diagrams/fig-4-1-sim-step.png": {
+    "mtime": 1797589934.9035442,
+    "seen": 1797590401.4616017,
+    "ast_hash": "d18c2b2f401d12d9ffa03537d05ada3c",
     "semantic_hash": ""
   },
-  "final/latex/Images/diagrams/fig-4-1-dual-network-pipeline.svg": {
-    "mtime": 1797303248.0675504,
-    "seen": 1797316214.9770637,
-    "ast_hash": "838e92fcd749f44a58d4fbfcda36811e",
+  "final/latex/Images/diagrams/fig-4-3-tls-state.png": {
+    "mtime": 1797589597.2630508,
+    "seen": 1797590401.4616017,
+    "ast_hash": "990864e66d275a5c768d30e3dcf5a6ef",
     "semantic_hash": ""
   },
-  "final/latex/Images/diagrams/fig-5-1-simulation-step.png": {
-    "mtime": 1797303265.7612612,
-    "seen": 1797316214.9770637,
-    "ast_hash": "6c9a31b978ad6f81b8cff6b0a765a050",
+  "final/latex/Images/diagrams/fig-5-2-buildings-3d.png": {
+    "mtime": 1797589590.3411255,
+    "seen": 1797590401.4616017,
+    "ast_hash": "968bc0d88aab3b8235f298413fa71526",
     "semantic_hash": ""
   },
-  "final/latex/Images/diagrams/fig-5-3-tls-8phase-state.png": {
-    "mtime": 1797303268.319086,
-    "seen": 1797316214.9770637,
-    "ast_hash": "3926fb653841d6474a233b7506dbba6b",
+  "final/latex/Images/diagrams/fig-5-2-buildings-3d.svg": {
+    "mtime": 1797589589.8964329,
+    "seen": 1797590401.4616017,
+    "ast_hash": "2eb76db3523620fd26a24e4d112767fa",
     "semantic_hash": ""
   },
-  "final/latex/Images/diagrams/fig-6-2-procedural-buildings.png": {
-    "mtime": 1797303250.1979234,
-    "seen": 1797316214.9770637,
-    "ast_hash": "8845b61508592ffeec088d64d826baf6",
+  "final/latex/Images/diagrams/fig-5-4-street-mode.png": {
+    "mtime": 1797589591.0397387,
+    "seen": 1797590401.4616017,
+    "ast_hash": "262c7ad90bc94e7c0a8ae6baf6488ba4",
     "semantic_hash": ""
   },
-  "final/latex/Images/diagrams/fig-6-2-procedural-buildings.svg": {
-    "mtime": 1797303249.4295638,
-    "seen": 1797316214.9770637,
-    "ast_hash": "c6a1679d46db6e7f8964136ed88f51e2",
-    "semantic_hash": ""
-  },
-  "final/latex/Images/diagrams/fig-6-3-chaos-traffic-flow.png": {
-    "mtime": 1797303270.5335639,
-    "seen": 1797316214.9770637,
-    "ast_hash": "7b50c67a8a14a7597742700da788785d",
-    "semantic_hash": ""
-  },
-  "final/latex/Images/diagrams/fig-7-1-street-mode-arch.png": {
-    "mtime": 1797303251.801123,
-    "seen": 1797316214.9770637,
-    "ast_hash": "596125d8d9150f3740de22f0a3b73a33",
-    "semantic_hash": ""
-  },
-  "final/latex/Images/diagrams/fig-7-1-street-mode-arch.svg": {
-    "mtime": 1797303250.5341759,
-    "seen": 1797316214.9770637,
-    "ast_hash": "1f127ec7e99cd75fba575c015950c139",
-    "semantic_hash": ""
-  },
-  "final/latex/Images/diagrams/fig-7-1b-player-anim-state.png": {
-    "mtime": 1797303272.8430767,
-    "seen": 1797316214.9770637,
-    "ast_hash": "86263a7758c6972fdda6b28a37c91798",
-    "semantic_hash": ""
-  },
-  "final/latex/Images/diagrams/fig-7-2-netbuild-swimlane.png": {
-    "mtime": 1797303286.715256,
-    "seen": 1797316214.9770637,
-    "ast_hash": "060c539985efc9f0befaa7c480536bb8",
+  "final/latex/Images/diagrams/fig-5-4-street-mode.svg": {
+    "mtime": 1797589590.629595,
+    "seen": 1797590401.4616017,
+    "ast_hash": "877be6b74757091246b8dc38b6fb152d",
     "semantic_hash": ""
   },
   "web/package-lock.json": {
