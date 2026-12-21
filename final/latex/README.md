@@ -19,7 +19,7 @@ final/latex/
 ├── NoiDung/                       # Chuong1.tex .. Chuong6.tex (6 chương)
 ├── KetThuc/                       # KetLuan.tex, TaiLieuThamKhao.bib/.tex, PhuLuc.tex (A-C)
 ├── data/                          # scenarios_series.csv, tls_compare_series.csv
-├── diagrams/                      # Mã nguồn 8 sơ đồ kiến trúc và luồng xử lý (.d2, .mmd)
+├── diagrams/                      # Mã nguồn 9 sơ đồ hiện hành (8 D2 .d2 + 1 Mermaid .mmd)
 └── Images/
     ├── Logo_Hust_Docx.png         # Logo đúng kích thước (2,99 cm x 4,42 cm) từ baocao.docx
     ├── diagrams/                  # 8 ảnh PNG độ phân giải cao đã render từ diagrams/

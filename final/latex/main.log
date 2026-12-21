@@ -1,4 +1,4 @@
-This is XeTeX, Version 3.141592653-2.6-0.999997 (MiKTeX 25.12) (preloaded format=xelatex 2026.12.3)  18 DEC 2026 17:33
+This is XeTeX, Version 3.141592653-2.6-0.999997 (MiKTeX 25.12) (preloaded format=xelatex 2026.12.3)  22 DEC 2026 01:16
 entering extended mode
  restricted \write18 enabled.
  %&-line parsing enabled.
@@ -1313,10 +1313,7 @@ Package hyperref Info: Option `pageanchor' set `true' on input line 71.
  (MoDau/LoiCamOn.tex [1
 
 
-]) (MoDau/MoDau.tex
-LaTeX Font Info:    Font shape `TU/Consolas(0)/m/n' will be
-(Font)              scaled to size 11.44006pt on input line 7.
- [2
+]) (MoDau/MoDau.tex [2
 
 ]) (MoDau/LoiCamDoan.tex
 [3
@@ -1329,44 +1326,29 @@ LaTeX Font Info:    Font shape `TU/Consolas(0)/m/n' will be
 
  [5]) (MoDau/DanhMucKyHieuVaChuVietTat.tex [6
 
-]) (MoDau/DanhMucHinhVe.tex (main.lof
-Underfull \hbox (badness 2726) in paragraph at lines 5--5
- [][] []\TU/TimesNewRoman(0)/m/n/13 Hình []Lưu đồ các công đoạn xử lý trong một
- bước mô phỏng 
- []
-
-)
-\tf@lof=\write6
-\openout6 = `main.lof'.
-
- [7
-
-] [8]) (MoDau/DanhMucBangBieu.tex (main.lot)
-\tf@lot=\write7
-\openout7 = `main.lot'.
-
- [9
-
-]) (NoiDung/Chuong1.tex
-[1
+]) (NoiDung/Chuong1.tex [1
 
 
-] [2] [3] [4]) (NoiDung/Chuong2.tex
+]
+LaTeX Font Info:    Font shape `TU/Consolas(0)/m/n' will be
+(Font)              scaled to size 11.44006pt on input line 33.
+ [2] [3
+
+]) (NoiDung/Chuong2.tex
 File: Images/diagrams/fig-2-1-architecture.png Graphic file (type bmp)
 <Images/diagrams/fig-2-1-architecture.png>
- [5
+ [4
 
-] [6]
+]
 File: Images/diagrams/fig-2-2-deployment.png Graphic file (type bmp)
 <Images/diagrams/fig-2-2-deployment.png>
- [7]
 File: Images/diagrams/fig-2-3-ws-sequence.png Graphic file (type bmp)
 <Images/diagrams/fig-2-3-ws-sequence.png>
- [8] [9] [10])
-(NoiDung/Chuong3.tex
+ [5] [6]
+[7]) (NoiDung/Chuong3.tex
 File: Images/diagrams/fig-3-1-dual-network.png Graphic file (type bmp)
 <Images/diagrams/fig-3-1-dual-network.png>
- [11
+ [8
 
 ]
 Underfull \hbox (badness 1242) in paragraph at lines 11--13
@@ -1374,226 +1356,111 @@ Underfull \hbox (badness 1242) in paragraph at lines 11--13
 toàn khi chạy \TU/Consolas(0)/m/n/13 python
  []
 
-[12]
-Underfull \hbox (badness 4132) in paragraph at lines 17--18
-[]\TU/TimesNewRoman(0)/m/n/13 Chạy \TU/Consolas(0)/m/n/13 build_visual_net() \T
-U/TimesNewRoman(0)/m/n/13 và \TU/Consolas(0)/m/n/13 export_map() \TU/TimesNewRo
-man(0)/m/n/13 để dùng hàm \TU/Consolas(0)/m/n/13 shapely.ops.
+
+Underfull \hbox (badness 4108) in paragraph at lines 15--16
+[]\TU/TimesNewRoman(0)/m/n/13 Gọi hàm \TU/Consolas(0)/m/n/13 write_config() \TU
+/TimesNewRoman(0)/m/n/13 để tạo tệp cấu hình \TU/Consolas(0)/m/n/13 pilot.sumoc
+fg \TU/TimesNewRoman(0)/m/n/13 cùng tệp
+ []
+
+[9]
+Underfull \hbox (badness 4429) in paragraph at lines 18--19
+[]\TU/TimesNewRoman(0)/m/n/13 Tính mã băm SHA-256 cho mạng đường và tập lộ trìn
+h, ghi lại vào
  []
 
 
-Overfull \hbox (2.72049pt too wide) in paragraph at lines 24--25
+Overfull \hbox (2.72049pt too wide) in paragraph at lines 23--24
 []\TU/TimesNewRoman(0)/m/n/13 Để tạo tính đa dạng hành vi cho dòng giao thông h
 ỗn hợp, tệp \TU/Consolas(0)/m/n/13 pilot.types.rou.xml
  []
 
 LaTeX Font Info:    Font shape `TU/Consolas(0)/m/it' will be
-(Font)              scaled to size 10.56006pt on input line 28.
-
-Overfull \hbox (3.48131pt too wide) in paragraph at lines 47--47
-[]|\TU/Consolas(0)/m/n/11.86258 ped_jaywalker|  
- []
-
-[13]
-Underfull \hbox (badness 2237) in paragraph at lines 56--57
-[]\TU/TimesNewRoman(0)/m/n/13 Bảng []3.2[] tổng hợp số lượng các đối tượng đã s
-inh ra và kiểm định từ
- []
-
-[14] [15]) (NoiDung/Chuong4.tex
+(Font)              scaled to size 10.56006pt on input line 27.
+[10] [11]) (NoiDung/Chuong4.tex
 File: Images/diagrams/fig-4-1-sim-step.png Graphic file (type bmp)
 <Images/diagrams/fig-4-1-sim-step.png>
- [16
-
-] [17] [18]
-LaTeX Font Info:    Calculating math sizes for size <10.83347> on input line 92
-.
- [19]
-Overfull \hbox (2.73602pt too wide) detected at line 119
-[][][]\OML/cmm/m/it/12 P[] \OT1/cmr/m/n/12 = []
- []
-
-Package hyperref Info: bookmark level for unknown algorithm defaults to 0 on in
-put line 124.
-
-Underfull \hbox (badness 7704) in paragraph at lines 124--124
-[]\TU/TimesNewRoman(0)/b/n/13 Thuật toán 1 \TU/TimesNewRoman(0)/m/n/13 Thuật to
-án chọn pha xanh tiếp theo ở chế độ thích ứng
- []
-
-[20]
-File: Images/diagrams/fig-4-3-tls-state.png Graphic file (type bmp)
-<Images/diagrams/fig-4-3-tls-state.png>
- [21] [22]) (NoiDung/Chuong5.tex
-LaTeX Font Info:    Calculating math sizes for size <14> on input line 3.
-
-Underfull \hbox (badness 1748) in paragraph at lines 13--14
-[]\TU/TimesNewRoman(0)/m/n/13 Nhằm tránh lỗi nhấp nháy độ sâu giữa các bề mặt p
-hẳng gần nhau, lớp
- []
-
-LaTeX Font Info:    Font shape `TU/Consolas(0)/m/n' will be
-(Font)              scaled to size 9.5335pt on input line 21.
-LaTeX Font Info:    Font shape `TU/Consolas(0)/b/n' will be
-(Font)              scaled to size 9.5335pt on input line 34.
-[23
+ [12
 
 ]
-Underfull \hbox (badness 4686) in paragraph at lines 60--61
-[]\TU/TimesNewRoman(0)/m/n/13 Đối với 1.654 công trình kiến trúc, hàm \TU/Conso
-las(0)/m/n/13 buildBuildingsLayer() \TU/TimesNewRoman(0)/m/n/13 trong
- []
+LaTeX Font Info:    Font shape `TU/Consolas(0)/b/n' will be
+(Font)              scaled to size 11.44006pt on input line 51.
+File: Images/diagrams/fig-4-3a-tls-fixed.png Graphic file (type bmp)
+<Images/diagrams/fig-4-3a-tls-fixed.png>
+ [13]
+File: Images/diagrams/fig-4-3b-tls-adaptive.png Graphic file (type bmp)
+<Images/diagrams/fig-4-3b-tls-adaptive.png>
+ [14]
+File: Images/diagrams/fig-4-3c-tls-manual.png Graphic file (type bmp)
+<Images/diagrams/fig-4-3c-tls-manual.png>
+ [15]) (NoiDung/Chuong5.tex
+LaTeX Font Info:    Calculating math sizes for size <14> on input line 3.
+File: Images/screenshots/fig-5-1-overview.png Graphic file (type bmp)
+<Images/screenshots/fig-5-1-overview.png>
 
+
+LaTeX Warning: Citation `qcvn41' on page 16 undefined on input line 19.
+
+[16
+
+]
+File: Images/screenshots/fig-5-2-tdn.png Graphic file (type bmp)
+<Images/screenshots/fig-5-2-tdn.png>
 File: Images/diagrams/fig-5-2-buildings-3d.png Graphic file (type bmp)
 <Images/diagrams/fig-5-2-buildings-3d.png>
-[24] [25]
-Underfull \hbox (badness 10000) in paragraph at lines 72--72
-[]\TU/TimesNewRoman(0)/b/n/13 Thuật toán 2 \TU/TimesNewRoman(0)/m/n/13 Tìm khoả
-ng trống ngang trực quan trên trình duyệt
- []
-
-[26]
-File: Images/diagrams/fig-5-4-street-mode.png Graphic file (type bmp)
-<Images/diagrams/fig-5-4-street-mode.png>
- [27] [28]) (NoiDung/Chuong6.tex
-Overfull \hbox (1.81052pt too wide) in paragraph at lines 28--28
- \TU/TimesNewRoman(0)/b/n/10.83347 chuyển|
- []
-
-
-Underfull \hbox (badness 10000) in alignment at lines 28--28
-[][][][][][][][] 
- []
-
-PGFPlots: reading {data/scenarios_series.csv}
-PGFPlots: reading {data/scenarios_series.csv}
-PGFPlots: reading {data/scenarios_series.csv}
-PGFPlots: reading {data/scenarios_series.csv}
+ [17]
+File: Images/screenshots/fig-5-3-buildings.png Graphic file (type bmp)
+<Images/screenshots/fig-5-3-buildings.png>
+ [18] [19]
+File: Images/screenshots/fig-5-4-chaos.png Graphic file (type bmp)
+<Images/screenshots/fig-5-4-chaos.png>
+ [20]) (NoiDung/Chuong6.tex
 PGFPlots: reading {data/tls_compare_series.csv}
 PGFPlots: reading {data/tls_compare_series.csv}
 PGFPlots: reading {data/tls_compare_series.csv}
 PGFPlots: reading {data/tls_compare_series.csv}
-[29
-
-]
-Package pgfplots info on input line 113: Using 'lua backend=false' for axis: x 
-coord trafo unsupported.
-LaTeX Font Info:    Calculating math sizes for size <8.66673> on input line 129
+LaTeX Font Info:    Calculating math sizes for size <10.83347> on input line 39
 .
- [30] [31] [32]) (KetThuc/KetLuan.tex [33
+Package pgfplots info on input line 71: Using 'lua backend=false' for axis: x c
+oord trafo unsupported.
+LaTeX Font Info:    Calculating math sizes for size <8.66673> on input line 87.
 
-]) (KetThuc/TaiLieuThamKhao.tex
-(main.bbl
-Underfull \hbox (badness 1320) in paragraph at lines 25--29
-\TU/TimesNewRoman(0)/m/n/13 thông mới trong khuôn viên đại học,” []$[][][][][] 
-[] [] [] [][][][] [] [][][] [] [][] [] [][] [] [][][][] [] [][][][] [][] [][][]
-[] [][]
- []
-
-
-Underfull \hbox (badness 10000) in paragraph at lines 25--29
-[][][][][] [] [][][] [][] [][][] [][] [][][][] [][] [][][][] [][] [][] [][] [][
-][] [][] [][][][][] [][] [][][][] [][] [][][] [][] [][][][] [][] [][][][] [][] 
-[][][][][] [][] [][][] [][] [][][][][] [][]
- []
-
-[34
-
-]) [35]) (KetThuc/PhuLuc.tex
-(C:\Users\nguye\AppData\Local\Programs\MiKTeX\tex/latex/listings\lstlang1.sty
-File: lstlang1.sty 2025/11/14 1.11b listings language file
-)
-(C:\Users\nguye\AppData\Local\Programs\MiKTeX\tex/latex/listings\lstlang1.sty
-File: lstlang1.sty 2025/11/14 1.11b listings language file
-)
-LaTeX Font Info:    Font shape `TU/Consolas(0)/m/n' will be
-(Font)              scaled to size 8.80005pt on input line 6.
-LaTeX Font Info:    Font shape `TU/Consolas(0)/m/it' will be
-(Font)              scaled to size 8.80005pt on input line 7.
-
-Underfull \hbox (badness 6032) in paragraph at lines 27--28
-[]\TU/TimesNewRoman(0)/m/n/13 Trong tệp \TU/Consolas(0)/m/n/13 web/src/building
-s.ts\TU/TimesNewRoman(0)/m/n/13 , 1.654 công trình được phân bổ vào
- []
-
-
-Underfull \hbox (badness 5331) in paragraph at lines 27--28
-\TU/TimesNewRoman(0)/m/n/13 17 nhóm vật liệu tĩnh nhằm tối ưu số lệnh vẽ: \TU/C
-onsolas(0)/m/n/13 genericMass \TU/TimesNewRoman(0)/m/n/13 (\TU/Consolas(0)/m/n/
-13 0xd8dfe6\TU/TimesNewRoman(0)/m/n/13 ),
- []
-
-
-Underfull \hbox (badness 2781) in paragraph at lines 27--28
-\TU/Consolas(0)/m/n/13 hustRedRailing \TU/TimesNewRoman(0)/m/n/13 (\TU/Consolas
-(0)/m/n/13 0xb92b2b\TU/TimesNewRoman(0)/m/n/13 ), \TU/Consolas(0)/m/n/13 hustCo
-rridorShadow \TU/TimesNewRoman(0)/m/n/13 (\TU/Consolas(0)/m/n/13 0xe6ecf2\TU/Ti
-mesNewRoman(0)/m/n/13 ), \TU/Consolas(0)/m/n/13 hustWindowGlass
- []
-
-
-Underfull \hbox (badness 10000) in paragraph at lines 27--28
-\TU/TimesNewRoman(0)/m/n/13 (\TU/Consolas(0)/m/n/13 0xdaf0fc\TU/TimesNewRoman(0
-)/m/n/13 ), \TU/Consolas(0)/m/n/13 hustParkingFloor \TU/TimesNewRoman(0)/m/n/13
- (\TU/Consolas(0)/m/n/13 0xe5d8bd\TU/TimesNewRoman(0)/m/n/13 ), \TU/Consolas(0)
-/m/n/13 hustDarkFrame \TU/TimesNewRoman(0)/m/n/13 (\TU/Consolas(0)/m/n/13 0x414
-b59\TU/TimesNewRoman(0)/m/n/13 ),
- []
-
-
-Underfull \hbox (badness 10000) in paragraph at lines 27--28
-\TU/Consolas(0)/m/n/13 hustWarmBrick \TU/TimesNewRoman(0)/m/n/13 (\TU/Consolas(
-0)/m/n/13 0xd4aa6a\TU/TimesNewRoman(0)/m/n/13 ), \TU/Consolas(0)/m/n/13 hustBro
-nzeGold \TU/TimesNewRoman(0)/m/n/13 (\TU/Consolas(0)/m/n/13 0xc29b57\TU/TimesNe
-wRoman(0)/m/n/13 ), \TU/Consolas(0)/m/n/13 hustLibraryBlue
- []
-
-
-Underfull \hbox (badness 10000) in paragraph at lines 27--28
-\TU/TimesNewRoman(0)/m/n/13 (\TU/Consolas(0)/m/n/13 0x244c8f\TU/TimesNewRoman(0
-)/m/n/13 ), \TU/Consolas(0)/m/n/13 hustDarkPlinth \TU/TimesNewRoman(0)/m/n/13 (
-\TU/Consolas(0)/m/n/13 0x2a3038\TU/TimesNewRoman(0)/m/n/13 ), \TU/Consolas(0)/m
-/n/13 hustPlanterFoliage \TU/TimesNewRoman(0)/m/n/13 (\TU/Consolas(0)/m/n/13 0x
-2f6e31\TU/TimesNewRoman(0)/m/n/13 ),
- []
-
-
-Underfull \hbox (badness 10000) in paragraph at lines 27--28
-\TU/Consolas(0)/m/n/13 hustPlanterFoliageLight \TU/TimesNewRoman(0)/m/n/13 (\TU
-/Consolas(0)/m/n/13 0x4b8f3e\TU/TimesNewRoman(0)/m/n/13 ), \TU/Consolas(0)/m/n/
-13 hustBasementLight \TU/TimesNewRoman(0)/m/n/13 (\TU/Consolas(0)/m/n/13 0xfefc
-e8\TU/TimesNewRoman(0)/m/n/13 ) và
- []
-
-
-Underfull \hbox (badness 1142) in paragraph at lines 31--33
-\TU/TimesNewRoman(0)/m/n/13 năm tệp ảnh PNG vào thư mục \TU/Consolas(0)/m/n/13 
-final/latex/Images/screenshots/ \TU/TimesNewRoman(0)/m/n/13 và chạy lại
- []
-
-[36
+File: Images/screenshots/fig-6-1-result.png Graphic file (type bmp)
+<Images/screenshots/fig-6-1-result.png>
+ [21
 
 ]
-Underfull \hbox (badness 2521) in paragraph at lines 36--37
-[]\TU/Consolas(0)/m/n/13 fig-5-4-chaos.png\TU/TimesNewRoman(0)/m/n/13 : Xe máy 
-dàn nhiều hàng ngang bên cạnh ô tô nhờ
- []
+File: Images/screenshots/fig-6-2-result.png Graphic file (type bmp)
+<Images/screenshots/fig-6-2-result.png>
+File: Images/screenshots/fig-6-3-result.png Graphic file (type bmp)
+<Images/screenshots/fig-6-3-result.png>
+File: Images/screenshots/fig-6-4-result.png Graphic file (type bmp)
+<Images/screenshots/fig-6-4-result.png>
+ [22]
+File: Images/screenshots/fig-6-5-result.png Graphic file (type bmp)
+<Images/screenshots/fig-6-5-result.png>
+ [23] [24] [25])
+(KetThuc/KetLuan.tex [26
 
-[37]) (main.aux)
+]) (main.aux)
  ***********
 LaTeX2e <2025-11-01>
 L3 programming layer <2025-12-24>
  ***********
+
+
+LaTeX Warning: There were undefined references.
+
 Package rerunfilecheck Info: File `main.out' has not changed.
-(rerunfilecheck)             Checksum: FBAAB2BF45092913B3FB5E3FD45D4602;12017.
+(rerunfilecheck)             Checksum: 4C428FB0FC4FAB50F0809DF3EFD162D7;9606.
  ) 
 Here is how much of TeX's memory you used:
- 44218 strings out of 402987
- 1069214 string characters out of 5448524
- 1844980 words of memory out of 5000000
- 72211 multiletter control sequences out of 15000+600000
- 657680 words of font info for 227 fonts, out of 8000000 for 9000
+ 43872 strings out of 402987
+ 1064320 string characters out of 5448524
+ 1630458 words of memory out of 5000000
+ 71898 multiletter control sequences out of 15000+600000
+ 655483 words of font info for 202 fonts, out of 8000000 for 9000
  1348 hyphenation exceptions out of 8191
- 123i,20n,121p,1059b,2390s stack positions out of 10000i,1000n,20000p,200000b,200000s
+ 123i,17n,121p,1052b,2392s stack positions out of 10000i,1000n,20000p,200000b,200000s
 
-Output written on main.pdf (47 pages).
+Output written on main.pdf (33 pages).

@@ -79,7 +79,7 @@
         \vspace{0.3em}
         {\fontsize{16pt}{20pt}\selectfont\textbf{\MakeUppercase{\@school}}\par}
         \vspace{0.4em}
-        {\fontsize{14pt}{18pt}\selectfont\textbf{--------------- \quad ---------------}\par}
+        {\fontsize{14pt}{18pt}\selectfont\textbf{---------------\;\raisebox{-0.25ex}{*}\;---------------}\par}
         \vspace{1.2cm}
         \includegraphics[width=2.99cm, height=4.42cm]{Images/Logo_Hust_Docx.png}\par
         \vspace{1.2cm}
@@ -88,7 +88,7 @@
         {\fontsize{16pt}{22pt}\selectfont\textbf{Đề tài: \MakeUppercase{\@title}}\par}
     \end{center}
     \vspace{1.6cm}
-    \noindent\hspace*{1.2cm}%
+    \noindent\hspace*{2.5cm}%
     {\fontsize{13.5pt}{20pt}\selectfont\textbf{%
     \begin{tabular}{@{}l@{\hspace{0.5cm}}l@{}}
         Giảng viên hướng dẫn: & \@advisor \\

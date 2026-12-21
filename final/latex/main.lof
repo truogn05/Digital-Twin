@@ -1,17 +1,17 @@
 \contentsline {figure}{\numberline {2.1}{\ignorespaces Kiến trúc ba tầng của hệ thống và các công cụ hỗ trợ}}{6}{figure.caption.8}%
 \contentsline {figure}{\numberline {2.2}{\ignorespaces Mô hình triển khai cục bộ và các kênh giao tiếp giữa trình duyệt, Python và SUMO}}{7}{figure.caption.9}%
 \contentsline {figure}{\numberline {2.3}{\ignorespaces Biểu đồ tuần tự quá trình kiểm tra phiên bản, điều khiển và đồng bộ trạng thái hai nhịp}}{9}{figure.caption.11}%
-\contentsline {figure}{\numberline {3.1}{\ignorespaces Quy trình xử lý tách mạng đôi từ dữ liệu mở sang SUMO và dữ liệu hiển thị 3D}}{12}{figure.caption.13}%
-\contentsline {figure}{\numberline {4.1}{\ignorespaces Lưu đồ các công đoạn xử lý trong một bước mô phỏng \texttt {Simulation.step()}}}{17}{figure.caption.16}%
-\contentsline {figure}{\numberline {4.2}{\ignorespaces Đồ thị biến thiên ba trọng số chuyển tiếp mượt trong 24 giây}}{19}{figure.caption.18}%
-\contentsline {figure}{\numberline {4.3}{\ignorespaces Máy trạng thái tám pha và chuyển tiếp an toàn tại nút đèn \texttt {GS\_283127795}}}{22}{figure.caption.19}%
-\contentsline {figure}{\numberline {5.1}{\ignorespaces Phân tầng cao độ trục $Y$ giữa các lớp địa hình và mặt đường (không vẽ theo tỷ lệ tuyến tính)}}{23}{figure.caption.20}%
-\contentsline {figure}{\numberline {5.2}{\ignorespaces Toàn cảnh khu vực Bách - Kinh - Xây trên giao diện Web 3D}}{24}{figure.caption.21}%
-\contentsline {figure}{\numberline {5.3}{\ignorespaces Ngã tư Cổng Trần Đại Nghĩa với cột đèn chữ L, vạch qua đường và cổng trường}}{24}{figure.caption.22}%
-\contentsline {figure}{\numberline {5.4}{\ignorespaces Quy trình phân loại và sinh ba đầu ra cho 1.654 công trình trong \texttt {buildings.ts}}}{25}{figure.caption.23}%
-\contentsline {figure}{\numberline {5.5}{\ignorespaces Các công trình trọng điểm dựng tự động: C1, Thư viện Tạ Quang Bửu, C7 và cụm nhà D}}{25}{figure.caption.24}%
-\contentsline {figure}{\numberline {5.6}{\ignorespaces Dòng xe máy dàn nhiều hàng ngang trên mặt đường nhờ lớp \texttt {chaosTraffic.ts}}}{26}{figure.caption.25}%
-\contentsline {figure}{\numberline {5.7}{\ignorespaces Tương tác giữa điều khiển nhân vật, xử lý vật lý nhiều tầng và mô hình hiển thị}}{27}{figure.caption.26}%
-\contentsline {figure}{\numberline {5.8}{\ignorespaces Nhân vật sinh viên trong Chế độ Đường phố di chuyển trong khuôn viên và cầu thang nhà D}}{28}{figure.caption.28}%
-\contentsline {figure}{\numberline {6.1}{\ignorespaces Diễn biến vận tốc trung bình bốn kịch bản (trên) và số xe dừng chờ giữa hai chế độ đèn (dưới)}}{30}{figure.caption.30}%
-\contentsline {figure}{\numberline {6.2}{\ignorespaces So sánh vận tốc trung bình và số xe dừng chờ giữa đèn cố định và đèn thích ứng}}{30}{figure.caption.31}%
+\contentsline {figure}{\numberline {3.1}{\ignorespaces Quy trình xử lý tách mạng đôi từ dữ liệu mở sang SUMO và dữ liệu hiển thị 3D}}{11}{figure.caption.13}%
+\contentsline {figure}{\numberline {4.1}{\ignorespaces Lưu đồ các công đoạn xử lý trong một bước mô phỏng \texttt {Simulation.step()}}}{16}{figure.caption.16}%
+\contentsline {figure}{\numberline {4.2}{\ignorespaces Đồ thị biến thiên ba trọng số chuyển tiếp mượt trong 24 giây}}{17}{figure.caption.18}%
+\contentsline {figure}{\numberline {4.3}{\ignorespaces Máy trạng thái tám pha và chuyển tiếp an toàn tại nút đèn \texttt {GS\_283127795}}}{19}{figure.caption.19}%
+\contentsline {figure}{\numberline {5.1}{\ignorespaces Phân tầng cao độ trục $Y$ giữa các lớp địa hình và mặt đường (không vẽ theo tỷ lệ tuyến tính)}}{20}{figure.caption.20}%
+\contentsline {figure}{\numberline {5.2}{\ignorespaces Toàn cảnh khu vực Bách - Kinh - Xây trên giao diện Web 3D}}{21}{figure.caption.21}%
+\contentsline {figure}{\numberline {5.3}{\ignorespaces Ngã tư Cổng Trần Đại Nghĩa với cột đèn chữ L, vạch qua đường và cổng trường}}{21}{figure.caption.22}%
+\contentsline {figure}{\numberline {5.4}{\ignorespaces Quy trình phân loại và sinh ba đầu ra cho 1.654 công trình trong \texttt {buildings.ts}}}{22}{figure.caption.23}%
+\contentsline {figure}{\numberline {5.5}{\ignorespaces Các công trình trọng điểm dựng tự động: C1, Thư viện Tạ Quang Bửu, C7 và cụm nhà D}}{23}{figure.caption.24}%
+\contentsline {figure}{\numberline {5.6}{\ignorespaces Dòng xe máy dàn nhiều hàng ngang trên mặt đường nhờ lớp \texttt {chaosTraffic.ts}}}{23}{figure.caption.25}%
+\contentsline {figure}{\numberline {5.7}{\ignorespaces Tương tác giữa điều khiển nhân vật, xử lý vật lý nhiều tầng và mô hình hiển thị}}{24}{figure.caption.26}%
+\contentsline {figure}{\numberline {5.8}{\ignorespaces Nhân vật sinh viên trong Chế độ Đường phố di chuyển trong khuôn viên và cầu thang nhà D}}{25}{figure.caption.28}%
+\contentsline {figure}{\numberline {6.1}{\ignorespaces Diễn biến vận tốc trung bình bốn kịch bản (trên) và số xe dừng chờ giữa hai chế độ đèn (dưới)}}{27}{figure.caption.30}%
+\contentsline {figure}{\numberline {6.2}{\ignorespaces So sánh vận tốc trung bình và số xe dừng chờ giữa đèn cố định và đèn thích ứng}}{27}{figure.caption.31}%

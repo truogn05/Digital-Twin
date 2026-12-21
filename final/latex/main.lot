@@ -1,8 +1,8 @@
 \contentsline {table}{\numberline {1.1}{\ignorespaces Các công nghệ và thư viện sử dụng trong đồ án}}{4}{table.caption.7}%
 \contentsline {table}{\numberline {2.1}{\ignorespaces Danh sách tám lệnh điều khiển qua giao thức WebSocket}}{8}{table.caption.10}%
 \contentsline {table}{\numberline {2.2}{\ignorespaces Tổ chức thư mục và tệp mã nguồn chính của đồ án}}{10}{table.caption.12}%
-\contentsline {table}{\numberline {3.1}{\ignorespaces Tham số động học của 11 loại tác nhân trong \texttt {pilot.types.rou.xml}}}{14}{table.caption.14}%
-\contentsline {table}{\numberline {3.2}{\ignorespaces Thống kê dữ liệu đầu ra của quy trình xử lý bản đồ}}{15}{table.caption.15}%
-\contentsline {table}{\numberline {4.1}{\ignorespaces Tham số lưu lượng giả định của bốn kịch bản trong \texttt {simulation.py}}}{18}{table.caption.17}%
-\contentsline {table}{\numberline {5.1}{\ignorespaces Phím điều khiển và tham số vật lý trong Chế độ Đường phố}}{28}{table.caption.27}%
-\contentsline {table}{\numberline {6.1}{\ignorespaces Kết quả sáu phiên mô phỏng 600 giây (\texttt {time-to-teleport = -1})}}{29}{table.caption.29}%
+\contentsline {table}{\numberline {3.1}{\ignorespaces Tham số động học của 11 loại tác nhân trong \texttt {pilot.types.rou.xml}}}{13}{table.caption.14}%
+\contentsline {table}{\numberline {3.2}{\ignorespaces Thống kê dữ liệu đầu ra của quy trình xử lý bản đồ}}{14}{table.caption.15}%
+\contentsline {table}{\numberline {4.1}{\ignorespaces Tham số lưu lượng giả định của bốn kịch bản trong \texttt {simulation.py}}}{16}{table.caption.17}%
+\contentsline {table}{\numberline {5.1}{\ignorespaces Phím điều khiển và tham số vật lý trong Chế độ Đường phố}}{25}{table.caption.27}%
+\contentsline {table}{\numberline {6.1}{\ignorespaces Kết quả sáu phiên mô phỏng 600 giây (\texttt {time-to-teleport = -1})}}{26}{table.caption.29}%

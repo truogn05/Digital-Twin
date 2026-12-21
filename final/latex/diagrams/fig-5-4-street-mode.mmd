@@ -1,0 +1,26 @@
+flowchart LR
+    subgraph COL1["Đầu vào và người điều khiển"]
+        direction TB
+        USER(["Người điều khiển<br/>Bàn phím và chuột"])
+        DATA[("BuildingNavData<br/>và vị trí xe SUMO")]
+    end
+
+    subgraph CTRL["Điều khiển (streetController.ts)"]
+        direction TB
+        MOVE["Di chuyển, chạy, nhảy<br/>và ngồi ghế đá"]
+        CAM["Camera góc nhìn thứ ba<br/>thu ngắn khi sát tường"]
+    end
+
+    subgraph COL3["Vật lý và hoạt ảnh"]
+        direction TB
+        SUP["sampleSupport()<br/>Sàn nhiều tầng, thang, hầm B1"]
+        COL["Va chạm tĩnh trượt tường<br/>và va chạm xe SUMO"]
+        AVATAR["streetPlayerModel.ts<br/>StreetPlayerAvatar (11 trạng thái)"]
+    end
+
+    USER -->|Phím, chuột| MOVE
+    DATA -->|Môi trường, xe| SUP
+    MOVE <-->|Độ cao sàn| SUP
+    MOVE <-->|Vị trí hợp lệ| COL
+    CAM <-->|Tia chắn| COL
+    MOVE -->|Tư thế| AVATAR

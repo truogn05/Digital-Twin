@@ -3,20 +3,22 @@ setlocal
 chcp 65001 >nul
 cd /d "%~dp0"
 
-echo [1/4] xelatex pass 1...
-xelatex --enable-installer -interaction=nonstopmode -halt-on-error main.tex >nul
+echo [1/2] xelatex pass 1...
+xelatex -interaction=nonstopmode -halt-on-error main.tex >nul
 if errorlevel 1 goto :fail
 
-echo [2/4] bibtex main...
-bibtex --enable-installer main >nul
-if errorlevel 1 goto :fail
+findstr /c:"\bibdata" main.aux >nul
+if not errorlevel 1 (
+    echo [+] bibtex main...
+    bibtex main >nul
+    if errorlevel 1 goto :fail
+    echo [+] xelatex pass 2...
+    xelatex -interaction=nonstopmode -halt-on-error main.tex >nul
+    if errorlevel 1 goto :fail
+)
 
-echo [3/4] xelatex pass 2...
-xelatex --enable-installer -interaction=nonstopmode -halt-on-error main.tex >nul
-if errorlevel 1 goto :fail
-
-echo [4/4] xelatex pass 3...
-xelatex --enable-installer -interaction=nonstopmode -halt-on-error main.tex >nul
+echo [2/2] xelatex pass 2...
+xelatex -interaction=nonstopmode -halt-on-error main.tex >nul
 if errorlevel 1 goto :fail
 
 echo.
