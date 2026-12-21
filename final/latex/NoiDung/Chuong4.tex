@@ -13,7 +13,7 @@ Tại mỗi bước thời gian, phương thức \texttt{Simulation.step()} th�
 \diagramfigure[0.95]{fig-4-1-sim-step.png}{Lưu đồ các công đoạn xử lý trong một bước mô phỏng \texttt{Simulation.step()}}{fig:sim-step}
 
 \subsection{Các kịch bản theo khung giờ trong ngày}
-Hệ thống thiết lập bốn kịch bản đại diện cho các khung giờ trong ngày (Bảng~\ref{tab:scenarios}). Thông số lưu lượng và tỷ lệ ngồi nghỉ \texttt{dwellRatio} của các kịch bản này là giá trị giả định thiết kế do cá nhân lựa chọn để thử nghiệm phản ứng của mạng lưới do hiện chưa có.
+Hệ thống thiết lập bốn kịch bản đại diện cho các khung giờ trong ngày (Bảng~\ref{tab:scenarios}). Thông số lưu lượng của các kịch bản này là giá trị giả định do cá nhân lựa chọn để thử nghiệm, không phải dữ liệu đo lường thực tế.
 
 \begin{table}[H]
     \centering
@@ -32,73 +32,12 @@ Hệ thống thiết lập bốn kịch bản đại diện cho các khung giờ
     \end{tabularx}
 \end{table}
 
-Trong mỗi kịch bản, hàm \texttt{scenario\_route\_weight()} điều chỉnh xác suất chọn lộ trình theo vai trò từng tuyến. Ở kịch bản \texttt{morning}, tuyến xe máy vào ba bãi \texttt{D3\_5}, \texttt{D7\_9}, \texttt{C7} có trọng số tới 95 (kèm khoảng 20\% tuyến rẽ ngược đoạn ngắn vào bãi \texttt{D3\_5} như ghi nhận tại cổng), trong khi người đi bộ ưu tiên hướng Thư viện Tạ Quang Bửu với trọng số 85. Ở kịch bản \texttt{afternoon}, trọng số đảo ngược sang các tuyến rời bãi xe qua Cổng Trần Đại Nghĩa với mức cao nhất là 105.
-
-Khi người dùng đổi kịch bản lúc mô phỏng đang chạy, việc chuyển ngay lập tức trọng số dễ làm dòng xe ngược chiều mới xung đột với dòng xe cũ còn kẹt giữa ngã tư. Vì vậy hệ thống giữ nguyên đồng hồ và thực hiện chuyển tiếp trong \texttt{TRANSITION\_DURATION = 24,0 s} qua hàm \texttt{\_transition\_blend(p)} dùng đường cong Hermite $s(t) = t^2(3 - 2t)$:
-{\small
-\begin{equation}
-\begin{aligned}
-(w_{\text{from}}, w_{\text{neutral}}, w_{\text{to}}) =
-\begin{cases}
-\bigl(1 - 0{,}85\,s(p/0{,}35),\; 0{,}85\,s(p/0{,}35),\; 0\bigr), & 0 \le p < 0{,}35 \\
-\bigl(0{,}15\,(1 - \tfrac{p-0{,}35}{0{,}30}),\; 0{,}85,\; 0{,}15\,\tfrac{p-0{,}35}{0{,}30}\bigr), & 0{,}35 \le p < 0{,}65 \\
-\bigl(0,\; 0{,}85\,(1 - s(\tfrac{p-0{,}65}{0{,}35})),\; 0{,}15 + 0{,}85\,s(\tfrac{p-0{,}65}{0{,}35})\bigr), & 0{,}65 \le p \le 1
-\end{cases}
-\end{aligned}
-\label{eq:hermite-blend}
-\end{equation}
-}
-Quá trình này rút kịch bản cũ về nền trung tính \texttt{normal} (85\%) trong 35\% đầu, duy trì vùng đệm xả nút giao ở 30\% giữa rồi tăng dần lên kịch bản đích trong 35\% cuối (Hình~\ref{fig:hermite-curve}). Đồng thời, hệ số tốc độ của xe đi ngược chiều kịch bản mới được tăng nhẹ để giải tỏa giao lộ nhanh hơn.
-
-\begin{figure}[H]
-    \centering
-    \begin{tikzpicture}
-        \begin{axis}[
-            width=0.86\textwidth,
-            height=4.8cm,
-            xlabel={Tiến độ chuyển tiếp $p$ (trên 24,0 giây)},
-            ylabel={Trọng số phối trộn},
-            xmin=0, xmax=1,
-            ymin=-0.03, ymax=1.08,
-            xtick={0, 0.35, 0.65, 1.0},
-            xticklabels={0\% (0 s), 35\% (8,4 s), 65\% (15,6 s), 100\% (24 s)},
-            ytick={0, 0.15, 0.5, 0.85, 1.0},
-            grid=major,
-            grid style={dashed, gray!30},
-            legend pos=north east,
-            legend style={font=\footnotesize, fill=white, draw=gray!60},
-            tick label style={font=\footnotesize},
-            label style={font=\small}
-        ]
-            \fill[blue!5] (axis cs:0,0) rectangle (axis cs:0.35,1.05);
-            \fill[orange!8] (axis cs:0.35,0) rectangle (axis cs:0.65,1.05);
-            \fill[green!6] (axis cs:0.65,0) rectangle (axis cs:1.0,1.05);
-
-            \addplot[hustblue, very thick, domain=0:0.35, samples=30]
-                {1 - 0.85*((x/0.35)^2*(3 - 2*(x/0.35)))};
-            \addlegendentry{$w_{\text{from}}$ (kịch bản nguồn)}
-            \addplot[hustblue, very thick, domain=0.35:0.65, samples=10, forget plot]
-                {0.15*(1 - (x-0.35)/0.30)};
-            \addplot[hustblue, very thick, domain=0.65:1.0, samples=5, forget plot] {0};
-
-            \addplot[orange!85!black, very thick, dashed, domain=0:0.35, samples=30]
-                {0.85*((x/0.35)^2*(3 - 2*(x/0.35)))};
-            \addlegendentry{$w_{\text{neutral}}$ (nền trung tính)}
-            \addplot[orange!85!black, very thick, dashed, domain=0.35:0.65, samples=5, forget plot] {0.85};
-            \addplot[orange!85!black, very thick, dashed, domain=0.65:1.0, samples=30, forget plot]
-                {0.85*(1 - (((x-0.65)/0.35)^2*(3 - 2*((x-0.65)/0.35))))};
-
-            \addplot[hustred, very thick, dashdotted, domain=0:0.35, samples=5] {0};
-            \addlegendentry{$w_{\text{to}}$ (kịch bản đích)}
-            \addplot[hustred, very thick, dashdotted, domain=0.35:0.65, samples=10, forget plot]
-                {0.15*((x-0.35)/0.30)};
-            \addplot[hustred, very thick, dashdotted, domain=0.65:1.0, samples=30, forget plot]
-                {0.15 + 0.85*(((x-0.65)/0.35)^2*(3 - 2*((x-0.65)/0.35)))};
-        \end{axis}
-    \end{tikzpicture}
-    \caption{Đồ thị biến thiên ba trọng số chuyển tiếp mượt trong 24 giây}
-    \label{fig:hermite-curve}
-\end{figure}
+\begin{itemize}
+    \item \textbf{Bình thường:} các khung giờ thấp điểm trong ngày, lưu lượng ở mức thấp và phân bố cân bằng hai chiều qua ngã tư Trần Đại Nghĩa.
+    \item \textbf{Sáng:} khung giờ tập trung sinh viên đi học vào buổi sáng hay mọi người đi làm, lưu lượng chủ yếu hướng vào khuôn viên qua cổng Trần Đại Nghĩa.
+    \item \textbf{Trưa:} khung giờ sinh viên ra về hoặc đi ăn và sinh viên đến học ca chiều, lưu lượng đạt mức cao ở cả hai chiều ra và vào ở cổng Trần Đại Nghĩa.
+    \item \textbf{Chiều:} khung giờ tập trung sinh viên ra về, luồng giao thông đảo ngược so với buổi sáng, tập trung từ các bãi gửi xe và giảng đường thoát ra ngoài qua Cổng Trần Đại Nghĩa.
+\end{itemize}
 
 \subsection{Điều tiết phát sinh, va chạm nội khu }
 Khi lưu lượng đầu vào tăng cao, hàm \texttt{compute\_spawn\_throttle()} tự động giảm tốc độ phát sinh tác nhân dựa trên các ngưỡng mật độ mềm và cứng quanh ngã tư, hàng đợi chưa chèn và tổng số tác nhân trên toàn mạng, giúp mô phỏng không bị quá tải.
