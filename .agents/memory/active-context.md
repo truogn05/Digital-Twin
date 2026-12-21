@@ -2,12 +2,12 @@
 
 > **Đọc file này đầu tiên ở mọi phiên làm việc** (giữ ngắn < 80 dòng). Cập nhật sau mỗi lần hoàn thành sửa đổi bằng skill `context-sync`.
 
-- **Cập nhật lần cuối**: 2026-12-21 13:50 (+07:00)
+- **Cập nhật lần cuối**: 2026-12-21 15:48 (+07:00)
 - **Nhánh / Commit gần nhất trước phiên này**: `6a9e3d6` (`2026-12-12`: *sửa toà C1 và logic đường*)
 
 ## 1. Lần cuối đã làm gì
-- Nâng và phân hóa tốc độ mô phỏng theo tình huống ở mốc `x1` trực tiếp trong vật lý SUMO + điều khiển động TraCI: người đi bộ `2–3.5×` (cố định **10%** `ped_fast` `4.75 m/s`, gỡ trần `2.78 m/s` trên `walkingarea`/`crossing` lên `5.80 m/s`), xe máy `2.5–5×` đường ngoài / `2.5–3.8×` trục nội khu / `2–3×` ngõ KTX, ô tô `2–4×` (thêm `car_slow`/`car_fast`, dùng `normc(...)`).
-- Đồng bộ `CORRIDOR_MIN_SPEED=6.0`, ngưỡng nội suy 3D `75 m` (`web/src/scene.ts`), `effectiveStride` người đi bộ (`web/src/agentModels.ts`), rebuild `pilot.net.xml`/`map.json`/`web/dist/`, thêm `SituationalSpeedTests` (`tests/test_simulation.py`). Giữ nguyên `demand` và chỉ số `meanSpeed` gốc.
+- Nâng cấp thuật toán đèn thích ứng ngã tư TĐN (`simulation.py`: `compute_tdn_approach_flows()`, nhận diện bão hòa đồng thời, `min_green` thích ứng `16/14/8/8 s`, trọng số nhánh, giữ xanh theo dòng thoát & `hysteresis`) — kết quả benchmark 600 s vượt `fixed` ở **cả Sáng** (`45,48` vs `36,05 km/h`, dừng TB `18,79` vs `27,07`) **lẫn Trưa** (`39,61` vs `34,59 km/h`, dừng TB `30,19` vs `35,80`), `teleport=0`.
+- Cập nhật test TLS (`tests/test_simulation.py`), sơ đồ `fig-4-3b-tls-adaptive.png`, mục 4.4 (`Chuong4.tex`), toàn bộ số liệu/biểu đồ/phân tích Chương 6 (`Chuong6.tex`, `final/latex/data/*.csv`) và biên dịch lại `final/latex/main.pdf`.
 
 ## 2. Trạng thái hiện tại của dự án
 - **Backend (`simulation.py`, `run.py`, `scripts/build_network.py`)**: `139` OSM ways, `625` routes (`246` XM / `46` ÔT / `333` ĐB), `13` `vType` SL2015 (thêm `car_slow`/`car_fast`, `normc` cho `speedFactor > 2.0`), tốc độ động theo `getLeader()` & vùng đường (`external`, `corridor`, `campus_narrow`), nút trước hầm C7 (`11198039561`) phân cấp ưu tiên chống kẹt, 4 kịch bản (`normal`, `morning`, `noon`, `afternoon`), chuyển tiếp mượt 24s, điều tiết phát sinh, đèn TĐN 3 chế độ (`fixed`, `adaptive`, `manual`), `26` ghế đá / `78` `dwellPoints`, `284` vạch + `50` mũi tên, `30` hàng rào, `7` cổng trong `map.json` (`1.654` công trình).

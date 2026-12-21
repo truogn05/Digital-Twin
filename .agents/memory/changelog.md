@@ -15,6 +15,28 @@
 
 ---
 
+## [2026-12-21 15:48] Cải tiến thuật toán đèn thích ứng (`adaptive`) vượt `fixed` ở cả Sáng & Trưa + cập nhật LaTeX 4.4, sơ đồ & Chương 6
+- **Yêu cầu / Nguyên nhân**: Chế độ đèn thích ứng cũ tại ngã tư Trần Đại Nghĩa (`GS_283127795`) bị giảm hiệu suất nghiêm trọng ở kịch bản Trưa (bão hòa đồng thời) do xanh tối thiểu ngắn và đảo pha sớm khiến xe phải dừng/khởi hành liên tục.
+- **Files & Vùng đã sửa**:
+  - `simulation.py` (`TLS_ADAPTIVE_SAT_MIN_GREEN`, `TLS_ADAPTIVE_SAT_MAX_GREEN`, `TLS_ARM_WEIGHTS`, `TLS_APPROACH_FLOW_RADIUS`, `compute_tdn_approach_flows`, `select_adaptive_next_group`, `Simulation._step_tls_control`): đo kép hàng chờ dừng (`q`, 115 m) & dòng xe thoát (`f`, 65 m, `v ≥ 2.2 m/s`), nhận diện bão hòa đồng thời (nâng `min_green` lên `16/14/8/8 s`, siết ngưỡng đi bộ `q≥14` hoặc `w≥55 s`), áp lực có trọng số nhánh (`1.15/1.10/0.95`) cộng thưởng dòng thoát, gap-out theo dòng thoát và độ trễ chuyển pha (`hysteresis`).
+  - `tests/test_simulation.py` (`test_tls_controller_validation_queues_adaptive_and_command`): bổ sung kiểm thử `compute_tdn_approach_flows`, giữ xanh khi còn dòng thoát và chế độ bão hòa.
+  - `final/latex/diagrams/fig-4-3b-tls-adaptive.mmd` & `final/latex/Images/diagrams/fig-4-3b-tls-adaptive.png`: vẽ lại sơ đồ 2 cụm ngang cân đối thể hiện luồng đo kép → chọn ngưỡng bão hòa → áp lực có trọng số → hysteresis.
+  - `final/latex/NoiDung/Chuong4.tex` (mục 4.4) & `final/latex/NoiDung/Chuong6.tex` (Bảng 6.1, Hình 6.1, Hình 6.2, phân tích & mục 6.3–6.4), `final/latex/data/scenarios_series.csv`, `final/latex/data/tls_compare_series.csv`.
+- **Kiểm chứng**:
+  - `python scripts/script.py full` (6 × 600 s headless SUMO, `seed=42`, `teleport=0`) → **PASS**:
+    - `Sáng`: cố định `36,05 km/h | 27,07 dừng TB | 62 đỉnh | 721/66/728` → thích ứng **`45,48 km/h (+26,2%) | 18,79 (-30,6%) | 45 (-27,4%) | 847/77/736`**.
+    - `Trưa`: cố định `34,59 km/h | 35,80 dừng TB | 66 đỉnh | 758/75/768` → thích ứng **`39,61 km/h (+14,5%) | 30,19 (-15,7%) | 58 (-12,1%) | 859/85/460`**.
+  - `python -m unittest discover -s tests -p "test_simulation.py" -v` → 18/20 PASS (toàn bộ test TLS & test mới PASS; 2 fail cũ từ `84ccec2`).
+  - `mermaid-verify.mjs` (`BypassSandbox: true`) → PASS (`1/1 block compile OK`), đã kiểm tra trực quan PNG.
+- **Ảnh hưởng / Lưu ý cho phiên sau**: Số liệu Chương 6 đo trên bộ `vType` tốc độ động học mới (13 loại). Ở kịch bản Trưa thích ứng, lượng người đi bộ phát sinh giảm xuống 460 do ưu tiên xe cơ giới kích hoạt điều tiết mật độ đi bộ quanh ngã tư (đã ghi rõ trong hạn chế 6.3 & hướng phát triển 6.4).
+
+## [2026-12-21 14:04] Cập nhật Bảng 3.1 báo cáo LaTeX lên 13 loại tác nhân (`pilot.types.rou.xml`)
+- **Yêu cầu / Nguyên nhân**: Đồng bộ Bảng 3.1 và đoạn dẫn trong `final/latex/NoiDung/Chuong3.tex` theo bộ `vType` mới (thêm `car_slow`, `car_fast`, cập nhật `maxSpeed`, `accel`, `speedFactor=normc(...)` và tốc độ người đi bộ mới).
+- **Files & Vùng đã sửa**: `final/latex/NoiDung/Chuong3.tex` (`tab:vtypes`, L23-L49), `final/latex/main.pdf`.
+- **Thay đổi chính**: Đổi tiêu đề và đoạn dẫn từ 11 sang 13 `vType`, bổ sung 2 dòng `car_slow` và `car_fast`, cập nhật đầy đủ thông số mới của 11 tác nhân cũ (bao gồm ghi chú nhóm đi vội 10% cho `ped_fast`).
+- **Kiểm chứng**: `powershell -ExecutionPolicy Bypass -File final/latex/build.ps1` (`BypassSandbox: true`) → **PASS** (`final/latex/main.pdf`, `1734.3 KB`).
+- **Ảnh hưởng / Lưu ý cho phiên sau**: Không.
+
 ## [2026-12-21 13:50] Tăng & phân hóa tốc độ theo tình huống (đi bộ 2–3.5×, xe máy 2.5–5×, ô tô 2–4×)
 - **Yêu cầu / Nguyên nhân**: Tốc độ mô phỏng `x1` cũ làm người đi bộ (~1.35 m/s) và xe máy bị cảm giác gần nhau; người dùng muốn tốc độ nhanh hơn và phản ứng theo tình huống (đường trống phóng nhanh, bám xe/gần nút đông hạ về trung bình, 10% người đi bộ vội, phân cấp theo loại đường).
 - **Files & Vùng đã sửa**:

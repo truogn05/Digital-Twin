@@ -39,6 +39,7 @@ from simulation import (
     advance_demand,
     compute_situational_speed_factor,
     compute_spawn_throttle,
+    compute_tdn_approach_flows,
     compute_tdn_approach_queues,
     scenario_route_weight,
     select_adaptive_next_group,
@@ -581,15 +582,25 @@ class DemandTests(unittest.TestCase):
             "v_fast": "1231582014#0",
         }
         self.assertEqual(compute_tdn_approach_queues(entities, veh_roads), {"tdn": 2, "campus": 1, "ktx": 1, "ped": 1})
+        self.assertEqual(compute_tdn_approach_flows(entities, veh_roads), {"tdn": 1, "campus": 0, "ktx": 0, "ped": 0})
 
         # Adaptive: never switch before min_green
         self.assertIsNone(select_adaptive_next_group("tdn", 5.0, {"tdn": 0, "campus": 20, "ktx": 0, "ped": 0}, {"tdn": 0, "campus": 20, "ktx": 0, "ped": 0}))
         # Adaptive: early gap-out when active queue clears after min_green
         self.assertEqual(select_adaptive_next_group("tdn", 9.0, {"tdn": 0, "campus": 12, "ktx": 3, "ped": 2}, {"tdn": 0, "campus": 15, "ktx": 10, "ped": 5}), "campus")
+        # Adaptive: hold green when active queue is 0 but discharging flow is still crossing
+        self.assertIsNone(select_adaptive_next_group("tdn", 9.0, {"tdn": 0, "campus": 12, "ktx": 3, "ped": 2}, {"tdn": 0, "campus": 15, "ktx": 10, "ped": 5}, flowing={"tdn": 3, "campus": 0, "ktx": 0, "ped": 0}))
         # Adaptive: hold green when active still busy and below max_green without starvation
         self.assertIsNone(select_adaptive_next_group("tdn", 15.0, {"tdn": 14, "campus": 6, "ktx": 4, "ped": 4}, {"tdn": 0, "campus": 15, "ktx": 10, "ped": 10}))
         # Adaptive: switch at max_green to highest pressure direction
         self.assertEqual(select_adaptive_next_group("tdn", 39.0, {"tdn": 10, "campus": 5, "ktx": 14, "ped": 4}, {"tdn": 0, "campus": 20, "ktx": 30, "ped": 15}), "ktx")
+        # Adaptive: saturation mode extends min_green (16s for tdn) when >= 2 arms are queued
+        sat_q = {"tdn": 0, "campus": 8, "ktx": 7, "ped": 10}
+        sat_w = {"tdn": 0, "campus": 25, "ktx": 25, "ped": 40}
+        self.assertIsNone(select_adaptive_next_group("tdn", 12.0, sat_q, sat_w))
+        self.assertEqual(select_adaptive_next_group("tdn", 17.0, sat_q, sat_w), "campus")
+        # Adaptive: in saturation mode, ped is deferred until q >= 14 or wait >= 55s
+        self.assertIsNone(select_adaptive_next_group("tdn", 22.0, {"tdn": 6, "campus": 6, "ktx": 5, "ped": 10}, {"tdn": 0, "campus": 20, "ktx": 20, "ped": 40}))
 
         # handle_command("set_tls") validates atomically and updates snapshot
         sim = Simulation()

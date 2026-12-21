@@ -202,7 +202,11 @@ TLS_DEFAULT_DURATIONS = {"tdn": 24, "campus": 18, "ktx": 10, "ped": 10}
 TLS_DURATION_BOUNDS = {"tdn": (6, 60), "campus": (6, 60), "ktx": (6, 60), "ped": (6, 30)}
 TLS_ADAPTIVE_MIN_GREEN = {"tdn": 8.0, "campus": 8.0, "ktx": 6.0, "ped": 7.0}
 TLS_ADAPTIVE_MAX_GREEN = {"tdn": 36.0, "campus": 32.0, "ktx": 20.0, "ped": 12.0}
+TLS_ADAPTIVE_SAT_MIN_GREEN = {"tdn": 16.0, "campus": 14.0, "ktx": 8.0, "ped": 8.0}
+TLS_ADAPTIVE_SAT_MAX_GREEN = {"tdn": 36.0, "campus": 32.0, "ktx": 18.0, "ped": 10.0}
+TLS_ARM_WEIGHTS = {"tdn": 1.15, "campus": 1.10, "ktx": 0.95}
 TLS_APPROACH_QUEUE_RADIUS = 115.0
+TLS_APPROACH_FLOW_RADIUS = 65.0
 TLS_PED_QUEUE_RADIUS = 38.0
 TLS_APPROACH_SIGNED_WAYS = {
     "tdn": frozenset({"1231582014", "1226367640", "-37731777"}),
@@ -274,42 +278,88 @@ def compute_tdn_approach_queues(entities, veh_roads, tdn_center=TDN_CENTER) -> d
     return queues
 
 
-def select_adaptive_next_group(active_group, elapsed, queues, wait_times, *, min_green=None, max_green=None):
-    """Choose next TDN green group using max-pressure + anti-starvation logic, or None to hold."""
-    min_g = min_green or TLS_ADAPTIVE_MIN_GREEN
-    max_g = max_green or TLS_ADAPTIVE_MAX_GREEN
+def compute_tdn_approach_flows(entities, veh_roads, tdn_center=TDN_CENTER) -> dict[str, int]:
+    """Count moving vehicles discharging toward the TDN intersection on each vehicle arm."""
+    tx, ty = tdn_center
+    flow_r2 = TLS_APPROACH_FLOW_RADIUS * TLS_APPROACH_FLOW_RADIUS
+    flows = {"tdn": 0, "campus": 0, "ktx": 0, "ped": 0}
+    for entity in entities:
+        if entity["type"] == "pedestrian":
+            continue
+        dx = entity["x"] - tx
+        dy = entity["y"] - ty
+        if dx * dx + dy * dy > flow_r2 or entity["speed"] < 2.2:
+            continue
+        road_id = veh_roads.get(entity["id"], "")
+        if not road_id or road_id.startswith(":"):
+            continue
+        swid = _signed_way_id(road_id)
+        for group, ways in TLS_APPROACH_SIGNED_WAYS.items():
+            if swid in ways:
+                flows[group] += 1
+                break
+    return flows
+
+
+def select_adaptive_next_group(
+    active_group,
+    elapsed,
+    queues,
+    wait_times,
+    *,
+    min_green=None,
+    max_green=None,
+    flowing=None,
+):
+    """Choose next TDN green group using saturation-aware weighted max-pressure + flow continuity."""
+    sat_arms = sum(1 for g in ("tdn", "campus", "ktx") if queues.get(g, 0) >= 5)
+    total_veh_q = sum(queues.get(g, 0) for g in ("tdn", "campus", "ktx"))
+    saturated = (sat_arms >= 2 and total_veh_q >= 14) or sat_arms >= 3
+
+    min_g = min_green or (TLS_ADAPTIVE_SAT_MIN_GREEN if saturated else TLS_ADAPTIVE_MIN_GREEN)
+    max_g = max_green or (TLS_ADAPTIVE_SAT_MAX_GREEN if saturated else TLS_ADAPTIVE_MAX_GREEN)
     if elapsed < min_g[active_group]:
         return None
+
+    flow_map = flowing or {}
     pressures = {}
     for g in TLS_GROUPS:
         q = float(queues.get(g, 0))
         w = max(0.0, float(wait_times.get(g, 0.0)))
         if g == "ped":
-            # Avoid stopping all 3 vehicle arms too often for only a few waiting pedestrians
-            if q < 8 and w < 35.0:
+            min_ped_q = 14 if saturated else 8
+            min_ped_w = 55.0 if saturated else 35.0
+            if q < min_ped_q and w < min_ped_w:
                 pressures[g] = 0.0
             else:
-                eff_q = q * 0.28
+                eff_q = q * (0.22 if saturated else 0.28)
                 pressures[g] = eff_q * (1.0 + w / 40.0) + (w * 0.08 if q > 0 else 0.0)
         else:
-            pressures[g] = q * (1.0 + w / 30.0) + (w * 0.14 if q > 0 else 0.0)
+            f = float(flow_map.get(g, 0)) if g == active_group else 0.0
+            arm_w = TLS_ARM_WEIGHTS.get(g, 1.0)
+            pressures[g] = (q + 0.5 * f) * arm_w * (1.0 + w / 30.0) + (w * 0.14 if q > 0 else 0.0)
+
     others = [g for g in TLS_GROUPS if g != active_group]
     best_other = max(others, key=lambda g: (pressures[g], wait_times.get(g, 0.0), -TLS_GROUPS.index(g)))
-    best_q = queues.get(best_other, 0)
     active_q = queues.get(active_group, 0)
+    active_flow = flow_map.get(active_group, 0)
     best_wait = wait_times.get(best_other, 0.0)
 
-    # 1. Early gap-out: current approach is clear while another has waiting traffic
-    if active_q == 0 and pressures[best_other] > 0:
+    # 1. Active-flow-aware gap-out: switch only when queue AND discharging flow are empty
+    if active_q == 0 and active_flow == 0 and pressures[best_other] > 0:
         return best_other
     # 2. Max green reached: yield to waiting approach (or long-waiting group)
     if elapsed >= max_g[active_group] and (pressures[best_other] > 0 or best_wait >= 35.0):
         return best_other
-    # 3. Anti-starvation or strong queue imbalance after min_green + 4s
+    # 3. Anti-starvation or strong queue imbalance (with hysteresis) after min_green + 4s
     if elapsed >= min_g[active_group] + 4.0:
-        if best_wait >= 48.0 and pressures[best_other] > 0:
+        starve_wait = 55.0 if saturated else 48.0
+        if best_wait >= starve_wait and pressures[best_other] > 0:
             return best_other
-        if active_q <= 2 and pressures[best_other] >= max(6.0, pressures[active_group] * 2.5):
+        if saturated:
+            if active_q <= 3 and active_flow <= 1 and pressures[best_other] >= max(10.0, pressures[active_group] * 1.85):
+                return best_other
+        elif active_q <= 2 and active_flow == 0 and pressures[best_other] >= max(6.0, pressures[active_group] * 2.5):
             return best_other
     return None
 
@@ -1366,7 +1416,14 @@ class Simulation:
 
         if self.tls_mode == "adaptive" and cur in (0, 2, 4, 6):
             wait_times = {g: max(0.0, self.sim_time - self._tls_wait_since[g]) for g in TLS_GROUPS}
-            next_group = select_adaptive_next_group(active_group, elapsed, self._tls_queues, wait_times)
+            flows = compute_tdn_approach_flows(moving_entities, veh_roads)
+            next_group = select_adaptive_next_group(
+                active_group,
+                elapsed,
+                self._tls_queues,
+                wait_times,
+                flowing=flows,
+            )
             if next_group is not None:
                 self._start_tls_transition(next_group)
             elif remaining < 5.0:
