@@ -566,7 +566,7 @@ export class TrafficScene {
     return this.current.map((entity) => {
       const old = this.previous.get(entity.id);
       if (!old) return entity;
-      if (Math.hypot(entity.x - old.x, entity.y - old.y) > 22) return entity;
+      if (Math.hypot(entity.x - old.x, entity.y - old.y) > 75) return entity;
       return interpolateEntity(old, entity, fraction);
     });
   }

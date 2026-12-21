@@ -95,20 +95,20 @@ CAMPUS_INTERNAL_WAYS = HUST_CORRIDOR_WAYS | LIBRARY_APPROACH_WAYS | frozenset({
 })
 CAMPUS_PED_SUBKINDS = frozenset({"campus_walk", "campus_midblock_cross", "campus_lane_walk"})
 PED_VTYPE_MAX_SPEEDS = {
-    "pedestrian": 1.4,
-    "ped_normal": 1.35,
-    "ped_fast": 1.65,
-    "ped_slow": 1.05,
-    "ped_jaywalker": 1.45,
-    "ped_rash": 1.6,
+    "pedestrian": 3.40,
+    "ped_normal": 3.40,
+    "ped_fast": 4.75,
+    "ped_slow": 2.75,
+    "ped_jaywalker": 3.55,
+    "ped_rash": 3.80,
 }
-PED_VTYPES_SAFE = ("ped_normal", "ped_normal", "ped_fast", "ped_slow")
-PED_VTYPES_CAMPUS = ("ped_normal", "ped_fast", "ped_slow", "ped_jaywalker")
-PED_VTYPES_JAYWALK = ("ped_normal", "ped_fast", "ped_slow", "ped_jaywalker", "ped_jaywalker", "ped_rash")
+PED_VTYPES_SAFE = ("ped_normal",) * 6 + ("ped_slow",) * 3 + ("ped_fast",)
+PED_VTYPES_CAMPUS = ("ped_normal",) * 4 + ("ped_slow",) * 2 + ("ped_jaywalker",) * 3 + ("ped_fast",)
+PED_VTYPES_JAYWALK = ("ped_normal",) * 2 + ("ped_slow",) * 2 + ("ped_jaywalker",) * 3 + ("ped_rash",) * 2 + ("ped_fast",)
 
 MAX_ACTIVE_MIDBLOCK_CROSSERS = 8
 CORRIDOR_CONGESTED_VEHICLES = 6
-CORRIDOR_MIN_SPEED = 3.0
+CORRIDOR_MIN_SPEED = 6.0
 CAMPUS_COLLISION_RADIUS = 1.5
 CAMPUS_COLLISION_COOLDOWN = 5.0
 CAMPUS_INCIDENT_DURATION = 1.2
@@ -324,6 +324,71 @@ def _is_campus_road(road_id: str) -> bool:
     if road_id.lstrip(":-").startswith(("cross_", "med_")):
         return True
     return _way_id(road_id) in CAMPUS_INTERNAL_WAYS
+
+
+_VTYPE_SPEED_BIAS = {
+    "moto_slow": 0.86,
+    "car_slow": 0.86,
+    "motorcycle": 1.00,
+    "car": 1.00,
+    "moto_filter": 1.05,
+    "moto_fast": 1.12,
+    "car_fast": 1.12,
+}
+
+_ZONE_LOOKAHEAD = {
+    ("motorcycle", "external"): 42.0,
+    ("motorcycle", "corridor"): 26.0,
+    ("motorcycle", "campus_narrow"): 18.0,
+    ("car", "external"): 46.0,
+    ("car", "corridor"): 26.0,
+    ("car", "campus_narrow"): 18.0,
+}
+
+
+def _classify_road_zone(road_id: str) -> str:
+    if not road_id:
+        return "external"
+    if _way_id(road_id) in HUST_CORRIDOR_WAYS:
+        return "corridor"
+    if _is_campus_road(road_id):
+        return "campus_narrow"
+    return "external"
+
+
+def compute_situational_speed_factor(
+    kind: str,
+    vtype: str,
+    road_zone: str,
+    leader_gap: float | None,
+    *,
+    congested: bool = False,
+    near_tdn: bool = False,
+) -> float:
+    """Compute target SUMO speedFactor based on vehicle class, vType, road zone, and headway."""
+    bias = _VTYPE_SPEED_BIAS.get(vtype, 1.0)
+    lookahead = _ZONE_LOOKAHEAD.get((kind, road_zone), 42.0)
+    if kind == "motorcycle":
+        if road_zone == "corridor":
+            cruise = 2.65 * bias
+            boost = min(3.85, max(3.0, 3.55 * bias))
+        elif road_zone == "campus_narrow":
+            cruise = 2.15 * bias
+            boost = min(3.05, max(2.4, 2.75 * bias))
+        else:
+            cruise = 3.0 * bias
+            boost = min(5.1, max(4.0, 4.65 * bias))
+    else:
+        cruise = 2.45 * bias
+        boost = min(4.1, max(3.2, 3.75 * bias))
+
+    if congested or near_tdn:
+        clear_ratio = 0.0
+    elif leader_gap is None:
+        clear_ratio = 1.0
+    else:
+        clear_ratio = max(0.0, min(1.0, (leader_gap - 10.0) / max(1.0, lookahead - 10.0)))
+    return round(cruise + (boost - cruise) * clear_ratio, 2)
 
 
 def select_dwell_entities(dwell_points, pedestrian_demand, seed, ped_dimensions, dwell_ratio=1.0):
@@ -727,6 +792,9 @@ class Simulation:
         self._paused_peds = {}
         self._moto_route_dir = {}
         self._moto_subkinds = {}
+        self._veh_vtypes = {}
+        self._veh_speed_factors = {}
+        self._speed_ctrl_tick = 0
         self._collision_cooldown = {}
         self._incident_until = {}
         self._transition = None
@@ -964,8 +1032,8 @@ class Simulation:
         for pid, pdir in list(self._ped_route_dir.items()):
             if pid in self._paused_peds or pdir not in ped_dirs:
                 continue
-            base_speed = self._ped_base_speeds.get(pid, 1.35)
-            boosted = min(2.0, base_speed * 1.25)
+            base_speed = self._ped_base_speeds.get(pid, 3.40)
+            boosted = min(5.4, base_speed * 1.25)
             try:
                 self.connection.person.setSpeed(pid, boosted)
                 self._ped_base_speeds[pid] = boosted
@@ -977,7 +1045,7 @@ class Simulation:
             if (mdir not in moto_dirs and subkind not in moto_dirs) or (mdir == "external" and subkind in ("", "external")):
                 continue
             try:
-                self.connection.vehicle.setSpeedFactor(mid, 1.2)
+                self.connection.vehicle.setSpeedFactor(mid, 3.6)
             except traci.exceptions.TraCIException:
                 pass
 
@@ -1393,6 +1461,46 @@ class Simulation:
             total_vehicles >= CORRIDOR_CONGESTED_VEHICLES and mean_corridor_speed < CORRIDOR_MIN_SPEED
         )
 
+    def _update_situational_speeds(self, moving_entities, veh_roads):
+        if not self.connection:
+            return
+        self._speed_ctrl_tick += 1
+        if self._speed_ctrl_tick % 2 != 0:
+            return
+        c = self.connection
+        for entity in moving_entities:
+            kind = entity["type"]
+            if kind not in ("motorcycle", "car"):
+                continue
+            vid = entity["id"]
+            road_id = veh_roads.get(vid, "")
+            if not road_id or road_id.startswith(":"):
+                continue
+            zone = _classify_road_zone(road_id)
+            lookahead = _ZONE_LOOKAHEAD.get((kind, zone), 42.0)
+            try:
+                leader = c.vehicle.getLeader(vid, lookahead)
+            except traci.exceptions.TraCIException:
+                continue
+            leader_gap = leader[1] if leader else None
+            vtype = self._veh_vtypes.get(vid, kind)
+            target = compute_situational_speed_factor(
+                kind,
+                vtype,
+                zone,
+                leader_gap,
+                congested=(zone == "corridor" and self._corridor_congested),
+                near_tdn=(road_id in TDN_INTERSECTION_EDGES),
+            )
+            cur = self._veh_speed_factors.get(vid)
+            nxt = target if cur is None else round(cur + (target - cur) * 0.45, 2)
+            if cur is None or abs(nxt - cur) >= 0.08:
+                try:
+                    c.vehicle.setSpeedFactor(vid, nxt)
+                    self._veh_speed_factors[vid] = nxt
+                except traci.exceptions.TraCIException:
+                    pass
+
     def _release_paused_pedestrians(self):
         expired = [pid for pid, (restore_at, _) in self._paused_peds.items() if self.sim_time >= restore_at]
         for pid in expired:
@@ -1447,15 +1555,15 @@ class Simulation:
                 self._incident_until[pid] = inc_until
                 if self.connection:
                     try:
-                        base_speed = self._ped_base_speeds.get(pid, 1.35)
+                        base_speed = self._ped_base_speeds.get(pid, 3.40)
                         ped_road = ped_roads.get(pid, "")
-                        react_speed = min(2.1, base_speed * 1.35) if ped_road.startswith(":") else 0.05
+                        react_speed = min(5.4, base_speed * 1.25) if ped_road.startswith(":") else 0.05
                         self.connection.person.setSpeed(pid, react_speed)
                         self._paused_peds[pid] = (inc_until, base_speed)
                     except traci.exceptions.TraCIException:
                         pass
                     try:
-                        self.connection.vehicle.slowDown(mid, 1.8, 0.8)
+                        self.connection.vehicle.slowDown(mid, 3.5, 0.8)
                     except traci.exceptions.TraCIException:
                         pass
 
@@ -1507,7 +1615,11 @@ class Simulation:
                         else:
                             vtype = "motorcycle"
                     else:
-                        vtype = kind
+                        car_idx = self.issued["car"]
+                        if "car_fast" in self._available_ped_vtypes and "car_slow" in self._available_ped_vtypes:
+                            vtype = ("car_fast", "car", "car", "car_slow", "car")[car_idx % 5]
+                        else:
+                            vtype = "car"
                     c.vehicle.add(
                         object_id,
                         route["id"],
@@ -1516,6 +1628,7 @@ class Simulation:
                         departPos="free",
                         departSpeed="max",
                     )
+                    self._veh_vtypes[object_id] = vtype
                     if kind == "motorcycle":
                         self._moto_route_dir[object_id] = _infer_flow_dir("motorcycle", route)
                         self._moto_subkinds[object_id] = route.get("subkind", "external")
@@ -1536,6 +1649,8 @@ class Simulation:
         for vid in c.simulation.getArrivedIDList():
             self._moto_route_dir.pop(vid, None)
             self._moto_subkinds.pop(vid, None)
+            self._veh_vtypes.pop(vid, None)
+            self._veh_speed_factors.pop(vid, None)
         self.teleports += c.simulation.getStartingTeleportNumber()
         self.collisions += c.simulation.getCollidingVehiclesNumber()
         for object_id in departed:
@@ -1571,7 +1686,7 @@ class Simulation:
                 if not values or tc.VAR_POSITION not in values:
                     continue
                 raw_type = "" if pedestrian else values[tc.VAR_TYPE]
-                kind = "pedestrian" if pedestrian else ("motorcycle" if raw_type.startswith("moto") else raw_type)
+                kind = "pedestrian" if pedestrian else ("motorcycle" if raw_type.startswith("moto") else ("car" if raw_type.startswith("car") else raw_type))
                 length, width = self.dimensions[kind]
                 x, y = values[tc.VAR_POSITION]
                 road_id = values.get(tc.VAR_ROAD_ID, "")
@@ -1591,6 +1706,7 @@ class Simulation:
                     "length": length,
                     "width": width,
                 })
+        self._update_situational_speeds(moving_entities, veh_roads)
         self._resolve_campus_collisions(moving_entities, ped_roads, moto_roads)
         self._step_tls_control(moving_entities, veh_roads)
         for entity in moving_entities:
@@ -1678,6 +1794,9 @@ class Simulation:
         for file in self._files:
             file.close()
         self._files = []
+        self._veh_vtypes.clear()
+        self._veh_speed_factors.clear()
+        self._speed_ctrl_tick = 0
         self.status = "idle"
 
     def fail(self, error):

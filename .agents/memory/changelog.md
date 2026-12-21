@@ -15,6 +15,35 @@
 
 ---
 
+## [2026-12-21 13:50] Tăng & phân hóa tốc độ theo tình huống (đi bộ 2–3.5×, xe máy 2.5–5×, ô tô 2–4×)
+- **Yêu cầu / Nguyên nhân**: Tốc độ mô phỏng `x1` cũ làm người đi bộ (~1.35 m/s) và xe máy bị cảm giác gần nhau; người dùng muốn tốc độ nhanh hơn và phản ứng theo tình huống (đường trống phóng nhanh, bám xe/gần nút đông hạ về trung bình, 10% người đi bộ vội, phân cấp theo loại đường).
+- **Files & Vùng đã sửa**:
+  - `scripts/build_network.py` (`_patch_plain_network`, `_raise_pedestrian_lane_speeds`, `write_config`): nâng trần làn đi bộ lên `5.8 m/s` (kể cả `walkingarea` & `crossing` sinh bởi `netconvert`), thêm `car_slow`/`car_fast`, cập nhật `vType` xe máy/ô tô dùng phân phối `normc(mean,dev,min,max)` (SUMO không cho `mean > 2.0` nếu thiếu `normc`), giảm `pedestrian.striping.dawdling` từ `0.28` xuống `0.16`.
+  - `simulation.py` (`PED_VTYPE_MAX_SPEEDS`, `PED_VTYPES_*`, `CORRIDOR_MIN_SPEED`, `_classify_road_zone`, `compute_situational_speed_factor`, `Simulation._update_situational_speeds`, `Simulation.step`, `_accelerate_trailing_actors`, `_resolve_campus_collisions`): cố định đúng **10%** `ped_fast` (4.75 m/s ≈ 3.5×), cấp biến thể `car_fast`/`car`/`car_slow` và map về `kind="car"`, điều khiển `speedFactor` động qua `getLeader()` mỗi 2 bước theo 3 vùng đường (`external`, `corridor`, `campus_narrow`), đồng bộ ngưỡng `CORRIDOR_MIN_SPEED=6.0`.
+  - `web/src/scene.ts` (`poses`): nâng ngưỡng nội suy nhảy vị trí từ `22` lên `75` m.
+  - `web/src/agentModels.ts` (`drawKind`): kéo dài sải chân thị giác người đi bộ (`effectiveStride`) khi đi nhanh để tránh giật chân.
+  - `tests/test_simulation.py`: cập nhật assertion `_accelerate_trailing_actors`, thêm `SituationalSpeedTests` (tỉ lệ 10% `ped_fast`, dải hệ số `compute_situational_speed_factor`, mapping `car_fast`/`car_slow`).
+- **Kiểm chứng**:
+  - `python scripts/build_network.py` → PASS (rebuild `pilot.net.xml`, `pilot.types.rou.xml`, `pilot.sumocfg`, `web/public/map.json`).
+  - Kiểm tra `pilot.net.xml`: `0` làn `allow="pedestrian"` nào dưới `5.8 m/s`.
+  - `python scripts/script.py` (60s headless SUMO, `normal`, `seed=42`) → PASS (`teleports=0`, `collisions=1`, `campus_collisions=3`, `ped_moving mean=3.02 max=4.69`, `moto_external mean=31.41 p95=56.99 max=66.90`, `moto_corridor mean=26.40 p95=40.31`, `moto_narrow mean=21.70 p50=22.45`, `car_external mean=35.86 p95=54.90`).
+  - `python -m unittest discover -s tests -p "test_surfaces.py" -v` → PASS (11/11).
+  - `python -m unittest discover -s tests -p "test_*.py" -v` → 50/53 PASS (3 fail cũ từ `84ccec2`: `test_core_focus_routes_cover_tdn_campus_and_ktx`, `test_scenario_route_weight_ratios`, `test_gentle_campus_collision_cooldown_and_recovery`); cả 3 test mới trong `SituationalSpeedTests` đều PASS.
+  - `npm --prefix web run build` → PASS; `npm --prefix web test` → 60/64 PASS (4 fail cũ ở `markings.test.ts` & `scenarios.test.ts`).
+- **Ảnh hưởng / Lưu ý cho phiên sau**: Giữ nguyên `demand` và chỉ số `meanSpeed` gốc từ SUMO (m/s). Với SUMO `vType`, khi `speedFactor > 2.0` **bắt buộc** dùng cú pháp `normc(mean,dev,min,max)` (default `max=2.0` gây lỗi validation).
+
+## [2026-12-18 23:42] Chuẩn hóa 8/8 sơ đồ báo cáo sang hình chữ nhật ngang (`W/H ∈ [1,21; 2,07]`) & gia cố `build.ps1`
+- **Yêu cầu / Nguyên nhân**: Các sơ đồ cũ (`fig-2-1`, `fig-2-2`, `fig-3-1`, `fig-4-3`) bị kéo dài dọc làm chữ nhỏ khi đưa lên trang A4, còn `fig-5-2` bị dẹt ngang. Chuẩn hóa toàn bộ 8 sơ đồ về khung hình chữ nhật ngang cân đối tương ứng bề rộng trang, sắp xếp lại bố cục để chữ to rõ, đồng thời sửa lỗi khóa tệp/bắt nhầm stderr MiKTeX trong `build.ps1`.
+- **Files & Vùng đã sửa**:
+  - `final/latex/diagrams/`: chuyển toàn bộ 8 sơ đồ sang Mermaid (`fig-2-1-architecture.mmd`, `fig-2-2-deployment.mmd`, `fig-2-3-ws-sequence.mmd`, `fig-3-1-dual-network.mmd`, `fig-4-1-sim-step.mmd`, `fig-4-3-tls-state.mmd`, `fig-5-2-buildings-3d.mmd`, `fig-5-4-street-mode.mmd`), xóa các tệp `.d2` và `.svg` cũ không còn dùng.
+  - `final/latex/Images/diagrams/*.png`: render lại đồng bộ độ phân giải cao (`2232–2352 px` ngang).
+  - `final/latex/main.tex` (`\diagramfigure[0.95]`, `height=0.60\textheight`), `final/latex/NoiDung/Chuong2.tex`, `Chuong3.tex`, `Chuong4.tex`, `Chuong5.tex` (đưa chiều rộng sơ đồ về `0.95`), `final/latex/README.md`.
+  - `final/latex/build.ps1`: bổ sung `Invoke-BuildStep` với `Start-Sleep -Milliseconds 600` giữa các lượt, thử lại khi khóa tệp Windows và cô lập `$ErrorActionPreference = "Continue"` để không ngắt vì stderr MiKTeX.
+- **Kiểm chứng**:
+  - `mermaid-verify.mjs` → PASS toàn bộ sơ đồ sửa; đo `System.Drawing.Image` đạt **8/8** tỷ lệ chữ nhật ngang `1,21 .. 2,07` (`2.1: 2.06`, `2.2: 1.32`, `2.3: 1.21`, `3.1: 1.89`, `4.1: 1.67`, `4.3: 1.71`, `5.2: 1.78`, `5.4: 2.07`) và đã kiểm tra trực quan từng PNG.
+  - `.\final\latex\build.ps1` (`BypassSandbox: true`, XeLaTeX + BibTeX) → **PASS** (`final/latex/main.pdf`, **47 trang**, `1.776,1 KB`, `0` lỗi, `0` undefined ref/cite, `Overfull \hbox` lớn nhất `3,48 pt`).
+- **Ảnh hưởng / Lưu ý cho phiên sau**: Chưa đụng mã nguồn Python/TS/SUMO. Vẫn còn 4 vị trí `[CẦN NGUỒN: ...]` và 5 khung giữ chỗ screenshot theo Phụ lục C cần bổ sung trước khi in nộp.
+
 ## [2026-12-18 17:35] Cài đặt `/humanizer` global, chuẩn hóa báo cáo LaTeX XeLaTeX Times New Roman (`oneside`, bìa `baocao.docx`, 6 chương, 47 trang) & vẽ lại 8 sơ đồ quy tắc 4
 - **Yêu cầu / Nguyên nhân**: Cài đặt `e:\Download\humanizer-main\humanizer-main` làm skill toàn cục `/humanizer`; chuyển báo cáo LaTeX (`final/latex/`) sang bố cục bìa và kích thước logo `2,99 cm × 4,42 cm` từ `baocao.docx`, phông `Times New Roman` (XeLaTeX + `fontspec`), in một mặt `oneside` căn đều hai bên, sắp xếp lại thứ tự Mở đầu (Lời cảm ơn → Mở đầu → Cam đoan → Mục lục → Danh mục), thu gọn còn ~50 trang với Chương 6 là Kết quả thực nghiệm, hạn chế và hướng phát triển (bỏ chương kiểm thử phần mềm), và biên tập toàn văn cùng 8 sơ đồ theo `/humanizer` và 5 nhóm quy tắc văn phong học thuật tiếng Việt.
 - **Files & Vùng đã sửa**:

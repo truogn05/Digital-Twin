@@ -16,6 +16,7 @@ from simulation import (
     MAX_ACTIVE_MIDBLOCK_CROSSERS,
     PED_VTYPES_CAMPUS,
     PED_VTYPES_JAYWALK,
+    PED_VTYPES_SAFE,
     PENDING_VEH_HARD,
     ROOT,
     SCENARIO_IDS,
@@ -36,6 +37,7 @@ from simulation import (
     _is_tdn_intersection_route,
     _transition_blend,
     advance_demand,
+    compute_situational_speed_factor,
     compute_spawn_throttle,
     compute_tdn_approach_queues,
     scenario_route_weight,
@@ -318,7 +320,7 @@ class DemandTests(unittest.TestCase):
         }
         sim._rebuild_active_pools()
         sim._ped_route_dir = {"ped_in_1": "inbound", "ped_out_1": "outbound"}
-        sim._ped_base_speeds = {"ped_in_1": 1.35, "ped_out_1": 1.35}
+        sim._ped_base_speeds = {"ped_in_1": 3.40, "ped_out_1": 3.40}
         sim._moto_route_dir = {"moto_in_1": "inbound", "moto_out_1": "outbound", "moto_ext_1": "external"}
         sim._moto_subkinds = {"moto_in_1": "to_parking", "moto_out_1": "from_parking", "moto_ext_1": "external"}
         sim._dwell_points = [{"x": float(i), "y": float(i), "angle": 0.0} for i in range(40)]
@@ -330,8 +332,8 @@ class DemandTests(unittest.TestCase):
         conn.close.assert_not_called()
         self.assertEqual(sim.snapshot()["runId"], "mock_run_001")
         self.assertEqual(sim.scenario, "noon")
-        conn.person.setSpeed.assert_called_once_with("ped_in_1", min(2.0, 1.35 * 1.25))
-        conn.vehicle.setSpeedFactor.assert_called_once_with("moto_in_1", 1.2)
+        conn.person.setSpeed.assert_called_once_with("ped_in_1", min(5.4, 3.40 * 1.25))
+        conn.vehicle.setSpeedFactor.assert_called_once_with("moto_in_1", 3.6)
         self.assertEqual(sim.snapshot()["transition"], {"from": "morning", "to": "noon", "progress": 0.0})
 
         sim.sim_time = 10.0 + TRANSITION_DURATION * 0.5
@@ -874,6 +876,80 @@ class SumoIntegrationTests(unittest.TestCase):
                 self.assertEqual(sim.snapshot()["signals"], paused_signals)
             finally:
                 sim.close()
+
+
+class SituationalSpeedTests(unittest.TestCase):
+    def test_ped_fast_ratio_is_exactly_ten_percent(self):
+        for pool in (PED_VTYPES_SAFE, PED_VTYPES_CAMPUS, PED_VTYPES_JAYWALK):
+            self.assertEqual(len(pool), 10)
+            self.assertEqual(pool.count("ped_fast"), 1)
+
+    def test_compute_situational_speed_factor_ranges(self):
+        # Motorcycle external: clear boosts near 4.65x-5.1x, following stays near 3.0x
+        m_ext_clear = compute_situational_speed_factor("motorcycle", "motorcycle", "external", None)
+        m_ext_fast = compute_situational_speed_factor("motorcycle", "moto_fast", "external", None)
+        m_ext_follow = compute_situational_speed_factor("motorcycle", "motorcycle", "external", 5.0)
+        self.assertGreaterEqual(m_ext_clear, 4.5)
+        self.assertLessEqual(m_ext_fast, 5.1)
+        self.assertAlmostEqual(m_ext_follow, 3.0, places=2)
+
+        # Motorcycle campus corridor: 2.5x - 3.85x
+        m_cor_clear = compute_situational_speed_factor("motorcycle", "motorcycle", "corridor", None)
+        m_cor_cong = compute_situational_speed_factor("motorcycle", "motorcycle", "corridor", None, congested=True)
+        self.assertGreaterEqual(m_cor_clear, 3.4)
+        self.assertLessEqual(m_cor_clear, 3.85)
+        self.assertAlmostEqual(m_cor_cong, 2.65, places=2)
+
+        # Motorcycle campus narrow / KTX: 2.0x - 3.05x
+        m_nar_clear = compute_situational_speed_factor("motorcycle", "motorcycle", "campus_narrow", None)
+        m_nar_tdn = compute_situational_speed_factor("motorcycle", "motorcycle", "campus_narrow", None, near_tdn=True)
+        self.assertGreaterEqual(m_nar_clear, 2.5)
+        self.assertLessEqual(m_nar_clear, 3.05)
+        self.assertAlmostEqual(m_nar_tdn, 2.15, places=2)
+
+        # Car external: clear boosts near 3.75x-4.1x, following stays near 2.45x
+        c_clear = compute_situational_speed_factor("car", "car", "external", None)
+        c_fast = compute_situational_speed_factor("car", "car_fast", "external", None)
+        c_follow = compute_situational_speed_factor("car", "car", "external", 8.0)
+        self.assertGreaterEqual(c_clear, 3.5)
+        self.assertLessEqual(c_fast, 4.1)
+        self.assertAlmostEqual(c_follow, 2.45, places=2)
+
+    def test_car_vtype_variants_map_to_car_kind(self):
+        from traci import constants as tc
+
+        sim = Simulation()
+        conn = MagicMock()
+        conn.simulation.getDepartedIDList.return_value = []
+        conn.simulation.getArrivedNumber.return_value = 0
+        conn.simulation.getArrivedIDList.return_value = []
+        conn.simulation.getStartingTeleportNumber.return_value = 0
+        conn.simulation.getCollidingVehiclesNumber.return_value = 0
+        conn.simulation.getDepartedPersonIDList.return_value = []
+        conn.simulation.getPendingVehicles.return_value = []
+        conn.simulation.getTime.return_value = 0.2
+        conn.edge.getAllSubscriptionResults.return_value = {}
+        conn.person.getAllSubscriptionResults.return_value = {}
+        conn.vehicle.getAllSubscriptionResults.return_value = {
+            "car_0": {tc.VAR_POSITION: (1.0, 2.0), tc.VAR_ANGLE: 0.0, tc.VAR_SPEED: 10.0, tc.VAR_TYPE: "car_fast", tc.VAR_ROAD_ID: "37731470#0"},
+            "car_1": {tc.VAR_POSITION: (3.0, 4.0), tc.VAR_ANGLE: 0.0, tc.VAR_SPEED: 8.0, tc.VAR_TYPE: "car_slow", tc.VAR_ROAD_ID: "37731470#0"},
+        }
+        conn.trafficlight.getIDList.return_value = []
+        sim.connection = conn
+        sim.status = "running"
+        sim.route_pools = {"motorcycle": {}, "car": {}, "pedestrian": {}}
+        sim.origin_choices = {"motorcycle": [], "car": [], "pedestrian": []}
+        sim._tls_base_logic = None
+        sim.demand = dict.fromkeys(KINDS, 0)
+        sim._files = []
+        sim._stats = MagicMock()
+        sim._stats_file = MagicMock()
+        sim._departures_log = MagicMock()
+
+        sim.step()
+        types = {e["id"]: e["type"] for e in sim.entities}
+        self.assertEqual(types.get("car_0"), "car")
+        self.assertEqual(types.get("car_1"), "car")
 
 
 if __name__ == "__main__":

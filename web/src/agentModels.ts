@@ -444,7 +444,8 @@ export class AgentRenderer {
       let bob: number;
       if (kind === 'pedestrian') {
         amp = sitting ? 0 : clamp(speed / 0.5, 0, 1);
-        if (!sitting) state.phase += speed * dt * (Math.PI * 2 / STRIDE_LENGTH);
+        const effectiveStride = STRIDE_LENGTH * (1 + clamp((speed - 1.5) * 0.28, 0, 1.1));
+        if (!sitting) state.phase += speed * dt * (Math.PI * 2 / effectiveStride);
         bob = sitting ? 0 : Math.abs(Math.cos(state.phase)) * 0.035 * amp;
       } else {
         amp = clamp(speed / 4, 0, 1);

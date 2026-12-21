@@ -533,10 +533,10 @@ def _patch_plain_network(split_nodes, median_bridges, tdn_crosswalk_targets=None
                 edge_elem.set("spreadType", "center")
             else:
                 width = "4.0" if sid in {"1217463137", "1196399741", "1196399742", "1196399743", "596802451", "824886232", "1196399756"} else "3.5"
-            edge_elem.set("speed", "2.0")
+            edge_elem.set("speed", "5.8")
             edge_elem.attrib.pop("allow", None)
             edge_elem.attrib.pop("disallow", None)
-            set_lanes(edge_elem, [{"allow": "pedestrian", "width": width, "speed": "2.0"}])
+            set_lanes(edge_elem, [{"allow": "pedestrian", "width": width, "speed": "5.8"}])
             has_veh = False
             has_sidewalk = False
         elif sid in KTX_PATHS | (CAMPUS_BLUE_ROADS - {"183423974"}) | SYNTHETIC_BLUE_WAYS:
@@ -545,12 +545,12 @@ def _patch_plain_network(split_nodes, median_bridges, tdn_crosswalk_targets=None
             edge_elem.attrib.pop("disallow", None)
             if has_sidewalk and sid in KTX_PATHS:
                 set_lanes(edge_elem, [
-                    {"allow": "pedestrian", "width": "2.0", "speed": "1.6"},
+                    {"allow": "pedestrian", "width": "2.0", "speed": "5.8"},
                     {"allow": "motorcycle pedestrian", "width": "3.2", "speed": "7.5"},
                 ])
             elif has_sidewalk:
                 set_lanes(edge_elem, [
-                    {"allow": "pedestrian", "width": "1.8", "speed": "1.6"},
+                    {"allow": "pedestrian", "width": "1.8", "speed": "5.8"},
                     {"allow": "motorcycle pedestrian", "width": "2.6", "speed": "7.5"},
                 ])
             else:
@@ -567,7 +567,7 @@ def _patch_plain_network(split_nodes, median_bridges, tdn_crosswalk_targets=None
             edge_elem.attrib.pop("allow", None)
             edge_elem.attrib.pop("disallow", None)
             set_lanes(edge_elem, [
-                {"allow": "pedestrian", "width": "2.0", "speed": "1.6"},
+                {"allow": "pedestrian", "width": "2.0", "speed": "5.8"},
                 {"allow": "motorcycle pedestrian", "width": inner_w, "speed": spd},
                 {"allow": outer_allow, "width": outer_w, "speed": spd},
             ])
@@ -576,6 +576,26 @@ def _patch_plain_network(split_nodes, median_bridges, tdn_crosswalk_targets=None
             if sid == "856290137":
                 # Main HUST northern entrance carriageway has priority over C7 garage ramp (1208525181)
                 edge_elem.set("priority", "3")
+
+        # Ensure remaining OSM pedestrian lanes and footways never throttle hurrying pedestrians (~4.75 m/s).
+        for lane_el in edge_elem.findall("lane"):
+            l_allow = set(lane_el.attrib.get("allow", edge_elem.attrib.get("allow", "")).split())
+            if l_allow == {"pedestrian"}:
+                try:
+                    cur_spd = float(lane_el.attrib.get("speed", edge_elem.attrib.get("speed", "0")))
+                except ValueError:
+                    cur_spd = 0.0
+                if cur_spd < 5.8:
+                    lane_el.set("speed", "5.8")
+        if not has_veh:
+            cur_edge_allow = set(edge_elem.attrib.get("allow", "").split())
+            if cur_edge_allow == {"pedestrian"} or edge_elem.attrib.get("type", "").startswith("highway.footway"):
+                try:
+                    cur_e_spd = float(edge_elem.attrib.get("speed", "0"))
+                except ValueError:
+                    cur_e_spd = 0.0
+                if cur_e_spd < 5.8:
+                    edge_elem.set("speed", "5.8")
 
         edge_allows_veh[eid] = has_veh
         if has_sidewalk:
@@ -586,7 +606,7 @@ def _patch_plain_network(split_nodes, median_bridges, tdn_crosswalk_targets=None
 
     for bridge_id, med_s, med_n in median_bridges:
         if med_s in plain_nodes and med_n in plain_nodes:
-            ET.SubElement(edg_root, "edge", id=bridge_id, **{"from": med_s, "to": med_n, "numLanes": "1", "speed": "1.6", "width": "3.2", "allow": "pedestrian", "priority": "-1"})
+            ET.SubElement(edg_root, "edge", id=bridge_id, **{"from": med_s, "to": med_n, "numLanes": "1", "speed": "5.8", "width": "3.2", "allow": "pedestrian", "priority": "-1"})
 
     # Short wrong-way motorcycle lane along the south carriageway at Cong TDN straight into D3-D5 parking (1106598528#1).
     if "283127795" in plain_nodes and "cluster_10126209723_6658027063" in plain_nodes:
@@ -1114,7 +1134,29 @@ def convert():
     if proc.returncode:
         raise RuntimeError(proc.stderr)
     _tune_tls_pedestrian_greens(ROOT / "sumo/pilot.net.xml", min_ped_green=10)
+    _raise_pedestrian_lane_speeds(ROOT / "sumo/pilot.net.xml", min_speed=5.8)
     return command
+
+
+def _raise_pedestrian_lane_speeds(net_path: Path, min_speed: float = 5.8) -> None:
+    """Raise pedestrian-only lane speeds (including generated walkingareas and crossings)."""
+    tree = ET.parse(net_path)
+    root = tree.getroot()
+    changed = False
+    for edge in root.findall("edge"):
+        for lane in edge.findall("lane"):
+            allow = set(lane.attrib.get("allow", "").split())
+            if allow != {"pedestrian"}:
+                continue
+            try:
+                cur_speed = float(lane.attrib.get("speed", "0"))
+            except ValueError:
+                cur_speed = 0.0
+            if cur_speed < min_speed:
+                lane.set("speed", f"{min_speed:.2f}")
+                changed = True
+    if changed:
+        xml_write(net_path, root)
 
 
 def source_id_str(eid):
@@ -1128,18 +1170,34 @@ def source_id(edge):
 def write_config():
     types = ET.Element("routes")
     ET.SubElement(
+        types, "vType", id="car_slow", vClass="passenger", color="0,160,255",
+        length="3.8", width="1.52", minGap="0.75", tau="0.70",
+        accel="8.0", decel="10.5", emergencyDecel="18.0", sigma="0.25", maxSpeed="54.0", speedFactor="normc(2.1,0.08,1.8,4.2)",
+        latAlignment="center", minGapLat="0.32", maxSpeedLat="1.5",
+        lcSpeedGain="1.4", lcCooperative="0.7", lcSublane="0.5", lcPushy="0.0",
+        lcStrategic="2.5", jmTimegapMinor="2.2", jmCrossingGap="3.0",
+    )
+    ET.SubElement(
         types, "vType", id="car", vClass="passenger", color="0,160,255",
-        length="3.8", width="1.52", minGap="0.75", tau="0.90",
-        accel="3.5", decel="4.5", sigma="0.25", maxSpeed="16.5", speedFactor="1.15", speedDev="0.12",
-        latAlignment="center", minGapLat="0.32", maxSpeedLat="0.9",
+        length="3.8", width="1.52", minGap="0.75", tau="0.65",
+        accel="9.5", decel="11.5", emergencyDecel="19.0", sigma="0.25", maxSpeed="64.0", speedFactor="normc(2.5,0.10,2.0,4.2)",
+        latAlignment="center", minGapLat="0.32", maxSpeedLat="1.6",
+        lcSpeedGain="1.4", lcCooperative="0.7", lcSublane="0.5", lcPushy="0.0",
+        lcStrategic="2.5", jmTimegapMinor="2.2", jmCrossingGap="3.0",
+    )
+    ET.SubElement(
+        types, "vType", id="car_fast", vClass="passenger", color="0,160,255",
+        length="3.8", width="1.52", minGap="0.75", tau="0.60",
+        accel="11.0", decel="12.5", emergencyDecel="20.0", sigma="0.25", maxSpeed="72.0", speedFactor="normc(2.85,0.10,2.2,4.2)",
+        latAlignment="center", minGapLat="0.32", maxSpeedLat="1.7",
         lcSpeedGain="1.4", lcCooperative="0.7", lcSublane="0.5", lcPushy="0.0",
         lcStrategic="2.5", jmTimegapMinor="2.2", jmCrossingGap="3.0",
     )
     ET.SubElement(
         types, "vType", id="motorcycle", vClass="motorcycle", color="255,185,35",
-        length="1.6", width="0.56", minGap="0.40", tau="0.72",
-        accel="4.2", decel="4.8", sigma="0.30", maxSpeed="16.0", speedFactor="1.18", speedDev="0.14",
-        latAlignment="nice", minGapLat="0.42", maxSpeedLat="1.2",
+        length="1.6", width="0.56", minGap="0.40", tau="0.55",
+        accel="12.0", decel="14.0", emergencyDecel="22.0", sigma="0.30", maxSpeed="72.0", speedFactor="normc(3.0,0.10,2.2,5.2)",
+        latAlignment="nice", minGapLat="0.42", maxSpeedLat="2.2",
         lcSpeedGain="3.0", lcCooperative="1.0", lcKeepRight="0.0",
         lcSublane="1.8", lcPushy="0.0", lcAssertive="1.0",
         lcStrategic="3.0", lcOvertakeRight="1.0",
@@ -1147,9 +1205,9 @@ def write_config():
     )
     ET.SubElement(
         types, "vType", id="moto_fast", vClass="motorcycle", color="255,185,35",
-        length="1.6", width="0.56", minGap="0.40", tau="0.72",
-        accel="4.8", decel="4.8", sigma="0.28", maxSpeed="18.5", speedFactor="1.25", speedDev="0.14",
-        latAlignment="nice", minGapLat="0.42", maxSpeedLat="1.2",
+        length="1.6", width="0.56", minGap="0.40", tau="0.50",
+        accel="14.0", decel="15.0", emergencyDecel="24.0", sigma="0.28", maxSpeed="82.0", speedFactor="normc(3.4,0.10,2.5,5.2)",
+        latAlignment="nice", minGapLat="0.42", maxSpeedLat="2.4",
         lcSpeedGain="3.8", lcCooperative="1.0", lcKeepRight="0.0",
         lcSublane="1.8", lcPushy="0.0", lcAssertive="1.0",
         lcStrategic="3.0", lcOvertakeRight="1.0",
@@ -1157,9 +1215,9 @@ def write_config():
     )
     ET.SubElement(
         types, "vType", id="moto_filter", vClass="motorcycle", color="255,185,35",
-        length="1.6", width="0.56", minGap="0.40", tau="0.72",
-        accel="4.5", decel="4.8", sigma="0.32", maxSpeed="17.0", speedFactor="1.20", speedDev="0.14",
-        latAlignment="compact", minGapLat="0.42", maxSpeedLat="1.2",
+        length="1.6", width="0.56", minGap="0.40", tau="0.52",
+        accel="13.0", decel="14.5", emergencyDecel="22.0", sigma="0.32", maxSpeed="76.0", speedFactor="normc(3.15,0.10,2.3,5.2)",
+        latAlignment="compact", minGapLat="0.42", maxSpeedLat="2.3",
         lcSpeedGain="3.5", lcCooperative="1.0", lcKeepRight="0.0",
         lcSublane="1.8", lcPushy="0.0", lcAssertive="1.0",
         lcStrategic="3.0", lcOvertakeRight="1.0",
@@ -1167,20 +1225,20 @@ def write_config():
     )
     ET.SubElement(
         types, "vType", id="moto_slow", vClass="motorcycle", color="255,185,35",
-        length="1.6", width="0.56", minGap="0.40", tau="0.72",
-        accel="3.4", decel="4.8", sigma="0.34", maxSpeed="13.5", speedFactor="1.05", speedDev="0.14",
-        latAlignment="right", minGapLat="0.42", maxSpeedLat="1.2",
+        length="1.6", width="0.56", minGap="0.40", tau="0.60",
+        accel="10.0", decel="13.0", emergencyDecel="20.0", sigma="0.34", maxSpeed="62.0", speedFactor="normc(2.55,0.10,2.0,5.2)",
+        latAlignment="right", minGapLat="0.42", maxSpeedLat="2.0",
         lcSpeedGain="1.6", lcCooperative="1.0", lcKeepRight="0.0",
         lcSublane="1.8", lcPushy="0.0", lcAssertive="1.0",
         lcStrategic="3.0", lcOvertakeRight="1.0",
         jmTimegapMinor="2.2", jmCrossingGap="3.0",
     )
-    ET.SubElement(types, "vType", id="pedestrian", vClass="pedestrian", color="70,210,160", maxSpeed="1.4", width="0.44", minGap="0.25")
-    ET.SubElement(types, "vType", id="ped_normal", vClass="pedestrian", color="70,210,160", maxSpeed="1.35", speedDev="0.14", width="0.44", minGap="0.25")
-    ET.SubElement(types, "vType", id="ped_fast", vClass="pedestrian", color="70,210,160", maxSpeed="1.65", speedDev="0.16", width="0.44", minGap="0.24")
-    ET.SubElement(types, "vType", id="ped_slow", vClass="pedestrian", color="70,210,160", maxSpeed="1.05", speedDev="0.12", width="0.44", minGap="0.28")
-    ET.SubElement(types, "vType", id="ped_jaywalker", vClass="pedestrian", color="70,210,160", maxSpeed="1.45", speedDev="0.12", width="0.44", minGap="0.24", jmTimegapMinor="1.1")
-    ET.SubElement(types, "vType", id="ped_rash", vClass="pedestrian", color="70,210,160", maxSpeed="1.6", speedDev="0.12", width="0.44", minGap="0.24", jmTimegapMinor="0.75")
+    ET.SubElement(types, "vType", id="pedestrian", vClass="pedestrian", color="70,210,160", maxSpeed="3.40", width="0.44", minGap="0.25")
+    ET.SubElement(types, "vType", id="ped_normal", vClass="pedestrian", color="70,210,160", maxSpeed="3.40", speedDev="0.10", width="0.44", minGap="0.25")
+    ET.SubElement(types, "vType", id="ped_fast", vClass="pedestrian", color="70,210,160", maxSpeed="4.75", speedDev="0.06", width="0.44", minGap="0.24")
+    ET.SubElement(types, "vType", id="ped_slow", vClass="pedestrian", color="70,210,160", maxSpeed="2.75", speedDev="0.08", width="0.44", minGap="0.28")
+    ET.SubElement(types, "vType", id="ped_jaywalker", vClass="pedestrian", color="70,210,160", maxSpeed="3.55", speedDev="0.10", width="0.44", minGap="0.24", jmTimegapMinor="1.1")
+    ET.SubElement(types, "vType", id="ped_rash", vClass="pedestrian", color="70,210,160", maxSpeed="3.80", speedDev="0.10", width="0.44", minGap="0.24", jmTimegapMinor="0.75")
     xml_write(ROOT / "sumo/pilot.types.rou.xml", types)
     config = ET.Element("configuration")
     for section, values in {
@@ -1191,7 +1249,7 @@ def write_config():
             "lanechange.overtake-right": "true",
             "pedestrian.model": "striping",
             "pedestrian.striping.stripe-width": "0.52",
-            "pedestrian.striping.dawdling": "0.28",
+            "pedestrian.striping.dawdling": "0.16",
             "pedestrian.striping.jamtime": "60",
             "collision.action": "warn",
             "collision.check-junctions": "true",
