@@ -1,123 +1,48 @@
-\chaptercustom{5}{HIỂN THỊ 3D TRÊN WEB, CHẾ ĐỘ ĐƯỜNG PHỐ VÀ CÔNG CỤ HỖ TRỢ}
+\chaptercustom{5}{HIỂN THỊ 3D TRÊN WEB}
 
 \subsection{Quy đổi tọa độ, nội suy và phân tầng cao độ trục \texorpdfstring{$Y$}{Y}}
-Trong Three.js, mặt đất nằm trên mặt phẳng $XZ$ với $+Y$ hướng lên trên và $-Z$ hướng về phía Bắc. Vì SUMO xuất tọa độ $(x, y)$ tại cản trước phương tiện kèm góc hướng $\theta$ tính từ hướng Bắc theo chiều kim đồng hồ, hàm \texttt{bodyPosition()} trong \texttt{spatial.ts} dịch lùi nửa chiều dài $L/2$ để đặt khối xe 3D khớp tâm hình học:
+Hai tầng mô phỏng và hiển thị sử dụng hệ trục khác nhau: SUMO làm việc trên mặt phẳng $XY$ với trục $+Y$ hướng Bắc và trả về tọa độ tại điểm đầu xe cùng góc hướng tính theo chiều kim đồng hồ từ hướng Bắc; trong khi đó, Three.js đặt mặt đất trên mặt phẳng $XZ$ với trục $+Y$ hướng lên trên và trục $-Z$ hướng Bắc. Vì vậy, trước khi dựng hình, hàm \texttt{bodyPosition()} trong \texttt{spatial.ts} phải quy đổi về gốc tọa độ cục bộ của bản đồ, đổi dấu góc quay và dịch lùi nửa chiều dài thân xe $L/2$ để khối 3D nằm đúng tâm hình học:
 \begin{equation}
 wx = x - x_0 - \sin(\theta)\frac{L}{2}, \qquad
 wz = -\left(y - y_0 - \cos(\theta)\frac{L}{2}\right), \qquad
 \text{yaw} = -\theta \cdot \frac{\pi}{180}
 \label{eq:coord-transform}
 \end{equation}
-Giữa các gói trạng thái đến mỗi 100 ms hoặc 200 ms, hàm \texttt{interpolateEntity()} nội suy tuyến tính vị trí và góc quay theo cung ngắn nhất (bỏ qua nếu bước nhảy vượt quá 22 m khi xe vừa xuất hiện hoặc rời mạng) để khung hình đạt 60 FPS mà không ngoại suy vượt quá trạng thái thật.
 
-Nhằm tránh lỗi nhấp nháy độ sâu giữa các bề mặt phẳng gần nhau, lớp \texttt{TrafficScene} trong \texttt{scene.ts} sắp xếp toàn bộ mặt phẳng theo bậc thang cao độ trục $Y$ như trên Hình~\ref{fig:y-layers}. Hầm gửi xe B1 của tòa C7 nằm tại cao độ $-3,0\text{ m}$ được mở hở nhờ đục lỗ trực tiếp các đa giác \texttt{basementCutouts} trên lớp nền đất ($-0,15\text{ m}$) và lớp đất chung ($-0,03\text{ m}$).
+Do tần suất cập nhật trạng thái từ máy chủ thấp hơn tần suất kết xuất khung hình của trình duyệt, việc vẽ trực tiếp dữ liệu thô sẽ gây hiện tượng giật cục. Hàm \texttt{interpolateEntity()} khắc phục bằng cách nội suy tuyến tính vị trí giữa hai mốc trạng thái liên tiếp, đồng thời nội suy góc hướng theo cung ngắn nhất để tránh xe quay ngược vòng qua ranh giới góc. Trường hợp tác nhân vừa xuất phát, rời mạng hoặc dịch chuyển bất thường, hệ thống bỏ qua nội suy để không tạo vệt trượt giả trên đường; đồng thời chỉ nội suy trong khoảng dữ liệu thật mà không ngoại suy nhằm tránh xe chạy vượt quá vị trí dừng hoặc xuyên qua nút giao.
 
-\begin{figure}[H]
-    \centering
-    \begin{tikzpicture}[scale=0.95, font=\footnotesize]
-        \draw[->, thick, hustblue] (0, -1.4) -- (0, 4.9) node[above, font=\small\bfseries] {Cao độ $Y$ (m)};
-
-        \fill[gray!20] (0.5, -1.2) rectangle (12.2, -0.65);
-        \node[left] at (0, -0.92) {\texttt{-3,00}};
-        \node[anchor=west] at (0.7, -0.92) {Khoang hầm gửi xe B1 tòa C7 (đục lỗ \texttt{basementCutouts})};
-
-        \fill[gray!35] (0.5, -0.45) rectangle (12.2, 0.05);
-        \node[left] at (0, -0.20) {\texttt{-0,15}};
-        \node[anchor=west] at (0.7, -0.20) {Nền đất tổng (\texttt{-0,15 m}) và lớp đất chung \texttt{land} (\texttt{-0,03 m})};
-
-        \fill[green!16] (0.5, 0.22) rectangle (12.2, 0.78);
-        \node[left] at (0, 0.50) {\texttt{-0,01..0,06}};
-        \node[anchor=west] at (0.7, 0.50) {Thảm cỏ, mặt nước, bãi xe, quảng trường, lối đi bộ và đường nội bộ};
-
-        \fill[gray!65] (0.5, 0.95) rectangle (12.2, 1.50);
-        \node[left] at (0, 1.22) {\texttt{0,080}};
-        \node[anchor=west, text=white] at (0.7, 1.22) {\textbf{Mặt đường nhựa chính (\texttt{surfaces.kind = 'road'})}};
-
-        \fill[yellow!35] (0.5, 1.68) rectangle (12.2, 2.22);
-        \node[left] at (0, 1.95) {\texttt{0,112..0,115}};
-        \node[anchor=west] at (0.7, 1.95) {Vạch vàng (\texttt{0,112}), vạch trắng và mũi tên (\texttt{0,114}), vạch qua đường (\texttt{0,115})};
-
-        \fill[green!28] (0.5, 2.40) rectangle (12.2, 2.95);
-        \node[left] at (0, 2.68) {\texttt{0,08..0,32}};
-        \node[anchor=west] at (0.7, 2.68) {Dải phân cách Đường đôi và phần chân công trình (\texttt{0,34 m})};
-
-        \fill[orange!25] (0.5, 3.15) rectangle (12.2, 3.80);
-        \draw[orange!70!black, thick] (0.5, 3.80) -- (12.2, 3.80);
-        \node[left] at (0, 3.48) {\texttt{0,08..0,38}};
-        \node[anchor=west] at (0.7, 3.48) {\textbf{Vỉa hè 3D đùn khối dày 0,30 m} (gạch lát mặt trên \texttt{0,38 m} và bó vỉa)};
-    \end{tikzpicture}
-    \caption{Phân tầng cao độ trục $Y$ giữa các lớp địa hình và mặt đường (không vẽ theo tỷ lệ tuyến tính)}
-    \label{fig:y-layers}
-\end{figure}
+Trong đồ họa 3D thời gian thực, các bề mặt phẳng đồng phẳng hoặc quá sát nhau sẽ gây lỗi nhấp nháy độ sâu (\textit{z-fighting}) do độ chính xác hữu hạn của bộ đệm chiều sâu. Để khắc phục, lớp \texttt{TrafficScene} trong \texttt{scene.ts} sắp xếp toàn bộ địa hình theo thứ tự cao độ trục $Y$ tăng dần: thấp nhất là khoang hầm gửi xe ngầm, tiếp đến là lớp nền đất tổng thể, các mảng cảnh quan (thảm cỏ, mặt nước, bãi xe, quảng trường, lối đi bộ và đường nội bộ), mặt đường nhựa chính, hệ thống vạch kẻ đường cùng mũi tên chỉ hướng, dải phân cách và cao nhất là phần vỉa hè đùn khối kèm bó vỉa. Riêng với khu vực hầm gửi xe nằm dưới mặt đất, các lớp nền phía trên được đục lỗ trực tiếp theo đa giác \texttt{basementCutouts} để người dùng có thể nhìn xuyên xuống không gian ngầm mà không bị mặt đất che khuất.
 
 \screenshotfigure{fig-5-1-overview.png}{Toàn cảnh khu vực Bách - Kinh - Xây trên giao diện Web 3D}{Ảnh chụp toàn cảnh Web 3D thể hiện bảng điều khiển bên trái, Đường đôi, ngã tư Trần Đại Nghĩa và các tòa nhà}{fig:web-overview}
 
-\subsection{Cảnh quan đô thị và sinh công trình 3D tự động}
+\subsection{Cảnh quan đô thị khu vực khuôn viên Đại học}
 Các mô-đun \texttt{streetscape.ts}, \texttt{markings.ts}, \texttt{campusStructures.ts}, \texttt{benches.ts} và \texttt{trafficLights.ts} dựng toàn bộ hạ tầng tĩnh một lần khi nạp \texttt{map.json}. Mặt trên vỉa hè dùng họa tiết gạch lát vẽ qua HTML5 Canvas; dải phân cách Đường đôi có bó vỉa trắng và cây xanh; trước mặt tòa D3 có năm bồn cây xây gờ nổi. Vạch kẻ đường và bốn vạch qua đường tại ngã tư Trần Đại Nghĩa tuân theo quy chuẩn báo hiệu đường bộ~\cite{qcvn41}. Hai cột đèn thép chữ L đặt ở hai góc chéo ngã tư mang bốn tay vươn cùng tám trụ đèn đi bộ đổi màu theo từng ký tự trong chuỗi \texttt{state.signals} của SUMO qua \texttt{InstancedMesh}. Hàng trăm cây xanh và toàn bộ ghế đá cũng dùng \texttt{InstancedMesh} để giảm số lần gọi vẽ GPU.
 
 \screenshotfigure{fig-5-2-tdn.png}{Ngã tư Cổng Trần Đại Nghĩa với cột đèn chữ L, vạch qua đường và cổng trường}{Ảnh chụp ngã tư Cổng Trần Đại Nghĩa hiển thị cột đèn 3D, vạch người đi bộ và Cổng Trần Đại Nghĩa}{fig:tdn-scene}
 
-Đối với 1.654 công trình kiến trúc, hàm \texttt{buildBuildingsLayer()} trong \texttt{buildings.ts} tránh nạp tệp mô hình nặng bên ngoài bằng cách phân loại và gộp toàn bộ hình học vào 17 nhóm vật liệu tĩnh thông qua \texttt{mergeGeometries()}~\cite{threejs} (Hình~\ref{fig:buildings-3d}). Trong cùng một lượt duyệt, hàm tạo thêm lưới chọn ẩn \texttt{pickingMesh} kèm mảng chỉ mục \texttt{faceToBuilding} giúp ánh xạ cú nhấp chuột về đúng tòa nhà trong độ phức tạp $O(1)$ và dựng khung viền ôm sát khối thật, đồng thời xuất cấu trúc \texttt{BuildingNavData} phục vụ đi bộ nhiều tầng.
-
-\diagramfigure[0.92]{fig-5-2-buildings-3d.png}{Quy trình phân loại và sinh ba đầu ra cho 1.654 công trình trong \texttt{buildings.ts}}{fig:buildings-3d}
+\diagramfigure[0.95]{fig-5-2-buildings-3d.png}{Quy trình phân loại và sinh ba đầu ra cho 1.654 công trình trong \texttt{buildings.ts}}{fig:buildings-3d}
 
 Các công trình trọng tâm của Đại học Bách khoa Hà Nội được dựng chi tiết theo ảnh thực địa gồm năm cụm sau. Tòa Hành chính C1 và Quảng trường C1 có tường hoa gió ba nhịp, phù hiệu tròn của trường, hàng vòm mái, cột cờ, hai cánh hành lang và đài phun nước tròn cùng tiểu cảnh chữ. Thư viện Tạ Quang Bửu quay mặt tiền về hướng Bắc với tháp giữa 10 tầng, hai cánh 8 tầng, sảnh đồng hồ bốn trụ tròn và dòng chữ \textit{``THƯ VIỆN TẠ QUANG BỬU''}. Tổ hợp tòa C7 gồm năm khối chữ E, hai sân trong thụt hướng Tây, bồn gạch vàng quanh chu vi và hầm gửi xe B1 rỗng có đường dốc đi xuống được tới $-3,0\text{ m}$. Cụm giảng đường nhà D (\texttt{D3}, \texttt{D3-5}, \texttt{D5}, \texttt{D7}, \texttt{D9}) và cụm C (\texttt{C3} đến \texttt{C10}) tách hành lang thụt gắn lan can đỏ, chuẩn hóa sáu buồng cầu thang hai vế đi lên từ bên phải, có khoảng trống tầng 1 gửi xe tại \texttt{D3-5}, thang chéo nối \texttt{D5} sang \texttt{D7} và cầu nối mở nhiều tầng giữa \texttt{D7} và \texttt{D9}.
 
-\screenshotfigure{fig-5-3-buildings.png}{Các công trình trọng điểm dựng tự động: C1, Thư viện Tạ Quang Bửu, C7 và cụm nhà D}{Ảnh ghép hoặc góc nhìn cận cảnh Tòa C1, Thư viện Tạ Quang Bửu, tòa C7 và cụm giảng đường nhà D}{fig:buildings-shot}
+\screenshotfigure{fig-5-3-buildings.png}{Các công trình trong khuôn viên đại học}{}{fig:buildings-shot}
 
-\subsection{Mô phỏng trực quan xe máy trên trình duyệt}
-Ở tầng hiển thị, lớp \texttt{chaosTraffic.ts} bổ sung chuyển động ngang cho xe máy mà không làm thay đổi trạng thái vật lý bên trong SUMO. Khi khởi tạo bản đồ, lớp \texttt{RoadSurfaceMask} chuyển đổi toàn bộ đa giác mặt đường, vỉa hè, đường nội bộ và dải phân cách thành lưới ô vuông độ phân giải 0,4 m mỗi ô. Tại mỗi khung hình, hàm \texttt{computeChaoticPoses()} thực hiện theo Thuật toán~\ref{alg:chaos-poses} để phân bổ xe máy thành nhiều hàng ngang, né xe chậm phía trước và không bao giờ chạm lên vỉa hè, còn xe đã dừng được giữ đứng yên tuyệt đối. Mô hình 3D của xe máy, ô tô và người đi bộ trong \texttt{agentModels.ts} dùng \texttt{InstancedMesh} tô màu đỉnh, có chuyển động tay chân theo sải bước 1,4 m, quay bánh xe theo vận tốc và đổi sang màu đỏ cảnh báo khi có cờ \texttt{incident}.
+\subsection{Mô phỏng giao thông 3D}
+Quá trình mô phỏng và hiển thị giao thông 3D diễn ra theo một luồng khép kín từ lõi SUMO đến trình duyệt:
 
-\begin{algorithm}[H]
-\caption{Tìm khoảng trống ngang trực quan trên trình duyệt (\texttt{computeChaoticPoses})}
-\label{alg:chaos-poses}
-\small
-\begin{algorithmic}[1]
-\Require Danh sách thực thể đã nội suy $\mathcal{E}$, gốc \texttt{origin}, thời gian $t$, mặt nạ \texttt{roadMask}
-\Ensure Vị trí hiển thị $(x, z, \text{yaw})$ cho từng thực thể
-\ForAll{$e \in \mathcal{E}$}
-    \State $(x_0, z_0) \leftarrow \texttt{bodyPosition}(e, \texttt{origin})$
-    \If{$e.\text{pose} = \texttt{"sit"}$} \textbf{continue} \EndIf
-    \State Tính bộ tham số lái từ hàm băm FNV-1a của mã định danh $e.\text{id}$
-    \If{$e.\text{type} = \texttt{"motorcycle"}$ \textbf{and} $e.\text{speed} > 0{,}25$}
-        \State Thử bảy độ lệch ngang trong $[-1{,}1;\; +1{,}1]\text{ m}$ để tìm khe trống phía trước
-        \State Dùng tìm kiếm nhị phân 5 bước \texttt{clampLateral()} trên lưới 0,4 m giữ xe trong lòng đường
-    \ElsIf{$e.\text{type} = \texttt{"pedestrian"}$}
-        \State Thử năm độ lệch ngang và giữ trên phần vỉa hè hoặc lối đi bộ hợp lệ
-    \EndIf
-\EndFor
-\State Đẩy tách nhẹ các cặp thân xe giao cắt trên mặt phẳng và gửi kết quả tới \texttt{AgentRenderer}
-\end{algorithmic}
-\end{algorithm}
+\begin{enumerate}
+    \item \textbf{Thu thập dữ liệu từ SUMO qua TraCI:} Tại mỗi bước mô phỏng, máy chủ Python thu nhận trạng thái mới nhất của toàn bộ phương tiện, người đi bộ và cụm đèn giao thông từ SUMO thông qua cơ chế đăng ký theo dõi hàng loạt của TraCI. Toàn bộ dữ liệu được đóng gói thành thông điệp JSON \texttt{snapshot} và đẩy xuống trình duyệt qua kết nối WebSocket.
 
-\screenshotfigure{fig-5-4-chaos.png}{Dòng xe máy dàn nhiều hàng ngang trên mặt đường nhờ lớp \texttt{chaosTraffic.ts}}{Ảnh chụp xe máy đi song song nhiều hàng bên cạnh ô tô trên trục Trần Đại Nghĩa và Đường đôi}{fig:chaos-shot}
+    \item \textbf{Phân loại và tiền xử lý vị trí:} Khi nhận gói \texttt{snapshot}, giao diện web quy đổi tọa độ từ hệ trục SUMO sang hệ trục Three.js và nội suy vị trí, góc quay giữa hai mốc thời gian liên tiếp. Sau đó, các thực thể được phân loại theo nhóm (\texttt{car}, \texttt{motorcycle}, \texttt{pedestrian}) và xử lý bề mặt qua lớp \texttt{RoadSurfaceMask} trong \texttt{chaosTraffic.ts} nhằm giữ phương tiện nằm gọn trong lòng đường và nâng cao độ người đi bộ theo đúng bề mặt đứng.
 
-\subsection{Chế độ Đường phố góc nhìn thứ ba và công cụ hỗ trợ}
-Chế độ Đường phố chuyển góc nhìn toàn cảnh (\texttt{FOV = 42$^\circ$}) sang camera theo sau vai nhân vật (\texttt{FOV = 54$^\circ$}) thông qua ba mô-đun giao tiếp như trên Hình~\ref{fig:street-mode}. Nhân vật trong \texttt{streetPlayerModel.ts} mặc bộ đồng phục thể dục áo đỏ, quần xanh than của trường, cao 1,64 m (khớp với người đi bộ SUMO 1,644 m) và chuyển mượt giữa 11 trạng thái hoạt ảnh khi đi bộ (3,4 m/s), chạy (6,2 m/s), chạy nhanh khi giữ \texttt{Shift} (8,6 m/s), nhảy (\texttt{Space}), leo cầu thang hoặc ngồi trên ghế đá và bậc thềm (\texttt{E}).
+    \item \textbf{Mô phỏng và kết xuất từng loại đối tượng:} 
+    \begin{itemize}
+        \item \textbf{Xe máy:} dựng mô hình xe tay ga kèm người lái.
+        \item \textbf{Ô tô:} dựng mô hình thân xe bốn bánh có nan hoa, bám sát quỹ đạo và góc hướng từ SUMO, bánh xe quay tương ứng theo vận tốc di chuyển thực tế.
+        \item \textbf{Người đi bộ:} dựng mô hình thân, đầu và tay chân liền khối; hệ thống điều khiển góc đánh tay và sải chân đồng bộ theo tốc độ bước đi nhằm tạo chuyển động tự nhiên trên vỉa hè và khi băng qua đường.
+    \end{itemize}
 
-\diagramfigure[0.92]{fig-5-4-street-mode.png}{Tương tác giữa điều khiển nhân vật, xử lý vật lý nhiều tầng và mô hình hiển thị}{fig:street-mode}
+    \item \textbf{Đồng bộ đèn tín hiệu (\texttt{trafficLights.ts}):} Song song với các phương tiện, lớp \texttt{TrafficLightLayer} cập nhật trực tiếp màu bóng trên cột đèn phương tiện và trụ đèn người đi bộ tại ngã tư theo chuỗi trạng thái \texttt{signals} từ SUMO, bảo đảm phản ánh khớp giữa pha đèn và dòng xe dừng hay di chuyển.
+\end{enumerate}
 
-Mô-đun \texttt{streetWorld.ts} đánh chỉ mục tường và cột trụ vào lưới băm ô 16 m để kiểm tra va chạm tức thời. Hàm \texttt{sampleSupport()} xác định độ cao mặt đỡ hợp lệ gần chân nhất trên vỉa hè, sàn nhiều tầng có lỗ cầu thang, các vế thang chéo và đường dốc xuống hầm B1 tòa C7 (bước lên bậc tối đa 0,48 m). Khi nhân vật di chuyển xuống hầm dưới mặt đất ($y_{\text{feet}} < -0,5\text{ m}$), hệ thống tự động bỏ qua va chạm với xe đang chạy trên mặt đường phía trên, đồng thời thu ngắn khoảng cách cần camera trong khoảng 1,8 đến 6,8 m nếu chạm tường hay trần. Bảng~\ref{tab:street-params} tóm tắt bộ phím điều khiển và ngưỡng vật lý chính.
-
-\begin{table}[H]
-    \centering
-    \caption{Phím điều khiển và tham số vật lý trong Chế độ Đường phố}
-    \label{tab:street-params}
-    \small
-    \begin{tabularx}{\textwidth}{L{3.4cm} L{4.2cm} Y}
-        \toprule
-        \textbf{Phím / Tham số} & \textbf{Giá trị / Thao tác} & \textbf{Chức năng} \\
-        \midrule
-        \texttt{W A S D} / Chuột & 3,4 m/s (đi); 6,2 m/s (chạy) & Di chuyển theo hướng nhìn và xoay camera tự do $360^\circ$. \\
-        \texttt{Shift} / \texttt{F} & 8,6 m/s (chạy nhanh) & Tăng tốc di chuyển khi giữ phím \texttt{Shift} hoặc bật bằng \texttt{F}. \\
-        \texttt{Space} & $v_y = 5,4\text{ m/s}$, $g = -22\text{ m/s}^2$ & Nhảy cao khoảng 0,66 m, có độ trễ đệm 0,10 s và 0,12 s. \\
-        \texttt{E} / \texttt{R} / \texttt{Esc} & Tương tác / Đặt lại / Thoát & Ngồi hoặc đứng dậy tại ghế và bậc; về Cổng TĐN; thoát về góc nhìn trên cao. \\
-        Hình trụ va chạm & Bán kính 0,24 m, cao 1,66 m & Cho phép trượt dọc tường và phát cảnh báo khi va quệt xe SUMO. \\
-        \bottomrule
-    \end{tabularx}
-\end{table}
-
-\screenshotfigure{fig-5-5-street.png}{Nhân vật sinh viên trong Chế độ Đường phố di chuyển trong khuôn viên và cầu thang nhà D}{Ảnh chụp nhân vật đồng phục thể dục trong Chế độ Đường phố đang đứng tại sân trường hoặc trên cầu thang cụm D}{fig:street-shot}
-
-Ngoài ứng dụng chính, đồ án cung cấp công cụ chỉnh sửa lộ trình \texttt{net-build/} gồm máy chủ Python cục bộ (\texttt{server.py}), bộ biên dịch \texttt{route\_compiler.py} và giao diện SVG tương tác (\texttt{editor/app.js}). Người chỉnh sửa có thể bấm chọn chuỗi cạnh trên bản đồ, tự động tìm đường ngắn nhất qua điểm trung gian, kiểm tra qua SUMO trước khi ghi đè vào tệp tuyến chính và cập nhật lại mã băm \texttt{routesSha256}. Để tra cứu nhanh mã đoạn đường OpenStreetMap khi sửa luật giao thông, tập lệnh \texttt{scripts/build\_way\_id\_map.py} xuất ra trang HTML độc lập \texttt{way-id-map.html} phân màu theo từng loại đường.
+\screenshotfigure{fig-5-4-chaos.png}{Kết quả xây dựng mô hình các tác nhân }{Ảnh chụp xe máy đi song song nhiều hàng bên cạnh ô tô trên trục Trần Đại Nghĩa và Đường đôi}{fig:chaos-shot}
 \clearpage
