@@ -1,28 +1,33 @@
-\chaptercustom{4}{MÔ PHỎNG VI MÔ VÀ ĐIỀU KHIỂN ĐÈN TÍN HIỆU}
+\chaptercustom{4}{MÔ PHỎNG VI MÔ VÀ ĐÈN TÍN HIỆU}
 
-\subsection{Ba chế độ vận hành và vòng lặp mô phỏng}
-Tệp \texttt{run.py} điều phối cùng một lõi lớp \texttt{Simulation} trong \texttt{simulation.py} qua ba chế độ chạy dòng lệnh. Chế độ web (\texttt{python run.py --web}) tự động kiểm tra và đóng gói lại mã giao diện nếu có thay đổi mới hơn bản đã biên dịch, sao chép \texttt{map.json} vào thư mục phục vụ rồi mở cổng HTTP 5173 và WebSocket 8765. Chế độ desktop mặc định mở bảng điều khiển Tkinter gắn với cửa sổ \texttt{sumo-gui} để quan sát trực tiếp dạng hai chiều. Chế độ chạy không giao diện (\texttt{--headless}) tính toán ở tốc độ tối đa và ghi nhật ký phiên gồm \texttt{summary.json}, \texttt{statistics.csv}, \texttt{tripinfo.xml}, \texttt{demand.jsonl}, \texttt{departures.jsonl} và \texttt{sumo.log} vào thư mục \texttt{runs/}.
+\subsection{Các chế độ vận hành và vòng lặp mô phỏng}
+Tệp \texttt{run.py} điều phối lõi mô phỏng trong \texttt{simulation.py} theo ba chế độ:
+\begin{itemize}
+    \item \textbf{Web:} tự động chuẩn bị giao diện và khởi chạy máy chủ cục bộ để hiển thị mô phỏng 3D trên trình duyệt.
+    \item \textbf{Desktop:} mở bảng điều khiển Tkinter kết nối trực tiếp với cửa sổ \texttt{sumo-gui} để quan sát hai chiều.
+    \item \textbf{Headless:} chạy không giao diện ở tốc độ tối đa và lưu kết quả, nhật ký phiên vào thư mục \texttt{runs/}.
+\end{itemize}
 
-Mỗi bước thời gian \texttt{STEP = 0,2 s}, phương thức \texttt{Simulation.step()} thực hiện chuỗi xử lý như Hình~\ref{fig:sim-step}. Để không bị thất thoát phần thập phân khi lưu lượng nhập theo giờ nhỏ hơn một xe mỗi bước, hàm \texttt{advance\_demand()} cộng dồn biến tích lũy \texttt{credits[kind]} theo công thức $\Delta c = \text{demand} \cdot \text{scale} \cdot \Delta t / 3600$, chỉ phát sinh phần nguyên và giữ lại phần dư cho bước kế tiếp. Mỗi tác nhân mới vào mạng được đăng ký theo dõi qua giao thức đăng ký hàng loạt của TraCI nhằm thu nhận vị trí, góc hướng, tốc độ và mã đoạn đường trong một lần gọi \texttt{c.simulationStep()}. Các bộ sinh số ngẫu nhiên \texttt{rngs[kind]} tách riêng theo từng loại tác nhân từ cùng một \texttt{seed} bảo đảm phiên chạy lặp lại được hoàn toàn.
+Tại mỗi bước thời gian, phương thức \texttt{Simulation.step()} thực hiện chuỗi xử lý như Hình~\ref{fig:sim-step}: tích lũy lưu lượng để phát sinh đủ số phương tiện, đăng ký theo dõi hàng loạt qua TraCI nhằm đọc trạng thái nhanh trong một lượt cập nhật và dùng hạt giống ngẫu nhiên riêng cho từng loại tác nhân để bảo đảm khả năng lặp lại kết quả.
 
-\diagramfigure[0.52]{fig-4-1-sim-step.png}{Lưu đồ các công đoạn xử lý trong một bước mô phỏng \texttt{Simulation.step()}}{fig:sim-step}
+\diagramfigure[0.95]{fig-4-1-sim-step.png}{Lưu đồ các công đoạn xử lý trong một bước mô phỏng \texttt{Simulation.step()}}{fig:sim-step}
 
-\subsection{Bốn kịch bản thời điểm và chuyển tiếp mượt 24 giây}
-Hệ thống thiết lập bốn kịch bản đại diện cho các khung giờ trong ngày (Bảng~\ref{tab:scenarios}). Thông số lưu lượng và tỷ lệ ngồi nghỉ \texttt{dwellRatio} của các kịch bản này là giá trị giả định thiết kế do đồ án lựa chọn để thử nghiệm phản ứng của mạng lưới [CẦN NGUỒN: số liệu đếm lưu lượng theo giờ thực tế tại ngã tư Trần Đại Nghĩa nếu muốn hiệu chuẩn].
+\subsection{Các kịch bản theo khung giờ trong ngày}
+Hệ thống thiết lập bốn kịch bản đại diện cho các khung giờ trong ngày (Bảng~\ref{tab:scenarios}). Thông số lưu lượng và tỷ lệ ngồi nghỉ \texttt{dwellRatio} của các kịch bản này là giá trị giả định thiết kế do cá nhân lựa chọn để thử nghiệm phản ứng của mạng lưới do hiện chưa có.
 
 \begin{table}[H]
     \centering
-    \caption{Tham số lưu lượng giả định của bốn kịch bản trong \texttt{simulation.py}}
+    \caption{Tham số lưu lượng giả định của các kịch bản trong \texttt{simulation.py}}
     \label{tab:scenarios}
     \small
-    \begin{tabularx}{\textwidth}{L{3.2cm} R{2.0cm} R{1.8cm} R{2.0cm} R{2.0cm} Y}
+    \begin{tabularx}{\textwidth}{L{3.2cm} R{2.0cm} R{1.8cm} R{2.0cm} Y}
         \toprule
-        \textbf{Kịch bản} & \textbf{Xe máy/h} & \textbf{Ô tô/h} & \textbf{Đi bộ/h} & \textbf{\texttt{dwellRatio}} & \textbf{Hướng luồng chủ đạo} \\
+        \textbf{Kịch bản} & \textbf{Xe máy/h} & \textbf{Ô tô/h} & \textbf{Đi bộ/h} & \textbf{Hướng chủ đạo} \\
         \midrule
-        \texttt{normal} (Bình thường) & 2.400 & 270 & 2.250 & 0,35 & Cân bằng hai chiều qua ngã tư Trần Đại Nghĩa. \\
-        \texttt{morning} (Sáng) & 5.400 & 495 & 4.500 & 0,55 & Tập trung từ cổng vào ba bãi gửi xe và giảng đường. \\
-        \texttt{noon} (Trưa) & 6.300 & 630 & 4.950 & 1,00 & Cân bằng giữa chiều vào và chiều ra quanh bãi xe, KTX. \\
-        \texttt{afternoon} (Chiều) & 5.400 & 495 & 4.500 & 0,40 & Đảo chiều từ các bãi xe và giảng đường thoát ra cổng. \\
+        \texttt{Bình thường} & 2.400 & 270 & 2.250 & Cân bằng hai chiều qua cổng Trần Đại Nghĩa mức thấp. \\
+        \texttt{Sáng}  & 5.400 & 495 & 4.500 & Tập trung hướng đi vào khuôn viên đại học. \\
+        \texttt{Trưa}  & 6.300 & 630 & 4.950 & Cân bằng giữa chiều vào và chiều ra mức cao. \\
+        \texttt{Chiều}  & 5.400 & 495 & 4.500 & Tập trung hướng ra khỏi khuôn viên đại học. \\
         \bottomrule
     \end{tabularx}
 \end{table}
@@ -95,60 +100,22 @@ Quá trình này rút kịch bản cũ về nền trung tính \texttt{normal} (8
     \label{fig:hermite-curve}
 \end{figure}
 
-\subsection{Điều tiết phát sinh, va chạm nội khu và người ngồi ghế đá}
-Khi người dùng nhập lưu lượng lớn, hàm \texttt{compute\_spawn\_throttle()} giữ mạng không bị quá tải bằng hàm suy giảm tuyến tính \texttt{\_crowd\_scale(count, soft, hard)} về khoảng $[0, 1]$. Sáu cặp ngưỡng mềm và cứng theo dõi mật độ xe quanh tâm ngã tư Trần Đại Nghĩa trong bán kính 70 m (45 đến 75 xe), người đi bộ trong bán kính 50 m (50 đến 90 người), hàng đợi chưa chèn \texttt{pending} (18 đến 45), tổng xe hoạt động (160 đến 230), tổng người đi bộ (190 đến 280) và tổng tác nhân di chuyển (330 đến 440). Hệ số phát sinh lấy giá trị nhỏ nhất của các ngưỡng tương ứng.
+\subsection{Điều tiết phát sinh, va chạm nội khu }
+Khi lưu lượng đầu vào tăng cao, hàm \texttt{compute\_spawn\_throttle()} tự động giảm tốc độ phát sinh tác nhân dựa trên các ngưỡng mật độ mềm và cứng quanh ngã tư, hàng đợi chưa chèn và tổng số tác nhân trên toàn mạng, giúp mô phỏng không bị quá tải.
 
-Bên trong khuôn viên trường, hàm \texttt{\_resolve\_campus\_collisions()} kiểm tra khoảng cách giữa xe máy đang chạy từ 1,5 m/s trở lên và người đi bộ. Nếu khoảng cách nhỏ hơn 1,5 m và ngoài thời gian hồi 5 giây, máy chủ gọi \texttt{vehicle.slowDown()} để giảm tốc xe máy xuống 0,8 m/s trong 1 giây, tạm giảm tốc người đi bộ xuống 0,05 m/s, tăng bộ đếm sự cố nội khu và bật cờ \texttt{incident} trong 1,2 giây. Khu vực bán kính 25 m sát Cổng Trần Đại Nghĩa được miễn phanh nhằm tránh ùn ứ ngay miệng cổng. Để hạn chế xung đột trên Đường đôi, hệ thống giới hạn tối đa 8 người băng đường giữa đoạn cùng lúc; nếu đoạn đường đang có từ 6 xe trở lên với tốc độ trung bình dưới 3,0 m/s, người đi bộ phát sinh mới sẽ chuyển sang đi dọc vỉa hè. Đối với 78 điểm ngồi trên ghế đá trong manifest, hàm \texttt{select\_dwell\_entities()} chọn ngẫu nhiên có hạt giống \texttt{seed + 97} theo tỷ lệ \texttt{dwellRatio} và ghép thẳng vào danh sách trả về mà không tiêu tốn tài nguyên SUMO.
+Bên trong khuôn viên, hàm \texttt{\_resolve\_campus\_collisions()} theo dõi khoảng cách giữa xe máy đang di chuyển và người đi bộ để chủ động giảm tốc cả hai khi quá gần, ghi nhận sự cố và bật cờ cảnh báo \texttt{incident}.  
 
 \subsection{Điều khiển đèn giao thông ngã tư Trần Đại Nghĩa}
-Cụm đèn \texttt{GS\_283127795} vận hành theo 8 pha gồm bốn pha xanh chính (\texttt{0: tdn}, \texttt{2: campus}, \texttt{4: ktx}, \texttt{6: ped}) xen kẽ bốn pha chuyển tiếp an toàn (ba pha vàng dài 3,0 s cho xe cơ giới và pha xả người đi bộ dài 5,0 s), minh họa ở Hình~\ref{fig:tls-state}. Hệ thống hỗ trợ ba chế độ chuyển đổi trực tiếp khi đang chạy:
+Cụm đèn tại ngã tư Trần Đại Nghĩa vận hành theo bốn pha xanh chính (trục Trần Đại Nghĩa, cổng trường, nhánh ký túc xá và người đi bộ) xen kẽ các pha chuyển tiếp an toàn.
+
 \begin{enumerate}
-    \item Chế độ cố định (\texttt{fixed}) dùng chu kỳ mặc định 24 s, 18 s, 10 s và 10 s cho bốn hướng, cho phép người dùng chỉnh từng pha trong biên 6 đến 60 s (hướng đi bộ tối đa 30 s) qua \texttt{setProgramLogic} mà không cần khởi động lại phiên.
-    \item Chế độ thích ứng (\texttt{adaptive}) dùng hàm \texttt{compute\_tdn\_approach\_queues()} đếm số xe chạy chậm dưới 2,2 m/s trong bán kính 115 m theo từng hướng tiếp cận và số người đi bộ đứng chờ dưới 0,25 m/s trong bán kính 38 m, rồi tính áp suất hàng chờ $P_g$ và quyết định chuyển pha theo Thuật toán~\ref{alg:adaptive-tls}:
-    \begin{equation}
-        P_g = q_g \left(1 + \frac{w_g}{30}\right) + 0{,}14\, w_g \cdot \mathbb{I}(q_g > 0), \qquad g \in \{\texttt{tdn}, \texttt{campus}, \texttt{ktx}\}
-        \label{eq:tls-pressure-veh}
-    \end{equation}
-    \begin{equation}
-        P_{\texttt{ped}} =
-        \begin{cases}
-            0, & q_{\texttt{ped}} < 8 \text{ và } w_{\texttt{ped}} < 35\,\text{s} \\
-            0{,}28\,q_{\texttt{ped}} \left(1 + \dfrac{w_{\texttt{ped}}}{40}\right) + 0{,}08\, w_{\texttt{ped}} \cdot \mathbb{I}(q_{\texttt{ped}} > 0), & \text{ngược lại}
-        \end{cases}
-        \label{eq:tls-pressure-ped}
-    \end{equation}
-    \item Chế độ thủ công (\texttt{manual}) đặt thời lượng giữ xanh lên 999 s và chỉ chuyển hướng khi có lệnh từ người dùng, luôn đi qua pha vàng an toàn trước khi bật xanh hướng mới.
+    \item \textbf{Chế độ cố định (\texttt{fixed}):} chạy lặp tuần tự qua bốn hướng với chu kỳ mặc định, cho phép người dùng chỉnh thời lượng từng pha mà không cần khởi động lại phiên (Hình~\ref{fig:tls-fixed}).
+    \diagramfigure[0.95]{fig-4-3a-tls-fixed.png}{Sơ đồ hoạt động chế độ đèn cố định (\texttt{fixed})}{fig:tls-fixed}
+
+    \item \textbf{Chế độ thích ứng (\texttt{adaptive}):} theo dõi hàng chờ xe và người đi bộ trên từng hướng tiếp cận để tính mức ưu tiên và chuyển pha khi theo tình trạng giao thông (Hình~\ref{fig:tls-adaptive}).
+    \diagramfigure[0.90]{fig-4-3b-tls-adaptive.png}{Sơ đồ hoạt động chế độ đèn thích ứng (\texttt{adaptive})}{fig:tls-adaptive}
+
+    \item \textbf{Chế độ thủ công (\texttt{manual}):} Người dùng tuỳ chỉnh pha đèn hiện tại(Hình~\ref{fig:tls-manual}).
+    \diagramfigure[0.92]{fig-4-3c-tls-manual.png}{Sơ đồ hoạt động chế độ đèn thủ công (\texttt{manual})}{fig:tls-manual}
 \end{enumerate}
-
-\begin{algorithm}[H]
-\caption{Thuật toán chọn pha xanh tiếp theo ở chế độ thích ứng (\texttt{select\_adaptive\_next\_group})}
-\label{alg:adaptive-tls}
-\small
-\begin{algorithmic}[1]
-\Require Nhóm đang xanh $g_{\text{act}}$, thời gian đã xanh $e$, hàng chờ $q[g]$, thời gian chờ $w[g]$
-\Ensure Nhóm pha tiếp theo $g^*$ hoặc $\emptyset$ (tiếp tục giữ pha hiện tại)
-\If{$e < \text{min\_green}[g_{\text{act}}]$} \Comment{\texttt{min\_green}: 8 / 8 / 6 / 7 s}
-    \State \Return $\emptyset$
-\EndIf
-\State Tính áp suất $P[g]$ cho 4 nhóm theo PT~\ref{eq:tls-pressure-veh} và PT~\ref{eq:tls-pressure-ped}
-\State $g^* \leftarrow \arg\max_{g \ne g_{\text{act}}} \bigl(P[g],\; w[g],\; -\text{index}(g)\bigr)$
-\If{$q[g_{\text{act}}] = 0$ \textbf{and} $P[g^*] > 0$}
-    \State \Return $g^*$ \Comment{Cắt xanh sớm khi nhánh đang chạy hết xe}
-\EndIf
-\If{$e \ge \text{max\_green}[g_{\text{act}}]$ \textbf{and} $(P[g^*] > 0 \text{ \textbf{or} } w[g^*] \ge 35)$} \Comment{\texttt{max\_green}: 36 / 32 / 20 / 12 s}
-    \State \Return $g^*$
-\EndIf
-\If{$e \ge \text{min\_green}[g_{\text{act}}] + 4{,}0$}
-    \If{$w[g^*] \ge 48{,}0$ \textbf{and} $P[g^*] > 0$}
-        \State \Return $g^*$ \Comment{Chống bỏ đói pha chờ lâu}
-    \EndIf
-    \If{$q[g_{\text{act}}] \le 2$ \textbf{and} $P[g^*] \ge \max(6{,}0,\; 2{,}5 \cdot P[g_{\text{act}}])$}
-        \State \Return $g^*$ \Comment{Chuyển pha khi hàng chờ mất cân bằng mạnh}
-    \EndIf
-\EndIf
-\State \Return $\emptyset$
-\end{algorithmic}
-\end{algorithm}
-
-\diagramfigure[0.92]{fig-4-3-tls-state.png}{Máy trạng thái tám pha và chuyển tiếp an toàn tại nút đèn \texttt{GS\_283127795}}{fig:tls-state}
 \clearpage
