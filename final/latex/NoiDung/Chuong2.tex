@@ -1,47 +1,22 @@
 \chaptercustom{2}{PHÂN TÍCH VÀ THIẾT KẾ HỆ THỐNG}
 
 \subsection{Yêu cầu chức năng và phi chức năng}
-Hệ thống phục vụ ba nhóm tác vụ chính tương ứng với người xem trực quan, người thử nghiệm kịch bản giao thông và người chỉnh sửa mạng lưới. Về chức năng, ứng dụng cho phép nạp bản đồ số hóa khu vực, phát sinh ba loại tác nhân (xe máy, ô tô và người đi bộ), chuyển đổi kịch bản thời điểm ngay khi đang chạy, điều chỉnh tốc độ mô phỏng và điều khiển đèn tín hiệu tại ngã tư Cổng Trần Đại Nghĩa. Ở góc độ hiển thị, người dùng có thể quan sát toàn cảnh từ trên cao, bấm chọn từng công trình để xem thông tin hoặc chuyển sang chế độ đi bộ góc nhìn thứ ba. Bên cạnh giao diện web, hệ thống hỗ trợ chạy không giao diện đồ họa để thu thập số liệu thực nghiệm và cung cấp trình biên tập lộ trình bằng SVG.
+Hệ thống phục vụ ba nhóm tác vụ chính tương ứng với người xem trực quan, người thử nghiệm kịch bản giao thông và người chỉnh sửa mạng lưới. Về chức năng, ứng dụng cho phép nạp bản đồ số hóa khu vực, phát sinh ba loại tác nhân (xe máy, ô tô và người đi bộ), chuyển đổi kịch bản thời điểm ngay khi đang chạy, điều chỉnh tốc độ mô phỏng và điều khiển đèn tín hiệu tại ngã tư Cổng Trần Đại Nghĩa. Ở góc độ hiển thị, người dùng có thể quan sát toàn cảnh từ trên cao, bấm chọn từng công trình để xem thông tin. 
 
-Về phi chức năng, bộ mô phỏng cần đạt tốc độ xử lý nhanh hơn thời gian thực ít nhất 4 lần để chạy mượt tùy chọn \texttt{x4} trên trình duyệt. Kết quả mô phỏng phải lặp lại được khi dùng chung hạt giống ngẫu nhiên và chuỗi lệnh điều khiển. Phía trình duyệt phải giữ dung lượng nhẹ, không phụ thuộc tệp mô hình 3D rời, đạt tốc độ khung hình khoảng 60 FPS và luôn kiểm tra khớp phiên bản bản đồ với máy chủ trước khi cho phép khởi chạy.
+Về phi chức năng, kết quả mô phỏng phải lặp lại được khi dùng chung hạt giống ngẫu nhiên và chuỗi lệnh điều khiển. Phía trình duyệt phải giữ dung lượng nhẹ, không phụ thuộc tệp mô hình 3D rời, đạt tốc độ khung hình khoảng 60 FPS và luôn kiểm tra khớp phiên bản bản đồ với máy chủ trước khi cho phép khởi chạy.
 
-\subsection{Kiến trúc ba tầng và công cụ hỗ trợ}
+\subsection{Kiến trúc hệ thống và công cụ hỗ trợ}
 Kiến trúc hệ thống được tách thành ba tầng độc lập giao tiếp qua tệp dữ liệu chuẩn hóa và giao thức WebSocket, đi kèm hai công cụ hỗ trợ ngoại tuyến như trên Hình~\ref{fig:arch-3tier}.
 
-\diagramfigure[0.90]{fig-2-1-architecture.png}{Kiến trúc ba tầng của hệ thống và các công cụ hỗ trợ}{fig:arch-3tier}
+\diagramfigure[0.95]{fig-2-1-architecture.png}{Kiến trúc ba tầng của hệ thống và các công cụ hỗ trợ}{fig:arch-3tier}
 
-Tầng tiền xử lý dữ liệu sử dụng tập lệnh \texttt{build\_network.py} để chuyển dữ liệu OpenStreetMap và Overture Maps thành hai nhánh đầu ra: tập tệp cấu hình cho SUMO và tệp \texttt{map.json} cho trình duyệt. Tầng điều phối và mô phỏng gồm \texttt{run.py} và \texttt{simulation.py}, chịu trách nhiệm mở máy chủ HTTP, máy chủ WebSocket, quản lý tiến trình SUMO qua TraCI và xử lý logic kịch bản, đèn tín hiệu cũng như va chạm nội khu. Tầng hiển thị Web 3D chạy hoàn toàn trên trình duyệt bằng TypeScript và Three.js, nhận trạng thái từ WebSocket để cập nhật vị trí phương tiện, đèn giao thông và phản hồi thao tác camera hay nhân vật đường phố. Hai công cụ phụ trợ gồm \texttt{net-build/} giúp biên tập lộ trình trực quan và \texttt{build\_way\_id\_map.py} xuất trang HTML tra cứu mã đoạn đường.
+Tầng tiền xử lý dữ liệu sử dụng tập lệnh \texttt{build\_network.py} để chuyển dữ liệu OpenStreetMap và Overture Maps thành hai nhánh đầu ra: tập tệp cấu hình cho SUMO và tệp \texttt{map.json} cho trình duyệt. Tầng điều phối và mô phỏng gồm \texttt{run.py} và \texttt{simulation.py}, chịu trách nhiệm mở máy chủ HTTP, máy chủ WebSocket, quản lý tiến trình SUMO qua TraCI và xử lý logic kịch bản, đèn tín hiệu cũng như va chạm nội khu. Tầng hiển thị Web 3D chạy hoàn toàn trên trình duyệt bằng TypeScript và Three.js, nhận trạng thái từ WebSocket để cập nhật vị trí phương tiện, đèn giao thông và phản hồi thao tác camera hay nhân vật đường phố. 
+Hai công cụ phụ trợ gồm \texttt{net-build/} giúp biên tập lộ trình trực quan và \texttt{build\_way\_id\_map.py} xuất trang HTML tra cứu mã đoạn đường.
 
 \subsection{Mô hình triển khai cục bộ và giao thức trao đổi dữ liệu}
 Khi khởi chạy lệnh \texttt{python run.py --web}, tiến trình Python mở đồng thời hai dịch vụ trên địa chỉ loopback \texttt{127.0.0.1} (Hình~\ref{fig:deploy-flow}). Máy chủ \texttt{ThreadingHTTPServer} phục vụ gói ứng dụng tĩnh \texttt{web/dist/} tại cổng 5173, gắn tiêu đề \texttt{Cache-Control: no-store} cho trang gốc và tệp \texttt{map.json} để trình duyệt không nạp nhầm dữ liệu cũ. Máy chủ WebSocket chạy bất đồng bộ tại cổng 8765, chỉ chấp nhận kết nối từ nguồn \texttt{localhost} hoặc \texttt{127.0.0.1} với giới hạn gói tin tối đa 4.096 byte. Do thư viện TraCI yêu cầu tuần tự trên một kết nối tại cùng thời điểm, mọi lời gọi \texttt{Simulation.step()} và xử lý lệnh đều được bảo vệ bằng khóa \texttt{asyncio.Lock()} và đẩy sang luồng phụ qua \texttt{asyncio.to\_thread()} để không làm treo vòng lặp mạng.
 
-\diagramfigure[0.86]{fig-2-2-deployment.png}{Mô hình triển khai cục bộ và các kênh giao tiếp giữa trình duyệt, Python và SUMO}{fig:deploy-flow}
-
-\subsubsection{Định dạng trạng thái và lệnh điều khiển}
-Backend gửi gói tin JSON \texttt{snapshot} tới mọi trình duyệt đang kết nối theo nhịp 5 Hz ở tốc độ \texttt{x1} và 10 Hz ở tốc độ \texttt{x2} hoặc \texttt{x4}. Mỗi gói chứa các trường \texttt{status}, \texttt{networkId}, \texttt{runId}, \texttt{simTime}, \texttt{scenario}, \texttt{simSpeed}, \texttt{transition}, \texttt{demand}, \texttt{seed}, danh sách tác nhân \texttt{entities}, bộ đếm thống kê \texttt{metrics}, trạng thái màu từng bóng đèn \texttt{signals} và thông tin chi tiết cụm đèn \texttt{trafficLight}.
-
-Theo chiều ngược lại, trình duyệt gửi 8 lệnh JSON được liệt kê trong Bảng~\ref{tab:ws-commands}. Hàm \texttt{handle\_command()} trong \texttt{run.py} kiểm tra toàn bộ tham số đầu vào trước khi áp dụng để đảm bảo lệnh lỗi không làm biến đổi trạng thái đang chạy. Chuỗi tương tác hoàn chỉnh từ lúc khởi động đến vòng lặp hai nhịp được mô tả ở Hình~\ref{fig:ws-sequence}.
-
-\begin{table}[H]
-    \centering
-    \caption{Danh sách tám lệnh điều khiển qua giao thức WebSocket}
-    \label{tab:ws-commands}
-    \small
-    \begin{tabularx}{\textwidth}{L{2.5cm} L{4.6cm} Y}
-        \toprule
-        \textbf{Tên lệnh} & \textbf{Tham số chính} & \textbf{Xử lý phía máy chủ} \\
-        \midrule
-        \texttt{start} & \texttt{scenario?}, \texttt{demand?}, \texttt{seed?}, \texttt{simSpeed?} & Mở tiến trình SUMO hoặc tiếp tục chạy; từ chối đổi \texttt{seed} khi phiên đang mở. \\
-        \texttt{pause} & \texttt{scenario?}, \texttt{demand?} & Tạm dừng bước mô phỏng, giữ nguyên đồng hồ và ngừng tích lũy nhu cầu. \\
-        \texttt{resume} & \texttt{simSpeed?} & Tiếp tục chạy phiên đang tạm dừng khi kết nối TraCI đã sẵn sàng. \\
-        \texttt{reset} & \texttt{seed?}, \texttt{scenario?}, \texttt{demand?} & Đóng tiến trình cũ, tạo thư mục nhật ký mới và đặt lại thời gian về \texttt{00:00}. \\
-        \texttt{set\_demand} & \texttt{demand} (\texttt{0..100.000}/giờ) & Kiểm tra giá trị hữu hạn và áp dụng cho lượt phát sinh tiếp theo. \\
-        \texttt{set\_scenario} & \texttt{scenario}, \texttt{demand?} & Kích hoạt chuyển tiếp mượt 24 giây sang kịch bản mới mà giữ nguyên phiên. \\
-        \texttt{set\_speed} & \texttt{simSpeed} (\texttt{1}, \texttt{2} hoặc \texttt{4}) & Thay đổi nhịp bước mô phỏng giữa 5 Hz và 10 Hz ngay khi đang chạy. \\
-        \texttt{set\_tls} & \texttt{mode?}, \texttt{phase?}, \texttt{durations?} & Đổi chế độ đèn tín hiệu, ép pha an toàn qua pha vàng hoặc chỉnh thời lượng xanh. \\
-        \bottomrule
-    \end{tabularx}
-\end{table}
+\diagramfigure[0.95]{fig-2-2-deployment.png}{Mô hình triển khai cục bộ và các kênh giao tiếp giữa trình duyệt, Python và SUMO}{fig:deploy-flow}
 
 \diagramfigure[0.95]{fig-2-3-ws-sequence.png}{Biểu đồ tuần tự quá trình kiểm tra phiên bản, điều khiển và đồng bộ trạng thái hai nhịp}{fig:ws-sequence}
 
@@ -49,22 +24,22 @@ Theo chiều ngược lại, trình duyệt gửi 8 lệnh JSON được liệt 
 Vì dữ liệu đường của SUMO và dữ liệu hiển thị của Web 3D nằm ở các tệp khác nhau, việc dựng lại mạng lưới mà quên cập nhật một bên sẽ khiến xe chạy lệch khỏi mặt đường hoặc sai chỉ số đèn giao thông. Khi tập lệnh \texttt{build\_network.py} chạy xong, nó tính mã băm SHA-256 của tệp mạng SUMO (\texttt{networkId}) và tệp tuyến đường (\texttt{routesSha256}), lưu đồng bộ vào \texttt{pilot.manifest.json} cùng \texttt{map.json}. Phía máy chủ kiểm tra khớp cả hai mã băm trước khi khởi động SUMO. Phía trình duyệt, hàm \texttt{networksMatch()} trong \texttt{startup.ts} đối chiếu \texttt{map.networkId} với \texttt{state.networkId}; nếu sai lệch, giao diện khóa toàn bộ nút điều khiển và nhắc người dùng tải lại trang.
 
 \subsection{Tổ chức mã nguồn}
-Mã nguồn hệ thống được chia gọn theo từng tầng chức năng, được tóm tắt ở Bảng~\ref{tab:code-org}. Tổng khối lượng phần mềm gồm 19 tệp mã nguồn TypeScript ở giao diện web (không tính 12 tệp kiểm thử đơn vị), hai tệp lõi Python ở máy chủ, một tập lệnh tiền xử lý dữ liệu và bộ công cụ biên tập lộ trình.
+Mã nguồn hệ thống được chia gọn theo từng tầng chức năng, được tóm tắt ở Bảng~\ref{tab:code-org}. T
 
 \begin{table}[H]
     \centering
     \caption{Tổ chức thư mục và tệp mã nguồn chính của đồ án}
     \label{tab:code-org}
     \small
-    \begin{tabularx}{\textwidth}{L{2.8cm} L{5.4cm} Y}
+    \begin{tabularx}{\textwidth}{L{2.5cm} L{5.7cm} Y}
         \toprule
         \textbf{Phân hệ} & \textbf{Đường dẫn chính} & \textbf{Chức năng} \\
         \midrule
         Tiền xử lý dữ liệu & \texttt{scripts/\allowbreak build\_network.py}, \texttt{scripts/\allowbreak build\_way\_id\_map.py} & Chuyển đổi OSM và Overture sang tệp SUMO, \texttt{map.json} và trang tra cứu mã đoạn đường. \\
         Dữ liệu nguồn \& SUMO & \texttt{map/}, \texttt{sumo/} & Chứa bản đồ đầu vào chỉ đọc và các tệp cấu hình, mạng, tuyến đường sinh ra. \\
         Máy chủ \& Mô phỏng & \texttt{simulation.py}, \texttt{run.py} & Lõi vòng lặp TraCI, điều khiển đèn, phục vụ HTTP, WebSocket và giao diện Tkinter. \\
-        Giao diện Web 3D & \texttt{web/src/*.ts} (19 tệp nguồn) & Sinh công trình 3D, cảnh quan, tìm khe trống xe máy, hoạt ảnh và chế độ đường phố. \\
-        Công cụ biên tập & \texttt{net-build/} (\texttt{route\_compiler.py}, \texttt{server.py}, \texttt{editor/app.js}) & Trình biên tập lộ trình tương tác bằng SVG kèm kiểm định qua SUMO. \\
+        Giao diện Web 3D & \texttt{web/src/*.ts} & Sinh công trình 3D, cảnh quan, tìm khe trống xe máy, hoạt ảnh và chế độ đường phố. \\
+        Công cụ biên tập & \texttt{net-build/} & Trình biên tập lộ trình tương tác bằng SVG kèm kiểm định qua SUMO. \\
         Kiểm thử tự động & \texttt{tests/}, \texttt{net-build/\allowbreak test\_net\_build.py}, \texttt{web/src/*.test.ts} & Bộ kiểm thử đơn vị và kiểm thử hình học cho cả Python và TypeScript. \\
         \bottomrule
     \end{tabularx}
