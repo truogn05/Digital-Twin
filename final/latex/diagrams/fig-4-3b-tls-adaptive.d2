@@ -1,0 +1,51 @@
+direction: right
+
+flow: "" {
+  grid-rows: 2
+  grid-columns: 3
+  horizontal-gap: 110
+  vertical-gap: 90
+  style.stroke-width: 0
+  style.fill: "transparent"
+
+  a: "Đo hàng chờ,\ndòng thoát &\nthời gian chờ" {
+    style.fill: "#DBEAFE"
+    style.stroke: "#1D4ED8"
+    style.font-size: 16
+  }
+  b: "Kiểm tra\nbão hòa &\ntính áp suất" {
+    style.fill: "#EFF6FF"
+    style.stroke: "#1D4ED8"
+    style.font-size: 16
+  }
+  c: "Đủ điều kiện\nđổi pha?" {
+    shape: diamond
+    style.fill: "#FFF7ED"
+    style.stroke: "#C2410C"
+    style.font-size: 16
+  }
+
+  d: "Giữ xanh\nhiện tại" {
+    style.fill: "#DCFCE7"
+    style.stroke: "#047857"
+    style.font-size: 16
+  }
+  f: "Bật xanh pha\nưu tiên cao nhất" {
+    style.fill: "#DCFCE7"
+    style.stroke: "#047857"
+    style.font-size: 16
+  }
+  e: "Chuyển tiếp\nan toàn" {
+    style.fill: "#FEF3C7"
+    style.stroke: "#D97706"
+    style.font-size: 16
+  }
+
+  a -> b
+  b -> c
+  c -> e: "Có" { style.font-size: 15 }
+  c -> d: "Chưa" { style.font-size: 15 }
+  e -> f
+  f -> a
+  d -> a
+}

@@ -1,0 +1,35 @@
+direction: down
+
+g1: "Nửa đầu: Điều tiết và phát sinh" {
+  grid-rows: 1
+  style.fill: "#EFF6FF"
+  style.stroke: "#1D4ED8"
+  style.font-size: 18
+
+  s1: "1. Cập nhật tiến độ\nchuyển tiếp 24 giây" { style.fill: "#FFFFFF"; style.font-size: 16 }
+  s2: "2. Tính hệ số\nđiều tiết phát sinh" { style.fill: "#FFFFFF"; style.font-size: 16 }
+  s3: "3. Tích lũy nhu cầu\nvà phát sinh tác nhân" { style.fill: "#FFFFFF"; style.font-size: 16 }
+  s4: "4. Né kẹt vỉa hè\nkhi đường đôi đông" { style.fill: "#FEF3C7"; style.font-size: 16 }
+
+  s1 -> s2
+  s2 -> s3
+  s3 -> s4
+}
+
+g2: "Nửa sau: Mô phỏng, đèn và đồng bộ" {
+  grid-rows: 1
+  style.fill: "#ECFDF5"
+  style.stroke: "#047857"
+  style.font-size: 18
+
+  s5: "5. Chạy một bước SUMO\nvà đọc dữ liệu" { style.fill: "#FFFFFF"; style.font-size: 16 }
+  s6: "6. Giảm tốc xe máy\nnội khu áp sát" { style.fill: "#FEF3C7"; style.font-size: 16 }
+  s7: "7. Điều khiển pha đèn\nngã tư Trần Đại Nghĩa" { style.fill: "#FFFFFF"; style.font-size: 16 }
+  s8: "8. Ghép ghế đá\nvà xuất gói snapshot" { style.fill: "#D1FAE5"; style.font-size: 16 }
+
+  s5 -> s6
+  s6 -> s7
+  s7 -> s8
+}
+
+g1 -> g2

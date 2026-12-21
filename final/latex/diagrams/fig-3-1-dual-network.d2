@@ -1,52 +1,84 @@
 direction: down
 
-src: "1. Dữ liệu nguồn" {
-  direction: right
-  style.fill: "#F8FAFC"
-  osm: "OpenStreetMap\nMạng đường bộ" { shape: cylinder; style.fill: "#DBEAFE" }
-  ov: "Overture Maps\nCông trình, đất, nước" { shape: cylinder; style.fill: "#DCFCE7" }
-}
+row1: "" {
+  grid-rows: 1
+  horizontal-gap: 150
+  style.stroke-width: 0
+  style.fill: "transparent"
 
-prep: "2. Lọc vùng và chuyển đổi ban đầu qua netconvert" {
-  style.fill: "#EFF6FF"
-}
+  src: "1. Dữ liệu nguồn" {
+    grid-rows: 1
+    horizontal-gap: 35
+    style.fill: "#EFF6FF"
+    style.stroke: "#1D4ED8"
+    style.font-size: 26
 
-split: "3. Tách hai nhánh mạng" {
-  direction: right
-  style.fill: "#FEFCE8"
-  style.stroke: "#CA8A04"
-
-  b1: "Nhánh mô phỏng SUMO" {
-    direction: down
-    style.fill: "#FFF7ED"
-    style.stroke: "#C2410C"
-    s1: "Cắt đoạn giữa đường\nvà áp quyền đi lại"
-    s2: "Tạo cấu hình SL2015\nvà kiểm định tuyến đường"
-    s1 -> s2
+    osm: "OpenStreetMap\nMạng đường bộ" {
+      shape: cylinder
+      style.fill: "#DBEAFE"
+      style.font-size: 22
+    }
+    ov: "Overture Maps\nCông trình, đất, nước" {
+      shape: cylinder
+      style.fill: "#DCFCE7"
+      style.font-size: 22
+    }
   }
 
-  b2: "Nhánh hiển thị 3D" {
-    direction: down
-    style.fill: "#ECFDF5"
-    style.stroke: "#047857"
-    v1: "Giữ hình học gốc\nkhông cắt đoạn giữa đường"
-    v2: "Hợp nhất mặt đường có lỗ\nvà gắn khối công trình"
-    v1 -> v2
+  prep: "2. Lọc vùng và\nchuyển đổi ban đầu\nqua netconvert" {
+    style.fill: "#EFF6FF"
+    style.stroke: "#1D4ED8"
+    style.font-size: 24
   }
+
+  src -> prep: "Mạng gốc" { style.font-size: 20 }
 }
 
-out: "4. Đầu ra đồng bộ" {
-  direction: right
-  style.fill: "#F3E8FF"
-  style.stroke: "#7E22CE"
-  m1: "Tệp SUMO và manifest\n(chứa networkId)" { shape: cylinder; style.fill: "#FFFFFF" }
-  m2: "map.json cho trình duyệt\n(chứa cùng networkId)" { shape: cylinder; style.fill: "#FFFFFF" }
+row2: "" {
+  grid-rows: 1
+  horizontal-gap: 150
+  style.stroke-width: 0
+  style.fill: "transparent"
+
+  split: "3. Tách hai nhánh mạng" {
+    grid-columns: 1
+    vertical-gap: 35
+    style.fill: "#FEFCE8"
+    style.stroke: "#CA8A04"
+    style.font-size: 26
+
+    b1: "Nhánh mô phỏng SUMO\n• Cắt đoạn giữa đường, áp quyền\n• Cấu hình SL2015, kiểm định tuyến" {
+      style.fill: "#FFF7ED"
+      style.stroke: "#C2410C"
+      style.font-size: 22
+    }
+    b2: "Nhánh hiển thị 3D\n• Giữ hình học gốc nguyên vẹn\n• Hợp nhất mặt đường, gắn nhà" {
+      style.fill: "#ECFDF5"
+      style.stroke: "#047857"
+      style.font-size: 22
+    }
+  }
+
+  out: "4. Đầu ra đồng bộ" {
+    grid-columns: 1
+    vertical-gap: 35
+    style.fill: "#F3E8FF"
+    style.stroke: "#7E22CE"
+    style.font-size: 26
+
+    m1: "Tệp SUMO và manifest\n(chứa networkId)" {
+      shape: cylinder
+      style.fill: "#FFFFFF"
+      style.font-size: 22
+    }
+    m2: "map.json cho Web\n(cùng networkId)" {
+      shape: cylinder
+      style.fill: "#FFFFFF"
+      style.font-size: 22
+    }
+  }
+
+  split -> out: "Đồng bộ\nmã băm" { style.font-size: 20 }
 }
 
-src.osm -> prep
-prep -> split.b1.s1: "Nhánh định tuyến"
-prep -> split.b2.v1: "Nhánh hình học"
-src.ov -> split.b2.v2: "Dấu vết công trình"
-split.b1.s2 -> out.m1
-split.b1.s2 -> out.m2: "Đồng bộ mã băm và vị trí"
-split.b2.v2 -> out.m2
+row1 -> row2: "Định tuyến, hình học và dấu vết công trình" { style.font-size: 20 }

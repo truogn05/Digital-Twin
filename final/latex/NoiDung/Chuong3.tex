@@ -5,7 +5,7 @@ Một mạng giao thông phục vụ bộ mô phỏng vi mô SUMO có yêu cầu
 
 Tập lệnh \texttt{scripts/build\_network.py} giải quyết vấn đề bằng mô hình tách mạng đôi thể hiện trên Hình~\ref{fig:dual-network}. Từ cùng một kết quả chuyển đổi ban đầu qua \texttt{netconvert}, quy trình chia thành hai nhánh độc lập. Nhánh mô phỏng thực hiện cắt đoạn giữa đường, áp quyền cấm ô tô nội khu, phân cấp ưu tiên tại các nút dễ ùn tắc và sinh tệp \texttt{pilot.net.xml}. Nhánh hiển thị giữ lại mạng gốc chưa cắt nhỏ thông qua hàm \texttt{build\_visual\_net()}, dùng Shapely hợp nhất các đa giác mặt đường nhằm bảo toàn khoảng trống dải phân cách rồi xuất ra \texttt{web/public/map.json}. Hai nhánh chia sẻ chung mã băm \texttt{networkId}, vị trí cột đèn, vạch qua đường và tọa độ ghế đá nên không bị lệch nhau khi hiển thị.
 
-\diagramfigure[0.95]{fig-3-1-dual-network.png}{Quy trình xử lý tách mạng đôi từ dữ liệu mở sang SUMO và dữ liệu hiển thị 3D}{fig:dual-network}
+\diagramfigure[1.0]{fig-3-1-dual-network.png}{Quy trình xử lý tách mạng đôi từ dữ liệu mở sang SUMO và dữ liệu hiển thị 3D}{fig:dual-network}
 
 \subsection{Quy trình tạo dữ liệu mạng và bản đồ}
 Quá trình chuẩn bị dữ liệu được tự động hóa hoàn toàn khi chạy \texttt{python scripts/build\_network.py} qua sáu bước nối tiếp nhau:

@@ -1,0 +1,48 @@
+direction: down
+
+wrap: "" {
+  grid-columns: 1
+  vertical-gap: 90
+  style.stroke-width: 0
+  style.fill: "transparent"
+
+  user: "Người dùng chỉnh\nthời lượng từng pha" {
+    shape: person
+    style.fill: "#EFF6FF"
+    style.stroke: "#1D4ED8"
+    style.font-size: 16
+  }
+
+  cycle: "" {
+    grid-rows: 2
+    grid-columns: 4
+    horizontal-gap: 55
+    vertical-gap: 60
+    style.stroke-width: 0
+    style.fill: "transparent"
+
+    tdn: "Xanh trục\nTrần Đại Nghĩa" { style.fill: "#DCFCE7"; style.stroke: "#047857"; style.font-size: 16 }
+    y1: "Chuyển tiếp\nan toàn" { style.fill: "#FEF3C7"; style.stroke: "#D97706"; style.font-size: 16 }
+    campus: "Xanh cổng\ntrường" { style.fill: "#DCFCE7"; style.stroke: "#047857"; style.font-size: 16 }
+    y2: "Chuyển tiếp\nan toàn" { style.fill: "#FEF3C7"; style.stroke: "#D97706"; style.font-size: 16 }
+
+    y4: "Xả an toàn\nđi bộ" { style.fill: "#FEE2E2"; style.stroke: "#B91C1C"; style.font-size: 16 }
+    ped: "Xanh người\nđi bộ" { style.fill: "#DCFCE7"; style.stroke: "#047857"; style.font-size: 16 }
+    y3: "Chuyển tiếp\nan toàn" { style.fill: "#FEF3C7"; style.stroke: "#D97706"; style.font-size: 16 }
+    ktx: "Xanh nhánh\nký túc xá" { style.fill: "#DCFCE7"; style.stroke: "#047857"; style.font-size: 16 }
+
+    tdn -> y1
+    y1 -> campus
+    campus -> y2
+    y2 -> ktx
+    ktx -> y3
+    y3 -> ped
+    ped -> y4
+    y4 -> tdn
+  }
+
+  user -> cycle.tdn: "Cập nhật chu kỳ" {
+    style.stroke-dash: 4
+    style.font-size: 15
+  }
+}

@@ -1,45 +1,76 @@
 direction: down
 
-user: "Người dùng" {
-  shape: person
-  style.fill: "#E8F0FE"
-}
-
-browser: "Trình duyệt Web (127.0.0.1)" {
-  direction: right
+t1: "Trình duyệt Web (127.0.0.1)" {
+  grid-rows: 1
+  horizontal-gap: 130
   style.fill: "#ECFDF5"
   style.stroke: "#047857"
+  style.font-size: 18
 
-  app: "Giao diện Web\n(web/dist/)"
-  check: "startup.ts\nĐối chiếu networkId" { style.fill: "#FEF3C7" }
-  webgl: "Vòng lặp hiển thị\nThree.js"
+  user: "Người dùng" {
+    shape: person
+    style.fill: "#E8F0FE"
+    style.font-size: 16
+  }
+  app: "Giao diện Web\n(web/dist/)" {
+    style.fill: "#FFFFFF"
+    style.font-size: 16
+  }
+  chk: "startup.ts\nĐối chiếu networkId" {
+    style.fill: "#FEF3C7"
+    style.font-size: 16
+  }
+  webgl: "Vòng lặp hiển thị\nThree.js (60 FPS)" {
+    style.fill: "#D1FAE5"
+    style.font-size: 16
+  }
 
-  app -> check: "So sánh mã băm"
-  check -> webgl: "Khớp phiên bản"
+  user -> app: "Truy cập" { style.font-size: 14 }
+  app -> chk: "Kiểm tra\nmã băm" { style.font-size: 14 }
+  chk -> webgl: "Khớp\nphiên bản" { style.font-size: 14 }
 }
 
-host: "Máy chủ Python (run.py)" {
-  direction: right
+t2: "Máy chủ Python (run.py)" {
+  grid-rows: 1
+  horizontal-gap: 150
   style.fill: "#EFF6FF"
   style.stroke: "#1D4ED8"
+  style.font-size: 18
 
-  http: "Máy chủ HTTP\nCổng 5173"
-  ws: "Máy chủ WebSocket\nCổng 8765"
-  worker: "Luồng xử lý mô phỏng\nKhóa tuần tự TraCI" { style.fill: "#FFFFFF" }
+  http: "Máy chủ HTTP\nCổng 5173 (tĩnh, map.json)" {
+    style.fill: "#FFFFFF"
+    style.font-size: 16
+  }
+  ws: "Máy chủ WebSocket\nCổng 8765" {
+    style.fill: "#DBEAFE"
+    style.font-size: 16
+  }
+  worker: "Luồng xử lý mô phỏng\nKhóa tuần tự TraCI" {
+    style.fill: "#FFFFFF"
+    style.font-size: 16
+  }
 
-  ws <-> worker: "Điều phối lệnh"
+  ws <-> worker: "Điều phối\nlệnh" { style.font-size: 14 }
 }
 
-sumo_p: "Tiến trình SUMO" {
-  direction: right
+t3: "Tiến trình SUMO" {
+  grid-rows: 1
+  horizontal-gap: 200
   style.fill: "#FFF7ED"
   style.stroke: "#C2410C"
-  traci: "Cổng TraCI\nTCP cục bộ"
-  core: "Tính toán vi mô\nTác nhân và đèn tín hiệu"
-  traci <-> core
+  style.font-size: 18
+
+  traci: "Cổng TraCI\nTCP cục bộ" {
+    style.fill: "#FFFFFF"
+    style.font-size: 16
+  }
+  core: "Tính toán vi mô\nTác nhân và đèn tín hiệu" {
+    style.fill: "#FFEDD5"
+    style.font-size: 16
+  }
+
+  traci <-> core: "Đọc và điều khiển\ntừng bước" { style.font-size: 14 }
 }
 
-user -> browser.app: "Truy cập giao diện"
-browser.app -> host.http: "Tải trang và map.json"
-browser.app <-> host.ws: "Gửi lệnh và nhận snapshot"
-host.worker <-> sumo_p.traci: "Đọc và điều khiển từng bước"
+t1 <-> t2: "Tải trang, map.json (HTTP 5173) · Gửi lệnh và nhận snapshot (WebSocket 8765)" { style.font-size: 15 }
+t2 <-> t3: "Điều khiển và đọc trạng thái từng bước qua TraCI" { style.font-size: 15 }

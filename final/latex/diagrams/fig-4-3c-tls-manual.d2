@@ -1,0 +1,39 @@
+direction: right
+
+flow: "" {
+  grid-rows: 2
+  grid-columns: 2
+  horizontal-gap: 170
+  vertical-gap: 100
+  style.stroke-width: 0
+  style.fill: "transparent"
+
+  a: "Giữ xanh hướng\nhiện tại" {
+    style.fill: "#DCFCE7"
+    style.stroke: "#047857"
+    style.font-size: 16
+  }
+  b: "Có lệnh chọn\nhướng mới?" {
+    shape: diamond
+    style.fill: "#FFF7ED"
+    style.stroke: "#C2410C"
+    style.font-size: 16
+  }
+  d: "Bật xanh hướng\nngười dùng chọn" {
+    style.fill: "#DBEAFE"
+    style.stroke: "#1D4ED8"
+    style.font-size: 16
+  }
+  c: "Kích hoạt pha\nchuyển tiếp an toàn" {
+    style.fill: "#FEF3C7"
+    style.stroke: "#D97706"
+    style.font-size: 16
+  }
+
+  a -> b
+  b -> a: "Không" { style.font-size: 15 }
+  b -> a: "Có, trùng hướng" { style.font-size: 15 }
+  b -> c: "Có, khác hướng" { style.font-size: 15 }
+  c -> d
+  d -> a
+}

@@ -1,41 +1,79 @@
 direction: right
 
-in_b: "Dữ liệu công trình\n(map.json)" {
-  shape: cylinder
-  style.fill: "#DBEAFE"
+wrap: "" {
+  grid-rows: 1
+  horizontal-gap: 95
+  style.stroke-width: 0
+  style.fill: "transparent"
+
+  s1: "1. Đọc và phân loại" {
+    grid-columns: 1
+    vertical-gap: 75
+    style.fill: "#EFF6FF"
+    style.stroke: "#1D4ED8"
+    style.font-size: 18
+
+    inb: "Dữ liệu công trình\n(map.json)" {
+      shape: cylinder
+      style.fill: "#DBEAFE"
+      style.font-size: 16
+    }
+    cls: "buildBuildingsLayer()\nPhân loại công trình" {
+      style.fill: "#FFFFFF"
+      style.font-size: 16
+    }
+    grp: "Trọng điểm (C1, Thư viện,\nC7, D, C) và khối nền" {
+      style.fill: "#FFF7ED"
+      style.stroke: "#C2410C"
+      style.font-size: 16
+    }
+
+    inb -> cls: "Đọc khối" { style.font-size: 14 }
+    cls -> grp: "Gán nhóm" { style.font-size: 14 }
+  }
+
+  s2: "2. Ba đầu ra song song" {
+    grid-columns: 1
+    vertical-gap: 75
+    style.fill: "#ECFDF5"
+    style.stroke: "#047857"
+    style.font-size: 18
+
+    o1: "Lưới hiển thị gộp\n(mergeGeometries)" {
+      style.fill: "#D1FAE5"
+      style.font-size: 16
+    }
+    o2: "Lưới chọn tòa nhà\n(pickingMesh)" {
+      style.fill: "#FFFFFF"
+      style.font-size: 16
+    }
+    o3: "Dữ liệu đi bộ\nnhiều tầng\n(BuildingNavData)" {
+      style.fill: "#FEF3C7"
+      style.font-size: 16
+    }
+  }
+
+  s3: "3. Thành phần sử dụng 3D" {
+    grid-columns: 1
+    vertical-gap: 75
+    style.fill: "#F8FAFC"
+    style.stroke: "#475569"
+    style.font-size: 18
+
+    u1: "scene.ts\nHiển thị và đục\nlỗ hầm C7" {
+      style.fill: "#FFFFFF"
+      style.font-size: 16
+    }
+    u2: "main.ts\nKhung viền,\nthông tin nhà" {
+      style.fill: "#FFFFFF"
+      style.font-size: 16
+    }
+    u3: "streetWorld.ts\nVa chạm và đi bộ\nnhiều tầng" {
+      style.fill: "#FFFFFF"
+      style.font-size: 16
+    }
+  }
+
+  s1 -> s2: "Gộp khối\nvà tạo sàn" { style.font-size: 15 }
+  s2 -> s3: "Hiển thị, chọn\nnhà và sàn" { style.font-size: 15 }
 }
-
-classify: "Phân loại trong buildBuildingsLayer()" {
-  direction: down
-  style.fill: "#FFF7ED"
-  style.stroke: "#C2410C"
-  b1: "Công trình trọng điểm\n(C1, Thư viện, C7, Cụm D, Cụm C)"
-  b2: "Công trình còn lại\n(Khối trắng và khối xám)"
-}
-
-outputs: "Ba đầu ra song song" {
-  direction: down
-  style.fill: "#ECFDF5"
-  style.stroke: "#047857"
-  o1: "Lưới hiển thị gộp\n(mergeGeometries theo vật liệu)" { style.fill: "#D1FAE5" }
-  o2: "Lưới chọn tòa nhà\n(pickingMesh và faceToBuilding)" { style.fill: "#FFFFFF" }
-  o3: "Dữ liệu đi bộ nhiều tầng\n(BuildingNavData)" { style.fill: "#FEF9C3" }
-}
-
-use: "Thành phần sử dụng" {
-  direction: down
-  style.fill: "#F8FAFC"
-  u1: "scene.ts\nHiển thị và đục lỗ hầm C7"
-  u2: "main.ts\nHiển thị khung và thông tin nhà"
-  u3: "streetWorld.ts\nVa chạm và đi bộ nhiều tầng"
-}
-
-in_b -> classify
-classify -> outputs.o1: "Gộp khối cùng vật liệu"
-classify -> outputs.o2: "Ghi khối đặc và chỉ số mặt"
-classify -> outputs.o3: "Ghi sàn, thang, tường, lỗ hầm"
-
-outputs.o1 -> use.u1
-outputs.o3 -> use.u1: "Lỗ mở hầm"
-outputs.o2 -> use.u2: "Tia bấm chuột"
-outputs.o3 -> use.u3: "Bề mặt đỡ và va chạm"
