@@ -15,6 +15,43 @@
 
 ---
 
+## [2026-12-22 00:46] Phóng to chữ và bố cục Hình 3.1 (`fig-3-1-dual-network`) & stage toàn bộ tệp sơ đồ cần thiết
+- **Yêu cầu / Nguyên nhân**: Hình 3.1 (bố cục 4 cột ngang `W/H = 2,52`) hiển thị chữ quá nhỏ trên trang A4; người dùng yêu cầu tăng kích thước chữ, phóng to toàn bộ biểu đồ và `git add` (stage) toàn bộ các tệp sơ đồ cần thiết.
+- **Files & Vùng đã sửa**:
+  - `final/latex/diagrams/fig-3-1-dual-network.d2`: đổi sang bố cục 2 hàng ngang (`1 → 2` trên, `3 → 4` dưới) và tăng cỡ chữ (`26` tiêu đề cụm, `22–24` khối, `20` nhãn cạnh).
+  - `final/latex/Images/diagrams/fig-3-1-dual-network.{svg,png}`: render lại với `-Pad 10` (`5508 × 4400`, `W/H = 1,25`).
+  - `final/latex/NoiDung/Chuong3.tex` (`L8`): tăng khung nhúng `\diagramfigure[0.95]` → `\diagramfigure[1.0]`.
+- **Kiểm chứng**:
+  - `render-d2.ps1` → SVG + PNG PASS; kiểm tra trực quan `fig-3-1-dual-network.png` chữ lớn, rõ, không đè nhãn.
+  - 2 lượt `xelatex` (`EXIT=0`) → `final/latex/main.pdf` (**33 trang**, `9.686.258` byte, `Overfull \hbox` lớn nhất `2,72 pt`; cảnh báo cũ `qcvn41` undefined do `main.tex` không gọi `TaiLieuThamKhao.tex`).
+  - `git add` thành công (26 mục thay đổi trên `git status`: 8 nguồn `.d2`, xóa `fig-4-1-sim-step.mmd`, 16 tệp PNG/SVG tương ứng và `Chuong3.tex`; `fig-2-3-ws-sequence.*` không đổi so với HEAD); không stage các tệp sơ đồ thừa `fig-4-3-tls-state.*` và `fig-5-4-street-mode.*`, không chạy `git commit`.
+- **Ảnh hưởng / Lưu ý cho phiên sau**: Đang staged sẵn trong Git chờ người dùng tự commit.
+
+## [2026-12-21 23:45] Vẽ lại toàn bộ 9 sơ đồ báo cáo bằng `/diagram-skills` (8 D2 + 1 Mermaid), giữ nguyên nội dung `.tex` và text trong sơ đồ
+- **Yêu cầu / Nguyên nhân**: Người dùng yêu cầu vẽ lại toàn bộ sơ đồ hiện dùng trong báo cáo bằng đúng các sub-skill `/diagram-skills` (`d2-architect`, `d2-activity`, `sequence`), giữ nguyên nội dung `.tex` của báo cáo và giữ nguyên toàn bộ text trong các sơ đồ hiện có.
+- **Files & Vùng đã sửa**:
+  - `final/latex/diagrams/`: tạo mới 8 tệp D2 (`fig-2-1-architecture.d2`, `fig-2-2-deployment.d2`, `fig-3-1-dual-network.d2`, `fig-4-1-sim-step.d2`, `fig-4-3a-tls-fixed.d2`, `fig-4-3b-tls-adaptive.d2`, `fig-4-3c-tls-manual.d2`, `fig-5-2-buildings-3d.d2`), xóa 8 tệp `.mmd` tương ứng cũ, giữ nguyên `fig-2-3-ws-sequence.mmd`.
+  - `final/latex/Images/diagrams/`: xuất lại SVG + PNG độ phân giải cao cho 8 sơ đồ D2 và verify/render lại `fig-2-3-ws-sequence.png`.
+  - `final/latex/README.md`: cập nhật mô tả `diagrams/` (8 D2 `.d2` + 1 Mermaid `.mmd`). Không chỉnh sửa bất kỳ tệp `.tex` nào.
+- **Kiểm chứng**:
+  - `render-d2.ps1` (8/8 SVG + PNG OK) & `mermaid-verify.mjs` (`1/1 block compile OK` cho `fig-2-3-ws-sequence.mmd`).
+  - Kiểm tra tỷ lệ `W/H` & xem trực quan từng PNG: không đè chữ, không cắt viền (`2.1: 2.27`, `2.2: 1.35`, `2.3: 1.21`, `3.1: 2.52`, `4.1: 2.17`, `4.3a: 1.24`, `4.3b: 2.01`, `4.3c: 1.80`, `5.2: 1.85`).
+  - `xelatex` pass trực tiếp (`EXIT=0`) → `final/latex/main.pdf` (**32 trang**, `9.550.381` byte, `Overfull \hbox` lớn nhất `2,72 pt`).
+- **Ảnh hưởng / Lưu ý cho phiên sau**: Hiện `final/latex/main.tex` không gọi `\input{KetThuc/TaiLieuThamKhao}` nên bước `bibtex` trong `build.ps1` báo lỗi `no \bibdata/\bibstyle` và trích dẫn `qcvn41` ở `Chuong5.tex:19` báo `undefined`. Không sửa `main.tex` theo yêu cầu giữ nguyên nội dung báo cáo.
+
+## [2026-12-21 16:16] Sửa gờ vỉa hè thừa & vạch vàng đứt đoạn ở phía Nam ngã tư Trần Đại Nghĩa
+- **Yêu cầu / Nguyên nhân**: Trên ảnh chụp tại nhánh Nam Phố Trần Đại Nghĩa (`37731777#0/#1/#2`), xuất hiện các mảnh/gai vỉa hè 30 cm nhô ngang mặt đường tại 2 nút qua đường bị ẩn (`13818515204`, `6657842578`) và vạch vàng tim đường bị đứt đoạn ~9,6 m kèm mẩu 0,92 m.
+- **Files & Vùng đã sửa**:
+  - `scripts/build_network.py` (`TDN_SOUTH_ROAD_CUT`, `_shape_tdn_gate_corners`, `_build_road_markings`, `export_map`): cắt sạch các mảnh/gai `sidewalk` lấn lòng đường tại nhánh Nam TĐN, bỏ mảnh vỉa hè siêu nhỏ (`area < 0.15 m²`) khi xuất `map.json`, và nối chuỗi các đoạn vạch tim vàng qua nút 2 nhánh đi thẳng trước khi cắt đầu/giữa (`solid_end=10 m` cho trục chính).
+  - `web/src/scene.ts` (`load`): bỏ qua các polygon `sidewalk` suy biến có kích thước bounding box `< 0.25 m` trước khi extrude 3D.
+  - `tests/test_surfaces.py`: trừ `TDN_SOUTH_ROAD_CUT` và bổ sung assertion đảm bảo `(458.0, 589.8)`, `(456.0, 593.9)`, `(458.5, 591.5)` là mặt đường phẳng, không bị vỉa hè đè.
+- **Kiểm chứng**:
+  - `python scripts/build_network.py` → PASS (`surfaces: 178`, `roadMarkingLines: 267`).
+  - Kiểm tra `web/public/map.json`: `0` đỉnh vỉa hè lọt vào lòng đường `[454.5..462.0, 585.5..595.0]`; vạch vàng nối liền từ `(379.38, 275.17)` → `yellow_solid (458.04, 585.93) → (458.56, 595.37)`.
+  - `python -m unittest discover -s tests -p "test_surfaces.py" -v` → **PASS (11/11)**.
+  - `npm --prefix web run build` → **PASS** (đã cập nhật `web/dist/map.json` & bundle).
+- **Ảnh hưởng / Lưu ý cho phiên sau**: Nếu server `run.py --web` đang chạy sẵn từ trước, cần tải lại trình duyệt (hard refresh `Ctrl+F5`) để nạp `map.json` mới.
+
 ## [2026-12-21 15:48] Cải tiến thuật toán đèn thích ứng (`adaptive`) vượt `fixed` ở cả Sáng & Trưa + cập nhật LaTeX 4.4, sơ đồ & Chương 6
 - **Yêu cầu / Nguyên nhân**: Chế độ đèn thích ứng cũ tại ngã tư Trần Đại Nghĩa (`GS_283127795`) bị giảm hiệu suất nghiêm trọng ở kịch bản Trưa (bão hòa đồng thời) do xanh tối thiểu ngắn và đảo pha sớm khiến xe phải dừng/khởi hành liên tục.
 - **Files & Vùng đã sửa**:

@@ -2520,12 +2520,21 @@ def _build_tdn_gate_corner_geometries():
 
 TDN_GATE_CORNER_CUT, TDN_GATE_CORNER_FILL = _build_tdn_gate_corner_geometries()
 
+# Strip zero-width walkingarea/crossing sidewalk slivers that poke across Phố Trần Đại Nghĩa South
+# between the West curb (x≈453.83..454.34) and East curb (x≈462.22..462.76) at suppressed crossing nodes.
+TDN_SOUTH_ROAD_CUT = Polygon([
+    (453.85, 585.20),
+    (462.18, 585.20),
+    (462.72, 595.30),
+    (454.34, 595.30),
+]).buffer(0)
+
 
 def _shape_tdn_gate_corners(surf_map):
-    """Smooth NW/SW sidewalk corners and keep asphalt continuous under the West crosswalk at Cổng ĐHBK."""
-    sidewalk = surf_map["sidewalk"].difference(TDN_GATE_CORNER_CUT)
+    """Smooth NW/SW sidewalk corners, remove TDN South road slivers, and keep asphalt continuous."""
+    sidewalk = surf_map["sidewalk"].difference(TDN_GATE_CORNER_CUT).difference(TDN_SOUTH_ROAD_CUT)
     sidewalk = unary_union([sidewalk, TDN_GATE_CORNER_FILL]).buffer(0)
-    road_parts = [surf_map["road"].difference(TDN_GATE_CORNER_FILL), TDN_GATE_CORNER_CUT]
+    road_parts = [surf_map["road"].difference(TDN_GATE_CORNER_FILL), TDN_GATE_CORNER_CUT, TDN_SOUTH_ROAD_CUT]
     crossing = surf_map.get("crossing")
     if crossing is not None and not crossing.is_empty:
         road_parts.append(crossing.difference(sidewalk))
@@ -3312,6 +3321,7 @@ def _build_road_markings(visual_net, original_sidewalks, crosswalks, campus_inte
                     "kind": "straight_left",
                 })
 
+    yellow_groups = {}
     for eid, edge in sorted(edge_map.items()):
         vlanes = veh_lanes_of(edge)
         if not vlanes:
@@ -3321,32 +3331,26 @@ def _build_road_markings(visual_net, original_sidewalks, crosswalks, campus_inte
         opp_vlanes = veh_lanes_of(edge_map[opp_id]) if opp_id in edge_map else []
         has_opp = bool(opp_vlanes)
         to_node = edge.getToNode()
+        from_node = edge.getFromNode()
         to_deg = len(_node_public_veh_legs(to_node)) if to_node else 0
         is_tdn_approach = to_node is not None and to_node.getID() == "283127795"
 
-        # 1. Yellow centerline on two-way undivided roads (QCVN 41:2019: single yellow for 2-lane, double only for >=4-lane)
+        # 1. Collect yellow centerlines on two-way undivided roads; chain across 2-leg straight-through nodes
+        #    so suppressed mid-block crossings never cut gaps or leave tiny stubs in the centerline.
         if has_opp and eid < opp_id:
             inner_lane = vlanes[-1]
             c_pts = _offset_polyline(inner_lane.getShape(), float(inner_lane.getWidth()) * 0.5)
-            if len(c_pts) >= 2:
-                c_line = LineString(c_pts)
-                trimmed = _trim_linestring(c_line, 0.7, 0.7)
-                if trimmed is not None:
-                    use_double = len(vlanes) >= 2 and len(opp_vlanes) >= 2
-                    solid_kind = "yellow_double" if use_double else "yellow_solid"
-                    if trimmed.length <= 22.0:
-                        emit_line(solid_kind, trimmed, 0.15)
-                    else:
-                        solid_end = 10.0 if name in major_names else 6.0
-                        s_head = _trim_linestring(trimmed, 0.0, trimmed.length - solid_end)
-                        s_mid = _trim_linestring(trimmed, solid_end, solid_end)
-                        s_tail = _trim_linestring(trimmed, trimmed.length - solid_end, 0.0)
-                        if s_head is not None:
-                            emit_line(solid_kind, s_head, 0.15)
-                        if s_mid is not None:
-                            emit_line("yellow_dashed", s_mid, 0.15)
-                        if s_tail is not None:
-                            emit_line(solid_kind, s_tail, 0.15)
+            if len(c_pts) >= 2 and from_node is not None and to_node is not None:
+                use_double = len(vlanes) >= 2 and len(opp_vlanes) >= 2
+                key = (source_id_str(eid), use_double)
+                yellow_groups.setdefault(key, []).append({
+                    "from": from_node.getID(),
+                    "to": to_node.getID(),
+                    "from_deg": len(_node_public_veh_legs(from_node)),
+                    "to_deg": to_deg,
+                    "pts": [(float(p[0]), float(p[1])) for p in c_pts],
+                    "name": name,
+                })
 
         # 2. White same-direction lane dividers on multi-lane carriageways
         if len(vlanes) >= 2:
@@ -3434,6 +3438,73 @@ def _build_road_markings(visual_net, original_sidewalks, crosswalks, campus_inte
                     "angle": round(float(ang), 4),
                     "kind": akind,
                 })
+
+    # Emit chained yellow centerlines (QCVN 41:2019: single yellow for 2-lane, double only for >=4-lane)
+    for (_, use_double), segs in sorted(yellow_groups.items()):
+        solid_kind = "yellow_double" if use_double else "yellow_solid"
+        remaining = list(segs)
+        while remaining:
+            cur = remaining.pop(0)
+            chain_pts = list(cur["pts"])
+            head_node, head_deg = cur["from"], cur["from_deg"]
+            tail_node, tail_deg = cur["to"], cur["to_deg"]
+            chain_name = cur["name"]
+            extended = True
+            while extended:
+                extended = False
+                for idx, cand in enumerate(remaining):
+                    # Append cand after tail across a 2-leg straight-through node
+                    if tail_deg == 2 and cand["from"] == tail_node:
+                        if math.hypot(chain_pts[-1][0] - cand["pts"][0][0], chain_pts[-1][1] - cand["pts"][0][1]) <= 8.0:
+                            chain_pts.extend(cand["pts"])
+                            tail_node, tail_deg = cand["to"], cand["to_deg"]
+                            remaining.pop(idx)
+                            extended = True
+                            break
+                    if tail_deg == 2 and cand["to"] == tail_node:
+                        if math.hypot(chain_pts[-1][0] - cand["pts"][-1][0], chain_pts[-1][1] - cand["pts"][-1][1]) <= 8.0:
+                            chain_pts.extend(reversed(cand["pts"]))
+                            tail_node, tail_deg = cand["from"], cand["from_deg"]
+                            remaining.pop(idx)
+                            extended = True
+                            break
+                    # Prepend cand before head across a 2-leg straight-through node
+                    if head_deg == 2 and cand["to"] == head_node:
+                        if math.hypot(chain_pts[0][0] - cand["pts"][-1][0], chain_pts[0][1] - cand["pts"][-1][1]) <= 8.0:
+                            chain_pts = list(cand["pts"]) + chain_pts
+                            head_node, head_deg = cand["from"], cand["from_deg"]
+                            remaining.pop(idx)
+                            extended = True
+                            break
+                    if head_deg == 2 and cand["from"] == head_node:
+                        if math.hypot(chain_pts[0][0] - cand["pts"][0][0], chain_pts[0][1] - cand["pts"][0][1]) <= 8.0:
+                            chain_pts = list(reversed(cand["pts"])) + chain_pts
+                            head_node, head_deg = cand["to"], cand["to_deg"]
+                            remaining.pop(idx)
+                            extended = True
+                            break
+            dedup_pts = [chain_pts[0]]
+            for pt in chain_pts[1:]:
+                if math.hypot(pt[0] - dedup_pts[-1][0], pt[1] - dedup_pts[-1][1]) > 0.02:
+                    dedup_pts.append(pt)
+            if len(dedup_pts) < 2:
+                continue
+            trimmed = _trim_linestring(LineString(dedup_pts), 0.7, 0.7)
+            if trimmed is None:
+                continue
+            if trimmed.length <= 22.0:
+                emit_line(solid_kind, trimmed, 0.15)
+            else:
+                solid_end = 10.0 if chain_name in major_names else 6.0
+                s_head = _trim_linestring(trimmed, 0.0, trimmed.length - solid_end)
+                s_mid = _trim_linestring(trimmed, solid_end, solid_end)
+                s_tail = _trim_linestring(trimmed, trimmed.length - solid_end, 0.0)
+                if s_head is not None:
+                    emit_line(solid_kind, s_head, 0.15)
+                if s_mid is not None:
+                    emit_line("yellow_dashed", s_mid, 0.15)
+                if s_tail is not None:
+                    emit_line(solid_kind, s_tail, 0.15)
 
     return {"lines": lines, "arrows": arrows}
 
@@ -3637,7 +3708,8 @@ def export_map(net):
                 for rings in polygons(hp, minimum_area=10.0, precision=2):
                     data["raisedMedians"].append({"polygons": rings})
     for kind, geometry in surf_map.items():
-        for rings in polygons(set_precision(geometry, .000001), minimum_area=1e-9, precision=6):
+        min_area = 0.15 if kind == "sidewalk" else 1e-9
+        for rings in polygons(set_precision(geometry, .000001), minimum_area=min_area, precision=6):
             data["surfaces"].append({"kind": kind, "polygons": rings})
     sumo_surfaces = unary_union(list(surf_map.values()))
     sim_imported = sumolib.net.readNet(str(ROOT / "sumo/pilot.import.net.xml"), withInternal=True)

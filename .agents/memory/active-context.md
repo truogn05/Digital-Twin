@@ -2,12 +2,12 @@
 
 > **Đọc file này đầu tiên ở mọi phiên làm việc** (giữ ngắn < 80 dòng). Cập nhật sau mỗi lần hoàn thành sửa đổi bằng skill `context-sync`.
 
-- **Cập nhật lần cuối**: 2026-12-21 15:48 (+07:00)
+- **Cập nhật lần cuối**: 2026-12-22 00:46 (+07:00)
 - **Nhánh / Commit gần nhất trước phiên này**: `6a9e3d6` (`2026-12-12`: *sửa toà C1 và logic đường*)
 
 ## 1. Lần cuối đã làm gì
-- Nâng cấp thuật toán đèn thích ứng ngã tư TĐN (`simulation.py`: `compute_tdn_approach_flows()`, nhận diện bão hòa đồng thời, `min_green` thích ứng `16/14/8/8 s`, trọng số nhánh, giữ xanh theo dòng thoát & `hysteresis`) — kết quả benchmark 600 s vượt `fixed` ở **cả Sáng** (`45,48` vs `36,05 km/h`, dừng TB `18,79` vs `27,07`) **lẫn Trưa** (`39,61` vs `34,59 km/h`, dừng TB `30,19` vs `35,80`), `teleport=0`.
-- Cập nhật test TLS (`tests/test_simulation.py`), sơ đồ `fig-4-3b-tls-adaptive.png`, mục 4.4 (`Chuong4.tex`), toàn bộ số liệu/biểu đồ/phân tích Chương 6 (`Chuong6.tex`, `final/latex/data/*.csv`) và biên dịch lại `final/latex/main.pdf`.
+- Thiết kế lại **Hình 3.1** ([fig-3-1-dual-network.d2](file:///d:/Truong/Code/project_20261/digitalTwin/final/latex/diagrams/fig-3-1-dual-network.d2)) sang bố cục 2 hàng ngang (`1 → 2` trên, `3 → 4` dưới) với cỡ chữ lớn (`5508 × 4400`, `W/H = 1,25`), mở rộng khung hiển thị trong `Chuong3.tex:8` lên `1.0\textwidth`, biên dịch sạch `final/latex/main.pdf` (**33 trang**, `9.686.258` byte, `EXIT=0`).
+- Đã `git add` (stage) toàn bộ các tệp sơ đồ đang dùng (`fig-2-1`, `fig-2-2`, `fig-2-3`, `fig-3-1`, `fig-4-1`, `fig-4-3a/b/c`, `fig-5-2`) cùng `Chuong3.tex` (chưa commit). Không stage `fig-4-3-tls-state.*` và `fig-5-4-street-mode.*`.
 
 ## 2. Trạng thái hiện tại của dự án
 - **Backend (`simulation.py`, `run.py`, `scripts/build_network.py`)**: `139` OSM ways, `625` routes (`246` XM / `46` ÔT / `333` ĐB), `13` `vType` SL2015 (thêm `car_slow`/`car_fast`, `normc` cho `speedFactor > 2.0`), tốc độ động theo `getLeader()` & vùng đường (`external`, `corridor`, `campus_narrow`), nút trước hầm C7 (`11198039561`) phân cấp ưu tiên chống kẹt, 4 kịch bản (`normal`, `morning`, `noon`, `afternoon`), chuyển tiếp mượt 24s, điều tiết phát sinh, đèn TĐN 3 chế độ (`fixed`, `adaptive`, `manual`), `26` ghế đá / `78` `dwellPoints`, `284` vạch + `50` mũi tên, `30` hàng rào, `7` cổng trong `map.json` (`1.654` công trình).

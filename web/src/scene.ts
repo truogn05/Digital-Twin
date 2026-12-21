@@ -325,6 +325,16 @@ export class TrafficScene {
     const swGroup = new THREE.Group();
     for (const surface of data.surfaces) {
       if (surface.kind !== 'sidewalk') continue;
+      const outer = surface.polygons[0];
+      if (!outer || outer.length < 3) continue;
+      let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+      for (const [px, py] of outer) {
+        if (px < minX) minX = px;
+        if (px > maxX) maxX = px;
+        if (py < minY) minY = py;
+        if (py > maxY) maxY = py;
+      }
+      if (maxX - minX < 0.25 || maxY - minY < 0.25) continue;
       const shape = polygon(surface.polygons, origin);
       if (!shape) continue;
       const extrude = new THREE.ExtrudeGeometry(shape, { depth: SIDEWALK_DEPTH, bevelEnabled: false, curveSegments: 1 });

@@ -10,6 +10,7 @@ from scripts.build_network import (
     ROOT,
     TDN_GATE_CORNER_CUT,
     TDN_GATE_CORNER_FILL,
+    TDN_SOUTH_ROAD_CUT,
     _select_visual_crosswalks,
     attach_crossing_edges,
     build_visual_net,
@@ -86,7 +87,7 @@ class SurfaceTests(unittest.TestCase):
                     )
                 expected = buffer_lane(lane.getShape(), lane.getWidth())
                 if kind == "sidewalk":
-                    expected = expected.difference(D3_PARKING_DRIVEWAY_CUT).difference(TDN_GATE_CORNER_CUT)
+                    expected = expected.difference(D3_PARKING_DRIVEWAY_CUT).difference(TDN_GATE_CORNER_CUT).difference(TDN_SOUTH_ROAD_CUT)
                 elif kind == "road":
                     raw_missing = expected.difference(self.tolerant_surfaces[kind])
                     self.assertLessEqual(raw_missing.area, 0.5, lane.getID())
@@ -140,6 +141,7 @@ class SurfaceTests(unittest.TestCase):
                         .buffer(0)
                         .difference(D3_PARKING_DRIVEWAY_CUT)
                         .difference(TDN_GATE_CORNER_CUT)
+                        .difference(TDN_SOUTH_ROAD_CUT)
                     )
                     self.assertLess(expected.difference(self.tolerant_surfaces["sidewalk"]).area, 1e-6, lane.getID())
 
@@ -166,6 +168,11 @@ class SurfaceTests(unittest.TestCase):
             pt = Point(sx, sy)
             self.assertTrue(self.surfaces["sidewalk"].covers(pt), f"sidewalk missing ({sx}, {sy})")
             self.assertFalse(self.surfaces["road"].covers(pt), f"road overlaps sidewalk ({sx}, {sy})")
+        # Suppressed crossing nodes on TDN South carriageway must stay flush asphalt (no extruded curb slivers)
+        for rx, ry in ((458.0, 589.8), (456.0, 593.9), (458.5, 591.5)):
+            pt = Point(rx, ry)
+            self.assertTrue(self.surfaces["road"].covers(pt), f"road missing ({rx}, {ry})")
+            self.assertFalse(self.surfaces["sidewalk"].covers(pt), f"sidewalk sliver on road ({rx}, {ry})")
 
     def test_d3_front_sidewalk_trees_and_benches_preserved(self):
         d3_front_trees = [
