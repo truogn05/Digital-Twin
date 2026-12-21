@@ -1,7 +1,7 @@
 \chaptercustom{5}{HIỂN THỊ 3D TRÊN WEB}
 
 \subsection{Quy đổi tọa độ, nội suy và phân tầng cao độ trục \texorpdfstring{$Y$}{Y}}
-Hai tầng mô phỏng và hiển thị sử dụng hệ trục khác nhau: SUMO làm việc trên mặt phẳng $XY$ với trục $+Y$ hướng Bắc và trả về tọa độ tại điểm đầu xe cùng góc hướng tính theo chiều kim đồng hồ từ hướng Bắc; trong khi đó, Three.js đặt mặt đất trên mặt phẳng $XZ$ với trục $+Y$ hướng lên trên và trục $-Z$ hướng Bắc. Vì vậy, trước khi dựng hình, hàm \texttt{bodyPosition()} trong \texttt{spatial.ts} phải quy đổi về gốc tọa độ cục bộ của bản đồ, đổi dấu góc quay và dịch lùi nửa chiều dài thân xe $L/2$ để khối 3D nằm đúng tâm hình học:
+Do SUMO (mặt phẳng $XY$, gốc tại đầu xe) và Three.js (mặt phẳng $XZ$, gốc tại tâm khối 3D) sử dụng hệ trục khác nhau, hàm \texttt{bodyPosition()} trong \texttt{spatial.ts} quy đổi tọa độ về gốc bản đồ cục bộ, đổi dấu góc hướng và dịch lùi nửa chiều dài thân xe $L/2$ để khối 3D nằm đúng vị trí:
 \begin{equation}
 wx = x - x_0 - \sin(\theta)\frac{L}{2}, \qquad
 wz = -\left(y - y_0 - \cos(\theta)\frac{L}{2}\right), \qquad
@@ -9,9 +9,9 @@ wz = -\left(y - y_0 - \cos(\theta)\frac{L}{2}\right), \qquad
 \label{eq:coord-transform}
 \end{equation}
 
-Do tần suất cập nhật trạng thái từ máy chủ thấp hơn tần suất kết xuất khung hình của trình duyệt, việc vẽ trực tiếp dữ liệu thô sẽ gây hiện tượng giật cục. Hàm \texttt{interpolateEntity()} khắc phục bằng cách nội suy tuyến tính vị trí giữa hai mốc trạng thái liên tiếp, đồng thời nội suy góc hướng theo cung ngắn nhất để tránh xe quay ngược vòng qua ranh giới góc. Trường hợp tác nhân vừa xuất phát, rời mạng hoặc dịch chuyển bất thường, hệ thống bỏ qua nội suy để không tạo vệt trượt giả trên đường; đồng thời chỉ nội suy trong khoảng dữ liệu thật mà không ngoại suy nhằm tránh xe chạy vượt quá vị trí dừng hoặc xuyên qua nút giao.
+Vì tần suất nhận dữ liệu từ máy chủ thấp hơn tần suất vẽ khung hình, hàm \texttt{interpolateEntity()} nội suy tuyến tính vị trí và góc quay theo cung ngắn nhất giữa hai mốc liên tiếp để chuyển động mượt mà (chỉ nội suy trong khoảng dữ liệu thật và bỏ qua các bước nhảy bất thường khi xe mới vào hoặc rời mạng).
 
-Trong đồ họa 3D thời gian thực, các bề mặt phẳng đồng phẳng hoặc quá sát nhau sẽ gây lỗi nhấp nháy độ sâu (\textit{z-fighting}) do độ chính xác hữu hạn của bộ đệm chiều sâu. Để khắc phục, lớp \texttt{TrafficScene} trong \texttt{scene.ts} sắp xếp toàn bộ địa hình theo thứ tự cao độ trục $Y$ tăng dần: thấp nhất là khoang hầm gửi xe ngầm, tiếp đến là lớp nền đất tổng thể, các mảng cảnh quan (thảm cỏ, mặt nước, bãi xe, quảng trường, lối đi bộ và đường nội bộ), mặt đường nhựa chính, hệ thống vạch kẻ đường cùng mũi tên chỉ hướng, dải phân cách và cao nhất là phần vỉa hè đùn khối kèm bó vỉa. Riêng với khu vực hầm gửi xe nằm dưới mặt đất, các lớp nền phía trên được đục lỗ trực tiếp theo đa giác \texttt{basementCutouts} để người dùng có thể nhìn xuyên xuống không gian ngầm mà không bị mặt đất che khuất.
+Để tránh lỗi nhấp nháy độ sâu (\textit{z-fighting}) giữa các mặt phẳng sát nhau, \texttt{scene.ts} xếp tầng địa hình theo cao độ trục $Y$ tăng dần từ không gian hầm ngầm, nền đất, cảnh quan khuôn viên, mặt đường nhựa, vạch kẻ đường, dải phân cách cho đến vỉa hè đùn khối. Khu vực hầm gửi xe được đục lỗ trên các lớp nền phía trên để hiển thị rõ không gian dưới mặt đất.
 
 \screenshotfigure{fig-5-1-overview.png}{Toàn cảnh khu vực Bách - Kinh - Xây trên giao diện Web 3D}{Ảnh chụp toàn cảnh Web 3D thể hiện bảng điều khiển bên trái, Đường đôi, ngã tư Trần Đại Nghĩa và các tòa nhà}{fig:web-overview}
 
