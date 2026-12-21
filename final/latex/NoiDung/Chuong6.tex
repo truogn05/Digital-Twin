@@ -1,93 +1,44 @@
-\chaptercustom{6}{KẾT QUẢ THỰC NGHIỆM, HẠN CHẾ VÀ HƯỚNG PHÁT TRIỂN}
+\chaptercustom{6}{KẾT QUẢ, HẠN CHẾ VÀ HƯỚNG PHÁT TRIỂN}
 
-\subsection{Thiết kế kịch bản đo thực nghiệm}
-Nhằm đánh giá tốc độ tính toán, độ thông suốt của mạng đường và hiệu quả của thuật toán điều khiển đèn tại nút giao Cổng Trần Đại Nghĩa (\texttt{GS\_283127795}), sáu phiên mô phỏng không giao diện đồ họa (\texttt{--headless}) đã được thực hiện trên cấu hình lưu lượng hiện hành của \texttt{simulation.py}. Mỗi phiên kéo dài 600 giây mô phỏng (tương đương 3.000 bước $\Delta t = 0,2\text{ s}$), dùng cùng một hạt giống ngẫu nhiên \texttt{seed} và tắt hoàn toàn cơ chế tự dịch chuyển giải tỏa xe kẹt (\texttt{time-to-teleport = -1}) nhằm bộc lộ trung thực mọi điểm nghẽn hình học.
-
-Sáu trường hợp thử nghiệm gồm bốn kịch bản thời điểm (\texttt{normal}, \texttt{morning}, \texttt{noon}, \texttt{afternoon}) ở chế độ đèn cố định, kết hợp hai kịch bản cao điểm có tính chất dòng đối lập (\texttt{morning} lệch hướng vào và \texttt{noon} cân bằng hai chiều) ở chế độ đèn thích ứng. Cần lưu ý rằng mỗi trường hợp hiện mới đo trên một hạt giống cố định nên chưa thiết lập khoảng tin cậy thống kê qua nhiều lần chạy lặp.
-
-\subsection{Kết quả định lượng và phân tích}
-Bảng~\ref{tab:benchmark-results} tổng hợp các chỉ số thu được từ tệp \texttt{summary.json} và \texttt{statistics.csv} sau sáu phiên chạy 600 giây. Diễn biến vận tốc trung bình và số xe dừng theo thời gian được vẽ trực tiếp từ dữ liệu CSV thực nghiệm tại Hình~\ref{fig:exp-timeseries} và Hình~\ref{fig:exp-barcompare}.
-
-\begin{table}[H]
-    \centering
-    \caption{Kết quả sáu phiên mô phỏng 600 giây (\texttt{time-to-teleport = -1})}
-    \label{tab:benchmark-results}
-    \footnotesize
-    \setlength{\tabcolsep}{4pt}
-    \begin{tabularx}{\textwidth}{L{2.7cm} R{1.3cm} R{1.4cm} R{1.2cm} R{1.2cm} C{2.3cm} R{1.3cm} R{1.1cm}}
-        \toprule
-        \textbf{Trường hợp} & \textbf{Tốc độ thực} & \textbf{Vận tốc TB (km/h)} & \textbf{Xe dừng TB} & \textbf{Xe dừng đỉnh} & \textbf{Phát sinh XM/ÔT/ĐB} & \textbf{Sự cố nội khu} & \textbf{Dịch chuyển} \\
-        \midrule
-        Bình thường, cố định & 17,09$\times$ & 27,80 & 11,31 & 21 & 400 / 45 / 363 & 702 & 0 \\
-        Sáng, cố định & 11,93$\times$ & 16,55 & 34,19 & 62 & 499 / 45 / 532 & 1.173 & 0 \\
-        Trưa, cố định & 9,91$\times$ & 17,39 & 39,96 & 57 & 556 / 55 / 556 & 1.178 & 0 \\
-        Chiều, cố định & 10,19$\times$ & 9,73 & 89,58 & 153 & 515 / 47 / 488 & 1.056 & 0 \\
-        \textbf{Sáng, thích ứng} & 11,43$\times$ & \textbf{22,69} & \textbf{20,64} & \textbf{46} & \textbf{691 / 63 / 536} & 1.780 & 0 \\
-        \textbf{Trưa, thích ứng} & 11,41$\times$ & \textbf{5,91} & \textbf{69,59} & \textbf{82} & 250 / 25 / 542 & 316 & 0 \\
-        \bottomrule
-    \end{tabularx}
-\end{table}
+\subsection{Kết quả đo lường và so sánh hai chế độ đèn tín hiệu}
+Biểu đồ đối chứng giữa hai chế độ đèn được thể hiện tại Hình~\ref{fig:exp-timeseries} và Hình~\ref{fig:exp-barcompare}.
 
 \begin{figure}[H]
     \centering
     \begin{tikzpicture}
         \begin{axis}[
-            width=0.90\textwidth,
-            height=4.7cm,
-            xlabel={Thời gian mô phỏng (giây)},
-            ylabel={Vận tốc TB (km/h)},
-            xmin=30, xmax=600,
-            ymin=0, ymax=42,
-            xtick={30,90,150,210,270,330,390,450,510,570},
-            grid=major,
-            grid style={dashed, gray!30},
-            legend pos=north east,
-            legend columns=2,
-            legend style={font=\footnotesize, fill=white, draw=gray!60},
-            tick label style={font=\footnotesize},
-            label style={font=\small}
-        ]
-            \addplot[hustblue, very thick, solid, mark=*, mark size=1.4pt] table[x=t, y=normal_speed, col sep=comma] {data/scenarios_series.csv};
-            \addlegendentry{Bình thường (cố định)}
-            \addplot[orange!85!black, very thick, dashed, mark=square*, mark size=1.4pt] table[x=t, y=morning_speed, col sep=comma] {data/scenarios_series.csv};
-            \addlegendentry{Sáng (cố định)}
-            \addplot[green!55!black, very thick, dashdotted, mark=triangle*, mark size=1.6pt] table[x=t, y=noon_speed, col sep=comma] {data/scenarios_series.csv};
-            \addlegendentry{Trưa (cố định)}
-            \addplot[hustred, very thick, dotted, mark=diamond*, mark size=1.6pt] table[x=t, y=afternoon_speed, col sep=comma] {data/scenarios_series.csv};
-            \addlegendentry{Chiều (cố định)}
-        \end{axis}
-    \end{tikzpicture}
-
-    \vspace{0.3cm}
-
-    \begin{tikzpicture}
-        \begin{axis}[
-            width=0.90\textwidth,
-            height=4.7cm,
+            width=0.96\textwidth,
+            height=5.6cm,
             xlabel={Thời gian mô phỏng (giây)},
             ylabel={Số xe đang dừng},
             xmin=30, xmax=600,
-            ymin=0, ymax=98,
+            ymin=0, ymax=70,
             xtick={30,90,150,210,270,330,390,450,510,570},
             grid=major,
             grid style={dashed, gray!30},
-            legend pos=north west,
-            legend columns=2,
-            legend style={font=\footnotesize, fill=white, draw=gray!60},
+            legend style={
+                at={(0.5,1.03)},
+                anchor=south,
+                legend columns=4,
+                font=\footnotesize,
+                fill=white,
+                draw=gray!60,
+                /tikz/every even column/.append style={column sep=0.35cm}
+            },
             tick label style={font=\footnotesize},
             label style={font=\small}
         ]
-            \addplot[hustblue, very thick, dashed, mark=square, mark size=1.5pt] table[x=t, y=morning_fixed_halt, col sep=comma] {data/tls_compare_series.csv};
+            \addplot[hustblue, very thick, dashed, mark=square, mark size=1.6pt] table[x=t, y=morning_fixed_halt, col sep=comma] {data/tls_compare_series.csv};
             \addlegendentry{Sáng (cố định)}
-            \addplot[hustblue, very thick, solid, mark=*, mark size=1.5pt] table[x=t, y=morning_adaptive_halt, col sep=comma] {data/tls_compare_series.csv};
+            \addplot[hustblue, very thick, solid, mark=*, mark size=1.6pt] table[x=t, y=morning_adaptive_halt, col sep=comma] {data/tls_compare_series.csv};
             \addlegendentry{Sáng (thích ứng)}
-            \addplot[hustred, very thick, dashed, mark=triangle, mark size=1.6pt] table[x=t, y=noon_fixed_halt, col sep=comma] {data/tls_compare_series.csv};
+            \addplot[hustred, very thick, dashed, mark=triangle, mark size=1.7pt] table[x=t, y=noon_fixed_halt, col sep=comma] {data/tls_compare_series.csv};
             \addlegendentry{Trưa (cố định)}
-            \addplot[hustred, very thick, solid, mark=diamond*, mark size=1.6pt] table[x=t, y=noon_adaptive_halt, col sep=comma] {data/tls_compare_series.csv};
+            \addplot[hustred, very thick, solid, mark=diamond*, mark size=1.7pt] table[x=t, y=noon_adaptive_halt, col sep=comma] {data/tls_compare_series.csv};
             \addlegendentry{Trưa (thích ứng)}
         \end{axis}
     \end{tikzpicture}
-    \caption{Diễn biến vận tốc trung bình bốn kịch bản (trên) và số xe dừng chờ giữa hai chế độ đèn (dưới)}
+    \caption{Diễn biến số xe dừng chờ giữa hai chế độ đèn}
     \label{fig:exp-timeseries}
 \end{figure}
 
@@ -96,34 +47,41 @@ Bảng~\ref{tab:benchmark-results} tổng hợp các chỉ số thu được t�
     \begin{tikzpicture}
         \begin{axis}[
             ybar,
-            bar width=15pt,
-            width=0.84\textwidth,
-            height=4.8cm,
+            bar width=18pt,
+            width=0.94\textwidth,
+            height=5.4cm,
             ylabel={Giá trị đo},
             symbolic x coords={Vận tốc TB Sáng, Xe dừng TB Sáng, Vận tốc TB Trưa, Xe dừng TB Trưa},
             xtick=data,
             xticklabel style={font=\footnotesize, align=center},
-            ymin=0, ymax=82,
+            ymin=0, ymax=56,
             nodes near coords,
             every node near coord/.append style={font=\scriptsize},
-            legend pos=north west,
-            legend style={font=\footnotesize, fill=white, draw=gray!60},
+            legend style={
+                at={(0.5,1.03)},
+                anchor=south,
+                legend columns=2,
+                font=\footnotesize,
+                fill=white,
+                draw=gray!60,
+                /tikz/every even column/.append style={column sep=0.5cm}
+            },
             grid=major,
             grid style={dashed, gray!30}
         ]
             \addplot[fill=hustblue!65, draw=hustblue] coordinates {
-                (Vận tốc TB Sáng, 16.55)
-                (Xe dừng TB Sáng, 34.19)
-                (Vận tốc TB Trưa, 17.39)
-                (Xe dừng TB Trưa, 39.96)
+                (Vận tốc TB Sáng, 36.05)
+                (Xe dừng TB Sáng, 27.07)
+                (Vận tốc TB Trưa, 34.59)
+                (Xe dừng TB Trưa, 35.80)
             };
             \addlegendentry{Đèn cố định}
 
             \addplot[fill=hustred!70, draw=hustred] coordinates {
-                (Vận tốc TB Sáng, 22.69)
-                (Xe dừng TB Sáng, 20.64)
-                (Vận tốc TB Trưa, 5.91)
-                (Xe dừng TB Trưa, 69.59)
+                (Vận tốc TB Sáng, 45.48)
+                (Xe dừng TB Sáng, 18.79)
+                (Vận tốc TB Trưa, 39.61)
+                (Xe dừng TB Trưa, 30.19)
             };
             \addlegendentry{Đèn thích ứng}
         \end{axis}
@@ -132,31 +90,35 @@ Bảng~\ref{tab:benchmark-results} tổng hợp các chỉ số thu được t�
     \label{fig:exp-barcompare}
 \end{figure}
 
-Trong cả sáu phiên chạy, bộ mô phỏng đạt tốc độ xử lý nhanh hơn từ 9,91 đến 17,09 lần thời gian thực và ghi nhận 0 lượt \texttt{teleport}. Việc không có xe bị dịch chuyển cưỡng bức dù đã vô hiệu hóa cơ chế tự giải tỏa cho thấy mạng đường hoạt động thông suốt về mặt kết nối.
+So với chế độ đèn cố định, chế độ đèn thích ứng cho hiệu quả tốt hơn rõ rệt ở cả hai kịch bản cao điểm:
+\begin{itemize}
+    \item \textbf{Kịch bản Sáng:} vận tốc trung bình tăng từ 36,05 lên 45,48 km/h (+26,2\%), trong khi số xe dừng trung bình giảm từ 27,07 xuống 18,79 xe (-30,6\%).
+    \item \textbf{Kịch bản Trưa:} vận tốc trung bình tăng từ 34,59 lên 39,61 km/h (+14,5\%), trong khi số xe dừng trung bình giảm từ 35,80 xuống 30,19 xe (-15,7\%).
+\end{itemize}
 
-Ở kịch bản Sáng, dòng xe máy đi vào từ Phố Trần Đại Nghĩa chiếm tỷ trọng lớn trong khi hướng từ cổng trường đi ra thưa hơn. Bộ điều khiển thích ứng cắt ngắn pha xanh của các nhánh vắng thông qua điều kiện kết thúc sớm và dồn thời lượng cho trục chính. Kết quả là vận tốc trung bình tăng từ 16,55 lên 22,69 km/h (tăng 37,1\%), số xe dừng trung bình giảm từ 34,19 xuống 20,64 xe (giảm 39,6\%) và tổng lượng xe máy phát sinh vào mạng tăng từ 499 lên 691 xe.
-
-Ngược lại, ở kịch bản Trưa, lưu lượng vào và ra đều cao khiến bốn nhánh cùng có hàng chờ dài. Với giới hạn xanh tối thiểu ngắn từ 6 đến 8 giây, bộ điều khiển thích ứng liên tục đảo pha theo biến động áp suất hàng chờ tức thời, làm tăng tỷ trọng thời gian chết tại các pha vàng 3 đến 5 giây và khiến phương tiện phải dừng rồi khởi hành lại nhiều lần. Do đó vận tốc trung bình giảm xuống còn 5,91 km/h so với 17,39 km/h khi chạy chu kỳ cố định. Kết quả này cho thấy thuật toán thích ứng phát huy tốt khi dòng xe lệch hướng, nhưng cần cơ chế giữ pha dài hơn khi ngã tư bão hòa đồng thời.
-
-Số liệu cột sự cố nội khu cũng cần đọc kèm theo lưu lượng thực tế đi vào mạng. Phiên Sáng thích ứng ghi nhận 1.780 sự cố nhưng có tới 691 xe máy hoạt động (tương đương 2,58 lần giảm tốc trên mỗi xe), gần tương đương tỷ lệ 2,35 của phiên Sáng cố định (1.173 sự cố trên 499 xe). Riêng phiên Trưa thích ứng chỉ có 316 sự cố do xe bị dồn tắc ngoài nút giao nên lượng xe lọt vào khuôn viên giảm còn 250 xe. Đối với phiên kiểm chứng riêng nút trước hầm tòa C7 trong 600 giây kịch bản Sáng, có 99 xe rẽ xuống hầm với thời gian chờ lớn nhất 2,6 giây và không có xe kẹt quá 45 giây.
+\subsection{Hình ảnh minh họa kết quả thực hiện được của dự án}
+1 số hình ảnh mình hoạ được chụp từ dự án được thể hiện tại Hình~\ref{fig:result-img-1}, Hình~\ref{fig:result-img-2}, Hình~\ref{fig:result-img-3} và Hình~\ref{fig:result-img-4}.
+\screenshotfigure{fig-6-1-result.png}{Khu vực Bách - Kinh - Xây}{}{fig:result-img-1}
+\screenshotfigure{fig-6-2-result.png}{Khuôn viên Đại học Bách Khoa}{}{fig:result-img-2}
+\screenshotfigure{fig-6-3-result.png}{Cổng Trần Đại Nghĩa}{}{fig:result-img-3}
+\screenshotfigure{fig-6-4-result.png}{Giao thông Ngã tư Trần Đại Nghĩa}{}{fig:result-img-4}
+\screenshotfigure{fig-6-5-result.png}{Ngã tư Trần Đại Nghĩa nhìn từ trên cao}{}{fig:result-img-5}
 
 \subsection{Hạn chế của đồ án}
 Từ kết quả thực nghiệm và quá trình kiểm tra toàn hệ thống, đồ án còn tồn tại năm hạn chế chính sau:
 \begin{enumerate}
-    \item Dữ liệu lưu lượng, tỷ trọng rẽ nhánh và chu kỳ đèn ban đầu hoàn toàn là tham số giả định theo khung giờ, chưa được hiệu chuẩn bằng số liệu đếm xe thực tế ngoài hiện trường.
+    \item Dữ liệu lưu lượng, tỷ trọng rẽ nhánh và chu kỳ đèn ban đầu hoàn toàn là tham số giả định theo khung giờ, chưa được hiệu chuẩn bằng số liệu thực tế từ camera hay cảm biến lưu lượng.
     \item Hệ thống chỉ điều khiển đèn tín hiệu tại một nút giao duy nhất là ngã tư Cổng Trần Đại Nghĩa, chưa xử lý phối hợp nhiều nút dọc Phố Trần Đại Nghĩa hay Đường Giải Phóng.
-    \item Thuật toán đèn thích ứng bị giảm hiệu suất khi cả bốn nhánh cùng bão hòa ở kịch bản Trưa do thời gian xanh tối thiểu ngắn khiến đèn chuyển pha quá dày.
-    \item Các tòa nhà ngoài cụm lõi (như Nhà B1, các tòa ký túc xá B6, B7, B13 và Nhà thi đấu) mới được dựng ở mức khối trắng giật cấp đơn giản, chưa tái hiện chi tiết mặt tiền như C1, Thư viện Tạ Quang Bửu hay C7.
-    \item Thực nghiệm mới dừng ở một hạt giống ngẫu nhiên cho mỗi kịch bản và vẫn còn một số chênh lệch nhỏ giữa bảng tham số kịch bản hoặc ngưỡng kiểm thử cũ ở giao diện so với cấu hình chạy thật trong \texttt{simulation.py}.
+    \item Mới chỉ mô phỏng được 1 số kịch bản giao thông, chưa có đầy đủ các hành vi của người tham gia giao thông hoặc như các tình huống bất thường (tai nạn, ùn tắc, mưa bão).
+    \item Mới chỉ mô phỏng được 1 số công trình trong khuôn viên Đại học Bách khoa Hà Nội, chưa có đầy đủ các công trình và cảnh quan trong khu vực Bách - Kinh - Xây.
 \end{enumerate}
 
 \subsection{Hướng phát triển}
-Để khắc phục các hạn chế nêu trên và đưa hệ thống tiến gần hơn tới ứng dụng thực tế, đồ án có thể phát triển tiếp theo năm hướng sau:
+Để khắc phục các hạn chế nêu trên và đưa hệ thống tiến gần hơn tới ứng dụng thực tế, đồ án có thể phát triển theo các hướng sau:
 \begin{enumerate}
-    \item Tích hợp mô-đun thị giác máy tính đếm lưu lượng theo từng loại xe từ video quay tại ngã tư Trần Đại Nghĩa để thay thế bộ tham số giả định bằng ma trận xuất phát và đích đến thực tế.
-    \item Cải tiến thuật toán đèn thích ứng bằng cách phát hiện trạng thái bão hòa đồng thời trên từ ba nhánh trở lên, tự động nâng thời gian xanh tối thiểu lên 14 đến 18 giây và thêm ngưỡng trễ chuyển pha để tránh đảo pha liên tục.
-    \item Mở rộng điều khiển phối hợp nhiều nút giao dọc trục Trần Đại Nghĩa, Tạ Quang Bửu, Lê Thanh Nghị và thử nghiệm phương pháp học tăng cường cho bài toán tối ưu hóa luồng xanh liên tuyến.
-    \item Chạy lặp thực nghiệm trên nhiều hạt giống độc lập để tính giá trị trung bình kèm khoảng tin cậy, đồng thời bổ sung thống kê độ trễ hành trình và phát thải phương tiện từ SUMO.
-    \item Hoàn thiện chi tiết kiến trúc 3D cho các khu nhà còn lại, tách nhỏ mã nguồn dựng tòa nhà theo từng cụm để dễ bảo trì và bổ sung mức chi tiết động khi mở rộng phạm vi sang toàn bộ Đại học Kinh tế Quốc dân và Trường Đại học Xây dựng Hà Nội.
+    \item Tích hợp mô-đun thị giác máy tính đếm lưu lượng xe thực tế qua camera hoặc cảm biến và tinh chỉnh tham số đèn thích ứng theo dữ liệu thực tế, hướng tới hệ thống bản sao số hoàn chỉnh.
+    \item Bổ sung thêm nhiều kịch bản giao thông, bao gồm các tình huống bất thường, thêm các loại phương tiện khác và các hành vi người tham gia giao thông đa dạng hơn.
+    \item Mở rộng điều khiển phối hợp nhiều nút giao dọc trục Trần Đại Nghĩa, Tạ Quang Bửu, Lê Thanh Nghị và thử nghiệm phương pháp học tăng cường cho bài toán tối ưu hóa luồng liên tuyến.
+    \item Hoàn thiện chi tiết kiến trúc 3D cho các khu nhà còn lại và bổ sung mức chi tiết, mở rộng phạm vi sang toàn bộ khu vực Bách - Kinh - Xây.
 \end{enumerate}
 \clearpage
