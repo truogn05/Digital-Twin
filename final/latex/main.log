@@ -1,4 +1,4 @@
-This is XeTeX, Version 3.141592653-2.6-0.999997 (MiKTeX 25.12) (preloaded format=xelatex 2026.12.3)  22 DEC 2026 01:16
+This is XeTeX, Version 3.141592653-2.6-0.999997 (MiKTeX 25.12) (preloaded format=xelatex 2026.12.3)  22 DEC 2026 17:28
 entering extended mode
  restricted \write18 enabled.
  %&-line parsing enabled.
@@ -1425,18 +1425,20 @@ Package pgfplots info on input line 71: Using 'lua backend=false' for axis: x c
 oord trafo unsupported.
 LaTeX Font Info:    Calculating math sizes for size <8.66673> on input line 87.
 
-File: Images/screenshots/fig-6-1-result.png Graphic file (type bmp)
-<Images/screenshots/fig-6-1-result.png>
  [21
 
 ]
+File: Images/screenshots/fig-6-1-result.png Graphic file (type bmp)
+<Images/screenshots/fig-6-1-result.png>
 File: Images/screenshots/fig-6-2-result.png Graphic file (type bmp)
 <Images/screenshots/fig-6-2-result.png>
 File: Images/screenshots/fig-6-3-result.png Graphic file (type bmp)
 <Images/screenshots/fig-6-3-result.png>
+ [22
+
+]
 File: Images/screenshots/fig-6-4-result.png Graphic file (type bmp)
 <Images/screenshots/fig-6-4-result.png>
- [22]
 File: Images/screenshots/fig-6-5-result.png Graphic file (type bmp)
 <Images/screenshots/fig-6-5-result.png>
  [23] [24] [25])
@@ -1457,7 +1459,7 @@ Package rerunfilecheck Info: File `main.out' has not changed.
 Here is how much of TeX's memory you used:
  43872 strings out of 402987
  1064320 string characters out of 5448524
- 1630458 words of memory out of 5000000
+ 1629459 words of memory out of 5000000
  71898 multiletter control sequences out of 15000+600000
  655483 words of font info for 202 fonts, out of 8000000 for 9000
  1348 hyphenation exceptions out of 8191

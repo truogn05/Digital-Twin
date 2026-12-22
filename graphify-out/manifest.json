@@ -522,15 +522,15 @@
     "semantic_hash": ""
   },
   "final/latex/main.toc": {
-    "mtime": 1797875160.3936028,
-    "seen": 1797875663.9898012,
+    "mtime": 1797876991.1301048,
+    "seen": 1797878220.196497,
     "ast_hash": "445217655b40249ddfe05254196b7d05",
     "semantic_hash": ""
   },
   "final/latex/thesis-config.cls": {
-    "mtime": 1797589975.3929427,
-    "seen": 1797590401.4616017,
-    "ast_hash": "dce524673140988867ced872c3d70392",
+    "mtime": 1797876942.7376373,
+    "seen": 1797878220.196497,
+    "ast_hash": "dbfbe7a371f47dfcf87a6f12cc5d099d",
     "semantic_hash": ""
   },
   "final/README.md": {
@@ -594,9 +594,9 @@
     "semantic_hash": ""
   },
   "final/latex/main.pdf": {
-    "mtime": 1797875160.4639816,
-    "seen": 1797875663.9898012,
-    "ast_hash": "fd14f37f813ff0deef12b0cc9ea95775",
+    "mtime": 1797876991.2080133,
+    "seen": 1797878220.196497,
+    "ast_hash": "104b1e720160d507875cafb1b497084e",
     "semantic_hash": ""
   },
   "final/latex/Images/Logo_Hust.png": {

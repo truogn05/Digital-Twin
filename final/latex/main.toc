@@ -34,5 +34,5 @@
 \contentsline {subsection}{\numberline {6.1}Kết quả đo lường và so sánh hai chế độ đèn tín hiệu}{21}{subsection.6.1}%
 \contentsline {subsection}{\numberline {6.2}Hình ảnh minh họa kết quả thực hiện được của dự án}{22}{subsection.6.2}%
 \contentsline {subsection}{\numberline {6.3}Hạn chế của đồ án}{24}{subsection.6.3}%
-\contentsline {subsection}{\numberline {6.4}Hướng phát triển}{24}{subsection.6.4}%
+\contentsline {subsection}{\numberline {6.4}Hướng phát triển}{25}{subsection.6.4}%
 \contentsline {section}{\hbox to\@tempdima {\hfil }KẾT LUẬN}{26}{section*.30}%
